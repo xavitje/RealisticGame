@@ -66,6 +66,8 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Referentiefoto Binnenkant – `refs/Sunlight_and_shadows_on_the_old_brick_house_facades_at_the_street_Binnenkant*.jpg` | Wikimedia Commons (titel in `tools/facade/compare.py`) | Fons Heijnsbroek | CC0 |
 | Gevelgenerator niveau 5 (`tools/facade/gevel.py`, `build_street.py`): panden, geveltoppen, ramen, deuren, LOD's, kade en gracht | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk |
 | Bladkaart `assets/decals/leaves_elm.png` en straatmeubilair (iepen, Amsterdammertjes, fietsen, lantaarnpalen) | Getekend/gebouwd door `tools/facade/make_leaves.py` en `street_props.py` | Lowland Games | Eigen werk |
+| Textuur "Bark Willow 02" (2k; 2.15 m) – `assets/textures/bark_willow_02/` | https://polyhaven.com/a/bark_willow_02 | Charlotte Baglioni | CC0 |
+| Textuur "Jolcham Oak Bark 01" (2k; 1.0 x 2.0 m) – `assets/textures/jolcham_oak_bark_01/` | https://polyhaven.com/a/jolcham_oak_bark_01 | Charlotte Baglioni | CC0 |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

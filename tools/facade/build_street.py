@@ -70,6 +70,32 @@ def street_specs(seed, n):
     return specs
 
 
+def water_surface(mat, coll, length):
+    """Canal water ~0.9 m below the quay: Blender's Ocean modifier (FFT waves from a wind spectrum, the same maths as
+    open-water simulators) at canal scale: 3 m/s breeze over 25 m of water gives ripples of a few cm, not a flat mirror
+    and not noise streaks. 25 m tiles repeated along the canal."""
+    o = bpy.data.objects.new("Water", bpy.data.meshes.new("Water"))
+    coll.objects.link(o)
+    tiles = int((length + 400) / 25.0) + 1
+    oc = o.modifiers.new("Ocean", "OCEAN")
+    oc.geometry_mode, oc.resolution, oc.spatial_size = "GENERATE", 14, 25
+    oc.repeat_x, oc.repeat_y = tiles, 1
+    oc.wind_velocity, oc.wave_scale, oc.choppiness, oc.wave_alignment = 2.0, 0.04, 0.6, 0.4   # +-4 cm; wave_scale 0.6 made a rough sea
+    oc.wave_direction, oc.random_seed, oc.time = 0.3, 7, 3.0
+    o.location = (-200.0 + 12.5, FAR + 12.5, -0.92)   # each 25 m tile is centred on the origin, repeats run +x
+    o.data.materials.append(mat)
+    o.data.shade_smooth() if hasattr(o.data, "shade_smooth") else None
+    return o
+
+
+def algae_material():
+    m = bpy.data.materials.get("Quay_algae")
+    if m:
+        return m
+    m = bs.simple("Quay_algae", (0.018, 0.024, 0.011), 0.5, noise=0.5, scale=3.0)
+    return m
+
+
 def ground(coll, length):
     klinkers = bs.lib("klinkers", "Quay_klinkers", dirt=0.45, wear=0.3)
     edge = bs.lib("baksteen", "Quay_wall", dirt=0.5, color=(0.55, 0.45, 0.42))
@@ -78,7 +104,8 @@ def ground(coll, length):
     nt = water.node_tree
     g = bs.matlib.G(nt)
     b = nt.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (0.014, 0.018, 0.011, 1.0)   # murky green-brown canal water
+    b.inputs["Base Color"].default_value = (0.010, 0.013, 0.008, 1.0)   # murky green-brown canal water
+    b.inputs["IOR"].default_value = 1.33
     b.inputs["Roughness"].default_value = 0.02     # crisp reflection, broken up by the ripples (bump), not blurred
     pos = g.n("NewGeometry").outputs["Position"]
     # small wind ripples (10-30 cm) on a slow swell: no long mirror streaks
@@ -86,11 +113,14 @@ def ground(coll, length):
     # wind ripples are short (5-20 cm) and steep enough to mix sky and houses in the reflection
     h = g.math("ADD", g.math("MULTIPLY", g.noise(wav, 22.0, detail=6.0, rough=0.55), 1.0),
                g.math("MULTIPLY", g.noise(wav, 4.0, detail=4.0), 0.5))
-    bump = g.n("Bump", {"Height": h, "Strength": 0.18, "Distance": 0.01})
+    bump = g.n("Bump", {"Height": h, "Strength": 0.08, "Distance": 0.006})   # fine cat's-paws on top of the ocean waves
     g.feed(b.inputs["Normal"], bump.outputs[0])
     out = [bs.slab("Quay", (-80, -QUAY, -0.30), (length + 80, 0.0, 0.0), klinkers, coll=coll),
            bs.slab("Quay_edge", (-80, -QUAY - 0.3, -2.0), (length + 80, -QUAY, 0.02), edge, coll=coll),
-           bs.slab("Water", (-200, FAR, -1.0), (length + 200, -QUAY - 0.3, -0.9), water, coll=coll),   # water ~0.9 m below the quay
+           water_surface(water, coll, length),
+           # tide mark on both quay walls: wet, dark and green with algae a hand's width above and below the water
+           bs.slab("Algae_near", (-200, -QUAY - 0.302, -1.25), (length + 200, -QUAY - 0.3, -0.72), algae_material(), coll=coll),
+           bs.slab("Algae_far", (-200, FAR, -1.25), (length + 200, FAR + 0.002, -0.72), algae_material(), coll=coll),
            bs.slab("Far_wall", (-200, FAR - 0.3, -2.0), (length + 200, FAR, 0.02), edge, coll=coll),
            bs.slab("Far_bank", (-200, FAR - 40, -0.3), (length + 200, FAR - 0.3, 0.0), klinkers, coll=coll)]
     # kerb between quay and the house fronts (stoep): a blue-stone edge 1.6 m out from the facades
@@ -139,9 +169,39 @@ def camera(sc, name, loc, tgt, focal, roll=0.0, ortho=None):
     return o
 
 
+NEAR = 18.0      # m: beyond this a 6 mm joint is under a pixel at 1080p with a 24-35 mm lens, bump looks the same
+
+
+def relief_lod(sc):
+    """Per render: facades within NEAR of the camera get real displacement (adaptive subdivision), the rest bump only.
+    Before this, every facade in view was diced to 1.5 px, also the ones 60 m away (N5 round 3: 70-155 s per image)."""
+    bpy.context.view_layer.update()      # a camera made a moment ago still has an identity matrix_world (lesson 28)
+    cam = sc.camera
+    cp = cam.matrix_world.translation
+    ortho = cam.data.type == "ORTHO"
+    n = 0
+    for o in bpy.data.objects:
+        mod = o.modifiers.get("Dice")
+        if mod is None:
+            continue
+        pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        lo = Vector([min(p[i] for p in pts) for i in range(3)])
+        hi = Vector([max(p[i] for p in pts) for i in range(3)])
+        q = Vector([min(max(cp[i], lo[i]), hi[i]) for i in range(3)])
+        near = (not ortho) and (q - cp).length < NEAR
+        mod.show_render = near
+        for sl in o.material_slots:
+            if sl.material and sl.material.name.startswith("Brick_"):
+                sl.material.displacement_method = "BOTH" if near else "BUMP"
+        n += near
+    return n
+
+
 def render(sc, name, out, rng, look, meta):
     exr = out / f"{name}.exr"
     sc.render.filepath = str(exr)
+    near = relief_lod(sc)
+    print(f"[street] {name}: real relief on {near} facade parts", flush=True)
     t0 = time.time()
     bpy.ops.render.render(write_still=True)
     dt = time.time() - t0

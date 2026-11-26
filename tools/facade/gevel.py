@@ -613,7 +613,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             if o.name.startswith(("Facade_", "Gable_")):
                 sub = o.modifiers.new("Dice", "SUBSURF")
                 sub.subdivision_type, sub.use_adaptive_subdivision = "SIMPLE", True
-                sub.adaptive_pixel_size = 1.5
+                sub.adaptive_pixel_size = 2.0
     # plinth of blue stone across the front (stops at the door)
     out.append(bs.slab(f"Plinth_{tag}", (ox, -0.03, 0.0), (ox + W, 0.02, PLINTH - 0.05), mats["blue"], coll=coll)
                if lod == 2 else bs.slab(f"Plinth_{tag}", (ox, -0.03, PLINTH - 0.08), (ox + W, 0.0, PLINTH), mats["blue"],

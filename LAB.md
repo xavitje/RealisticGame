@@ -141,6 +141,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 30. **Boolean-gaten trianguleren vóór (adaptieve) onderverdeling** (N5, ronde 3): een n-hoek met een brug naar het gat wordt
     één patch en het gat gaat dicht. Echte verplaatsing alleen met adaptieve onderverdeling (dicht bij de camera fijn).
 31. **Weerspiegelingen verraden goedkope LOD's** (N5, ronde 3): wat de camera niet ziet, ziet het glas wel.
+32. **Detail alleen waar de camera het ziet** (N5, ronde 4): echte verplaatsing alleen binnen ~18 m, daarbuiten bump. Een
+    close-up ging van 153 naar 48 s. Dezelfde gedachte als LOD's en als Nanite in Unreal.
+33. **Water is een spiegel met golfjes, geen kleur** (N5, ronde 4): echte golven (Ocean-modifier) en een heldere spiegeling
+    met de goede brekingsindex; vervaagde reflecties of ruis-bump geven een bruine vlek.
 
 ---
 
@@ -982,3 +986,47 @@ afgebrokkelde stenen en vuile voegen maken het onregelmatig. De bomen hebben een
 4. **Bomen** van heel dichtbij: de schors is één bump-patroon, geen mos of littekens; bladkaarten zijn vlak (gebogen, maar dun).
 5. **Spiegelingen** in de ruiten laten de LOD2-panden aan de overkant zien, met hun getekende ramen: zichtbaar in `raam`.
 6. Punten van ronde 2 die blijven: geen boten, de overkant houdt op in de verte van `kade`, geen gevelstenen of lijsten.
+
+### Ronde 4 (gevraagd door Rafi op 27-11-2026)
+
+Rafi: ronde 3 is veel beter, maar eerst niveau 5 goed: "hoe lossen we de rendertijd voor het reliëf op?", de bomen moeten
+een betere schors hebben dan één patroon, en het water is nog niet echt. Ronde 3 bewaard in `renders/niveau5_v3/` (commit 904187d).
+
+**Wat we deden:**
+
+- **Rendertijd: reliëf alleen waar het zichtbaar is.** Vóór elke render kijkt `relief_lod()` per gevel hoe ver die van de
+  camera is. Binnen 18 m: echte verplaatsing (adaptieve onderverdeling, nu 2 px); daarbuiten alleen bump, want een voeg van
+  6 mm is op die afstand kleiner dan een pixel en ziet er met bump hetzelfde uit. Gemeten (1920×1080, 256 samples):
+
+  | Beeld | ronde 3 | ronde 4 |
+  |---|---|---|
+  | `raam` (dichtbij) | 153 s | 48 s |
+  | `detail` | 73 s | 42 s |
+  | `kade` | 89 s | 47 s |
+  | `straat` (vanaf de brug) | 44 s | 36 s |
+  | `gevels` (recht van voren) | 70 s | 48 s |
+
+  Valkuil: een camera die net is gemaakt heeft nog geen bijgewerkte `matrix_world` (les 28 opnieuw); de eerste meting koos
+  daardoor de gevels bij de oorsprong in plaats van die bij de camera.
+  **Voor Unreal (niveau 6)**: daar doet Nanite dit vanzelf. De baksteen gaat als Nanite-mesh met *displacement/tessellation*
+  (een hoogtekaart die Nanite per pixel onderverdeelt, alleen dichtbij), of de muur krijgt een gebakken normal map plus
+  "pixel depth offset" voor veraf. De afstandsregel uit deze ronde is dezelfde gedachte.
+- **Schors uit echte scans** in plaats van één procedureel patroon: `bark_willow_02` (gegroefde schors, lijkt op iep) en in
+  plekken `jolcham_oak_bark_01` (schors met mos en korstmos), meer laag aan de stam en aan de schaduwkant, met reliëf uit de
+  hoogtekaart en per boom een iets andere tint. Box-projectie in objectruimte, dus geen UV's nodig op de takken.
+- **Water**: de Ocean-modifier van Blender (golven uit een windspectrum, dezelfde wiskunde als zee-simulaties) op grachtschaal:
+  bries van 2 m/s, golfjes van ±4 cm, tegels van 25 m. Donker water met de echte brekingsindex (1,33), helder spiegelend,
+  dus je ziet de gevels gebroken in het water in plaats van een bruine vlek; een donkergroene algenrand op beide kademuren.
+
+**Beelden:** `v3_v4_straat.png`, `v3_v4_kade.png`, `v3_v4_detail.png`, `v3_v4_raam.png`, en alle bladen opnieuw.
+
+**Wat werkte:** het water leest nu als grachtwater (gebroken weerspiegeling van gevels en bomen); de stammen hebben echte
+schors met mos onderaan; de close-up is drie keer sneller zonder zichtbaar verschil in de muur.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Stammen in de zon** zijn wat licht; iepenschors is donkerder dan de wilgenscan.
+2. **Water**: geen drijvend blad of vuil, geen schuim tegen de kademuur; de golfjes zijn overal even groot (geen windvlagen).
+3. **De grens van 18 m** is een harde knip: een gevel net binnen en net buiten krijgt verschillend reliëf. Op deze beelden
+   zie je dat niet; in een bewegende camera zou je het kunnen zien (Unreal/Nanite lost dit geleidelijk op).
+4. Punten van ronde 3 blijven: dezelfde baksteenscan op elk pand, geen boten, spiegelingen tonen de LOD2-overkant.

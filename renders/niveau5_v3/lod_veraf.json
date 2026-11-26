@@ -1,0 +1,49 @@
+{
+ "seed": 5,
+ "spec": {
+  "width": 7.34,
+  "floors": [
+   3.88,
+   3.19,
+   3.04
+  ],
+  "gable": "hals",
+  "bays": 3,
+  "win_w": 1.18,
+  "bars": "3x3",
+  "brick": [
+   0.1,
+   0.1,
+   0.105
+  ],
+  "stucco": false,
+  "frame": [
+   0.8,
+   0.8,
+   0.76
+  ],
+  "door": [
+   0.1,
+   0.15,
+   0.2
+  ],
+  "door_side": 0,
+  "steps": 4,
+  "seed": 189707,
+  "stucco_col": [
+   0.82,
+   0.76,
+   0.62
+  ],
+  "shop": true,
+  "dormer": false,
+  "chimney": true
+ },
+ "triangles": {
+  "0": 16428,
+  "1": 7676,
+  "2": 544
+ },
+ "seconds": 13.8,
+ "exposure_ev": -4.44
+}

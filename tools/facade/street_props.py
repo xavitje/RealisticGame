@@ -53,16 +53,45 @@ def materials():
 
 
 def bark_material():
-    """Elm bark: grey-brown with deep vertical furrows (stretched noise as bump)."""
-    m = bs.simple("Prop_bark", (0.09, 0.08, 0.065), 0.9, noise=0.35, scale=6.0)
+    """Elm bark from two CC0 scans instead of one procedural pattern: furrowed bark (bark_willow_02, 2.15 m, close to
+    an elm's interlaced ridges) and, in patches, mossy bark with lichen (jolcham_oak_bark_01): more of it low on the
+    trunk and on the shaded side. Box-projected in object space (no UVs needed on curves), relief from the height map,
+    every tree a slightly different shade (Object Info random)."""
+    m = bpy.data.materials.new("Prop_bark")
+    m.use_nodes = True
     nt = m.node_tree
     g = bs.matlib.G(nt)
-    pos = g.n("TexCoord").outputs["Object"]
-    v = g.n("VectorMath", {0: pos, 1: (14.0, 14.0, 2.5)}, operation="MULTIPLY").outputs[0]
-    ridges = g.n("TexWave", {"Vector": v, "Scale": 1.0, "Distortion": 6.0, "Detail": 6.0}, wave_type="BANDS",
-                 bands_direction="Z").outputs["Fac"]
-    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-    g.feed(b.inputs["Normal"], g.n("Bump", {"Height": ridges, "Strength": 0.8, "Distance": 0.012}).outputs[0])
+    co = g.n("TexCoord").outputs["Object"]
+    rnd = g.n("ObjectInfo").outputs["Random"]
+
+    def scan(tex_id, size_u, size_v):
+        d = ROOT / "assets" / "textures" / tex_id
+        vec = g.n("Mapping", {"Vector": co, "Location": (0.0, 0.0, 0.0), "Scale": (1 / size_u, 1 / size_u, 1 / size_v)}).outputs[0]
+        out = {}
+        for key, cs in (("diff", "sRGB"), ("rough", "Non-Color"), ("disp", "Non-Color")):
+            node = g.n("TexImage", {"Vector": vec}, projection="BOX", projection_blend=0.35)
+            node.image = bpy.data.images.load(str(next(d.glob(f"{tex_id}_{key}_*.*"))), check_existing=True)
+            node.image.colorspace_settings.name = cs
+            out[key] = node.outputs["Color"]
+        return out
+    a = scan("bark_willow_02", 2.15, 2.15)
+    b = scan("jolcham_oak_bark_01", 1.0, 2.0)
+    pos = g.n("NewGeometry").outputs["Position"]
+    nrm = g.n("NewGeometry").outputs["Normal"]
+    z = g.n("SeparateXYZ", {0: pos}).outputs[2]
+    ny = g.n("SeparateXYZ", {0: nrm}).outputs[1]
+    moss = g.math("ADD", g.math("ADD", g.math("MULTIPLY", g.ramp(z, 2.0, 0.0), 0.45), g.math("MULTIPLY", g.ramp(ny, -0.2, 0.8), 0.3)),
+                  g.math("MULTIPLY", g.ramp(g.noise(pos, 0.9, detail=3.0), 0.3, 0.7), 0.6))
+    mask = g.ramp(moss, 0.7, 0.9)
+    col = g.mix(mask, a["diff"], b["diff"])
+    tint = g.n("CombineXYZ", {0: g.math("ADD", 0.9, g.math("MULTIPLY", rnd, 0.2)), 1: 0.95,
+                              2: g.math("ADD", 0.85, g.math("MULTIPLY", rnd, 0.2))}).outputs[0]
+    col = g.n("VectorMath", {0: col, 1: tint}, operation="MULTIPLY").outputs[0]
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    g.feed(bsdf.inputs["Base Color"], col)
+    g.feed(bsdf.inputs["Roughness"], g.n("SeparateColor", {0: g.mix(mask, a["rough"], b["rough"])}).outputs[0])
+    h = g.n("SeparateColor", {0: g.mix(mask, a["disp"], b["disp"])}).outputs[0]
+    g.feed(bsdf.inputs["Normal"], g.n("Bump", {"Height": h, "Strength": 1.0, "Distance": 0.015}).outputs[0])
     return m
 
 
