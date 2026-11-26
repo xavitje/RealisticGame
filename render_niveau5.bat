@@ -21,6 +21,8 @@ set PYTHONIOENCODING=utf-8
 python tools\materials\compare.py --fetch || exit /b 1
 python tools\facade\compare.py --fetch || exit /b 1
 python tools\facade\make_leaves.py || exit /b 1
+python tools\fetch_assets.py --tex bark_willow_02 --res 2k || exit /b 1
+python tools\fetch_assets.py --tex jolcham_oak_bark_01 --res 2k || exit /b 1
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\facade\build_street.py -- %* || exit /b 1
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\facade\build_street.py -- --lodtest %* || exit /b 1
 python tools\facade\compare.py || exit /b 1
