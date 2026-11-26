@@ -60,6 +60,44 @@ Substance 3D Painter en de Unreal-editor zijn GUI-tools. Daarom:
 
 Binaire bestanden (exr, png, blend, glb, …) gaan via Git LFS (`.gitattributes`).
 
+## Lessen (blijvend, bijwerken na elk niveau)
+
+Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, met het niveau waar ze vandaan komen.
+
+**Renderen en snelheid**
+
+1. **GPU altijd in het script zetten** (N2). Apparaatvoorkeuren staan niet in een `.blend`; een script dat een opgeslagen scène opent,
+   rendert anders stil op de CPU (±15× trager, GPU ±10%). Elk renderscript roept `tools/lookdev/cycles_gpu.py:use_gpu()` aan.
+   Controleer vóór een lange batch de regel `Cycles device: OPTIX` in de log.
+2. **Eén render-proces tegelijk op deze GPU** (N2). Twee Blenders tegelijk op de RTX 4060 Ti (8 GB) waren trager (38 s vs 16 s).
+   Parallel alleen voor CPU-werk (scènes bouwen, bakken, analyses).
+3. **Eerst proefrenders** (64 samples, kleine selectie) vóór de volle batch; alle beelden bekijken, niet alleen de eerste.
+4. **Lange batches via het `.bat`-bestand**, met log in `renders/*.log`; nooit een `blender.exe` stoppen zonder de opdrachtregel
+   te controleren (Rafi's eigen Blender-venster heeft geen argumenten).
+
+**Maten en realisme**
+
+5. **Meten, niet schatten** (N2). Echte Nederlandse maten opzoeken (waalformaat 210 × 100 × 50 mm, voeg 10–12 mm, stoeptegel
+   30 × 30, Hollandse pan ±23 cm dekbreedte) en de scan meten (autocorrelatie van de hoogtekaart). Mijn oogschatting "30% te groot"
+   bleek 12%. Poly Haven-metadata kan fout zijn (`roof_09`: 4 m opgegeven, ±2.7 m echt).
+6. **Scan kiezen op type, niet alleen op uiterlijk** (N2): eerst controleren of het patroon Nederlands is
+   (tegelformaat, pansoort, verband) voordat je gaat tunen.
+7. **Herhaling testen op 10 m of meer** (N2). Een vlak van 2 m verbergt herhaling; op 10 m viel een herhalende scheur meteen op.
+   Unieke details (scheuren, vlekken) horen in een decal-laag, niet in de basistextuur.
+8. **Anti-herhaling moet de structuur respecteren** (N2): bij stenen/tegels hele rijen verschuiven met een veelvoud van de
+   steenmaat (gemeten), nooit vrij mengen (dan breken voegen). Vrij mengen alleen bij structuurloze oppervlakken.
+9. **Slijtage zit waar het in het echt gebeurt** (N1, N2): randen, voegen, onderkant, plekken waar je vastpakt. Overal gelijk
+   verdeelde ruis leest meteen als nep ("dalmatiër"). Laat ruis alleen de rand van het effect rafelig maken.
+10. **Ruis eerst normaliseren** (N2). Blender-noise ligt grotendeels rond 0.5; drempels werken pas voorspelbaar na een map-range
+    naar ±uniform 0–1. Dekkingspercentages meten (debug-render van het masker), niet gokken.
+11. **Elke bewering checken op het beeld zelf**, ook in eerlijke "wat nog nep oogt"-lijsten; liever een meting dan een indruk.
+
+**Bronnen**
+
+12. **CC0-referentiefoto's**: Wikimedia Commons zoeken met `haswbstatement:P275=Q6938433` (CC0). Fons Heijnsbroek heeft veel
+    CC0-foto's van Amsterdam. Voor stucwerk en geverfd metaal niets gevonden: eigen foto's van Rafi zijn de beste referentie.
+13. **Geen "seamless texture"-foto's als referentie**: die zijn vaak bewerkt of gegenereerd; neem foto's van echte situaties.
+
 ---
 
 ## Niveau 0 – Lookdev-testscène
@@ -421,7 +459,7 @@ v1-renders bewaard in `renders/niveau2_v1/` (code van v1 in commit 93320b9).
   nerf langs de lange kant). Close-up nu op de onderhoek: kozijn, stof langs de onderrand, doorzicht.
 - **Herhalingstest:** `--groot` rendert baksteen (10 × 5 m muur), stoeptegels, klinkers en asfalt (10 × 10 m) met 35 mm van 9–13 m.
 
-**Beelden:** `v1_v2_<preset>.png` (voor/na), `herhaling_groot.png`, en alle `<preset>.png` / `_knoppen.png` / overzichten opnieuw.
+**Beelden:** `v1_v2_<preset>_<camera>.png` (voor/na), `herhaling_groot.png`, en alle `<preset>.png` / `_knoppen.png` / overzichten opnieuw.
 
 **Wat werkte:** baksteen leest nu als Nederlandse gevel (kleinere, donkerdere stenen); stoeptegels en pannen hebben de goede vorm
 en maat; geverfd hout bladdert af langs naden en onderaan in plaats van overal; roestig metaal heeft geloofwaardige verfresten;
@@ -437,3 +475,30 @@ het kozijn maakt het glas meteen een raam; hetzelfde houtmateriaal werkte zonder
 4. **Geen randmasker voor echte modellen:** schilfers volgen voegen en de onderkant, niet de randen van een mesh (dat vraagt een gebakken randmasker per prop).
 5. **Glas**: het kozijn zit plat in de muur zonder sponning of kit; geen tussenroede/roeden zoals bij Nederlandse ramen.
 6. Nog steeds geen CC0-referentie voor stucwerk en geverfd metaal (eigen foto's welkom).
+
+### Ronde 3: herhaling (gevraagd door Rafi op 26-11-2026)
+
+v2-renders bewaard in `renders/niveau2_v2/` (code van v2 in commit 777d0b0).
+
+**Wat we deden:**
+
+- **Rijen willekeurig verschuiven** (`shuffle` in `texture_set`): de baksteen- en tegelscan zijn eerst gemeten (rijperiode en
+  positie van de voeg in de hoogtekaart). Elke laag stenen / rij tegels krijgt een eigen willekeurige verschuiving van een héle
+  steen (232 mm) of tegel (300 mm). Voegen lopen dus door, het verband blijft kloppen, maar het vlekkenpatroon van de scan herhaalt niet meer.
+- **Asfalt: andere scan** (`asphalt_04`, 4 m, zonder scheur) plus een tweede, verschoven lookup die met een zachte ruis wordt ingemengd.
+  De scheur uit `asphalt_02` herhaalde als parallelle lijnen; scheuren horen in een aparte decal-laag (later niveau).
+- **Dakpannen in 8k** (`roof_09`), want 4k na herschaling gaf ±1.5 px/mm.
+- **Geverfd metaal: geen spatzone-afbladderen meer** onderaan (las als een vuilrand); alleen naden en de schilferruis.
+
+**Beelden:** `v2_v3_<preset>_<camera>.png` (voor/na), `v2_v3_baksteen_groot_detail.png` (uitsnede 10 m-muur), `herhaling_groot.png`.
+
+**Wat werkte:** op de 10 m-muur is het raster van vlekken weg (zie de uitsnede); de voegen en het halfsteensverband kloppen dichtbij nog.
+Het asfalt heeft geen herhalende scheuren meer; geverfd metaal heeft geen vuilrand meer onderaan.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Baksteen 10 m**: zwakke horizontale banden blijven (in de hoogte herhaalt de scan nog elke ±1.25 m; alleen de breedte is geschud).
+2. **Stoeptegels**: de tegelmaat in de scan is niet precies 300 mm, dus bij verschoven rijen staan de voegen hier en daar 1–3 mm verspringend.
+3. **Asfalt** is nu een egaal, licht en wat glad oppervlak (meer een parkeerplaats dan een Nederlandse weg met grof ZOAB); dichtbij zachter (4 m-scan in 4k).
+4. **Dakpannen dichtbij** blijven wazig, ook in 8k: de scan zelf is zacht. Van normale afstand prima. Een scherpere pannenscan (of eigen procedurele pan) is nodig voor close-ups.
+5. Punten 3–6 van ronde 2 (randmasker voor modellen, glasdetails, referentiefoto's) staan nog open.

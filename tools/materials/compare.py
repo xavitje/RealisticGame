@@ -77,7 +77,7 @@ def fetch():
     for spec in matlib.MATERIALS.values():
         for tex in (spec.get("tex"), spec.get("rust")):
             if tex:
-                fetch_assets.fetch_texture(tex, "4k")
+                fetch_assets.fetch_texture(tex, spec.get("res", "4k"))
     for title in sorted(set(REF_TITLES.values())):
         fetch_assets.fetch_ref(title)
 
@@ -99,14 +99,30 @@ def main():
         k = [(R / SUN / f"{preset}_knob_{v}.png", v, 640) for v in ("basis", "kleur", "slijtage", "vuil", "nat")]
         if all(p.exists() for p, _, _ in k):
             row(k, M / f"{preset}_knoppen.png", h=360)
-    # verbeterronde: v1 (renders/niveau2_v1) next to the current version
-    V1 = ROOT / "renders" / "niveau2_v1"
-    for preset, cam, hdri in [("baksteen", "dichtbij", OVC), ("stoeptegels", "hero", SUN), ("dakpannen", "hero", SUN),
-                              ("hout_geverfd", "hero", SUN), ("metaal_geverfd", "hero", SUN),
-                              ("metaal_roestig", "dichtbij", OVC), ("glas", "hero", SUN)]:
-        if (V1 / hdri / f"{preset}_{cam}.png").exists():
-            row([(V1 / hdri / f"{preset}_{cam}.png", f"V1  {preset}, {cam}", 960),
-                 (R / hdri / f"{preset}_{cam}.png", f"V2  {preset}, {cam}", 960)], M / f"v1_v2_{preset}.png")
+    # improvement rounds: each kept version (renders/niveau2_vN) next to the next one; the last round is the current renders
+    V1, V2 = ROOT / "renders" / "niveau2_v1", ROOT / "renders" / "niveau2_v2"
+    rounds = [(V1, V2, "V1", "V2", [("baksteen", "dichtbij", OVC), ("stoeptegels", "hero", SUN), ("dakpannen", "hero", SUN),
+                                    ("hout_geverfd", "hero", SUN), ("metaal_geverfd", "hero", SUN),
+                                    ("metaal_roestig", "dichtbij", OVC), ("glas", "hero", SUN)]),
+              (V2, R, "V2", "V3", [("baksteen", "groot", SUN), ("stoeptegels", "groot", SUN), ("asfalt", "groot", SUN),
+                                   ("asfalt", "dichtbij", OVC), ("dakpannen", "dichtbij", OVC),
+                                   ("metaal_geverfd", "hero", SUN)])]
+    for old, new, la, lb, items in rounds:
+        for preset, cam, hdri in items:
+            a, b = old / hdri / f"{preset}_{cam}.png", new / hdri / f"{preset}_{cam}.png"
+            if a.exists() and b.exists():
+                row([(a, f"{la}  {preset}, {cam}", 960), (b, f"{lb}  {preset}, {cam}", 960)],
+                    M / f"{la.lower()}_{lb.lower()}_{preset}_{cam}.png")
+    # brick wall detail (centre crop, full resolution): the repeating stain grid is only visible at this size
+    a, b = V2 / SUN / "baksteen_groot.png", R / SUN / "baksteen_groot.png"
+    if a.exists() and b.exists():
+        crops = [Image.open(p).convert("RGB").crop((300, 150, 1600, 800)) for p in (a, b)]
+        sheet = Image.new("RGB", (1300, 2 * 686), (20, 20, 20))
+        d = ImageDraw.Draw(sheet)
+        for n, (im, label) in enumerate(zip(crops, ("V2: vlekkenraster herhaalt", "V3: rijen willekeurig verschoven"))):
+            sheet.paste(im, (0, n * 686 + 36))
+            d.text((8, n * 686 + 6), label, fill=(235, 235, 235), font=FONT)
+        sheet.save(M / "v2_v3_baksteen_groot_detail.png")
     grid([(R / SUN / f"{p}_groot.png", f"{p}: 10 m vlak, 35 mm") for p in ("baksteen", "stoeptegels", "klinkers", "asfalt")],
          M / "herhaling_groot.png", cols=2, w=960, h=540)
     grid([(R / OVC / f"{p}_dichtbij.png", p) for p in matlib.PRESETS], M / "overzicht_dichtbij.png")

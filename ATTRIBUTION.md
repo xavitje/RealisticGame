@@ -31,12 +31,13 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Textuur "Concrete Pavement" (4k; 1.80 m) – `assets/textures/concrete_pavement/` | https://polyhaven.com/a/concrete_pavement | Charlotte Baglioni | CC0 |
 | Textuur "Brick Pavement 04" (4k; 2.00 m) – `assets/textures/brick_pavement_04/` | https://polyhaven.com/a/brick_pavement_04 | Charlotte Baglioni | CC0 |
 | Textuur "Asphalt 02" (4k; 3.00 m) – `assets/textures/asphalt_02/` | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 |
+| Textuur "Asphalt 04" (4k; 4.04 m) – `assets/textures/asphalt_04/` | https://polyhaven.com/a/asphalt_04 | Jenelle van Heerden, Sergej Majboroda | CC0 |
 | Textuur "Concrete Floor 02" (4k; 2.00 m) – `assets/textures/concrete_floor_02/` | https://polyhaven.com/a/concrete_floor_02 | Rob Tuytel | CC0 |
 | Textuur "Weathered Planks" (4k; 2.00 m) – `assets/textures/weathered_planks/` | https://polyhaven.com/a/weathered_planks | Dario Barresi, Dimitrios Savva | CC0 |
 | Textuur "Rust Coarse 01" (4k; 2.20 m) – `assets/textures/rust_coarse_01/` | https://polyhaven.com/a/rust_coarse_01 | Dimitrios Savva, Rico Cilliers | CC0 |
 | Textuur "Clay Roof Tiles 02" (4k; 2.50 m) – `assets/textures/clay_roof_tiles_02/` | https://polyhaven.com/a/clay_roof_tiles_02 | Amal Kumar | CC0 |
 | Textuur "Concrete Pavement 02" (4k; 1.80 m, tegels 30 × 30) – `assets/textures/concrete_pavement_02/` | https://polyhaven.com/a/concrete_pavement_02 | Charlotte Baglioni | CC0 |
-| Textuur "Roof 09" (4k; metadata 4.00 m, gebruikt × 0.68) – `assets/textures/roof_09/` | https://polyhaven.com/a/roof_09 | Rob Tuytel | CC0 |
+| Textuur "Roof 09" (4k en 8k; metadata 4.00 m, gebruikt × 0.68) – `assets/textures/roof_09/` | https://polyhaven.com/a/roof_09 | Rob Tuytel | CC0 |
 | Textuur "Metal Plate 02" (4k; 2.00 m) – `assets/textures/metal_plate_02/` | https://polyhaven.com/a/metal_plate_02 | Rob Tuytel | CC0 |
 | Referentiefoto baksteen – `refs/Surfaces_brick_wall_with_mortar_closeup_view.jpg` | https://commons.wikimedia.org/wiki/File:Surfaces_brick_wall_with_mortar_closeup_view.JPG | Tomwsulcer | CC0 |
 | Referentiefoto klinkers – `refs/Een_soortenrijke_vorm_van_het_Bryo-Saginetum_tussen_klinkers.jpg` | https://commons.wikimedia.org/wiki/File:Een_soortenrijke_vorm_van_het_Bryo-Saginetum_tussen_klinkers.jpg | Cultureel Gelderland | CC0 |

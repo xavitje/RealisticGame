@@ -34,18 +34,22 @@ MATERIALS = {
     # red_brick scan: course 69.7 mm, brick+joint 232 mm (autocorrelation of the height map). Waalformaat = 50 mm + 12 mm
     # joint = 62 mm course, 210 + 10 mm = 220 mm -> scale u 0.95, v 0.89. Tint: deeper Dutch red-brown instead of orange.
     "baksteen":    dict(tex="red_brick",          disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
-                        scale=(0.95, 0.89), tint=(0.78, 0.60, 0.56)),
+                        scale=(0.95, 0.89), tint=(0.78, 0.60, 0.56),
+                        shuffle=(0.1657, 0.0498, 0.0)),  # brick 232 mm, course 69.7 mm, mortar at v=0 (texture UV)
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
                         tint=(0.92, 0.89, 0.83)),
     # square 30 x 30 tiles (300 mm period in both directions, measured)
-    "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024)),
+    "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024),
+                        shuffle=(0.1667, 0.16943, 0.15161)),
     "klinkers":    dict(tex="brick_pavement_04",  disp=0.010, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020)),
-    "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032)),
+    # v2 used asphalt_02: its one crack repeated every 3 m as parallel lines (cracks belong in a decal layer, not the base)
+    "asfalt":      dict(tex="asphalt_04",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
+                        blend2=True, tint=(0.82, 0.82, 0.85)),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
     # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
     "dakpannen":   dict(tex="roof_09",            disp=0.030, poro=0.65, worn_rough=0.90, dirt=(0.030, 0.034, 0.022),
-                        scale=(0.68, 0.68), tint=(1.10, 0.86, 0.76)),  # metadata says 4 m: pans came out 33 cm wide, real ~23
+                        scale=(0.68, 0.68), tint=(1.10, 0.86, 0.76), res="8k"),  # metadata says 4 m: pans came out 33 cm wide, real ~23
     "hout":        dict(tex="weathered_planks",   disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022),
                         paint=True),
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
@@ -211,21 +215,40 @@ def weather_group():
 # ---------------------------------------------------------------------------- texture set
 
 
-def texture_set(g, tex_id, vec, scale=(1.0, 1.0)):
-    """scale = (u, v) size correction, e.g. to bring a brick scan to waalformaat (measured from the height map)."""
+def texture_set(g, tex_id, vec, scale=(1.0, 1.0), shuffle=None, blend2=False, res=RES):
+    """Image maps as sockets (diff, rough, nor_gl, ao, disp, normal).
+    scale   = (u, v) size correction, e.g. to bring a brick scan to waalformaat (measured from the height map).
+    shuffle = (pu, pv, phase) in texture UV: every row (course) of a brick/tile scan gets its own random shift of a whole
+              number of units pu. Rows stay intact (joints line up), but the scan no longer repeats as a visible pattern.
+    blend2  = for unstructured scans (asphalt): a second lookup with an offset, switched in with a soft noise mask."""
     meta = json.loads((TEX / tex_id / f"{tex_id}.json").read_text(encoding="utf-8"))
     size_m = (meta.get("real_size_cm") or [2000])[0] / 1000.0  # Poly Haven gives millimetres
     mapped = g.n("Mapping", {"Vector": vec, "Scale": (1 / (size_m * scale[0]), 1 / (size_m * scale[1]), 1 / size_m)}).outputs[0]
+    if shuffle:
+        pu, pv, phase = shuffle
+        sep = g.n("SeparateXYZ", {0: mapped})
+        row = g.math("FLOOR", g.math("DIVIDE", g.math("SUBTRACT", sep.outputs[1], phase), pv))
+        rnd = g.n("TexWhiteNoise", {"W": row}, noise_dimensions="1D").outputs["Value"]
+        shift = g.math("MULTIPLY", g.math("FLOOR", g.math("MULTIPLY", rnd, 9.0)), pu)
+        mapped = g.n("CombineXYZ", {0: g.math("ADD", sep.outputs[0], shift), 1: sep.outputs[1]}).outputs[0]
+    lookups = [mapped]
+    if blend2:
+        lookups.append(g.n("VectorMath", {0: mapped, 1: (0.37, 0.61, 0.0)}, operation="ADD").outputs[0])
+        pos = g.n("NewGeometry").outputs["Position"]
+        bmask = g.ramp(g.noise(pos, 0.45, detail=2.0), 0.46, 0.54)
     out = {}
     for key, cs in [("diff", "sRGB"), ("rough", "Non-Color"), ("nor_gl", "Non-Color"), ("ao", "Non-Color"),
                     ("disp", "Non-Color")]:
-        f = next((TEX / tex_id).glob(f"{tex_id}_{key}_{RES}.*"), None) or next((TEX / tex_id).glob(f"{tex_id}_{key}_*.*"))
+        f = next((TEX / tex_id).glob(f"{tex_id}_{key}_{res}.*"), None) or next((TEX / tex_id).glob(f"{tex_id}_{key}_*.*"))
         img = bpy.data.images.load(str(f), check_existing=True)
         img.colorspace_settings.name = cs
-        node = g.n("TexImage", {"Vector": mapped})
-        node.image = img
-        out[key] = node
-    out["normal"] = g.n("NormalMap", {"Color": out["nor_gl"].outputs["Color"], "Strength": 1.0}).outputs[0]
+        socks = []
+        for vec_in in lookups:
+            node = g.n("TexImage", {"Vector": vec_in})
+            node.image = img
+            socks.append(node.outputs["Color"])
+        out[key] = socks[0] if len(socks) == 1 else g.mix(bmask, socks[0], socks[1])
+    out["normal"] = g.n("NormalMap", {"Color": out["nor_gl"], "Strength": 1.0}).outputs[0]
     out["size_m"] = size_m
     return out
 
@@ -265,14 +288,15 @@ def build(name):
     t = m.node_tree
     g = G(t)
     uv = g.n("UVMap", uv_map="UVMap").outputs[0]
-    tx = texture_set(g, spec["tex"], uv, spec.get("scale", (1.0, 1.0)))
+    tx = texture_set(g, spec["tex"], uv, spec.get("scale", (1.0, 1.0)), spec.get("shuffle"), spec.get("blend2", False),
+                     spec.get("res", RES))
     k_col = knob(g, "knob_color", spec.get("tint", (1.0, 1.0, 1.0)))
     k_wear, k_dirt, k_wet = (knob(g, f"knob_{k}", 0.0) for k in ("wear", "dirt", "wet"))
-    height = tx["disp"].outputs["Color"]
+    height = tx["disp"]
     hval = g.n("SeparateColor", {0: height}).outputs[0]
-    base_col, base_rough, normal = tx["diff"].outputs["Color"], tx["rough"].outputs["Color"], tx["normal"]
+    base_col, base_rough, normal = tx["diff"], tx["rough"], tx["normal"]
     rval = g.n("SeparateColor", {0: base_rough}).outputs[0]
-    ao = g.n("SeparateColor", {0: tx["ao"].outputs["Color"]}).outputs[0]
+    ao = g.n("SeparateColor", {0: tx["ao"]}).outputs[0]
     metallic, disp_h, tint = 0.0, hval, k_col
 
     if spec.get("paint"):
@@ -287,7 +311,8 @@ def build(name):
         zc = g.n("SeparateXYZ", {0: pos}).outputs[2]
         bottom = g.ramp(zc, 0.6, 0.0)
         cluster = g.ramp(g.noise(pos, 1.6, detail=3.0), 0.35, 0.65, smooth=False)
-        where = g.math("MAXIMUM", groove, g.math("MULTIPLY", bottom, 0.8))
+        # metal: no splash-zone chipping (read as a dirt band in v2), only seams and the chip noise
+        where = g.math("MAXIMUM", groove, g.math("MULTIPLY", bottom, 0.0 if spec.get("metal") else 0.8))
         chip_src = g.math("ADD", g.math("ADD", g.math("MULTIPLY", chip, 0.6), g.math("MULTIPLY", where, 0.45)),
                           g.math("MULTIPLY", cluster, 0.25))
         exposed = g.ramp(g.math("SUBTRACT", chip_src, g.math("SUBTRACT", 1.05, g.math("MULTIPLY", k_wear, 0.75))),
@@ -305,12 +330,12 @@ def build(name):
             rsrc = g.math("ADD", g.math("MULTIPLY", rnoise, 0.7), g.math("MULTIPLY", g.math("SUBTRACT", 1.0, ao), 0.6))
             rust = g.ramp(g.math("SUBTRACT", rsrc, g.math("SUBTRACT", 1.0, k_rust)), -0.05, 0.05)
             steel_col = g.n("HueSaturation", {"Saturation": 0.2, "Value": 1.6, "Color": base_col}).outputs[0]
-            bare_col = g.mix(rust, steel_col, rx["diff"].outputs["Color"])
-            rr = g.n("SeparateColor", {0: rx["rough"].outputs["Color"]}).outputs[0]
+            bare_col = g.mix(rust, steel_col, rx["diff"])
+            rr = g.n("SeparateColor", {0: rx["rough"]}).outputs[0]
             bare_rough = g.mix(rust, g.math("MULTIPLY", rval, 0.7), rr, "FLOAT")
             metallic = g.math("MULTIPLY", g.math("SUBTRACT", 1.0, rust), g.math("SUBTRACT", 1.0, paint))
             normal = g.mix(rust, normal, rx["normal"], "VECTOR")
-            rh = g.n("SeparateColor", {0: rx["disp"].outputs["Color"]}).outputs[0]
+            rh = g.n("SeparateColor", {0: rx["disp"]}).outputs[0]
             disp_h = g.math("ADD", hval, g.math("MULTIPLY", rust, g.math("MULTIPLY", rh, 0.4)))
         # paint: knob colour, semi-gloss, follows the surface underneath but softened; slightly raised
         # aged paint: chalky/faded in patches (+-12% value, a little desaturated)
@@ -327,7 +352,7 @@ def build(name):
             paint_rough = g.mix(bleed, paint_rough, 0.75, "FLOAT")
         base_col = g.mix(paint, bare_col, paint_col)
         rval = g.mix(paint, bare_rough, paint_rough, "FLOAT")
-        flat_n = g.n("NormalMap", {"Strength": 1.2 if spec.get("metal") else 0.6, "Color": tx["nor_gl"].outputs["Color"]}).outputs[0]
+        flat_n = g.n("NormalMap", {"Strength": 1.2 if spec.get("metal") else 0.6, "Color": tx["nor_gl"]}).outputs[0]
         # orange peel: paint is never perfectly smooth (tiny bumps, ~1 mm)
         peel = g.n("Bump", {"Height": g.noise(pos, 700.0, detail=2.0), "Strength": 0.12, "Distance": 0.0005,
                             "Normal": flat_n})
