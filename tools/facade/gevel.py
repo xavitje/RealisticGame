@@ -1,0 +1,655 @@
+"""Niveau 5: generator for Dutch canal houses (grachtenpanden), front facade + the visible body, in three LODs.
+
+Import from a Blender script:  sys.path.insert(0, "tools/facade"); import gevel
+  spec = gevel.random_spec(rng)                 # or build a dict yourself, see SPEC_DOC
+  objs = gevel.build(spec, x0=0.0, lod=0, mats=gevel.materials())
+A house stands on the quay with its front facade in the plane y = 0 (facing -y, the canal), x from x0 to x0 + width.
+
+Real sizes (Amsterdam canal houses, 17th-18th century; checked against the CC0 reference photos in refs/):
+  * width 4.6-8.0 m (most 5-7 m), facade wall 300 mm (one and a half brick), plinth of blue stone 0.6 m
+  * ground floor 3.6-3.9 m (raised: front door up a stoop of 2-4 steps), upper floors 3.2 -> 2.7 m, 3-5 storeys
+  * sash windows (schuifvensters) 1.05-1.30 m wide, two sashes, glazing bars 2-over-2 / 3-over-3 / 6-over-6 or none
+  * piers between windows at least 0.45 m; frames 80 mm, sashes 55 mm, bars 22 mm; blue-stone sills
+  * gable tops: trap (stepped), hals (neck with scroll ornaments and a pediment), tuit (spout), lijst (flat top with a
+    wooden cornice); a hoisting beam (hijsbalk) under the top of every gable house
+  * roofs behind the gable: saddle roof with the ridge running back from the facade (trap/hals/tuit) or parallel to it (lijst)
+LODs (same silhouette, so they swap without popping):
+  0  full: openings cut through the wall, frames, sashes, bars, glass, rooms behind the glass, sills, stoop, ornaments
+  1  openings cut, one frame ring + one glass pane per window, dark plane behind, no bars/ornaments/stoop detail
+  2  one extruded outline per house, windows/doors as textured quads on the wall (frame and bars painted on)
+"""
+import math
+import pathlib
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "room"))
+sys.path.insert(0, str(ROOT / "tools" / "materials"))
+import build_shed as bs  # noqa: E402  (slab, uv_world, lib, simple, mesh_obj, link: the niveau 4 helpers)
+import matlib  # noqa: E402
+
+WALL = 0.30          # facade thickness
+PLINTH = 0.60
+ROOM = 0.90          # depth of the dark room behind each window
+DEPTH = 12.0         # house depth (for the roof and the side walls seen above lower neighbours)
+PIER_MIN = 0.45
+GABLES = ("lijst", "hals", "trap", "tuit")
+BARS = {"geen": (1, 1), "2x2": (2, 1), "3x3": (3, 1), "6x6": (3, 2)}   # (columns, rows) per sash
+SPEC_DOC = """spec keys: width, floors (list of storey heights, ground first), gable, bays, win_w, bars, brick (rgb tint),
+stucco (bool: painted plaster instead of brick), frame (rgb), door (rgb), door_side (0 = left, 1 = right), steps, seed"""
+
+# brick tints over the red_brick scan: red-brown, dark brown, purple-brown, orange, and painted brick (black, dark grey,
+# deep red, ochre): in the CC0 canal photos about a third of the facades is painted
+PALETTE_BRICK = [(0.78, 0.60, 0.56), (0.52, 0.36, 0.32), (0.40, 0.27, 0.25), (0.86, 0.62, 0.50), (0.62, 0.42, 0.36),
+                 (0.10, 0.10, 0.105), (0.26, 0.26, 0.27), (0.45, 0.12, 0.09), (0.95, 0.78, 0.50)]
+PALETTE_FRAME = [(0.80, 0.80, 0.76)] * 6 + [(0.78, 0.73, 0.60), (0.05, 0.12, 0.08), (0.10, 0.10, 0.10)]
+PALETTE_DOOR = [(0.04, 0.12, 0.08), (0.03, 0.03, 0.03), (0.30, 0.04, 0.03), (0.10, 0.15, 0.20), (0.35, 0.22, 0.10)]
+PALETTE_STUCCO = [(0.85, 0.82, 0.74), (0.70, 0.70, 0.68), (0.82, 0.76, 0.62)]
+
+
+# ---------------------------------------------------------------------------- spec
+
+
+def random_spec(rng, gable=None):
+    g = gable or rng.choices(GABLES, weights=(35, 25, 20, 20))[0]
+    width = round(rng.uniform(4.8, 7.6) if g != "lijst" else rng.uniform(5.6, 8.4), 2)
+    n_up = rng.choice((2, 3, 3, 4)) if g != "lijst" else rng.choice((3, 3, 4))
+    floors = [round(rng.uniform(3.6, 3.9), 2)] + [round(3.2 - 0.15 * i + rng.uniform(-0.05, 0.05), 2) for i in range(n_up)]
+    bays = 2 if width < 5.4 else (3 if width < 7.4 else 4)
+    win_w = math.floor(min(rng.uniform(1.05, 1.30), (width - (bays + 1) * PIER_MIN) / bays) * 100) / 100   # floor: piers stay >= PIER_MIN
+    return dict(width=width, floors=floors, gable=g, bays=bays, win_w=win_w,
+                bars=rng.choice(("geen", "2x2", "2x2", "3x3", "6x6")),
+                brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.30 if g == "lijst" else 0.10)),
+                frame=rng.choice(PALETTE_FRAME), door=rng.choice(PALETTE_DOOR), door_side=rng.randint(0, 1),
+                steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO))
+
+
+def check_spec(s):
+    """Plausibility rules ("no facade looks weird"): raise ValueError with the reason."""
+    w, b, ww = s["width"], s["bays"], s["win_w"]
+    pier = (w - b * ww) / (b + 1)
+    if pier < PIER_MIN:
+        raise ValueError(f"piers {pier:.2f} m < {PIER_MIN}")
+    if not 4.4 <= w <= 9.0:
+        raise ValueError(f"width {w}")
+    if not (3 <= len(s["floors"]) <= 6):
+        raise ValueError("storeys")
+    if any(b > a + 0.05 for a, b in zip(s["floors"][1:], s["floors"][2:])):
+        raise ValueError("upper storeys must not grow upwards")
+
+
+# ---------------------------------------------------------------------------- gable outlines (local x 0..W, z 0 = top of body)
+
+
+def gable_outline(s):
+    """Polygon (list of (x, z)) of the gable above the body, counter-clockwise, base on z = 0. Empty for lijst.
+    Also returns the roof ridge height and the gable 'top(x)' function used to check that the roof stays hidden."""
+    W, g = s["width"], s["gable"]
+    rng = random.Random(s["seed"])
+    pitch = math.radians(50)
+    if g == "lijst":
+        return [], 0.0, None
+    if g == "tuit":
+        t = 1.0
+        hg = (W / 2 - t / 2) * math.tan(math.radians(62))
+        pts = [(0, 0), (W, 0), (W / 2 + t / 2, hg), (W / 2, hg + 0.35), (W / 2 - t / 2, hg)]
+        ridge = (W / 2) * math.tan(pitch)
+        ridge = min(ridge, hg - 0.4)
+    elif g == "trap":
+        k = 3 if W < 6.2 else 4
+        top_w = rng.uniform(1.1, 1.4)
+        sx = (W / 2 - top_w / 2) / k
+        sz = rng.uniform(0.9, 1.1)
+        left = [(0, sz)]                 # left chain bottom -> top (step i rises at x = (i-1) sx to z = i sz)
+        for i in range(1, k + 1):
+            left += [(i * sx, i * sz), (i * sx, (i + 1) * sz)]
+        right = [(W - x, z) for x, z in left]
+        pts = [(0, 0), (W, 0)] + right + left[::-1]
+        # roof under every step: at x <= i sx the gable is i sz high
+        ridge = min((W / 2) * math.tan(pitch), (k + 1) * sz - 0.3, 0.97 * sz * (W / 2) / sx)
+    else:   # hals
+        wn = max(1.7, min(W * 0.46, 3.2))
+        xn0, xn1 = W / 2 - wn / 2, W / 2 + wn / 2
+        hn = rng.uniform(4.0, 4.8)
+        hp = rng.uniform(0.7, 1.0)
+        pts = [(xn0, 0), (xn1, 0), (xn1, hn), (W / 2, hn + hp), (xn0, hn)]
+        ridge = min((W / 2) * math.tan(pitch), hn - 0.3)
+    return pts, ridge, None
+
+
+def gable_top(s, pts, x):
+    """Highest z of the gable polygon at x (sampled), 0 outside it."""
+    best = 0.0
+    n = len(pts)
+    for i in range(n):
+        (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % n]
+        if min(x0, x1) - 1e-6 <= x <= max(x0, x1) + 1e-6:
+            z = z0 if abs(x1 - x0) < 1e-9 else z0 + (z1 - z0) * (x - x0) / (x1 - x0)
+            if abs(x1 - x0) < 1e-9:
+                z = max(z0, z1)
+            best = max(best, z)
+    return best
+
+
+def gable_span(pts, z):
+    """Horizontal extent [xa, xb] of the polygon at height z (convex-ish outlines; the narrowest chord at z)."""
+    xs = []
+    n = len(pts)
+    for i in range(n):
+        (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % n]
+        if min(z0, z1) <= z <= max(z0, z1) and abs(z1 - z0) > 1e-9:
+            xs.append(x0 + (x1 - x0) * (z - z0) / (z1 - z0))
+    return (min(xs), max(xs)) if len(xs) >= 2 else None
+
+
+def free_span(pts, z0, z1, margin=0.35):
+    a, b = gable_span(pts, z0 + 1e-3), gable_span(pts, z1 - 1e-3)
+    if not a or not b:
+        return None
+    lo, hi = max(a[0], b[0]) + margin, min(a[1], b[1]) - margin
+    # stepped gables: the chord at an intermediate height can be narrower
+    for t in (0.25, 0.5, 0.75):
+        c = gable_span(pts, z0 + (z1 - z0) * t)
+        if c:
+            lo, hi = max(lo, c[0] + margin), min(hi, c[1] - margin)
+    return (lo, hi) if hi - lo > 0.6 else None
+
+
+# ---------------------------------------------------------------------------- materials
+
+
+def materials():
+    """Shared materials (per-house brick/frame copies are made in build())."""
+    if "Gevel_stone" in bpy.data.materials:
+        return {k: bpy.data.materials[v] for k, v in (("stone", "Gevel_stone"), ("blue", "Gevel_bluestone"),
+                                                       ("glass", "Gevel_glass"), ("room", "Gevel_room"),
+                                                       ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
+                                                       ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
+                                                       ("roof_dark", "Gevel_roof_dark"))}
+    glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.35, wear=0.2))
+    roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
+    m = dict(stone=bs.simple("Gevel_stone", (0.50, 0.47, 0.41), 0.8, noise=0.15, scale=8.0),
+             roof_dark=bs.lib("dakpannen", "Gevel_roof_dark", color=(0.34, 0.32, 0.31), dirt=0.5, wear=0.2),
+             blue=bs.simple("Gevel_bluestone", (0.10, 0.105, 0.11), 0.7, noise=0.25, scale=20.0),
+             glass=glass, roof=roof,
+             room=bs.simple("Gevel_room", (0.035, 0.03, 0.025), 0.9, noise=0.5, scale=1.5),
+             curtain=bs.simple("Gevel_curtain", (0.75, 0.72, 0.65), 0.95, noise=0.2, scale=30.0),
+             iron=bs.simple("Gevel_iron", (0.03, 0.03, 0.03), 0.5, metallic=0.6),
+             far=window_far_material())
+    return m
+
+
+def window_far_material():
+    """LOD2 window: frame, sash bars and dark glass painted on a quad (UV 0..1 over the opening).
+    The frame colour comes from the object colour (Object Info), so one material serves every house."""
+    m = bpy.data.materials.new("Gevel_window_far")
+    m.use_nodes = True
+    nt = m.node_tree
+    g = matlib.G(nt)
+    uv = g.n("SeparateXYZ", {0: g.n("UVMap", uv_map="UVMap").outputs[0]})
+    u, v = uv.outputs[0], uv.outputs[1]
+    fr = 0.07
+    edge = g.math("MINIMUM", g.math("MINIMUM", u, g.math("SUBTRACT", 1.0, u)),
+                  g.math("MINIMUM", v, g.math("SUBTRACT", 1.0, v)))
+    frame = g.math("LESS_THAN", edge, fr)
+    mid = g.math("LESS_THAN", g.math("ABSOLUTE", g.math("SUBTRACT", v, 0.5)), 0.025)
+    # bars: object attribute 'bars' would be nicer; 2 columns is the common case at distance
+    bar = g.math("LESS_THAN", g.math("ABSOLUTE", g.math("SUBTRACT", u, 0.5)), 0.015)
+    paint = g.math("MAXIMUM", g.math("MAXIMUM", frame, mid), bar)
+    info = g.n("ObjectInfo")
+    sky = g.ramp(v, 0.1, 1.0, 0.03, 0.10)               # glass reflects more sky towards the top
+    col = g.mix(paint, g.n("CombineColor", {0: sky, 1: sky, 2: g.math("MULTIPLY", sky, 1.15)}).outputs[0],
+                info.outputs["Color"])
+    b = nt.nodes["Principled BSDF"]
+    g.feed(b.inputs["Base Color"], col)
+    g.feed(b.inputs["Roughness"], g.mix(paint, 0.08, 0.5, "FLOAT"))
+    return m
+
+
+# ---------------------------------------------------------------------------- geometry
+
+
+def outline_wall(name, pts, mat, coll, ox, y0=0.0, depth=WALL, cutters=()):
+    """Extrude a facade outline (x, z) from y0 to y0 + depth; cut the openings with boolean boxes; UVs in meters."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((ox + x, y0, z)) for x, z in pts]
+    f = bm.faces.new(vs)
+    bm.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    nv = [e for e in ext["geom"] if isinstance(e, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, vec=(0, depth, 0), verts=nv)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    o = bs.mesh_obj(name, bm, mat, coll)
+    if cutters:
+        cb = bmesh.new()
+        for (x0, z0, x1, z1) in cutters:
+            r = bmesh.ops.create_cube(cb, size=1.0)
+            bmesh.ops.scale(cb, vec=(x1 - x0, depth + 0.2, z1 - z0), verts=r["verts"])
+            bmesh.ops.translate(cb, vec=(ox + (x0 + x1) / 2, y0 + depth / 2, (z0 + z1) / 2), verts=r["verts"])
+        cme = bpy.data.meshes.new(name + "_cut")
+        cb.to_mesh(cme)
+        cb.free()
+        co = bpy.data.objects.new(name + "_cut", cme)
+        bpy.context.scene.collection.objects.link(co)
+        mod = o.modifiers.new("Openings", "BOOLEAN")
+        mod.operation, mod.object, mod.solver = "DIFFERENCE", co, "EXACT"
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        o.modifiers.clear()
+        o.data = me
+        bpy.data.objects.remove(co)
+        bpy.data.meshes.remove(cme)
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bs.uv_world(bm)
+    bm.to_mesh(o.data)
+    bm.free()
+    if not o.data.materials:
+        o.data.materials.append(mat)
+    return o
+
+
+def frame_ring(name, ox, x0, z0, x1, z1, y0, y1, w, mat, coll, bevel=0.003):
+    return [bs.slab(f"{name}_b", (ox + x0, y0, z0), (ox + x1, y1, z0 + w), mat, grain=0, bevel=bevel, coll=coll),
+            bs.slab(f"{name}_t", (ox + x0, y0, z1 - w), (ox + x1, y1, z1), mat, grain=0, bevel=bevel, coll=coll),
+            bs.slab(f"{name}_l", (ox + x0, y0, z0 + w), (ox + x0 + w, y1, z1 - w), mat, grain=2, bevel=bevel, coll=coll),
+            bs.slab(f"{name}_r", (ox + x1 - w, y0, z0 + w), (ox + x1, y1, z1 - w), mat, grain=2, bevel=bevel, coll=coll)]
+
+
+def pane(name, ox, x0, z0, x1, z1, y, mat, coll):
+    bm = bmesh.new()
+    v = [bm.verts.new((ox + x, y, z)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+    f = bm.faces.new(v)
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for lp, uv in zip(f.loops, ((0, 0), (2, 0), (2, 2), (0, 2))):
+        lp[uvl].uv = uv
+    return bs.mesh_obj(name, bm, mat, coll)
+
+
+def room_box(name, ox, x0, z0, x1, z1, mats, coll, rng, lod):
+    """Dark room behind a window: an open box seen from inside (so the reveal and depth read), maybe curtains."""
+    y0, y1 = WALL, WALL + ROOM
+    if lod > 0:
+        return [pane(name, ox, x0 - 0.05, z0 - 0.05, x1 + 0.05, z1 + 0.05, y1, mats["room"], coll)]
+    bm = bmesh.new()
+    pts = [(x0 - 0.3, z0 - 0.4), (x1 + 0.3, z0 - 0.4), (x1 + 0.3, z1 + 0.3), (x0 - 0.3, z1 + 0.3)]
+    back = [bm.verts.new((ox + x, y1, z)) for x, z in pts]
+    front = [bm.verts.new((ox + x, y0 + 0.01, z)) for x, z in pts]
+    bm.faces.new(back[::-1])
+    for i in range(4):
+        j = (i + 1) % 4
+        bm.faces.new((front[i], front[j], back[j], back[i]))
+    bs.uv_world(bm)
+    out = [bs.mesh_obj(name, bm, mats["room"], coll)]
+    if rng.random() < 0.55:      # net curtain (vitrage) or drawn curtains on one side
+        kind = rng.random()
+        cz1 = z1 - 0.02
+        cz0 = z0 + (z1 - z0) * (0.45 if kind < 0.5 else 0.0)
+        cx0, cx1 = (x0, x1) if kind < 0.5 else ((x0, x0 + (x1 - x0) * 0.35) if rng.random() < 0.5 else
+                                                 (x1 - (x1 - x0) * 0.35, x1))
+        out.append(pane(name + "_curtain", ox, cx0, cz0, cx1, cz1, WALL + 0.12, mats["curtain"], coll))
+    return out
+
+
+def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
+    """Kozijn (80 mm) in the reveal 100 mm behind the face, two sashes (55 mm) with glazing bars, glass, sill."""
+    out = []
+    yf0, yf1 = 0.10, 0.19
+    out += [bs.slab(f"{name}_sill", (ox + x0 - 0.06, -0.05, z0 - 0.09), (ox + x1 + 0.06, yf0 + 0.02, z0),
+                    mats["blue"], bevel=0.004, coll=coll)]
+    out += frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, yf0, yf1, 0.08, frame_m, coll)
+    if lod > 0:
+        out.append(pane(f"{name}_glass", ox, x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.14, mats["glass"], coll))
+        return out
+    cols, rows = BARS[s["bars"]]
+    zm = (z0 + z1) / 2 + rng.uniform(-0.04, 0.04) * 0  # meeting rail
+    # lower sash may be pushed up a little (open) on some windows
+    lift = rng.choice((0.0,) * 7 + (0.12, 0.25))
+    for k, (a, b, y) in enumerate(((z0 + 0.08 + lift, zm + 0.03 + lift, 0.15), (zm - 0.03, z1 - 0.08, 0.12))):
+        sx0, sx1 = x0 + 0.08, x1 - 0.08
+        out += frame_ring(f"{name}_sash{k}", ox, sx0, a, sx1, b, y, y + 0.045, 0.055, frame_m, coll, bevel=0.002)
+        gx0, gx1, gz0, gz1 = sx0 + 0.055, sx1 - 0.055, a + 0.055, b - 0.055
+        out.append(pane(f"{name}_glass{k}", ox, gx0, gz0, gx1, gz1, y + 0.022, mats["glass"], coll))
+        for c in range(1, cols):
+            xc = gx0 + (gx1 - gx0) * c / cols
+            out.append(bs.slab(f"{name}_barv{k}{c}", (ox + xc - 0.011, y + 0.008, gz0), (ox + xc + 0.011, y + 0.036, gz1),
+                               frame_m, coll=coll))
+        for r in range(1, rows + (1 if s["bars"] == "6x6" else 0)):
+            if s["bars"] != "6x6" and rows == 1:
+                break
+            zc = gz0 + (gz1 - gz0) * r / (rows + (1 if s["bars"] == "6x6" else 0))
+            out.append(bs.slab(f"{name}_barh{k}{r}", (ox + gx0, y + 0.008, zc - 0.011), (ox + gx1, y + 0.036, zc + 0.011),
+                               frame_m, coll=coll))
+    out += room_box(f"{name}_room", ox, x0, z0, x1, z1, mats, coll, rng, lod)
+    return out
+
+
+def hatch(name, ox, x0, z0, x1, z1, frame_m, door_m, mats, coll, lod):
+    """Loading hatch (luik) in a gable: kozijn plus two painted board leaves, closed."""
+    out = frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, 0.10, 0.19, 0.08, frame_m, coll)
+    xm = (x0 + x1) / 2
+    for k, (a, b) in enumerate(((x0 + 0.08, xm - 0.003), (xm + 0.003, x1 - 0.08))):
+        out.append(bs.slab(f"{name}_leaf{k}", (ox + a, 0.13, z0 + 0.08), (ox + b, 0.17, z1 - 0.08), door_m, grain=2,
+                           bevel=0.003, coll=coll))
+    out.append(bs.slab(f"{name}_sill", (ox + x0 - 0.05, -0.04, z0 - 0.08), (ox + x1 + 0.05, 0.12, z0), mats["blue"],
+                       bevel=0.004, coll=coll))
+    return out
+
+
+def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod):
+    """Panel door with a transom light (bovenlicht) above; stone stoop of s['steps'] steps in front."""
+    out = frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, 0.10, 0.20, 0.09, frame_m, coll)
+    zt = z1 - 0.62                                     # transom
+    out.append(bs.slab(f"{name}_dorpel", (ox + x0 + 0.09, 0.10, zt - 0.04), (ox + x1 - 0.09, 0.20, zt + 0.04), frame_m,
+                       grain=0, bevel=0.003, coll=coll))
+    out.append(pane(f"{name}_transom", ox, x0 + 0.09, zt + 0.04, x1 - 0.09, z1 - 0.09, 0.15, mats["glass"], coll))
+    out.append(bs.slab(f"{name}_leaf", (ox + x0 + 0.095, 0.14, z0 + 0.01), (ox + x1 - 0.095, 0.19, zt - 0.045), door_m,
+                       grain=2, bevel=0.003, coll=coll))
+    if lod == 0:
+        lw = (x1 - x0 - 0.19)
+        for r, (pz0, pz1) in enumerate(((z0 + 0.12, z0 + 0.95), (z0 + 1.08, zt - 0.16))):
+            for c in range(2):
+                px0 = x0 + 0.095 + 0.08 + c * lw / 2
+                out.append(bs.slab(f"{name}_panel{r}{c}", (ox + px0, 0.13, pz0), (ox + px0 + lw / 2 - 0.16, 0.14, pz1),
+                                   door_m, bevel=0.006, coll=coll))
+        out.append(bs.lathe(f"{name}_knob", [(0, 0), (0.025, 0.0), (0.025, 0.01), (0, 0.035)], mats["iron"],
+                            (0, 0, 0), segs=16, coll=coll))
+        out[-1].location = (ox + (x0 + x1) / 2, 0.13, z0 + 1.05)
+        out[-1].rotation_euler.x = math.radians(90)
+        out += room_box(f"{name}_room", ox, x0 + 0.09, zt + 0.04, x1 - 0.09, z1 - 0.09, mats, coll, rng, 1)
+    # stoop: steps up to the door sill
+    n = s["steps"]
+    rise = z0 / n
+    for k in range(n):
+        out.append(bs.slab(f"{name}_step{k}", (ox + x0 - 0.15, -0.30 * (n - k), k * rise),
+                           (ox + x1 + 0.15, 0.10, (k + 1) * rise), mats["blue"], bevel=0.006, coll=coll))
+    return out
+
+
+def hoist_beam(name, ox, x, z, wood, iron, coll, lod):
+    out = [bs.slab(f"{name}", (ox + x - 0.07, -0.85, z - 0.10), (ox + x + 0.07, WALL, z + 0.10), wood, grain=1,
+                   bevel=0.004, coll=coll)]
+    if lod == 0:
+        hook = bs.lathe(f"{name}_hook", [(0.0, 0.0), (0.03, 0.0), (0.03, 0.04), (0.0, 0.04)], iron,
+                        (ox + x, -0.78, z - 0.14), segs=12, coll=coll)
+        out.append(hook)
+        # a little roof (kap) over the beam, typical on canal houses
+        out.append(bs.slab(f"{name}_kap", (ox + x - 0.12, -0.9, z + 0.10), (ox + x + 0.12, 0.0, z + 0.13), wood,
+                           bevel=0.003, coll=coll))
+    return out
+
+
+def cornice(name, ox, W, z, wood, coll, lod):
+    """Wooden cornice (lijst) on a flat-topped facade: a moulded profile along the top plus consoles underneath."""
+    prof = [(0.0, 0.0), (-0.06, 0.0), (-0.06, 0.06), (-0.16, 0.12), (-0.28, 0.24), (-0.42, 0.30), (-0.42, 0.40),
+            (-0.30, 0.42), (0.0, 0.42)] if lod < 2 else [(0.0, 0.0), (-0.42, 0.25), (-0.42, 0.40), (0.0, 0.42)]
+    bm = bmesh.new()
+    a = [bm.verts.new((ox - 0.05, y, z + zz)) for y, zz in prof]
+    b = [bm.verts.new((ox + W + 0.05, y, z + zz)) for y, zz in prof]
+    n = len(prof)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(a[::-1])
+    bm.faces.new(b)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bs.uv_world(bm, grain=0)
+    out = [bs.mesh_obj(name, bm, wood, coll)]
+    if lod == 0:
+        k = max(int(W / 0.75), 2)
+        for i in range(k + 1):
+            x = 0.12 + (W - 0.24) * i / k
+            out.append(bs.slab(f"{name}_console{i}", (ox + x - 0.05, -0.22, z - 0.30), (ox + x + 0.05, 0.0, z),
+                               wood, bevel=0.01, coll=coll))
+    return out
+
+
+def klauwstuk(name, ox, x0, x1, z, h, mirror, mat, coll):
+    """Scroll ornament (claw piece) filling the shoulder of a neck gable: a quarter curve rising to the neck."""
+    pts = []
+    for i in range(13):
+        t = i / 12
+        xx = x0 + (x1 - x0) * t
+        zz = h * (t ** 1.6) * (1 + 0.25 * math.sin(math.pi * t))
+        pts.append((xx, min(zz, h)))
+    pts += [(x1, 0.0)]
+    pts = [(x0, 0.0)] + pts[1:]
+    if mirror:
+        pts = [(x0 + x1 - x, zz) for x, zz in pts][::-1]
+    return outline_wall(name, [(x, z + zz) for x, zz in pts], mat, coll, ox, y0=-0.02, depth=WALL - 0.05)
+
+
+def saddle_roof(name, ox, W, z, ridge, mat, coll, along="y", y0=WALL - 0.02):
+    """Pitched roof. along='y': ridge runs back from the facade (gable houses); 'x': ridge parallel to the street."""
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    if along == "y":
+        quads = [((0, z), (W / 2, z + ridge)), ((W, z), (W / 2, z + ridge))]
+        for (xa, za), (xb, zb) in quads:
+            v = [bm.verts.new((ox + xa, y0, za)), bm.verts.new((ox + xb, y0, zb)),
+                 bm.verts.new((ox + xb, DEPTH, zb)), bm.verts.new((ox + xa, DEPTH, za))]
+            f = bm.faces.new(v)
+            slope = math.hypot(xb - xa, zb - za)
+            for lp, uv in zip(f.loops, ((0, 0), (0, slope), (DEPTH, slope), (DEPTH, 0))):
+                lp[uvl].uv = (uv[0], uv[1])
+    else:
+        yr = DEPTH / 2
+        for (ya, yb) in ((y0 - 0.3, yr), (DEPTH, yr)):
+            v = [bm.verts.new((ox, ya, z)), bm.verts.new((ox, yb, z + ridge)), bm.verts.new((ox + W, yb, z + ridge)),
+                 bm.verts.new((ox + W, ya, z))]
+            f = bm.faces.new(v)
+            slope = math.hypot(yb - ya, ridge)
+            for lp, uv in zip(f.loops, ((0, 0), (0, slope), (W, slope), (W, 0))):
+                lp[uvl].uv = (uv[1], uv[0])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        if f.normal.z < 0:
+            f.normal_flip()
+    o = bs.mesh_obj(name, bm, mat, coll)
+    o.data.shade_flat()
+    return o
+
+
+# ---------------------------------------------------------------------------- the house
+
+
+def build(s, x0=0.0, lod=0, mats=None, coll=None):
+    check_spec(s)
+    mats = mats or materials()
+    coll = coll or bpy.context.scene.collection
+    rng = random.Random(s["seed"])
+    W, floors, ox = s["width"], s["floors"], x0
+    Hb = sum(floors)                       # body height (the ground floor height includes the raised plinth)
+    tag = f"H{s['seed']}_L{lod}"
+    if s["stucco"]:
+        wall_m = bs.lib("stucwerk", f"Stucco_{tag}", color=s["stucco_col"], dirt=0.4, wear=0.2)
+    else:
+        wall_m = bs.lib("baksteen", f"Brick_{tag}", color=s["brick"], dirt=0.35, wear=0.2)
+    frame_m = bs.lib("hout_geverfd", f"Frame_{tag}", color=s["frame"], wear=0.25, dirt=0.25, paint=1.0)
+    door_m = bs.lib("hout_geverfd", f"Door_{tag}", color=s["door"], wear=0.3, dirt=0.25, paint=1.0)
+    wood_m = bs.lib("hout_geverfd", f"Beam_{tag}", color=(0.12, 0.08, 0.05), wear=0.4, dirt=0.4, paint=1.0)
+    out = []
+
+    # openings: (kind, x0, z0, x1, z1)
+    b, ww = s["bays"], s["win_w"]
+    pier = (W - b * ww) / (b + 1)
+    xs = [pier + i * (ww + pier) for i in range(b)]
+    openings = []
+    z = 0.0
+    for f, h in enumerate(floors):
+        if f == 0:
+            zd = PLINTH
+            for i, x in enumerate(xs):
+                is_door = (i == 0 and s["door_side"] == 0) or (i == b - 1 and s["door_side"] == 1)
+                if is_door:
+                    dw = min(1.15, ww + 0.1)
+                    cx = x + ww / 2
+                    openings.append(("door", cx - dw / 2, zd, cx + dw / 2, zd + 2.95))
+                else:
+                    openings.append(("win", x, zd + 0.75, x + ww, z + h - 0.35))
+        else:
+            sill = 0.75 if f < len(floors) - 1 else 0.70
+            top = h - (0.38 if f < len(floors) - 1 else 0.40)
+            openings.append(("row", f, z + sill, z + top))
+            for x in xs:
+                openings.append(("win", x, z + sill, x + ww, z + top))
+        z += h
+    openings = [o for o in openings if o[0] != "row"]
+    # basement windows (souterrain) in the plinth, half height, under the ground-floor windows
+    for (k, a, z0_, c, z1_) in list(openings):
+        if k == "win" and z0_ < 2.0:
+            openings.append(("cellar", a + 0.1, 0.12, c - 0.1, 0.48))
+
+    # gable
+    pts, ridge, _ = gable_outline(s)
+    gable_openings = []
+    if s["gable"] != "lijst":
+        top_h = max(zz for _, zz in pts)
+        # first gable row (windows) if it fits, then the hatch with the hoisting beam
+        sp = free_span(pts, 0.45, 2.05)
+        if sp and s["gable"] in ("trap", "hals"):
+            room = sp[1] - sp[0]
+            n = max(1, min(b, int((room + PIER_MIN) / (ww + PIER_MIN))))
+            gp = (room - n * ww) / (n + 1)
+            for i in range(n):
+                xa = sp[0] + gp + i * (ww + gp)
+                gable_openings.append(("win", xa, Hb + 0.45, xa + ww, Hb + 2.05))
+            hz0 = 2.55
+        else:
+            hz0 = 0.45
+        hz1 = min(hz0 + 1.45, top_h - 0.9)
+        hsp = free_span(pts, hz0, hz1, margin=0.25)
+        if hsp and hz1 - hz0 > 0.8:
+            hw = min(0.95, hsp[1] - hsp[0])
+            gable_openings.append(("hatch", W / 2 - hw / 2, Hb + hz0, W / 2 + hw / 2, Hb + hz1))
+            beam_z = Hb + min(hz1 + 0.35, top_h - 0.3)
+        else:
+            beam_z = Hb + top_h - 0.5
+        # roof must stay hidden behind the gable
+        for i in range(41):
+            x = W * i / 40
+            roof_here = ridge * (1 - abs(x - W / 2) / (W / 2))
+            assert roof_here <= gable_top(s, pts, x) + 1e-6 or s["gable"] == "hals", (s["gable"], x)
+
+    all_open = openings + gable_openings
+    cut = [] if lod == 2 else [(a, z0_, c, z1_) for _, a, z0_, c, z1_ in all_open]
+    body = [(0, 0), (W, 0), (W, Hb), (0, Hb)] if s["gable"] != "lijst" else [(0, 0), (W, 0), (W, Hb + 0.42), (0, Hb + 0.42)]
+    if lod == 2 and s["gable"] != "lijst":   # LOD2: body and gable in one outline
+        full = body[:2] + [(W, Hb)] + [(x, Hb + zz) for x, zz in _ccw_top(pts, W)] + [(0, Hb)]
+        out.append(outline_wall(f"Facade_{tag}", full, wall_m, coll, ox))
+    else:
+        out.append(outline_wall(f"Facade_{tag}", body, wall_m, coll, ox, cutters=[c for c in cut if c[1] < Hb]))
+        if pts:
+            gcut = [(a, z0_ - Hb, c, z1_ - Hb) for a, z0_, c, z1_ in cut if z0_ >= Hb]
+            gpts = [(x, Hb + zz) for x, zz in pts]
+            out.append(outline_wall(f"Gable_{tag}", gpts, wall_m, coll, ox,
+                                    cutters=[(a, z0_ + Hb, c, z1_ + Hb) for a, z0_, c, z1_ in gcut]))
+    # plinth of blue stone across the front (stops at the door)
+    out.append(bs.slab(f"Plinth_{tag}", (ox, -0.03, 0.0), (ox + W, 0.02, PLINTH - 0.05), mats["blue"], coll=coll)
+               if lod == 2 else bs.slab(f"Plinth_{tag}", (ox, -0.03, PLINTH - 0.08), (ox + W, 0.0, PLINTH), mats["blue"],
+                                       bevel=0.004, coll=coll))
+
+    # side walls and body behind the facade (seen above lower neighbours) and the roof
+    top_body = Hb + (0.42 if s["gable"] == "lijst" else 0.0)
+    out.append(bs.slab(f"Body_{tag}", (ox + 0.01, WALL + ROOM + 0.05, 0.0), (ox + W - 0.01, DEPTH, top_body), wall_m,
+                       coll=coll))
+    for k, (a, c) in enumerate(((0.0, 0.12), (W - 0.12, W))):
+        out.append(bs.slab(f"Side_{tag}_{k}", (ox + a, WALL, 0.0), (ox + c, WALL + ROOM + 0.06, top_body), wall_m,
+                           coll=coll))
+    if s["gable"] == "lijst":
+        # cornice houses mostly have dark (glazed or weathered) tiles; gable houses keep the red pantiles
+        out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb + 0.42, 3.2, mats["roof_dark"], coll, along="x", y0=0.3))
+        out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
+    else:
+        out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll))
+
+    # windows, door, hatch (LOD2: painted quads)
+    for kind, a, z0_, c, z1_ in all_open:
+        nm = f"{kind}_{tag}_{len(out)}"
+        if lod == 2:
+            q = pane(nm, ox, a, z0_, c, z1_, -0.004, mats["far"] if kind != "door" else door_m, coll)
+            uvl = q.data.uv_layers["UVMap"]
+            for d, uv in zip(uvl.data, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                d.uv = uv
+            q.color = (*s["frame"], 1.0)
+            out.append(q)
+        elif kind == "win":
+            out += sash_window(nm, ox, a, z0_, c, z1_, s, frame_m, mats, coll, rng, lod)
+        elif kind == "cellar":
+            out += frame_ring(nm, ox, a, z0_, c, z1_, 0.08, 0.16, 0.06, frame_m, coll)
+            out.append(pane(nm + "_g", ox, a + 0.06, z0_ + 0.06, c - 0.06, z1_ - 0.06, 0.12, mats["glass"], coll))
+            out.append(pane(nm + "_r", ox, a, z0_, c, z1_, 0.6, mats["room"], coll))
+        elif kind == "door":
+            out += front_door(nm, ox, a, z0_, c, z1_, s, frame_m, door_m, mats, coll, rng, lod)
+        elif kind == "hatch":
+            out += hatch(nm, ox, a, z0_, c, z1_, frame_m, door_m, mats, coll, lod)
+    if lod < 2:
+        for kind, a, z0_, c, z1_ in all_open:
+            if kind in ("win", "door", "hatch"):
+                out.append(strek(f"Strek_{tag}_{len(out)}", ox, a - 0.06, c + 0.06, z1_, wall_m, coll))
+    if lod < 2 and s["gable"] != "lijst":
+        out += hoist_beam(f"Beam_{tag}", ox, W / 2, beam_z, wood_m, mats["iron"], coll, lod)
+    if lod == 0 and s["gable"] == "hals":
+        xn0 = min(x for x, _ in pts)
+        xn1 = max(x for x, _ in pts)
+        h = ridge * xn0 / (W / 2) + 0.35
+        out.append(klauwstuk(f"Klauw_{tag}_l", ox, 0.0, xn0, Hb, h, False, mats["stone"], coll))
+        out.append(klauwstuk(f"Klauw_{tag}_r", ox, xn1, W, Hb, h, True, mats["stone"], coll))
+        hn = sorted(zz for _, zz in pts)[-2]
+        out.append(bs.slab(f"Cap_{tag}", (ox + xn0 - 0.08, -0.06, Hb + hn - 0.10), (ox + xn1 + 0.08, WALL, Hb + hn),
+                           mats["stone"], bevel=0.006, coll=coll))
+    if lod == 0 and s["gable"] == "trap":
+        # stone copings on every step
+        for (xa, za), (xb, zb) in zip(pts, pts[1:] + pts[:1]):
+            if abs(za - zb) < 1e-6 and za > 0.01:
+                out.append(bs.slab(f"Coping_{tag}_{len(out)}", (ox + min(xa, xb) - 0.03, -0.04, Hb + za),
+                                   (ox + max(xa, xb) + 0.03, WALL + 0.02, Hb + za + 0.07), mats["stone"], bevel=0.005,
+                                   coll=coll))
+    # Amsterdam facades lean forward ("op vlucht" built, 1-3 % out of plumb): tilt the house about its foot line
+    lean = rng.uniform(0.3, 1.4)
+    piv = bpy.data.objects.new(f"House_{tag}", None)
+    coll.objects.link(piv)
+    piv.location = (ox, 0.0, 0.0)
+    for o in out:
+        if o.parent is None:
+            o.parent = piv
+            o.matrix_parent_inverse = Matrix.Translation((-ox, 0.0, 0.0))   # matrix_world is not updated yet
+    piv.rotation_euler.x = math.radians(lean)     # positive about x: the top moves towards -y, the street
+    return out
+
+
+def strek(name, ox, x0, x1, z, mat, coll, h=0.21):
+    """Lintel of bricks on end (strek): a band one brick-length high above the opening, bricks standing upright
+    (the brick texture with its UVs turned 90 degrees), 3 mm proud of the wall."""
+    o = bs.slab(name, (ox + x0, -0.003, z), (ox + x1, 0.02, z + h), mat, coll=coll)
+    uvl = o.data.uv_layers["UVMap"]
+    for d in uvl.data:
+        d.uv = (d.uv.y * 1.0 + 0.37, d.uv.x)
+    return o
+
+
+def _ccw_top(pts, W):
+    """The top chain of a gable outline from the right base corner back to the left one (drops the base edge)."""
+    if (W, 0) in pts:                                   # tuit, trap: the base is the full width
+        return pts[pts.index((W, 0)) + 1:]
+    return [pts[1]] + pts[2:] + [pts[0]]                # hals: neck from its right foot to its left foot
+
+
+def tri_count(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    n = 0
+    for o in objs:
+        if o.type not in ("MESH", "CURVE"):
+            continue
+        me = o.evaluated_get(dg).to_mesh()
+        me.calc_loop_triangles()
+        n += len(me.loop_triangles)
+        o.evaluated_get(dg).to_mesh_clear()
+    return n

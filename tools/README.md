@@ -11,3 +11,6 @@ Alle scripts van het lab. Niets met de hand: elke asset, scène en render komt u
 - `room/render_shed.py` – licht in echte eenheden (lucht, zon, lamp), camerameting, gradering en AgX; dag en avond.
 - `room/render_ref.py` – referentiebeeld van een echte ruimte uit een CC0-HDRI, door dezelfde camera en gradering.
 - `room/compare.py` – vergelijkingsbladen naar `media/niveau4/`.
+- `facade/gevel.py` – niveau 5: generator voor grachtenpanden (vier geveltoppen, ramen, deur, LOD 0/1/2).
+- `facade/build_street.py` – tien willekeurige panden aan een gracht renderen, plus de LOD-test (`--lodtest`).
+- `facade/compare.py` – vergelijkingsbladen naar `media/niveau5/`.

@@ -21,7 +21,8 @@ Elk niveau bouwt voort op het vorige; de testscène van niveau 0 blijft altijd h
 - **Blender is de bron van waarheid**: geometrie, schaal, materialen en scène-opbouw ontstaan in Blender-scripts en gaan van daaruit naar Unreal.
 - **De Blender Cycles-lookdevscène blijft de neutrale referentie.** Een path tracer met gekalibreerde belichting is
   de maatstaf waartegen we Unreal later vergelijken.
-- **De engine telt vanaf niveau 4.** Niveau 4 is eerst in Blender/Cycles gebouwd als referentie; de Unreal-versie volgt na akkoord.
+- **Planning engine** (Rafi, 26-11-2026): niveau 4 (schuur) en niveau 5 (gevelgenerator) in Blender/Cycles; niveau 6 brengt
+  wat in Blender gemaakt is naar Unreal Engine 5.
 
 ## Gereedschap
 
@@ -125,6 +126,15 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 24. **Eerst de camera's, dan inrichten** (N4): spullen die geen camera ziet zijn verspild werk.
 25. **Stof in de lucht hangt af van het moment** (N4, ronde 2): dezelfde dichtheid die overdag mooie zonnebundels geeft, zet 's avonds
     een kale lamp in de mist. Dichtheid per lichtsituatie instellen, en de witbalans begrenzen zoals een telefoon doet.
+
+**Generators**
+
+26. **Regels in code, niet in het oog** (N5): een generator krijgt een `check_spec` (penanten, hoogtes, omtrek) en asserts
+    (dak onder de top). Afronden kan een regel breken: bij maten naar beneden afronden (`floor`), niet `round`.
+27. **Elke LOD heeft hetzelfde silhouet** (N5): detail verdwijnt naar binnen (roeden, kozijnen), nooit de omtrek; dan valt
+    het wisselen niet op. Goedkope LOD-panden vullen de achtergrond, zodat geen camera het einde van de wereld ziet.
+28. **Objecten aan een ouder hangen**: `matrix_world` van een net gemaakt object is nog niet bijgewerkt; zet de
+    `matrix_parent_inverse` zelf (gevonden in N5: elk tweede pand stond op twee keer zijn x).
 
 ---
 
@@ -795,3 +805,88 @@ verfblikken; de zakken als zakken; de bundels zon door het raam maken `dag hoek`
    (2,2% geclipt in `dag deur`), en de Unreal-versie is nog niet gemaakt.
 
 Gemiddelde sRGB `dag deur`: ronde 1 122/101/87, ronde 2 117/106/94; het echte pomphuis 110/101/83.
+
+---
+
+## Niveau 5 – Eén gevel: generator voor grachtenpanden
+
+### Draaien
+
+```powershell
+.\render_niveau5.bat
+```
+
+Dat doet: CC0-referentiefoto's ophalen → tien willekeurige panden (seed 5) op een kade aan een gracht bouwen en renderen
+(`tools/facade/build_street.py`: `gevels` recht van voren, `straat` vanaf de overkant, `detail` op de kade) → de LOD-test
+(`--lodtest`) → vergelijkingsbladen (`tools/facade/compare.py`). Totaal ±2 minuten (1920×1080, 256 samples).
+Andere straat: `render_niveau5.bat --seed 12`. Elke `.json` naast een render bevat alle specs, dus elke straat is exact terug te bouwen.
+
+### Wat we deden
+
+- **Generator** (`tools/facade/gevel.py`): `random_spec(rng)` maakt een pand, `build(spec, x0, lod)` bouwt het.
+  Parameters: breedte, verdiepingshoogtes, geveltop, aantal traveeën, raambreedte, roedeverdeling, baksteenkleur (of geverfd
+  of stucwerk), kozijnkleur, deurkleur, deurzijde, aantal treden. `check_spec()` bewaakt de regels (penanten ≥ 45 cm,
+  verdiepingen worden naar boven niet hoger, breedte 4,4–9 m).
+- **Echte maten** (Amsterdamse grachtenpanden, 17e–18e eeuw): 4,8–8,4 m breed, gevel 300 mm, begane grond 3,6–3,9 m
+  (verhoogd, stoep van 2–4 treden), verdiepingen 3,2 → 2,7 m, schuiframen 1,05–1,30 m breed met kozijn 80 mm, roeden 22 mm,
+  hardstenen onderdorpels, plint van hardsteen, souterrainramen.
+- **Vier geveltoppen**, elk als omtrek-polygoon:
+  - *trapgevel*: 3–4 treden van ±1 m met natuurstenen afdekkingen;
+  - *halsgevel*: hals van 1,7–3,2 m breed met fronton, natuurstenen klauwstukken op de schouders;
+  - *tuitgevel*: steile tuit (62°) met kapje;
+  - *lijstgevel*: rechte bovenkant met een houten kroonlijst (geprofileerd, met consoles) en een dak evenwijdig aan de straat.
+  Ramen in de top worden alleen geplaatst waar ze binnen de omtrek passen; elke top krijgt een luik en een hijsbalk met kapje.
+  Het dak achter de top is een zadeldak dat gecontroleerd onder de omtrek blijft (assert), zodat het nergens boven de gevel uitsteekt.
+- **Details die het Amsterdams maken**: strekken (rollaag van staande stenen) boven elk raam en elke deur, schuiframen waarvan
+  er soms één openstaat, vitrage of gordijnen achter sommige ramen, een donkere kamer van 90 cm achter elk raam (diepte),
+  deuren met panelen en bovenlicht, en elk pand helt 0,3–1,4° voorover (Amsterdamse gevels zijn "op vlucht" gebouwd).
+- **Kleuren**: baksteen in negen tinten (roodbruin, donkerbruin, paarsbruin, oranje en geverfd: zwart, donkergrijs, diep rood,
+  oker); 10% stucwerk (30% bij lijstgevels); kozijnen meestal wit, soms crème, donkergroen of zwart. Buren krijgen nooit
+  dezelfde top of dezelfde steen achter elkaar.
+- **LOD's** (zelfde omtrek, dus geen "plop" bij wisselen):
+  - LOD 0: alles (voorbeeldpand 27.510 driehoeken);
+  - LOD 1: gaten in de muur, één kozijnring en één ruit per raam, geen roeden of ornamenten (11.192);
+  - LOD 2: één geëxtrudeerde omtrek per pand, ramen en deuren als vlakken met kozijn en roeden erop getekend (114).
+  In de straat staan aan beide kanten acht extra panden in LOD 2, zodat geen camera het einde van de rij ziet.
+- **Licht en camera** uit niveau 4: fysieke lucht en zon (38° hoog, middag), dezelfde belichtingsmeting en gradering.
+  Bestaande materialen uit niveau 2 (baksteen, stucwerk, geverfd hout, glas, dakpannen, klinkers) en de verouderingslaag.
+
+### Beelden (`media/niveau5/`)
+
+| Bestand | Wat |
+|---|---|
+| `gevels.png` | de tien panden recht van voren naast elkaar (de "klaar als"-test) |
+| `straat.png`, `straat_naast_foto.png` | vanaf de overkant van de gracht, naast een CC0-foto van Amsterdamse grachtenpanden |
+| `detail.png`, `detail_naast_foto.png` | op de kade, naast Herengracht 234 en de Binnenkant (CC0) |
+| `lod_dichtbij.png`, `lod_veraf.png`, `lod.png` | hetzelfde pand in LOD 0, 1 en 2, van dichtbij en van 70 m |
+
+### Wat werkte
+
+- In `gevels.png` lezen alle tien panden als grachtenpand: de vier toptypes, de afwisseling in breedte, hoogte en kleur, en
+  de vaste Amsterdamse ritmiek (raamassen, strekken, stoep, hijsbalk) geven samen het bekende beeld.
+- De regels (penanten, omtrek, dak onder de top) voorkomen onmogelijke panden; het enige dat een keer misging (een penant van
+  0,449 m door afronding) werd door `check_spec` gevangen.
+- LOD 2 is van 70 m nauwelijks van LOD 0 te onderscheiden bij 0,4% van de driehoeken.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **De straat is leeg.** Naast de foto mis je meteen bomen langs de gracht, fietsen, auto's, woonboten, lantaarnpalen en
+   mensen. Dat zijn aparte assets (later niveau), maar zonder voelt het als een maquette.
+2. **Te nieuw en te netjes**: geen verzakking, geen scheve ramen, geen reparaties of verschil in voegwerk, regenstrepen alleen zwak.
+3. **Te regelmatig**: elk pand heeft dezelfde raamassen op elke verdieping; in het echt verschillen begane grond (winkelpui,
+   souterrain met eigen deur) en zolder sterk.
+4. **Tuitgevel** is te groot en kaal: geen afdekking op de schuine kanten, geen zandstenen details; leest als een driehoek.
+5. **Klauwstukken** zijn gladde vormen, geen gebeeldhouwde krullen.
+6. **Lijstgevels** hebben een kale dakvlakte zonder dakkapel of schoorsteen; in `gevels.png` (recht van voren) valt dat op.
+7. **Water** is een gladde spiegel met lange strepen; echte grachten zijn troebeler met kleinere rimpels.
+8. **LOD 2** tekent altijd een kruis in het raam, ook als het echte raam 6×6 roeden heeft; van 70 m net zichtbaar.
+9. Geen schoorstenen, geen dakgoten of regenpijpen.
+
+### Volgende keer anders
+
+- Een "begane grond"-module (winkelpui, souterrain, dubbele stoep met hek) en een zolder-module (dakkapel, schoorsteen).
+- Straatmeubilair en bomen als eigen assetgenerators, met dezelfde LOD-aanpak.
+
+### Handwerk
+
+Geen. Alles via scripts.

@@ -1,0 +1,237 @@
+"""Niveau 5: ten random canal houses side by side on a quay, rendered like photos (same light and photo pipeline as
+niveau 4), plus the LOD test.
+
+Run:  blender -b --factory-startup -P tools/facade/build_street.py -- [--seed 5] [--n 10] [--lod 0]
+          [--cams gevels,straat,detail] [--samples 256] [--res 1920x1080] [--out renders/niveau5]
+      --lodtest renders one house in LOD 0/1/2 close and far (writes lod_<l>_<dist>.png + triangle counts)
+Writes OUT/<cam>.png (+ .json with exposure, seeds and the specs, so a street can be rebuilt exactly).
+Street: houses along x from 0, facades in y = 0 facing -y; quay of klinkers 5 m wide; canal water beyond.
+"""
+import argparse
+import json
+import math
+import pathlib
+import random
+import sys
+import time
+
+import bpy
+import numpy as np
+from mathutils import Quaternion, Vector
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(ROOT / "tools" / "lookdev"))
+sys.path.insert(0, str(ROOT / "tools" / "room"))
+import gevel  # noqa: E402
+import build_shed as bs  # noqa: E402
+import render_shed as rs  # noqa: E402
+from cycles_gpu import use_gpu  # noqa: E402
+
+QUAY = 5.0
+SUN = dict(sun_el=38.0, sun_az=-125.0)     # afternoon sun from the left-front, so facades get raking light
+
+
+def parse():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=5)
+    ap.add_argument("--n", type=int, default=10)
+    ap.add_argument("--lod", type=int, default=0)
+    ap.add_argument("--cams", default="gevels,straat,detail")
+    ap.add_argument("--samples", type=int, default=256)
+    ap.add_argument("--res", default="1920x1080")
+    ap.add_argument("--out", default=str(ROOT / "renders" / "niveau5"))
+    ap.add_argument("--lodtest", action="store_true")
+    ap.add_argument("--look", default="AgX - Medium High Contrast")
+    return ap.parse_args(argv)
+
+
+def street_specs(seed, n):
+    """n random houses; neighbours never get the same gable twice in a row or the same brick (looks copied)."""
+    rng = random.Random(seed)
+    specs = []
+    while len(specs) < n:
+        s = gevel.random_spec(rng)
+        if specs and (s["gable"] == specs[-1]["gable"] or s["brick"] == specs[-1]["brick"]):
+            continue
+        try:
+            gevel.check_spec(s)
+        except ValueError:
+            continue
+        specs.append(s)
+    return specs
+
+
+def ground(coll, length):
+    klinkers = bs.lib("klinkers", "Quay_klinkers", dirt=0.45, wear=0.3)
+    edge = bs.lib("baksteen", "Quay_wall", dirt=0.5, color=(0.55, 0.45, 0.42))
+    water = bpy.data.materials.new("Canal_water")
+    water.use_nodes = True
+    nt = water.node_tree
+    g = bs.matlib.G(nt)
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.020, 0.025, 0.015, 1.0)   # green-brown canal water
+    b.inputs["Roughness"].default_value = 0.07
+    pos = g.n("NewGeometry").outputs["Position"]
+    wav = g.n("VectorMath", {0: pos, 1: (1.0, 3.5, 1.0)}, operation="MULTIPLY").outputs[0]
+    bump = g.n("Bump", {"Height": g.noise(wav, 1.6, detail=6.0, rough=0.55), "Strength": 0.45, "Distance": 0.03})
+    g.feed(b.inputs["Normal"], bump.outputs[0])
+    out = [bs.slab("Quay", (-80, -QUAY, -0.30), (length + 80, 0.0, 0.0), klinkers, coll=coll),
+           bs.slab("Quay_edge", (-80, -QUAY - 0.3, -2.0), (length + 80, -QUAY, 0.02), edge, coll=coll),
+           bs.slab("Water", (-200, -60, -1.6), (length + 200, -QUAY - 0.3, -1.5), water, coll=coll),
+           bs.slab("Far_bank", (-200, -64, -1.6), (length + 200, -60, 0.0), klinkers, coll=coll)]
+    # kerb between quay and the house fronts (stoep): a blue-stone edge 1.6 m out from the facades
+    out.append(bs.slab("Kerb", (-80, -1.75, 0.0), (length + 80, -1.60, 0.12), bpy.data.materials["Gevel_bluestone"],
+                       coll=coll))
+    return out
+
+
+def _light(sc):
+    """Physical sky + sun (same model as niveau 4, without the shed's bulb)."""
+    w = bpy.data.worlds.new("Sky")
+    sc.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    nt.nodes.clear()
+    sky = nt.nodes.new("ShaderNodeTexSky")
+    sky.sky_type, sky.sun_disc = "MULTIPLE_SCATTERING", False
+    sky.sun_elevation = math.radians(SUN["sun_el"])
+    sky.sun_rotation = math.radians(90.0 - SUN["sun_az"])
+    bg = nt.nodes.new("ShaderNodeBackground")
+    o = nt.nodes.new("ShaderNodeOutputWorld")
+    nt.links.new(sky.outputs[0], bg.inputs[0])
+    nt.links.new(bg.outputs[0], o.inputs[0])
+    sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    sc.collection.objects.link(sun)
+    el, az = math.radians(SUN["sun_el"]), math.radians(SUN["sun_az"])
+    to_sun = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
+    sun.rotation_euler = (-to_sun).to_track_quat("-Z", "Y").to_euler()
+    sun.data.angle = math.radians(0.53)
+    rgb = rs.sun_irradiance(SUN["sun_el"])
+    y = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]
+    sun.data.energy, sun.data.color = y, [c / y for c in rgb]
+
+
+def camera(sc, name, loc, tgt, focal, roll=0.0, ortho=None):
+    cd = bpy.data.cameras.new(name)
+    cd.sensor_width, cd.lens, cd.clip_start, cd.clip_end = 36.0, focal, 0.1, 2000.0
+    if ortho:
+        cd.type, cd.ortho_scale = "ORTHO", ortho
+    o = bpy.data.objects.new(name, cd)
+    sc.collection.objects.link(o)
+    o.location = loc
+    q = (Vector(tgt) - Vector(loc)).to_track_quat("-Z", "Y")
+    o.rotation_euler = (q @ Quaternion((0, 0, 1), math.radians(roll))).to_euler()
+    sc.camera = o
+    return o
+
+
+def render(sc, name, out, rng, look, meta):
+    exr = out / f"{name}.exr"
+    sc.render.filepath = str(exr)
+    t0 = time.time()
+    bpy.ops.render.render(write_still=True)
+    dt = time.time() - t0
+    im = bpy.data.images.load(str(exr), check_existing=False)
+    w, h = im.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    im.pixels.foreach_get(px)
+    rgb = px.reshape(h, w, 4)[::-1, :, :3].copy()
+    bpy.data.images.remove(im)
+    graded, ev, gain = rs.grade(rgb, rng)
+    rs.save_graded(sc, graded, out / f"{name}.png", look)
+    (out / f"{name}.json").write_text(json.dumps(dict(meta, seconds=round(dt, 1), exposure_ev=round(ev, 2)), indent=1))
+    print(f"[street] {name}: {dt:.1f} s, exposure {ev:+.2f} EV", flush=True)
+
+
+def setup(a):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    use_gpu(sc, "street")
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = a.samples
+    sc.cycles.use_denoising = True
+    sc.cycles.sample_clamp_indirect = 20.0
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "32"
+    sc.view_settings.view_transform = "Standard"
+    _light(sc)
+    return sc
+
+
+def main():
+    a = parse()
+    sc = setup(a)
+    out = pathlib.Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(7)
+    mats = gevel.materials()
+    coll = sc.collection
+    if a.lodtest:
+        lodtest(sc, a, out, mats, rng)
+        return
+    specs = street_specs(a.seed, a.n)
+    x, xs = 0.0, []
+    tris = 0
+    for s in specs:
+        objs = gevel.build(s, x0=x, lod=a.lod, mats=mats, coll=coll)
+        tris += gevel.tri_count(objs)
+        xs.append(x)
+        x += s["width"]
+    length = x
+    # the street goes on: more houses on both sides in LOD 2 (cheap), so no camera sees the end of the row
+    frng = random.Random(a.seed + 1000)
+    xl, xr = 0.0, length
+    for k in range(8):
+        for side in (-1, 1):
+            s = gevel.random_spec(frng)
+            if side < 0:
+                xl -= s["width"]
+                gevel.build(s, x0=xl, lod=2, mats=mats, coll=coll)
+            else:
+                gevel.build(s, x0=xr, lod=2, mats=mats, coll=coll)
+                xr += s["width"]
+    ground(coll, length)
+    meta = dict(seed=a.seed, lod=a.lod, triangles=tris, specs=specs, xs=xs)
+    print(f"[street] {len(specs)} houses, {length:.1f} m, {tris} triangles (LOD {a.lod})", flush=True)
+    cams = a.cams.split(",")
+    resx, resy = (int(v) for v in a.res.split("x"))
+    hmax = max(sum(s["floors"]) for s in specs) + 6.0
+    if "gevels" in cams:          # elevation: the ten facades side by side, straight on (ortho, like a drawing)
+        sc.render.resolution_x, sc.render.resolution_y = resx * 2, int(resx * 2 * (hmax + 2) / (length + 2))
+        camera(sc, "gevels", (length / 2, -40, hmax / 2), (length / 2, 0, hmax / 2), 50, ortho=length + 2)
+        render(sc, "gevels", out, rng, a.look, meta)
+    sc.render.resolution_x, sc.render.resolution_y = resx, resy
+    if "straat" in cams:          # standing on the far bank of the canal, a little to the side
+        camera(sc, "straat", (length * 0.30, -61.0, 1.7), (length * 0.55, 0, 7.0), 35, roll=-0.4)
+        render(sc, "straat", out, rng, a.look, meta)
+    if "detail" in cams:          # on the quay, two houses up close
+        i = min(3, len(specs) - 1)
+        cx = xs[i] + specs[i]["width"] / 2
+        camera(sc, "detail", (cx - 4.0, -4.6, 1.65), (cx + 0.5, 0, 5.5), 24, roll=0.5)
+        render(sc, "detail", out, rng, a.look, meta)
+
+
+def lodtest(sc, a, out, mats, rng):
+    """One house three times (LOD 0, 1, 2) side by side, seen up close and from 60 m; triangle counts per LOD."""
+    spec = street_specs(a.seed, 4)[3]
+    W = spec["width"]
+    counts = {}
+    for lod in range(3):
+        objs = gevel.build(spec, x0=lod * (W + 3.0), lod=lod, mats=mats, coll=sc.collection)
+        counts[lod] = gevel.tri_count(objs)
+    ground(sc.collection, 3 * W + 6)
+    resx, resy = (int(v) for v in a.res.split("x"))
+    sc.render.resolution_x, sc.render.resolution_y = resx, resy
+    meta = dict(seed=a.seed, spec=spec, triangles=counts)
+    L = 3 * W + 6
+    camera(sc, "lod_dichtbij", (L / 2, -14.0, 3.0), (L / 2, 0, 7.5), 24)
+    render(sc, "lod_dichtbij", out, rng, a.look, meta)
+    camera(sc, "lod_veraf", (L / 2, -70.0, 2.0), (L / 2, 0, 7.5), 50)
+    render(sc, "lod_veraf", out, rng, a.look, meta)
+    print("[street] triangles per LOD:", counts, flush=True)
+
+
+if __name__ == "__main__":
+    main()

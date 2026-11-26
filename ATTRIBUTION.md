@@ -61,6 +61,10 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Tuinschuur niveau 4 (`assets/scenes/schuur.blend`): muren, dak, raam, deur, werkbank, planken, verfblikken (zonder etiket), potten, emmer, gieter, slang, gereedschap, dozen, zakken, vloervlekken, lamp, licht en gradering | Procedureel gemaakt door Lowland Games (`tools/room/build_shed.py`, `render_shed.py`) | Lowland Games | Eigen werk |
 | Fysieke lucht (Sky Texture, multiple scattering) en zwartelichaamkleur van de lamp | Ingebouwd in Blender / eigen formule (Planck + CIE 1931-benadering) | Lowland Games | Eigen werk |
 | Etiketten `assets/decals/verf_<n>.png` (**nepmerk** "Lowland Verf") en `potgrond.png` (**nepmerk** "Lowland Tuin"); lettertype Aileron (CC0, zie boven) | Getekend door `tools/room/make_labels.py` | Lowland Games | Eigen werk |
+| Referentiefoto grachtenpanden – `refs/Amsterdam_Canal_Houses_(Unsplash).jpg` | https://commons.wikimedia.org/wiki/File:Amsterdam_Canal_Houses_(Unsplash).jpg | zie `refs/Amsterdam_Canal_Houses_(Unsplash).json` | CC0 |
+| Referentiefoto Herengracht 234 – `refs/Herengracht_234.jpg` | https://commons.wikimedia.org/wiki/File:Herengracht_234.JPG | zie `refs/Herengracht_234.json` | CC0 |
+| Referentiefoto Binnenkant – `refs/Sunlight_and_shadows_on_the_old_brick_house_facades_at_the_street_Binnenkant*.jpg` | Wikimedia Commons (titel in `tools/facade/compare.py`) | Fons Heijnsbroek | CC0 |
+| Gevelgenerator niveau 5 (`tools/facade/gevel.py`, `build_street.py`): panden, geveltoppen, ramen, deuren, LOD's, kade en gracht | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
