@@ -25,6 +25,7 @@ python tools\fetch_assets.py --4k pump_house || exit /b 1
 python tools\fetch_assets.py --tex rough_wood --res 4k || exit /b 1
 python tools\materials\compare.py --fetch || exit /b 1
 python tools\aging\make_decals.py || exit /b 1
+python tools\room\make_labels.py || exit /b 1
 
 rem crates in three states (niveau 3 pipeline; age.py has the niveau 4 fixes: warmer old wood, algae in islands)
 for %%S in (nieuw:0.25 gebruikt:0.6 oud:1.0) do (

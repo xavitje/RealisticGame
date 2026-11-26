@@ -36,8 +36,8 @@ CAMS = {
 }
 # sun: elevation (deg), azimuth of the sun seen from the shed (deg from +x, the window wall faces +x)
 STATES = {
-    "dag": dict(sun_el=24.0, sun_az=-32.0, bulb=True),
-    "avond": dict(sun_el=-6.0, sun_az=-60.0, bulb=True),     # end of civil twilight: the bulb takes over
+    "dag": dict(sun_el=24.0, sun_az=-32.0, bulb=True, dust=1.0),       # dust stirred up during the day
+    "avond": dict(sun_el=-6.0, sun_az=-60.0, bulb=True, dust=0.25),     # end of civil twilight: the bulb takes over
 }
 # direct normal irradiance of the sky model's sun (W/m2, linear Rec.709), measured with tools/room probe renders:
 # disc on minus disc off on a plane facing the sun (MULTIPLE_SCATTERING, default air/aerosol/ozone)
@@ -98,6 +98,9 @@ def setup_light(sc, st):
     else:
         sun.data.energy = 0.0
     sun.hide_render = st["sun_el"] <= 0
+    m = bpy.data.materials.get("Dust_air")
+    if m:   # settled by the evening: a bare bulb in thick dust would fog the whole frame
+        m.node_tree.nodes["dust_amount"].outputs[0].default_value = st["dust"]
     bl = bpy.data.objects["Bulb_light"]
     bl.hide_render = not st["bulb"]
     bpy.data.objects["Bulb"].hide_render = not st["bulb"]
@@ -163,7 +166,7 @@ def grade(rgb, rng):
     lum = luminance(img)
     mid = (lum > 0.02) & (lum < 0.8)
     avg = img[mid].mean(axis=0)
-    gain = (avg.mean() / avg) ** 0.5
+    gain = np.clip((avg.mean() / avg) ** 0.5, 0.75, 1.5)   # phone AWB limits: never turns twilight into pure blue
     gain /= (gain * (0.2126, 0.7152, 0.0722)).sum()
     img = img * gain
     # 3. lens: veiling glare (a little of everything, very wide) + bloom around highlights

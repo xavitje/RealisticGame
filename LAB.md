@@ -123,6 +123,8 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     dan een foto met een onbekende camera. Let op merken in HDRI's (de Poly Haven-garage heeft verfemmers met logo's: niet gebruikt).
 23. **Bloom en lensgloed alleen op begrensde hooglichten** (N4): een kale lamp is ±1000× de middentoon; ongeklemd waast hij het halve beeld.
 24. **Eerst de camera's, dan inrichten** (N4): spullen die geen camera ziet zijn verspild werk.
+25. **Stof in de lucht hangt af van het moment** (N4, ronde 2): dezelfde dichtheid die overdag mooie zonnebundels geeft, zet 's avonds
+    een kale lamp in de mist. Dichtheid per lichtsituatie instellen, en de witbalans begrenzen zoals een telefoon doet.
 
 ---
 
@@ -746,3 +748,50 @@ apparaten en kranen.
 ### Handwerk
 
 Geen. Alles via scripts; Substance Painter niet gebruikt.
+
+### Ronde 2 (gevraagd door Rafi op 26-11-2026)
+
+Rafi: "ziet er goed uit maar kan beter", met de vijf grootste nep-punten van ronde 1. Ronde 1 bewaard in `renders/niveau4_v1/`
+(code in commit 9ecdc70).
+
+**Wat we deden:**
+
+- **Rommelige binnenmuur** (`masonry_layer` in `build_shed.py`), een laag tussen de bibliotheek en de BSDF:
+  - *uitgeknepen voegen*: de voeg is het laagste deel van de hoogtekaart van de scan (gemeten: de laagste ±18% ligt onder 0,28);
+    de drempel schuift met een ruis omhoog, zodat specie hier en daar over de steenranden is gesmeerd, met een eigen reliëf;
+  - *optrekkend vocht*: onder een rafelige vochtlijn op 25–45 cm is de steen donkerder, en precies op die lijn zit witte kalk
+    (zouten kristalliseren waar het water verdampt); hoger nog losse kalkplekken, vooral op de voegen;
+  - *lekstrepen*: een paar donkere strepen die van onder het dak naar beneden lopen.
+- **Stof** (`dust_layer`): een lichtgrijze film op alles wat naar boven kijkt (planken, werkbank, blikken, kratten, vloer), gevlekt.
+  Huisstof is licht; het vuil van de verouderingslaag is donker. Allebei nodig.
+- **Spinnenwebben** in vijf hoeken (straalsgewijze draden plus een doorhangende spiraal, onderbroken, met stof erin), allemaal procedureel.
+- **Kleine spullen**: hamer, losse schroeven en een poetslap op de werkbank, een handzaag aan een spijker, een stapel schoteltjes.
+- **Nepmerk-etiketten** (`tools/room/make_labels.py`, Pillow): "Lowland Verf" op elk verfblik (soort, kleurvlak in de kleur van de
+  verf, 2,5 L, pictogrammen, kleine letters als grijze lijntjes), "Lowland Tuin POTGROND 40 L" op de zakken. Allemaal eigen werk,
+  geen echt merk, geen streepjescode.
+- **Echte zakken potgrond**: lensvormige doorsnede, platte onderkant, dichtgelaste platte uiteinden, klonterige inhoud, glanzend plastic met opdruk.
+- **Zonnestralen**: een volume met zwevend stof vult de schuur (verstrooiing 0,012 per meter, gevlekt, voorwaarts strooiend zoals
+  stof). Overdag zie je de zon als bundels door het raam. 's Avonds staat het stof op een kwart (neergedaald), anders zette de
+  kale lamp de hele schuur in de mist.
+- **Schemering minder blauw**: de automatische witbalans is begrensd zoals bij een telefoon (versterking per kanaal tussen 0,75 en 1,5;
+  ronde 1 ging tot 1,9 op blauw).
+- Renders nu met 512 samples (het stofvolume ruist meer): dag ±2 min, avond ±30 s per beeld.
+
+**Beelden:** `v1_v2_dag_deur.png`, `v1_v2_avond_deur.png`, `v1_v2_dag_hoek.png` (voor/na), en alle andere bladen opnieuw.
+
+**Wat werkte:** de muur leest nu als een echte, snel gemetselde binnenmuur (vergelijk met het pomphuis); de blikken lezen als
+verfblikken; de zakken als zakken; de bundels zon door het raam maken `dag hoek` en `dag bank` veel fotografischer;
+'s avonds is de lucht door de deur donkerblauw in plaats van fel cyaan.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Avond is erg oranje.** Dat is wat een gloeilamp doet en de witbalans is nu bewust begrensd, maar een moderne telefoon zou
+   het binnen wat neutraler maken; buiten blijft daardoor nog redelijk blauw. Het is een afweging tussen die twee.
+2. **De muur is nu overal even vies**: de kalk en vochtlijn lopen langs alle muren gelijk; echt vocht zit vooral waar water
+   bij kan (buitenhoek, onder de dakrand), niet overal.
+3. **Spinnenwebben** zijn klein bekeken nauwelijks te zien; van dichtbij zijn het platte vlakken.
+4. **Stofvolume** maakt overdag het hele beeld een tikje waziger; in het echt zie je stof vooral ín de bundel.
+5. Punten van ronde 1 die blijven: ramen lezen als matglas, buiten is kaal, het nieuwe krat klapt in de zon bijna wit dicht
+   (2,2% geclipt in `dag deur`), en de Unreal-versie is nog niet gemaakt.
+
+Gemiddelde sRGB `dag deur`: ronde 1 122/101/87, ronde 2 117/106/94; het echte pomphuis 110/101/83.

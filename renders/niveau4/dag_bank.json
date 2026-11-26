@@ -1,12 +1,12 @@
 {
  "state": "dag",
  "cam": "bank",
- "seconds": 46.8,
- "exposure_ev": 0.63,
+ "seconds": 127.0,
+ "exposure_ev": 0.42,
  "wb_gain": [
-  0.769,
-  1.027,
-  1.412
+  0.834,
+  1.014,
+  1.349
  ],
- "metered": 0.10366
+ "metered": 0.11973
 }

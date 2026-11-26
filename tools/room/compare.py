@@ -40,6 +40,11 @@ def main():
     row([(R / "dag_hoek.png", "render: schuur, raam en deur", None),
          (R / "ref" / "pump_house_300.png", "echt: pomphuis, raam (CC0), zelfde camera en grading", None)],
         M / "naast_referentie_raam.png", h=540)
+    v1 = ROOT / "renders" / "niveau4_v1"          # round 1 kept for a before/after (round 2: Rafi's fake-list)
+    if v1.exists():
+        for st, cam in (("dag", "deur"), ("avond", "deur"), ("dag", "hoek")):
+            row([(v1 / f"{st}_{cam}.png", f"ronde 1: {st} {cam}", None), (R / f"{st}_{cam}.png", f"ronde 2: {st} {cam}", None)],
+                M / f"v1_v2_{st}_{cam}.png", h=540)
 
 
 if __name__ == "__main__":

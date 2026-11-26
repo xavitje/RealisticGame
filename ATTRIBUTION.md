@@ -60,6 +60,7 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | HDRI "Pump House" (2k en 4k) – `assets/hdri/pump_house_*.exr`, alleen als referentie van een echte kleine ruimte (`tools/room/render_ref.py`) | https://polyhaven.com/a/pump_house | Greg Zaal | CC0 |
 | Tuinschuur niveau 4 (`assets/scenes/schuur.blend`): muren, dak, raam, deur, werkbank, planken, verfblikken (zonder etiket), potten, emmer, gieter, slang, gereedschap, dozen, zakken, vloervlekken, lamp, licht en gradering | Procedureel gemaakt door Lowland Games (`tools/room/build_shed.py`, `render_shed.py`) | Lowland Games | Eigen werk |
 | Fysieke lucht (Sky Texture, multiple scattering) en zwartelichaamkleur van de lamp | Ingebouwd in Blender / eigen formule (Planck + CIE 1931-benadering) | Lowland Games | Eigen werk |
+| Etiketten `assets/decals/verf_<n>.png` (**nepmerk** "Lowland Verf") en `potgrond.png` (**nepmerk** "Lowland Tuin"); lettertype Aileron (CC0, zie boven) | Getekend door `tools/room/make_labels.py` | Lowland Games | Eigen werk |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

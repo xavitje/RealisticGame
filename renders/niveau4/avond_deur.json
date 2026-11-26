@@ -1,12 +1,12 @@
 {
  "state": "avond",
  "cam": "deur",
- "seconds": 21.1,
- "exposure_ev": 6.9,
+ "seconds": 30.5,
+ "exposure_ev": 6.62,
  "wb_gain": [
-  0.57,
-  1.038,
-  1.891
+  0.687,
+  1.055,
+  1.373
  ],
- "metered": 0.00134
+ "metered": 0.00163
 }

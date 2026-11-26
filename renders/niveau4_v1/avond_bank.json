@@ -1,0 +1,12 @@
+{
+ "state": "avond",
+ "cam": "bank",
+ "seconds": 20.4,
+ "exposure_ev": 6.41,
+ "wb_gain": [
+  0.592,
+  1.033,
+  1.869
+ ],
+ "metered": 0.00188
+}

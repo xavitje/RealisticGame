@@ -163,7 +163,7 @@ def simple(name, rgb, rough, metallic=0.0, noise=0.0, scale=40.0):
         g = matlib.G(nt)
         n = g.noise(g.n("TexCoord").outputs["Object"], scale, detail=6.0)
         v = g.ramp(n, 0.3, 0.7, 1.0 - noise, 1.0 + noise)
-        col = g.n("VectorMath", {0: rgb, 1: v}, operation="SCALE").outputs[0]
+        col = g.n("VectorMath", {0: rgb, "Scale": v}, operation="SCALE").outputs[0]
         nt.links.new(col, b.inputs["Base Color"])
     else:
         b.inputs["Base Color"].default_value = (*rgb, 1.0)
@@ -416,7 +416,7 @@ def shelf(wood, steel, coll):
     return parts
 
 
-def paint_can(name, loc, rgb, coll, rng, r=0.083, h=0.19):
+def paint_can(name, loc, rgb, coll, rng, r=0.083, h=0.19, label=None):
     """A plain (unbranded) paint can: body, rolled rims, lid; a dried paint drip in its own colour."""
     m = lib("metaal_geverfd", f"Can_{name}", color=rgb, wear=rng.uniform(0.2, 0.5), paint=1.0, rust=0.15, dirt=0.3)
     prof = [(0.0, 0.0), (r - 0.004, 0.0), (r, 0.004), (r, 0.008), (r - 0.001, 0.010), (r - 0.001, h - 0.010),
@@ -437,7 +437,10 @@ def paint_can(name, loc, rgb, coll, rng, r=0.083, h=0.19):
     bail = link(bpy.data.objects.new(f"{name}_bail", cu), coll)
     bail.data.materials.append(bpy.data.materials["Shed_zinc"])
     bail.parent = o
-    return [o, bail]
+    out = [o, bail]
+    if label is not None:
+        out.append(label_band(name, o, r - 0.001, 0.016, h - 0.016, label, coll))
+    return out
 
 
 def pot(name, loc, coll, mat, r=0.075, h=0.13):
@@ -759,6 +762,304 @@ def floor_stains(coll, rng):
     return parts
 
 
+# ---------------------------------------------------------------------------- niveau 4 round 2: wear and tear of a lived-in shed
+
+
+def _bsdf(m):
+    return next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+
+
+def color_layer(m, fn):
+    """Insert fn(g, col, rough, normal) -> (col, rough, normal) between what feeds the Principled BSDF and the BSDF."""
+    nt = m.node_tree
+    g = matlib.G(nt)
+    b = _bsdf(m)
+    ins = []
+    for name in ("Base Color", "Roughness", "Normal"):
+        s = b.inputs[name]
+        ins.append(s.links[0].from_socket if s.is_linked else (tuple(s.default_value) if name != "Roughness"
+                                                               else s.default_value))
+    if not b.inputs["Normal"].is_linked:
+        ins[2] = g.n("NewGeometry").outputs["Normal"]
+    col, rough, nrm = fn(g, *ins)
+    for name, v in (("Base Color", col), ("Roughness", rough), ("Normal", nrm)):
+        g.feed(b.inputs[name], v)
+    return m
+
+
+def masonry_layer(m):
+    """Inside face of a shed wall, laid quickly and never cleaned: mortar squeezed out of the joints onto the brick edges,
+    white lime bloom (efflorescence), a rising-damp tide line at the bottom, leak stains under the roof.
+    Mortar = the low part of the scan's height map (measured: the lowest ~18 % is below 0.28)."""
+    disp = next(n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and "_disp_" in n.image.name)
+
+    def fn(g, col, rough, nrm):
+        h = g.n("SeparateColor", {0: disp.outputs[0]}).outputs[0]
+        pos = g.n("NewGeometry").outputs["Position"]
+        z = g.n("SeparateXYZ", {0: pos}).outputs[2]
+        over = g.ramp(g.noise(pos, 7.0, detail=5.0), 0.3, 0.75)                 # where the trowel left a blob
+        t = g.math("ADD", 0.262, g.math("MULTIPLY", over, 0.04))
+        smear = g.ramp(g.math("SUBTRACT", h, t), 0.012, -0.012)
+        mortar = g.n("VectorMath", {0: (0.36, 0.34, 0.30), "Scale": g.ramp(g.noise(pos, 60.0, detail=6.0), 0.3, 0.7, 0.75, 1.15)},
+                     operation="SCALE").outputs[0]
+        col = g.mix(g.math("MULTIPLY", smear, 0.92), col, mortar)
+        # rising damp: darker below a ragged tide line 25-45 cm up, salts crystallise white along that line
+        zt = g.math("ADD", 0.30, g.math("MULTIPLY", g.noise(pos, 3.0, detail=4.0), 0.25))
+        damp = g.ramp(g.math("SUBTRACT", z, zt), 0.02, -0.06)
+        dark = g.mix(g.math("MULTIPLY", damp, 0.6), col, g.n("VectorMath", {0: col, "Scale": 0.55}, operation="SCALE").outputs[0])
+        line = g.math("MULTIPLY", g.ramp(g.math("ABSOLUTE", g.math("SUBTRACT", z, zt)), 0.06, 0.0),
+                      g.ramp(g.noise(pos, 18.0, detail=5.0), 0.4, 0.7))
+        # lime bloom also in loose patches higher up (mostly on the mortar)
+        patch = g.math("MULTIPLY", g.ramp(g.noise(pos, 2.2, detail=6.0, rough=0.6), 0.6, 0.78),
+                       g.math("ADD", 0.35, g.math("MULTIPLY", smear, 0.65)))
+        lime = g.math("MINIMUM", g.math("ADD", g.math("MULTIPLY", line, 0.8), g.math("MULTIPLY", patch, 0.55)), 0.85)
+        col = g.mix(lime, dark, (0.58, 0.56, 0.52))
+        # leak stains: a few dark streaks running down from under the roof
+        svec = g.n("VectorMath", {0: pos, 1: (24.0, 24.0, 1.6)}, operation="MULTIPLY").outputs[0]
+        leak = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.noise(svec, 1.0, detail=3.0), 0.62, 0.78),
+                                         g.ramp(z, 1.2, 2.0)), g.ramp(g.noise(pos, 1.3), 0.5, 0.65))
+        col = g.mix(g.math("MULTIPLY", leak, 0.5), col, (0.05, 0.04, 0.03))
+        rough = g.mix(g.math("MAXIMUM", lime, smear), rough, 0.97, "FLOAT")
+        bump = g.n("Bump", {"Height": g.math("MULTIPLY", smear, g.noise(pos, 300.0, detail=4.0)), "Distance": 0.003,
+                            "Normal": nrm}).outputs[0]
+        return col, rough, bump
+    return color_layer(m, fn)
+
+
+def dust_layer(m, amount):
+    """Indoor dust: a light grey film on every face that looks up (shelves, bench, tops of cans and crates), mottled,
+    thicker where nobody touches it. Not the dark grime of the aging layer: house dust is light."""
+    def fn(g, col, rough, nrm):
+        pos = g.n("NewGeometry").outputs["Position"]
+        up = g.n("SeparateXYZ", {0: g.n("NewGeometry").outputs["Normal"]}).outputs[2]
+        cover = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(up, 0.55, 0.95), amount),
+                       g.ramp(g.noise(pos, 11.0, detail=6.0, rough=0.6), 0.2, 0.75, 0.45, 1.0))
+        col = g.mix(cover, col, (0.30, 0.285, 0.26))
+        rough = g.mix(cover, rough, 0.95, "FLOAT")
+        return col, rough, nrm
+    return color_layer(m, fn)
+
+
+def cobweb_material():
+    """Old cobweb: radial threads + a sagging spiral, broken up, with dust caught in it; mostly transparent."""
+    m = bpy.data.materials.new("Cobweb")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    g = matlib.G(nt)
+    uv = g.n("SeparateXYZ", {0: g.n("UVMap", uv_map="UVMap").outputs[0]})
+    u, v = uv.outputs[0], uv.outputs[1]
+    r = g.n("VectorMath", {0: g.n("CombineXYZ", {0: u, 1: v}).outputs[0]}, operation="LENGTH").outputs["Value"]
+    ang = g.math("ARCTAN2", v, u)
+    pos = g.n("NewGeometry").outputs["Position"]
+    wob = g.math("MULTIPLY", g.noise(pos, 25.0, detail=3.0), 0.6)
+    radial = g.ramp(g.math("ABSOLUTE", g.math("SINE", g.math("ADD", g.math("MULTIPLY", ang, 22.0), wob))), 0.06, 0.0)
+    spiral = g.ramp(g.math("ABSOLUTE", g.math("SINE", g.math("ADD", g.math("MULTIPLY", r, 150.0),
+                                                              g.math("MULTIPLY", wob, 4.0)))), 0.10, 0.0)
+    threads = g.math("MAXIMUM", radial, g.math("MULTIPLY", spiral, 0.8))
+    broken = g.ramp(g.noise(pos, 9.0, detail=4.0), 0.35, 0.6)
+    fuzz = g.math("MULTIPLY", g.ramp(g.noise(pos, 40.0, detail=6.0), 0.5, 0.8), 0.25)     # dust caught in the web
+    inside = g.ramp(r, 1.0, 0.85)
+    a = g.math("MINIMUM", g.math("MULTIPLY", g.math("ADD", g.math("MULTIPLY", threads, broken), fuzz), inside), 0.75)
+    web = g.n("BsdfPrincipled", {"Base Color": (0.55, 0.53, 0.50), "Roughness": 0.7})
+    tr = g.n("BsdfTransparent")
+    mix = g.n("MixShader", {0: a, 1: tr.outputs[0], 2: web.outputs[0]})
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def cobwebs(coll, mat):
+    """Webs spanning the upper corners and between a rafter and the wall: a sagging quad, UV origin in the corner."""
+    parts = []
+    specs = [((0.0, D, H_BACK - 0.02), (1, 0, 0), (0, -1, 0), 0.40),          # back-left corner
+             ((W, D, H_BACK - 0.02), (-1, 0, 0), (0, -1, 0), 0.32),          # back-right corner
+             ((W, WIN["y0"], WIN["z1"]), (0, 0, -1), (0, -1, 0), 0.22),      # window reveal top corner
+             ((0.0, 0.0, H_FRONT - 0.02), (1, 0, 0), (0, 1, 0), 0.38),       # front-left corner
+             ((W, D, 0.0), (-1, 0, 0), (0, -1, 0), 0.25)]                    # floor corner behind the bench
+    for k, (c, a, b, s) in enumerate(specs):
+        c, a, b = Vector(c), Vector(a), Vector(b)
+        bm = bmesh.new()
+        n = 8
+        verts = {}
+        for i in range(n + 1):
+            for j in range(n + 1):
+                fu, fv = i / n, j / n
+                p = c + a * (fu * s) + b * (fv * s)
+                sag = 0.18 * s * math.sin(math.pi * min(fu, 1)) * math.sin(math.pi * min(fv, 1)) * (fu + fv) / 2
+                p.z -= sag if c.z > 0.5 else -sag
+                verts[i, j] = bm.verts.new(p)
+        uvl = bm.loops.layers.uv.new("UVMap")
+        for i in range(n):
+            for j in range(n):
+                f = bm.faces.new((verts[i, j], verts[i + 1, j], verts[i + 1, j + 1], verts[i, j + 1]))
+                for lp, (di, dj) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                    lp[uvl].uv = ((i + di) / n, (j + dj) / n)
+        o = mesh_obj(f"Cobweb_{k}", bm, mat, coll)
+        o.visible_shadow = False
+        parts.append(o)
+    return parts
+
+
+def image_material(name, img_name, rough, extend=False):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = rough
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(ROOT / "assets" / "decals" / img_name), check_existing=True)
+    tex.extension = "EXTEND" if extend else "REPEAT"
+    uvn = nt.nodes.new("ShaderNodeUVMap")
+    uvn.uv_map = "UVMap"
+    nt.links.new(uvn.outputs[0], tex.inputs[0])
+    nt.links.new(tex.outputs[0], b.inputs["Base Color"])
+    return m
+
+
+def label_band(name, can, r, z0, z1, idx, coll):
+    """Paper label wrapped around a paint can (0.6 mm proud of the tin); u = around, v = up the label."""
+    m = image_material(f"Label_{name}", f"verf_{idx}.png", 0.55)
+    o = lathe(f"{name}_label", [(r + 0.0006, z0), (r + 0.0006, z1)], m, (0, 0, 0), coll=coll)
+    uvl = o.data.uv_layers["UVMap"]
+    for poly in o.data.polygons:
+        us = []
+        for li in poly.loop_indices:
+            co = o.data.vertices[o.data.loops[li].vertex_index].co
+            us.append(((math.atan2(co.y, co.x) % (2 * math.pi)) / (2 * math.pi), (co.z - z0) / (z1 - z0)))
+        if max(u for u, _ in us) - min(u for u, _ in us) > 0.5:     # the seam face
+            us = [(u + 1.0 if u < 0.5 else u, v) for u, v in us]
+        for li, uv in zip(poly.loop_indices, us):
+            uvl.data[li].uv = uv
+    o.parent = can
+    return o
+
+
+def soil_sack(name, loc, rot, mat, coll, rng, L=0.66, Wd=0.42, H=0.14):
+    """40 l potting-soil bag lying flat: lens-shaped cross-section, flat bottom, sealed flat ends (heat seal),
+    lumpy contents. UV: u along the bag, v around it (print on top)."""
+    nu, nv = 40, 48
+    bm = bmesh.new()
+    grid = []
+    for i in range(nu + 1):
+        t = -1 + 2 * i / nu
+        pinch = max(1 - abs(t) ** 6, 0.0) ** 0.5
+        row = []
+        for j in range(nv):
+            s = -math.pi / 2 + 2 * math.pi * j / nv
+            y = Wd / 2 * math.cos(s) * (0.85 + 0.15 * pinch)
+            zz = math.sin(s)
+            z = H / 2 * (1 + (zz if zz > 0 else 0.15 * zz)) * pinch + 0.004
+            row.append(bm.verts.new((t * L / 2, y, z)))
+        grid.append(row)
+    uvl = bm.loops.layers.uv.new("UVMap")
+    for i in range(nu):
+        for j in range(nv):
+            j1 = (j + 1) % nv
+            f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j1], grid[i][j1]))
+            for lp, (di, dj) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = ((i + di) / nu, (j + dj) / nv)
+    bm.normal_update()
+    o = mesh_obj(name, bm, mat, coll)
+    tex = bpy.data.textures.new(f"{name}_lumps", "CLOUDS")
+    tex.noise_scale = 0.06
+    dis = o.modifiers.new("Lumps", "DISPLACE")
+    dis.texture, dis.strength, dis.mid_level, dis.texture_coords = tex, 0.012, 0.5, "GLOBAL"
+    sub = o.modifiers.new("Sub", "SUBSURF")
+    sub.levels = sub.render_levels = 1
+    o.location, o.rotation_euler.z = loc, rot
+    o.data.shade_smooth()
+    return [o]
+
+
+def hammer(wood, steel, coll, loc, rot):
+    root = link(bpy.data.objects.new("Hammer", None), coll)
+    handle = lathe("Hammer_handle", [(0.0, 0.0), (0.014, 0.0), (0.016, 0.20), (0.012, 0.30), (0.0, 0.30)], wood,
+                   (0, 0, 0), segs=16, coll=coll)
+    head = slab("Hammer_head", (-0.055, -0.012, 0.285), (0.045, 0.012, 0.31), steel, bevel=0.002, coll=coll)
+    for o in (handle, head):
+        o.parent = root
+    root.location = loc
+    root.rotation_euler = (math.radians(90), 0, rot)     # lying on the bench
+    return [handle, head]
+
+
+def handsaw(wood, steel, coll, loc):
+    """Hand saw hanging on a nail on the front wall: tapered 500 mm blade, wooden grip."""
+    bm = bmesh.new()
+    pts = [(0, 0), (0.50, 0.035), (0.50, 0.065), (0, 0.125)]
+    v = [bm.verts.new((x, 0, z)) for x, z in pts] + [bm.verts.new((x, 0.0009, z)) for x, z in pts]
+    for f in ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)):
+        bm.faces.new([v[i] for i in f])
+    bm.normal_update()
+    uv_world(bm)
+    blade = mesh_obj("Saw_blade", bm, steel, coll)
+    grip = slab("Saw_grip", (-0.13, -0.008, -0.01), (0.005, 0.0098, 0.135), wood, grain=0, bevel=0.006, coll=coll)
+    root = link(bpy.data.objects.new("Saw", None), coll)
+    for o in (blade, grip):
+        o.parent = root
+    root.location = loc
+    root.rotation_euler = (0, math.radians(78), 0)        # hangs blade-down from the grip
+    return [blade, grip]
+
+
+def screws(steel, coll, rng, area, n=14):
+    parts = []
+    for k in range(n):
+        x = rng.uniform(area[0], area[1])
+        y = rng.uniform(area[2], area[3])
+        o = lathe(f"Screw_{k}", [(0.0, 0.0), (0.0015, 0.0), (0.002, 0.035), (0.0045, 0.035), (0.0045, 0.0375),
+                                 (0.0, 0.039)], steel, (x, y, area[4] + 0.0045), segs=10, coll=coll)
+        o.rotation_euler = (math.radians(90), 0, rng.uniform(0, 6.28))
+        parts.append(o)
+    return parts
+
+
+def rag(mat, coll, loc, rng, size=(0.34, 0.28)):
+    """An old cloth dropped on the bench: dense grid, wrinkled (displace), slightly draped."""
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=40, y_segments=34, size=0.5)
+    bmesh.ops.scale(bm, vec=(size[0], size[1], 1.0), verts=bm.verts)
+    uv_world(bm)
+    o = mesh_obj("Rag", bm, mat, coll)
+    tex = bpy.data.textures.new("Rag_folds", "CLOUDS")
+    tex.noise_scale = 0.05
+    dis = o.modifiers.new("Folds", "DISPLACE")
+    dis.texture, dis.strength, dis.mid_level = tex, 0.02, 0.2
+    sub = o.modifiers.new("Sub", "SUBSURF")
+    sub.levels = sub.render_levels = 1
+    o.location, o.rotation_euler.z = loc, rng.uniform(0, 6.28)
+    o.data.shade_smooth()
+    return [o]
+
+
+def saucers(mat, coll, loc, n=5):
+    parts = []
+    for k in range(n):
+        parts += [lathe(f"Saucer_{k}", [(0.0, 0.0), (0.075, 0.0), (0.095, 0.025), (0.088, 0.025), (0.07, 0.006),
+                                        (0.0, 0.006)], mat, (loc[0], loc[1], loc[2] + k * 0.012), coll=coll)]
+    return parts
+
+
+def dust_air(coll, density=0.012):
+    """Dust hanging in the air of the shed (a volume filling the inside): makes the sun visible as shafts through the
+    window. Patchy (noise), forward scattering like real dust (anisotropy 0.55)."""
+    m = bpy.data.materials.new("Dust_air")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    g = matlib.G(nt)
+    pos = g.n("NewGeometry").outputs["Position"]
+    amt = g.n("Value", name="dust_amount", label="dust_amount")   # set per lighting state by render_shed.py
+    amt.outputs[0].default_value = 1.0
+    d = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.noise(pos, 1.2, detail=3.0), 0.3, 0.7, 0.3, 1.7), density),
+               amt.outputs[0])
+    vol = g.n("VolumeScatter", {"Color": (0.92, 0.90, 0.86), "Density": d, "Anisotropy": 0.55})
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(vol.outputs[0], out.inputs["Volume"])
+    return [slab("Dust_air", (0.005, 0.005, 0.005), (W - 0.005, D - 0.005, H_BACK - 0.02), m, coll=coll)]
+
+
 def crates(coll, rng):
     """The niveau 3 crates, appended from assets/props (aged per state); moss/rain off indoors (kept dry)."""
     out = []
@@ -796,7 +1097,8 @@ def build(a):
 
     # materials: copies of the niveau 2 library with their own knobs, then the niveau 3 aging layer
     # inside face of a shed wall: duller, darker and dustier than a facade (no rain washes it)
-    brick = lib("baksteen", "Shed_brick", bump_only=False, color=(0.66, 0.54, 0.50), dirt=0.6, wear=0.25)
+    brick = masonry_layer(lib("baksteen", "Shed_brick", bump_only=False, color=(0.66, 0.54, 0.50), dirt=0.6,
+                                  wear=0.25))
     floor_m = lib("beton", "Shed_floor", dirt=0.55, wear=0.35)
     rafter_m = lib("hout_kaal", "Shed_roofwood", color=(1.0, 0.92, 0.80), dirt=0.25, wear=0.1)
     bench_m = lib("hout_kaal", "Shed_benchwood", color=(1.0, 0.93, 0.82), dirt=0.45, wear=0.45)
@@ -825,9 +1127,9 @@ def build(a):
     objs += shelf(shelf_m, steel, coll)
     cans = []
     for i, (x, col) in enumerate(((0.30, (0.55, 0.06, 0.04)), (0.52, (0.80, 0.78, 0.70)), (1.25, (0.05, 0.16, 0.10)))):
-        cans += paint_can(f"Can_{i}", (x, D - 0.12, 1.32 + BOARD), col, coll, rng)
-    cans += paint_can("Can_3", (1.42, D - 0.11, 1.68 + BOARD), (0.75, 0.55, 0.10), coll, rng, r=0.06, h=0.12)
-    cans += paint_can("Can_bench", (BENCH["x0"] + 0.18, 0.80, BENCH["z"]), (0.80, 0.78, 0.70), coll, rng)
+        cans += paint_can(f"Can_{i}", (x, D - 0.12, 1.32 + BOARD), col, coll, rng, label=i)
+    cans += paint_can("Can_3", (1.42, D - 0.11, 1.68 + BOARD), (0.75, 0.55, 0.10), coll, rng, r=0.06, h=0.12, label=3)
+    cans += paint_can("Can_bench", (BENCH["x0"] + 0.18, 0.80, BENCH["z"]), (0.80, 0.78, 0.70), coll, rng, label=4)
     objs += cans
     pots = []
     for k in range(4):   # a stack of pots on the upper shelf and two on the floor
@@ -858,8 +1160,9 @@ def build(a):
                           cardboard, tape, coll, rng)
     objs += cardboard_box("Box_1", (bx + 0.08, BENCH["y0"] + 0.70, 0.178), (bx + 0.40, BENCH["y0"] + 1.02, 0.36),
                           cardboard, tape, coll, rng)
-    objs += soil_bag("Soil_0", (1.25, D - 0.62, 0.0), bag_m, coll, rng)
-    objs += soil_bag("Soil_1", (1.28, D - 0.64, 0.11), bag_m, coll, rng)
+    bag_print = image_material("Bag_print", "potgrond.png", 0.32)
+    objs += soil_sack("Soil_0", (1.25, D - 0.62, 0.0), math.radians(92), bag_print, coll, rng)
+    objs += soil_sack("Soil_1", (1.27, D - 0.66, 0.125), math.radians(84), bag_print, coll, rng)
     objs += watering_can(zinc, coll, (1.85, 1.75, 0.0), math.radians(200))
     # hose: right wall above the bench end, coil parallel to the wall
     objs += hose(hose_m, coll, (W - 0.03, 2.02, 1.88))
@@ -871,6 +1174,14 @@ def build(a):
     objs += stool(bench_m, coll, (2.02, 1.55))
     objs += floor_stains(coll, rng)
     objs += conduit(pvc, coll)
+    objs += hammer(bench_m, steel, coll, (BENCH["x0"] + 0.20, 1.25, BENCH["z"] + 0.016), math.radians(70))
+    objs += handsaw(shelf_m, steel, coll, (2.15, 0.015, 1.55))
+    objs += screws(zinc, coll, rng, (BENCH["x0"] + 0.08, BENCH["x0"] + 0.40, 1.0, 1.45, BENCH["z"]))
+    objs += rag(simple("Rag_cloth", (0.30, 0.25, 0.20), 0.95, noise=0.2, scale=30.0), coll,
+                (BENCH["x0"] + 0.40, 1.15, BENCH["z"] + 0.004), rng)
+    objs += saucers(terracotta, coll, (1.72, D - 0.18, 0.0))
+    objs += cobwebs(coll, cobweb_material())
+    objs += dust_air(coll)
 
     # niveau 3 aging layer on everything built here (dirt in corners, worn edges, dust on tops); indoors no rain/moss
     meshes = [o for o in objs if o.type in ("MESH", "CURVE")]
@@ -878,11 +1189,16 @@ def build(a):
         if m.node_tree.nodes.get("BSDF_PRINCIPLED") is None and not any(n.type == "BSDF_PRINCIPLED"
                                                                          for n in m.node_tree.nodes):
             continue
-        if m.get("glass") or m.name.startswith(("Bulb", "Cord", "Porcelain", "Shed_felt")):
+        if m.get("glass") or m.name.startswith(("Bulb", "Cord", "Porcelain", "Shed_felt", "Cobweb")):
             continue
         age.wrap_material(m)
         age.set_age(m, 0.6, rain=0.0, moss=0.0, grey=0.0, fresh=0.0)
     objs += crates(coll, rng)
+    skip = ("Shed_brick", "Shed_glass", "Jar_glass", "Cobweb", "Dust_air", "Bulb", "Shed_felt", "Stain", "Spill", "Dust_b")
+    for m in {s.material for o in objs if o.type in ("MESH", "CURVE") for s in o.material_slots if s.material}:
+        if m.name.startswith(skip) or not any(n.type == "BSDF_PRINCIPLED" for n in m.node_tree.nodes):
+            continue
+        dust_layer(m, 0.35 if m.name == "Shed_floor" else 0.6)
     objs += outside(coll, rng)
 
     # self-checks: real sizes

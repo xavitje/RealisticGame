@@ -1,12 +1,12 @@
 {
  "state": "avond",
  "cam": "hoek",
- "seconds": 19.3,
- "exposure_ev": 6.68,
+ "seconds": 27.5,
+ "exposure_ev": 6.45,
  "wb_gain": [
-  0.624,
-  1.08,
-  1.316
+  0.684,
+  1.057,
+  1.367
  ],
- "metered": 0.00156
+ "metered": 0.00183
 }
