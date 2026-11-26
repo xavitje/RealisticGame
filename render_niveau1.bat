@@ -18,7 +18,7 @@ if not defined BLENDER (
 echo Blender: %BLENDER%
 
 python tools\fetch_assets.py || exit /b 1
-python tools\fetch_assets.py --tex rough_wood || exit /b 1
+python tools\fetch_assets.py --tex rough_wood --res 4k || exit /b 1
 python tools\fetch_assets.py --ref "File:Wooden crates for supermarkets.jpg" || exit /b 1
 
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\props\build_crate.py || exit /b 1
