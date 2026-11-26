@@ -1,0 +1,5 @@
+*.blend1
+__pycache__/
+renders/_tmp/
+.DS_Store
+Thumbs.db

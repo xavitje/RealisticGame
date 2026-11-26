@@ -1,0 +1,12 @@
+{
+  "device": "OPTIX",
+  "samples": 256,
+  "res": "1920x1080",
+  "blender": "5.3.0",
+  "seconds": {
+    "hero": 5.0,
+    "close": 4.8,
+    "wide": 3.5,
+    "top": 6.6
+  }
+}
