@@ -41,7 +41,7 @@ def parse():
     ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--lod", type=int, default=0)
-    ap.add_argument("--cams", default="gevels,straat,detail,kade")
+    ap.add_argument("--cams", default="gevels,straat,detail,kade,raam")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--out", default=str(ROOT / "renders" / "niveau5"))
@@ -236,6 +236,11 @@ def main():
         cx = xs[i] + specs[i]["width"] / 2
         camera(sc, "detail", (cx - 4.0, -4.6, 1.65), (cx + 0.5, 0, 5.5), 24, roll=0.5)
         render(sc, "detail", out, rng, a.look, meta)
+    if "raam" in cams:            # up close: one ground-floor window, brick relief and old glass in raking light
+        i = min(5, len(specs) - 1)
+        cx = xs[i] + specs[i]["width"] * 0.62
+        camera(sc, "raam", (cx - 1.1, -2.2, 1.75), (cx + 0.3, 0, 2.3), 35, roll=0.8)
+        render(sc, "raam", out, rng, a.look, meta)
     if "kade" in cams:            # walking along the quay: trees, bollards, bikes and the facades receding
         camera(sc, "kade", (xs[1], -3.0, 1.65), (xs[1] + 25.0, -0.8, 4.5), 28, roll=-0.6)
         render(sc, "kade", out, rng, a.look, meta)

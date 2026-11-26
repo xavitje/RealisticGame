@@ -34,16 +34,16 @@ def main():
             time.sleep(3)   # Wikimedia rate limit (lesson 19)
         return
     M.mkdir(parents=True, exist_ok=True)
-    for name in ("gevels", "straat", "detail", "kade", "lod_dichtbij", "lod_veraf"):
+    for name in ("gevels", "straat", "detail", "kade", "raam", "lod_dichtbij", "lod_veraf"):
         if (R / f"{name}.png").exists():
             shutil.copyfile(R / f"{name}.png", M / f"{name}.png")
     row([(R / "kade.png", "render: over de kade", None),
          (REF["binnenkant"], "echt: Binnenkant (CC0, Fons Heijnsbroek)", None)], M / "kade_naast_foto.png", h=540)
-    v1 = ROOT / "renders" / "niveau5_v1"          # round 1 kept for a before/after (round 2: Rafi "niet realistisch genoeg")
+    v1 = ROOT / "renders" / "niveau5_v2"          # previous round kept for a before/after (round 3: "te perfect en te glad")
     if v1.exists():
-        for name in ("straat", "detail"):
-            row([(v1 / f"{name}.png", f"ronde 1: {name}", None), (R / f"{name}.png", f"ronde 2: {name}", None)],
-                M / f"v1_v2_{name}.png", h=540)
+        for name in ("straat", "detail", "kade"):
+            row([(v1 / f"{name}.png", f"ronde 2: {name}", None), (R / f"{name}.png", f"ronde 3: {name}", None)],
+                M / f"v2_v3_{name}.png", h=540)
     row([(R / "straat.png", "render: tien gevels aan de gracht (plus LOD2-buren)", None),
          (REF["gracht"], "echt: Amsterdamse grachtenpanden (CC0)", None)], M / "straat_naast_foto.png", h=540)
     row([(R / "detail.png", "render: op de kade", None), (REF["herengracht"], "echt: Herengracht 234 (CC0)", None),

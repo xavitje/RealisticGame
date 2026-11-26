@@ -1,7 +1,7 @@
 {
  "seed": 5,
  "lod": 0,
- "triangles": 200808,
+ "triangles": 218330,
  "specs": [
   {
    "width": 7.25,
@@ -412,6 +412,6 @@
   51.589999999999996,
   56.239999999999995
  ],
- "seconds": 38.8,
- "exposure_ev": -1.68
+ "seconds": 73.1,
+ "exposure_ev": -2.16
 }

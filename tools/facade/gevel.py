@@ -185,7 +185,8 @@ def materials():
                                                        ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
                                                        ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
                                                        ("roof_dark", "Gevel_roof_dark"))}
-    glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.35, wear=0.2))
+    glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.3, wear=0.35))
+    wavy_glass(glass)
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
     m = dict(stone=bs.simple("Gevel_stone", (0.50, 0.47, 0.41), 0.8, noise=0.15, scale=8.0),
              roof_dark=bs.lib("dakpannen", "Gevel_roof_dark", color=(0.34, 0.32, 0.31), dirt=0.5, wear=0.2),
@@ -196,6 +197,25 @@ def materials():
              iron=bs.simple("Gevel_iron", (0.03, 0.03, 0.03), 0.5, metallic=0.6),
              far=window_far_material())
     return m
+
+
+def wavy_glass(m):
+    """Old (drawn/cylinder) window glass: slow waves of a few tenths of a mm over the pane distort the reflections,
+    each pane differently (Object Info random), so a row of windows never mirrors the street as one flat sheet."""
+    nt = m.node_tree
+    g = matlib.G(nt)
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED" and n.inputs["Transmission Weight"].default_value > 0.5)
+    prev = b.inputs["Normal"].links[0].from_socket if b.inputs["Normal"].is_linked else None
+    co = g.n("TexCoord").outputs["Object"]
+    rnd = g.n("ObjectInfo").outputs["Random"]
+    v = g.n("VectorMath", {0: co, 1: g.n("CombineXYZ", {0: g.math("MULTIPLY", rnd, 50.0), 1: 3.0, 2: 0.0}).outputs[0]},
+            operation="ADD").outputs[0]
+    wav = g.n("VectorMath", {0: v, 1: (1.0, 1.0, 4.0)}, operation="MULTIPLY").outputs[0]   # waves run horizontally
+    h = g.noise(wav, 2.2, detail=2.0)
+    bump = g.n("Bump", {"Height": h, "Strength": 0.12, "Distance": 0.002})   # subtle: 0.35 looked like a funhouse mirror
+    if prev is not None:
+        g.feed(bump.inputs["Normal"], prev)
+    g.feed(b.inputs["Normal"], bump.outputs[0])
 
 
 def window_far_material():
@@ -262,6 +282,9 @@ def outline_wall(name, pts, mat, coll, ox, y0=0.0, depth=WALL, cutters=()):
         bpy.data.meshes.remove(cme)
     bm = bmesh.new()
     bm.from_mesh(o.data)
+    # boolean n-gons wrap around the openings with zero-width bridges; adaptive subdivision would treat such a face
+    # as one patch and close the hole again (seen in N5 round 3): triangles subdivide correctly
+    bmesh.ops.triangulate(bm, faces=bm.faces, quad_method="BEAUTY", ngon_method="BEAUTY")
     bs.uv_world(bm)
     bm.to_mesh(o.data)
     bm.free()
@@ -486,7 +509,8 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         wall_m = bs.lib("stucwerk", f"Stucco_{tag}", color=s["stucco_col"], dirt=0.4, wear=0.2)
     else:
         wall_m = bs.lib("baksteen", f"Brick_{tag}", color=s["brick"], dirt=0.35, wear=0.2)
-    frame_m = bs.lib("hout_geverfd", f"Frame_{tag}", color=s["frame"], wear=0.25, dirt=0.25, paint=1.0)
+    fc = tuple(c * f for c, f in zip(s["frame"], (1.0, rng.uniform(0.95, 1.0), rng.uniform(0.86, 0.98))))
+    frame_m = bs.lib("hout_geverfd", f"Frame_{tag}", color=fc, wear=0.5, dirt=0.4, paint=1.0)
     door_m = bs.lib("hout_geverfd", f"Door_{tag}", color=s["door"], wear=0.3, dirt=0.25, paint=1.0)
     wood_m = bs.lib("hout_geverfd", f"Beam_{tag}", color=(0.12, 0.08, 0.05), wear=0.4, dirt=0.4, paint=1.0)
     out = []
@@ -584,6 +608,12 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                     out.append(bs.lathe(f"Ball_{tag}", [(0, 0), (0.06, 0), (0.12, 0.08), (0.12, 0.16), (0.05, 0.27),
                                                          (0, 0.28)], mats["stone"], (ox + W / 2, WALL / 2 - 0.04,
                                                                                      tz + 0.25), segs=24, coll=coll))
+    if lod == 0:
+        for o in out:
+            if o.name.startswith(("Facade_", "Gable_")):
+                sub = o.modifiers.new("Dice", "SUBSURF")
+                sub.subdivision_type, sub.use_adaptive_subdivision = "SIMPLE", True
+                sub.adaptive_pixel_size = 1.5
     # plinth of blue stone across the front (stops at the door)
     out.append(bs.slab(f"Plinth_{tag}", (ox, -0.03, 0.0), (ox + W, 0.02, PLINTH - 0.05), mats["blue"], coll=coll)
                if lod == 2 else bs.slab(f"Plinth_{tag}", (ox, -0.03, PLINTH - 0.08), (ox + W, 0.0, PLINTH), mats["blue"],
@@ -736,6 +766,45 @@ def weather_facade(objs, wall_m, rng):
         col = g.n("VectorMath", {0: col, "Scale": g.math("MULTIPLY", big, top)}, operation="SCALE").outputs[0]
         return col, rough, nrm
     bs.color_layer(wall_m, repairs)
+    if not wall_m.name.startswith("Stucco"):
+        brick_detail(wall_m, rng)
+
+
+def brick_detail(m, rng):
+    """Old brickwork up close: every brick its own shade (the scan's own brick-to-brick variation, stretched 1.7x),
+    joints worn back and dark with dirt, now and then a spalled (frost-damaged) brick face, and the joints really
+    recessed through displacement (set up by build(): adaptive subdivision on the wall)."""
+    nt = m.node_tree
+    disp_img = next(n for n in nt.nodes if n.type == "TEX_IMAGE" and "_disp_" in n.image.name)
+    dnode = next(n for n in nt.nodes if n.type == "DISPLACEMENT")
+
+    def fn(g, col, rough, nrm):
+        h = g.n("SeparateColor", {0: disp_img.outputs[0]}).outputs[0]
+        pos = g.n("NewGeometry").outputs["Position"]
+        bw = g.n("RGBToBW", {0: col}).outputs[0]
+        # spread around the wall's mean shade: bricks that were a bit dark get darker, light ones lighter
+        spread = g.math("ADD", 1.0, g.math("MULTIPLY", g.math("SUBTRACT", bw, 0.16), 2.2))
+        col = g.n("VectorMath", {0: col, "Scale": g.math("MAXIMUM", spread, 0.55)}, operation="SCALE").outputs[0]
+        col = g.n("HueSaturation", {"Color": col, "Saturation": 1.12}).outputs[0]
+        joint = g.ramp(h, 0.31, 0.25)
+        dirty = g.math("MULTIPLY", joint, g.ramp(g.noise(pos, 3.0, detail=4.0), 0.3, 0.7, 0.35, 0.8))
+        col = g.mix(dirty, col, (0.035, 0.032, 0.028))
+        spall = g.math("MULTIPLY", g.ramp(g.noise(pos, 9.0, detail=3.0), 0.72, 0.76), g.math("SUBTRACT", 1.0, joint))
+        col = g.mix(g.math("MULTIPLY", spall, 0.7), col,
+                    g.n("HueSaturation", {"Color": col, "Value": 1.25, "Saturation": 0.8}).outputs[0])
+        rough = g.mix(g.math("MAXIMUM", joint, spall), rough, 0.97, "FLOAT")
+        return col, rough, nrm
+    bs.color_layer(m, fn)
+    # displacement height: joints 6 mm further back, spalled patches 4 mm, on top of the scan's own relief
+    g = bs.matlib.G(nt)
+    src = dnode.inputs["Height"].links[0].from_socket if dnode.inputs["Height"].is_linked else dnode.inputs["Height"].default_value
+    h = g.n("SeparateColor", {0: disp_img.outputs[0]}).outputs[0]
+    pos = g.n("NewGeometry").outputs["Position"]
+    joint = g.ramp(h, 0.31, 0.25)
+    spall = g.math("MULTIPLY", g.ramp(g.noise(pos, 9.0, detail=3.0), 0.72, 0.76), g.math("SUBTRACT", 1.0, joint))
+    newh = g.math("SUBTRACT", src, g.math("ADD", g.math("MULTIPLY", joint, 0.6), g.math("MULTIPLY", spall, 0.4)))
+    g.feed(dnode.inputs["Height"], newh)
+    m.displacement_method = "BOTH"
 
 
 def anchors(name, ox, W, floors, iron, coll, rng):

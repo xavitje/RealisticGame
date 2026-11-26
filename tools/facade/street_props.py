@@ -98,71 +98,105 @@ def leaf_material():
 # ---------------------------------------------------------------------------- tree
 
 
+def leaf_cards(mats, coll):
+    """Four leaf-card objects (one per twig texture) in a collection, picked at random by the particle systems."""
+    if "LeafCards" in bpy.data.collections:
+        return bpy.data.collections["LeafCards"]
+    lc = bpy.data.collections.new("LeafCards")       # not linked to the scene: only used as instances
+    base = mats["leaf"]
+    for n, img in enumerate(("leaves_elm.png", "leaves_elm_0.png", "leaves_elm_1.png", "leaves_elm_2.png")):
+        m = base.copy()
+        m.name = f"Prop_leaf_{n}"
+        next(nd for nd in m.node_tree.nodes if nd.type == "TEX_IMAGE").image = bpy.data.images.load(
+            str(ROOT / "assets" / "decals" / img), check_existing=True)
+        cbm = bmesh.new()
+        # a card bent along its length (twigs are not flat): 3 segments with a little curl
+        vs = []
+        for j in range(4):
+            t = j / 3
+            vs.append((cbm.verts.new((-0.3, 0.06 * math.sin(math.pi * t), 0.6 * t)),
+                       cbm.verts.new((0.3, 0.06 * math.sin(math.pi * t), 0.6 * t))))
+        uvl = cbm.loops.layers.uv.new("UVMap")
+        for j in range(3):
+            f = cbm.faces.new((vs[j][0], vs[j][1], vs[j + 1][1], vs[j + 1][0]))
+            for lp, uv in zip(f.loops, ((0, j / 3), (1, j / 3), (1, (j + 1) / 3), (0, (j + 1) / 3))):
+                lp[uvl].uv = uv
+        me = bpy.data.meshes.new(f"LeafCard_{n}")
+        cbm.to_mesh(me)
+        cbm.free()
+        me.materials.append(m)
+        lc.objects.link(bpy.data.objects.new(f"LeafCard_{n}", me))
+    return lc
+
+
 def tree(name, base, rng, mats, coll):
-    """Canal elm: straight trunk 3-4 m, then a vase of main limbs that split three times; leaf cards on the outer twigs."""
-    splines, clusters = [], []
-    H = rng.uniform(12.0, 15.5)
-    r0 = rng.uniform(0.22, 0.30)
-    bx, by, bz = base
+    """Canal elm (iep), grown like a real one: a flared, slightly bent trunk of 3-4 m, then 3-5 limbs in a vase shape
+    that fork four times (pipe model: children share the parent's cross-section, r_child = r * 0.72 / sqrt(n) * n^0.25),
+    the outer branches arch out and droop under their own weight; leaf cards along the last two orders of twigs, not
+    only at the tips, so the crown is full but you still see light and branches through it."""
+    splines, leaf_pts = [], []
+    H = rng.uniform(13.0, 16.0)
+    r0 = rng.uniform(0.24, 0.32)
+    b = Vector(base)
 
     def grow(p, d, length, r, depth):
+        n = 6
         pts = [(p.x, p.y, p.z, r)]
-        n = 5
-        q = Vector(p)
-        dd = Vector(d)
+        q, dd = Vector(p), Vector(d)
         for i in range(1, n + 1):
-            dd = (dd + Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), rng.uniform(-0.05, 0.12)))).normalized()
+            droop = 0.10 * (4 - depth) * (i / n)                   # outer, thinner branches sag
+            dd = (dd + Vector((rng.uniform(-0.22, 0.22), rng.uniform(-0.22, 0.22),
+                               rng.uniform(-0.06, 0.10) - droop))).normalized()
             q = q + dd * (length / n)
-            pts.append((q.x, q.y, q.z, r * (1 - 0.45 * i / n)))
+            pts.append((q.x, q.y, q.z, r * (1 - 0.35 * i / n)))
+            if depth <= 1 and i >= 2:
+                leaf_pts.append((q.copy(), 0.45 + 0.25 * depth))
         splines.append(pts)
         if depth == 0:
-            clusters.append(q.copy())
+            leaf_pts.append((q.copy(), 0.6))
             return
-        for _ in range(rng.choice((2, 3))):
+        k = rng.choice((2, 2, 3))
+        for j in range(k):
             axis = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized()
-            nd = (Matrix.Rotation(math.radians(rng.uniform(22, 42)), 3, axis) @ dd)
-            nd.z = max(nd.z, 0.25)
-            grow(q, nd.normalized(), length * rng.uniform(0.6, 0.75), r * 0.55, depth - 1)
-        if depth <= 1:
-            clusters.append(q.copy())
+            nd = Matrix.Rotation(math.radians(rng.uniform(20, 45)), 3, axis) @ dd
+            nd.z = max(nd.z, -0.15 if depth <= 1 else 0.2)
+            rc = r * 0.65 * 0.72 / math.sqrt(k) * k ** 0.25
+            # children start a little below the end of the parent (forks are not all at the tip)
+            start = Vector(pts[-1 - (j % 2)][:3])
+            grow(start, nd.normalized(), length * rng.uniform(0.62, 0.78), max(rc, 0.006), depth - 1)
 
-    trunk_h = rng.uniform(3.0, 4.2)
-    lean = Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.12, -0.02), 1)).normalized()   # elms by the water lean out
-    top = Vector(base) + lean * trunk_h
-    splines.append([(bx, by, bz - 0.2, r0 * 1.25), (bx, by, bz + 0.3, r0 * 1.05)] +
-                   [(*(Vector(base) + lean * trunk_h * t), r0 * (1 - 0.25 * t)) for t in (0.4, 0.8, 1.0)])
-    for k in range(rng.choice((3, 4))):
-        a = 2 * math.pi * k / 4 + rng.uniform(-0.4, 0.4)
-        d = Vector((math.cos(a) * 0.55, math.sin(a) * 0.55, 1.0)).normalized()
-        grow(top, d, (H - trunk_h) * 0.42, r0 * 0.6, 3)
-    wood = _curve(name + "_wood", splines, mats["bark"], coll)
-    # canopy: blobs around the branch ends, leaf cards scattered on them as hair particles
+    trunk_h = rng.uniform(3.0, 4.0)
+    lean = Vector((rng.uniform(-0.06, 0.06), rng.uniform(-0.14, -0.03), 1)).normalized()   # elms by the water lean out
+    bend = Vector((rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), 0))
+    trunk = [(b.x, b.y, b.z - 0.3, r0 * 1.9), (b.x, b.y, b.z, r0 * 1.6), (b.x, b.y, b.z + 0.25, r0 * 1.2)]
+    for t in (0.35, 0.7, 1.0):          # root flare at the foot, then a gently bent stem
+        c = b + lean * trunk_h * t + bend * math.sin(math.pi * t)
+        trunk.append((c.x, c.y, c.z, r0 * (1.05 - 0.2 * t)))
+    splines.append(trunk)
+    top = Vector(trunk[-1][:3])
+    nl = rng.choice((3, 4, 4, 5))
+    for k in range(nl):
+        a = 2 * math.pi * k / nl + rng.uniform(-0.35, 0.35)
+        d = Vector((math.cos(a) * rng.uniform(0.45, 0.75), math.sin(a) * rng.uniform(0.45, 0.75), 1.0)).normalized()
+        grow(top - lean * rng.uniform(0.0, 0.6), d, (H - trunk_h) * 0.36, r0 * 0.62, 4)
+    wood = _curve(name + "_wood", splines, mats["bark"], coll, res=3)
+    # leaf cards: one emitter vertex per leaf point, the particle system puts cards around each one
     bm = bmesh.new()
-    for c in clusters:
-        r = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rng.uniform(1.1, 1.8))
-        bmesh.ops.scale(bm, vec=(1.0, 1.0, 0.7), verts=r["verts"])
-        bmesh.ops.translate(bm, vec=c, verts=r["verts"])
+    for p, s in leaf_pts:
+        r = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=s)
+        bmesh.ops.translate(bm, vec=p, verts=r["verts"])
     em = bs.mesh_obj(name + "_canopy", bm, mats["bark"], coll)
     em.show_instancer_for_render = False
-    card = bpy.data.objects.get("LeafCard")
-    if card is None:
-        cbm = bmesh.new()
-        v = [cbm.verts.new(p) for p in ((-0.3, 0, 0), (0.3, 0, 0), (0.3, 0, 0.6), (-0.3, 0, 0.6))]
-        f = cbm.faces.new(v)
-        uvl = cbm.loops.layers.uv.new("UVMap")
-        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            lp[uvl].uv = uv
-        card = bs.mesh_obj("LeafCard", cbm, mats["leaf"], coll)
-        card.location = (0, 0, -500)          # the original sits out of sight
     ps = em.modifiers.new("Leaves", "PARTICLE_SYSTEM").particle_system
     st = ps.settings
-    st.type, st.count, st.hair_length = "HAIR", 230 * len(clusters), 0.6
+    st.type, st.count, st.hair_length = "HAIR", 26 * len(leaf_pts), 0.6
     st.emit_from, st.use_emit_random = "FACE", True
-    st.render_type, st.instance_object = "OBJECT", card
-    st.particle_size, st.size_random = 0.9, 0.5
+    st.render_type, st.instance_collection, st.use_collection_pick_random = "COLLECTION", leaf_cards(mats, coll), True
+    st.particle_size, st.size_random = 0.75, 0.5
     st.use_advanced_hair, st.use_rotations = True, True
-    st.rotation_mode, st.rotation_factor_random, st.phase_factor_random = "NOR", 0.6, 2.0
+    st.rotation_mode, st.rotation_factor_random, st.phase_factor_random = "NOR", 0.8, 2.0
     ps.seed = rng.randint(0, 9999)
+    print(f"[props] {name}: {len(splines)} branches, {len(leaf_pts)} leaf points, {st.count} cards")
     return [wood, em]
 
 

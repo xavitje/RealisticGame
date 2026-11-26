@@ -138,6 +138,9 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 29. **Een plek wordt echt door wat eromheen staat** (N5, ronde 2): bomen, palen en fietsen deden meer voor `straat` dan alle
     geveldetail samen. Fotografeer zoals echte foto's genomen worden (grachten vanaf een brug) en zet de maten van de
     omgeving goed (gracht 25 m, water 0,9 m onder de kade): anders kijk je naar iets wat niet bestaat.
+30. **Boolean-gaten trianguleren vóór (adaptieve) onderverdeling** (N5, ronde 3): een n-hoek met een brug naar het gat wordt
+    één patch en het gat gaat dicht. Echte verplaatsing alleen met adaptieve onderverdeling (dicht bij de camera fijn).
+31. **Weerspiegelingen verraden goedkope LOD's** (N5, ronde 3): wat de camera niet ziet, ziet het glas wel.
 
 ---
 
@@ -941,3 +944,41 @@ gevels met ankers en scheve ramen ogen gebruikt in plaats van nieuw. Afdekkingen
 
 - Bomen met een echte L-systeem-groei en meerdere bladkaarten; een woonboot met romp in de vorm van een schip.
 - Gevelversieringen (lijsten, cordonbanden, gevelstenen) als aparte module.
+
+### Ronde 3 (gevraagd door Rafi op 26-11-2026)
+
+Rafi: "de gevels zijn te perfect nog en te glad, alles: de ramen en muren en stenen; de bomen ook". Ronde 2 bewaard in
+`renders/niveau5_v2/` (code in commit 94af1d7).
+
+**Wat we deden:**
+
+- **Stenen met echt reliëf.** De gevelmuren krijgen nu echte verplaatsing (geen bump meer): adaptieve onderverdeling op
+  ±1,5 pixel (Cycles verdeelt alleen wat de camera ziet, dus dichtbij fijn en veraf grof). De voegen liggen 6 mm terug, op
+  de scan zelf, en hier en daar is een steen door vorst afgebrokkeld (4 mm dieper, lichter, ruw).
+  Valkuil: een boolean-gat in een muur wordt een n-hoek met een "brug" naar het gat; adaptieve onderverdeling maakte daar
+  weer één vlak van en de ramen verdwenen. Eerst trianguleren lost het op (les 30).
+- **Elke steen een eigen tint**: het verschil tussen de stenen in de scan zelf ×2,2 versterkt (donkere stenen donkerder,
+  lichte lichter), voegen donker van vuil. Zo ontstaat het bonte van een oude gevel zonder dat kleuren over de voegen lopen.
+- **Ramen**: oud getrokken glas is nooit vlak: elke ruit heeft zijn eigen flauwe golven (Object Info random), zodat een rij
+  ramen de straat niet als één spiegel weerkaatst; vuilere ruiten; verf op de kozijnen meer afgesleten, en het "wit" is per pand
+  anders vergeeld of vergrijsd.
+- **Bomen** opnieuw gekweekt: wortelvoet en licht gebogen stam, 3–5 gesteltakken die vijf keer vertakken (pijpmodel: takken
+  delen de doorsnede van hun ouder), splitsingen ook vóór het eind van een tak, buitenste takken hangen door hun gewicht;
+  bladkaarten langs de laatste twee takordes (niet alleen aan de uiteinden) en vier verschillende, gebogen bladkaarten
+  willekeurig gekozen. Per boom ±217 takken en ±26.000 bladkaarten.
+- Nieuwe camera `raam`: een raam op de begane grond van dichtbij in strijklicht, om reliëf en glas te beoordelen.
+
+**Beelden:** `raam.png`, `v2_v3_straat.png`, `v2_v3_detail.png`, `v2_v3_kade.png`, en alle bladen opnieuw.
+
+**Wat werkte:** dichtbij (`raam`) heeft de muur nu echte diepte: in het strijklicht werpen de stenen schaduw in de voegen,
+afgebrokkelde stenen en vuile voegen maken het onregelmatig. De bomen hebben een volle, onregelmatige kruin met licht erdoor.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Rendertijd en geheugen**: de echte verplaatsing kost veel (rechte gevelfoto 70 s, dichtbij 155 s; de eerste run zag
+   ±22 GB werkgeheugen). Voor Unreal (niveau 6) moet dit een gebakken normal/height map of Nanite-geometrie worden.
+2. **Stenen**: de scan is nog steeds herkenbaar dezelfde stenen; geen enkele steen steekt uit of staat scheef.
+3. **Glas**: de golving is nu subtiel; de stoflaag op de ruit is een egale waas, geen vlekken of opgedroogde regendruppels.
+4. **Bomen** van heel dichtbij: de schors is één bump-patroon, geen mos of littekens; bladkaarten zijn vlak (gebogen, maar dun).
+5. **Spiegelingen** in de ruiten laten de LOD2-panden aan de overkant zien, met hun getekende ramen: zichtbaar in `raam`.
+6. Punten van ronde 2 die blijven: geen boten, de overkant houdt op in de verte van `kade`, geen gevelstenen of lijsten.

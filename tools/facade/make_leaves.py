@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "assets" / "decals" / "leaves_elm.png"
+OUT = ROOT / "assets" / "decals" / "leaves_elm.png"   # variants: leaves_elm_<n>.png
 PX = 1024
 M = PX / 0.6          # pixels per meter
 
@@ -35,8 +35,8 @@ def leaf(d, cx, cy, length, ang, col, rng):
            (255,), width=2)
 
 
-def main():
-    rng = random.Random(11)
+def card(seed, out, hue=1.0):
+    rng = random.Random(seed)
     im = Image.new("RGBA", (PX, PX), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     # twig: a main stem with side twigs
@@ -54,7 +54,8 @@ def main():
                 ex, ey = x + L * math.cos(ang), y + L * math.sin(ang)
                 d.line([(x, y), (ex, ey)], fill=(80, 62, 45, 255), width=4)
                 tips.append(((x, y), (ex, ey)))
-    greens = [(52, 88, 30), (66, 104, 36), (44, 76, 28), (78, 112, 42), (60, 96, 34), (96, 118, 40)]
+    greens = [tuple(int(c * f) for c, f in zip(g, (hue, 1.0, 1.0))) for g in
+              [(52, 88, 30), (66, 104, 36), (44, 76, 28), (78, 112, 42), (60, 96, 34), (96, 118, 40)]]
     for (x0, y0), (x1, y1) in tips:
         for k in range(rng.randint(5, 8)):
             t = rng.uniform(0.15, 1.0)
@@ -68,11 +69,18 @@ def main():
     im = im.filter(ImageFilter.SMOOTH)
     a = np.asarray(im).copy()
     a[..., 3] = np.where(a[..., 3] > 100, 255, 0)     # hard alpha: crisp leaf edges, no grey fringes
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(a).save(OUT)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(a).save(out)
     cover = (a[..., 3] > 0).mean()
-    assert 0.2 < cover < 0.8, cover
-    print(f"[leaves] {OUT.name}: {cover:.0%} covered")
+    assert 0.15 < cover < 0.8, cover
+    print(f"[leaves] {out.name}: {cover:.0%} covered")
+
+
+def main():
+    card(11, OUT)
+    # three more twigs (different shape, slightly yellower or bluer greens) so neighbouring cards never repeat
+    for n, (seed, hue) in enumerate(((23, 1.0), (37, 1.12), (51, 0.9))):
+        card(seed, OUT.with_name(f"leaves_elm_{n}.png"), hue)
 
 
 if __name__ == "__main__":
