@@ -44,7 +44,11 @@ CHART_SIZE = (0.279, 0.216)   # ColorChecker Classic, 11 x 8.5 in
 CHART_TILT_DEG = 15.0         # leaning back from vertical, towards the camera
 POLE_POS = (1.05, 0.10)
 SUBJECT_POS = (0.45, 0.0, 0.0)
+GROUND_FADE = (25.0, 120.0)   # ground fades to transparent between these distances (m)
 SEED = 0
+CALIB_CAM = "close"           # patch 22 is largest in this camera
+CALIB_RES = (640, 360)
+CALIB_SAMPLES = 32
 # ---------------------------------------------------------------------------
 
 # ColorChecker Classic, sRGB (D65) 8-bit reference values, row by row (patch 1..24).
@@ -97,6 +101,9 @@ def parse_args():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--cam", default="all", help="all or one of: " + ", ".join(CAMERAS))
     ap.add_argument("--subject", default=None, help=".blend (all objects appended) or .glb/.gltf")
+    ap.add_argument("--recalibrate", action="store_true",
+                    help="ignore assets/hdri/<name>.calib.json and measure exposure/white balance again")
+    ap.add_argument("--no-calib", action="store_true", help="render uncalibrated (exposure 0, no white balance)")
     a = ap.parse_args(argv)
     a.width, a.height = (int(v) for v in a.res.lower().split("x"))
     if a.cam != "all" and a.cam not in CAMERAS:
@@ -178,14 +185,37 @@ def build_world(scene, hdri_path, rot_deg):
     out = nt.nodes.new("ShaderNodeOutputWorld")
     nt.links.new(coord.outputs["Generated"], mapping.inputs["Vector"])
     nt.links.new(mapping.outputs["Vector"], env.inputs["Vector"])
-    nt.links.new(env.outputs["Color"], bg.inputs["Color"])
+    wb = nt.nodes.new("ShaderNodeVectorMath")  # white balance: per-channel gain on the HDRI
+    wb.name = "WB"
+    wb.operation = "MULTIPLY"
+    wb.inputs[1].default_value = (1.0, 1.0, 1.0)
+    nt.links.new(env.outputs["Color"], wb.inputs[0])
+    nt.links.new(wb.outputs["Vector"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
     scene.world = w
 
 
 def build_ground_and_grid():
     grey18 = material("M_Ground_Grey18", (0.18, 0.18, 0.18), 0.9)
-    bpy.ops.mesh.primitive_plane_add(size=200.0, location=(0, 0, 0))
+    # fade the ground to transparent between GROUND_FADE m so it melts into the HDRI's lower half (no hard horizon)
+    nt = grey18.node_tree
+    out = nt.nodes["Material Output"]
+    bsdf = nt.nodes["Principled BSDF"]
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    dist = nt.nodes.new("ShaderNodeVectorMath")
+    dist.operation = "LENGTH"
+    ramp = nt.nodes.new("ShaderNodeMapRange")
+    ramp.interpolation_type = "SMOOTHSTEP"
+    ramp.inputs["From Min"].default_value, ramp.inputs["From Max"].default_value = GROUND_FADE
+    transp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(geo.outputs["Position"], dist.inputs[0])
+    nt.links.new(dist.outputs["Value"], ramp.inputs["Value"])
+    nt.links.new(ramp.outputs["Result"], mix.inputs["Fac"])
+    nt.links.new(bsdf.outputs["BSDF"], mix.inputs[1])
+    nt.links.new(transp.outputs["BSDF"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    bpy.ops.mesh.primitive_plane_add(size=2 * GROUND_FADE[1] + 20, location=(0, 0, 0))
     g = bpy.context.active_object
     g.name = "Ground"
     assign(g, grey18)
@@ -356,6 +386,83 @@ def setup_render(scene, a):
     return device
 
 
+REC709_LUM = (0.2126, 0.7152, 0.0722)  # Blender scene linear = Rec.709 primaries
+PATCH22_LINEAR = tuple(srgb_to_linear(c) for c in COLORCHECKER_SRGB[21][1])  # ~0.195 (calibration target)
+
+
+def probe_patch22_linear(scene, cam, p22_world):
+    """Quick low-res EXR render; return mean scene-linear RGB at patch 22 (before view transform)."""
+    import numpy as np
+    r, c = scene.render, scene.cycles
+    saved = (r.resolution_x, r.resolution_y, c.samples, scene.camera, r.filepath,
+             r.image_settings.file_format, r.image_settings.color_depth)
+    exposure = scene.view_settings.exposure
+    scene.view_settings.exposure = 0.0  # measure raw scene-linear values whatever the EXR writer does
+    r.resolution_x, r.resolution_y = CALIB_RES
+    c.samples = CALIB_SAMPLES
+    scene.camera = cam
+    probe = ROOT / "renders" / "_tmp" / "calib_probe.exr"
+    probe.parent.mkdir(parents=True, exist_ok=True)
+    r.image_settings.file_format = "OPEN_EXR"
+    r.image_settings.color_depth = "32"
+    r.filepath = str(probe)
+    bpy.ops.render.render(write_still=True)
+    x, y = pixel(scene, cam, p22_world)
+    img = bpy.data.images.load(str(probe))
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)[::-1]  # Blender stores bottom row first
+    k = 3  # 7x7 window, patch is ~20 px wide at CALIB_RES
+    rgb = px[int(y) - k:int(y) + k + 1, int(x) - k:int(x) + k + 1, :3].reshape(-1, 3).mean(axis=0)
+    bpy.data.images.remove(img)
+    (r.resolution_x, r.resolution_y, c.samples, scene.camera, r.filepath,
+     r.image_settings.file_format, r.image_settings.color_depth) = saved
+    scene.view_settings.exposure = exposure
+    return [float(v) for v in rgb]
+
+
+def apply_calib(scene, gains, stops):
+    scene.world.node_tree.nodes["WB"].inputs[1].default_value = gains
+    scene.view_settings.exposure = stops
+
+
+def calibrate(scene, cam, p22_world, calib_path, rot, force):
+    """White balance (world RGB gain) + exposure (view exposure, stops) so patch 22 renders at its albedo."""
+    if calib_path.exists() and not force:
+        cal = json.loads(calib_path.read_text())
+        if abs(cal.get("hdri_rotation_deg", 0.0) - rot) < 1e-6:
+            apply_calib(scene, tuple(cal["wb_gains"]), cal["exposure_stops"])
+            print(f"[lookdev] calibration loaded from {calib_path.name}")
+            return cal
+        print("[lookdev] calibration was made for another HDRI rotation, recalibrating")
+    apply_calib(scene, (1.0, 1.0, 1.0), 0.0)
+    m = probe_patch22_linear(scene, cam, p22_world)
+    lum = lambda v: sum(w * c for w, c in zip(REC709_LUM, v))
+    t = PATCH22_LINEAR
+    # gains make the patch's chromaticity match its own albedo, normalised so luminance is unchanged
+    gains = [(t[i] / lum(t)) / (m[i] / lum(m)) for i in range(3)]
+    norm = lum(m) / lum([g * c for g, c in zip(gains, m)])
+    gains = [g * norm for g in gains]
+    stops = math.log2(lum(t) / lum(m))
+    apply_calib(scene, tuple(gains), stops)
+    check = probe_patch22_linear(scene, cam, p22_world)
+    check = [v * 2 ** stops for v in check]  # probe is taken at exposure 0; apply the stops here
+    cal = {
+        "hdri_rotation_deg": rot,
+        "target_patch22_linear": [round(v, 4) for v in t],
+        "measured_patch22_linear_uncalibrated": [round(v, 4) for v in m],
+        "wb_gains": [round(g, 5) for g in gains],
+        "exposure_stops": round(stops, 4),
+        "check_patch22_linear_calibrated": [round(v, 4) for v in check],
+        "method": f"{CALIB_CAM} camera, {CALIB_RES[0]}x{CALIB_RES[1]}, {CALIB_SAMPLES} spp, 7x7 px mean",
+        "blender": bpy.app.version_string,
+    }
+    calib_path.write_text(json.dumps(cal, indent=2))
+    print(f"[lookdev] calibrated: exposure {stops:+.3f} stops, wb gains {cal['wb_gains']}, check {cal['check_patch22_linear_calibrated']}")
+    return cal
+
+
 def pixel(scene, cam, world_pt):
     v = world_to_camera_view(scene, cam, Vector(world_pt))
     return [round(v.x * scene.render.resolution_x, 1), round((1 - v.y) * scene.render.resolution_y, 1)]
@@ -375,6 +482,9 @@ def main():
     build_subject(a.subject)
     cams = build_cameras(scene)
     device = setup_render(scene, a)
+    cal = None
+    if not a.no_calib:
+        cal = calibrate(scene, cams[CALIB_CAM], p22, HDRI_DIR / f"{hdri_name}.calib.json", a.rot, a.recalibrate)
 
     BLEND_OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -402,7 +512,7 @@ def main():
         print(f"[lookdev] {name}: {times[name]} s -> {scene.render.filepath}")
     (OUT_DIR / f"{hdri_name}_times.json").write_text(json.dumps(
         {"device": device, "samples": a.samples, "res": a.res, "blender": bpy.app.version_string,
-         "seconds": times}, indent=2))
+         "calibrated": cal is not None, "seconds": times}, indent=2))
 
 
 main()

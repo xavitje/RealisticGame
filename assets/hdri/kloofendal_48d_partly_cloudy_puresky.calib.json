@@ -1,0 +1,26 @@
+{
+  "hdri_rotation_deg": 0.0,
+  "target_patch22_linear": [
+    0.1946,
+    0.1946,
+    0.1912
+  ],
+  "measured_patch22_linear_uncalibrated": [
+    0.2584,
+    0.2713,
+    0.2863
+  ],
+  "wb_gains": [
+    1.04503,
+    0.99507,
+    0.92662
+  ],
+  "exposure_stops": -0.4723,
+  "check_patch22_linear_calibrated": [
+    0.1947,
+    0.1947,
+    0.1913
+  ],
+  "method": "close camera, 640x360, 32 spp, 7x7 px mean",
+  "blender": "5.3.0"
+}
