@@ -1,0 +1,13 @@
+{
+  "id": "concrete_pavement",
+  "name": "Concrete Pavement",
+  "page": "https://polyhaven.com/a/concrete_pavement",
+  "authors": [
+    "Charlotte Baglioni"
+  ],
+  "real_size_cm": [
+    1800.0000715255737,
+    1800.0000715255737
+  ],
+  "license": "CC0"
+}

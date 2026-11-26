@@ -26,6 +26,26 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Textuur "Rough Wood" (diffuse, roughness, normal GL, AO, displacement, 2k en 4k) – `assets/textures/rough_wood/` | https://polyhaven.com/a/rough_wood | Rob Tuytel | CC0 |
 | Referentiefoto "Wooden crates for supermarkets" – `refs/Wooden_crates_for_supermarkets.jpg` (verkleind naar 2400 px) | https://commons.wikimedia.org/wiki/File:Wooden_crates_for_supermarkets.jpg | Fumikas Sagisavas (Wikimedia Commons) | CC0 |
 | Houten krat niveau 1 (`assets/props/crate_old.blend`, `crate_plain.blend`): planken, palen, spijkers, materiaalopbouw | Procedureel gemaakt door Lowland Games (`tools/props/build_crate.py`) | Lowland Games | Eigen werk (textuur CC0) |
+| Textuur "Red Brick" (diffuse, roughness, normal GL, AO, displacement, 4k; 1.40 m) – `assets/textures/red_brick/` | https://polyhaven.com/a/red_brick | Rob Tuytel | CC0 |
+| Textuur "White Stucco 02" (4k; 1.80 m) – `assets/textures/white_stucco_02/` | https://polyhaven.com/a/white_stucco_02 | Dimitrios Savva | CC0 |
+| Textuur "Concrete Pavement" (4k; 1.80 m) – `assets/textures/concrete_pavement/` | https://polyhaven.com/a/concrete_pavement | Charlotte Baglioni | CC0 |
+| Textuur "Brick Pavement 04" (4k; 2.00 m) – `assets/textures/brick_pavement_04/` | https://polyhaven.com/a/brick_pavement_04 | Charlotte Baglioni | CC0 |
+| Textuur "Asphalt 02" (4k; 3.00 m) – `assets/textures/asphalt_02/` | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 |
+| Textuur "Concrete Floor 02" (4k; 2.00 m) – `assets/textures/concrete_floor_02/` | https://polyhaven.com/a/concrete_floor_02 | Rob Tuytel | CC0 |
+| Textuur "Weathered Planks" (4k; 2.00 m) – `assets/textures/weathered_planks/` | https://polyhaven.com/a/weathered_planks | Dario Barresi, Dimitrios Savva | CC0 |
+| Textuur "Rust Coarse 01" (4k; 2.20 m) – `assets/textures/rust_coarse_01/` | https://polyhaven.com/a/rust_coarse_01 | Dimitrios Savva, Rico Cilliers | CC0 |
+| Textuur "Clay Roof Tiles 02" (4k; 2.50 m) – `assets/textures/clay_roof_tiles_02/` | https://polyhaven.com/a/clay_roof_tiles_02 | Amal Kumar | CC0 |
+| Textuur "Metal Plate 02" (4k; 2.00 m) – `assets/textures/metal_plate_02/` | https://polyhaven.com/a/metal_plate_02 | Rob Tuytel | CC0 |
+| Referentiefoto baksteen – `refs/Surfaces_brick_wall_with_mortar_closeup_view.jpg` | https://commons.wikimedia.org/wiki/File:Surfaces_brick_wall_with_mortar_closeup_view.JPG | Tomwsulcer | CC0 |
+| Referentiefoto klinkers – `refs/Een_soortenrijke_vorm_van_het_Bryo-Saginetum_tussen_klinkers.jpg` | https://commons.wikimedia.org/wiki/File:Een_soortenrijke_vorm_van_het_Bryo-Saginetum_tussen_klinkers.jpg | Cultureel Gelderland | CC0 |
+| Referentiefoto stoeptegels – `refs/Sidewalk_of_Shariati_ave_2._-_Nishapur.jpg` | https://commons.wikimedia.org/wiki/File:Sidewalk_of_Shariati_ave_2._-_Nishapur.jpg | Sonia Sevilla | CC0 |
+| Referentiefoto asfalt – `refs/Asphalt_texture_on_Bulevardul_Bucureștii_Noi_in_Bucharest.jpg` | https://commons.wikimedia.org/wiki/File:Asphalt_texture_on_Bulevardul_Bucure%C8%99tii_Noi_in_Bucharest.jpg | Neoclassicism Enthusiast | CC0 |
+| Referentiefoto beton – `refs/Concrete_wall_-_Arlington,_MA_-_01.jpg` | https://commons.wikimedia.org/wiki/File:Concrete_wall_-_Arlington,_MA_-_01.jpg | Daderot | CC0 |
+| Referentiefoto dakpannen – `refs/Roof_tiles_with_lichen-2.jpg` | https://commons.wikimedia.org/wiki/File:Roof_tiles_with_lichen-2.jpg | Øyvind Holmstad | CC0 |
+| Referentiefoto roestig metaal – `refs/Rusty_steel_plate.jpg` | https://commons.wikimedia.org/wiki/File:Rusty_steel_plate.jpg | Fumikas Sagisavas | CC0 |
+| Referentiefoto kaal hout – `refs/Weatherworn_planks_on_top_of_wooden_table.jpg` | https://commons.wikimedia.org/wiki/File:Weatherworn_planks_on_top_of_wooden_table.jpg | W.carter | CC0 |
+| Referentiefoto geverfd hout + glas – `refs/Reflection_in_a_window_with_hand-blown_glass_1.jpg` | https://commons.wikimedia.org/wiki/File:Reflection_in_a_window_with_hand-blown_glass_1.jpg | W.carter | CC0 |
+| Materiaalbibliotheek niveau 2 (`assets/materials/matlib.blend`): node-opbouw, knoppen, weer-laag, verf/roest/glas | Procedureel gemaakt door Lowland Games (`tools/materials/matlib.py`) | Lowland Games | Eigen werk (texturen CC0) |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

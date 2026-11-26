@@ -1,0 +1,14 @@
+{
+  "id": "weathered_planks",
+  "name": "Weathered Planks",
+  "page": "https://polyhaven.com/a/weathered_planks",
+  "authors": [
+    "Dario Barresi",
+    "Dimitrios Savva"
+  ],
+  "real_size_cm": [
+    2000,
+    2000
+  ],
+  "license": "CC0"
+}

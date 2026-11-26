@@ -317,3 +317,86 @@ een hap eruit, vooral aan de plankkoppen; de bovenrand van het krat vangt nu onr
 4. Hout wijkt nog steeds af van de referentiefoto (nieuw grenen vs. oud verweerd hout); een eigen foto van een oud krat blijft welkom.
 5. Een ronde rand + afbrokkeling is nog steeds overal min of meer even groot; echte slijtage zit vooral op de plekken
    waar het krat wordt vastgepakt en neergezet.
+
+---
+
+## Niveau 2 – Herbruikbare materialen met knoppen
+
+### Draaien
+
+```powershell
+.\render_niveau2.bat
+```
+
+Dat doet: texturen (4k) en referentiefoto's ophalen (`tools/materials/compare.py --fetch`, alleen CC0) → materiaalbibliotheek
+bouwen en testen (`tools/materials/matlib.py` → `assets/materials/matlib.blend`) → per HDRI de vaste lookdev-scène
+(`--cam hero --out renders\niveau2\<hdri>`) → alle presets op een 2 × 2 m vlak renderen (`tools/materials/render_materials.py`,
+bij zon ook het knoppenvel) → vergelijkingsbeelden (`tools/materials/compare.py`). Totaal ±13 minuten:
+72 beelden 1920×1080 (256 samples, OptiX) in gemiddeld 7–8 s, plus 60 knopbeelden 960×540.
+
+### Wat we deden
+
+- **Tien materialen, twaalf presets.** Baksteen, stucwerk, stoeptegels, klinkers, asfalt, beton, dakpannen, hout, metaal, glas.
+  Een preset is een materiaal plus knopwaarden: `hout_kaal`/`hout_geverfd` en `metaal_geverfd`/`metaal_roestig` gebruiken
+  hetzelfde materiaal, alleen andere knoppen. Basis per materiaal: een gescande CC0-textuurset van Poly Haven (zie `ATTRIBUTION.md`);
+  glas is volledig procedureel.
+- **Knoppen** (Value/RGB-nodes met vaste namen, straks de parameters van de Unreal-materiaalinstance):
+  `knob_color` (tint; bij hout/metaal de verfkleur, bij glas de doorlaatkleur), `knob_wear`, `knob_dirt`, `knob_wet` (0–1),
+  plus `knob_paint` (verfdekking) en `knob_rust` bij hout/metaal. Script-API: `matlib.build()`, `set_knobs()`, `get_knobs()`, `apply_preset()`.
+- **Schaalbaar.** UV's in meters (1 UV = 1 m); het materiaal schaalt zelf naar de echte textuurmaat uit de Poly Haven-metadata.
+  Vuil, nat en grote kleurvariatie gebruiken de wereldpositie en de wereldnormaal: één materiaal werkt op vloer, muur en dak.
+  Een ruis op ±1.6 m schaal (±8% helderheid, ±0.06 ruwheid) breekt herhaling van de textuur op afstand.
+- **Gedeelde weer-laag** (node group `MAT_Weather`):
+  - *slijtage*: hoge punten + fijne ruis worden lichter, minder verzadigd en krijgen een eigen ruwheid (vloeren gepolijst, muren ruwer);
+  - *vuil*: holtes (AO, lage hoogte) + vlekken, op muren ook afloopstrepen naar beneden; vuil is een film (35% van het oppervlak blijft zichtbaar);
+  - *nat*: poreuze materialen worden donkerder (tot −64% bij baksteen), alles glanzender; op muren in strepen,
+    op vlakke vloeren vanaf wet 0.45 plassen (±27% van het vlak bij wet 1) met ruwheid 0.02 en vlakke normaal.
+- **Verf** (hout, metaal): dekking via `knob_paint`, afbladderen via `knob_wear` (wear 0.35 ≈ 20% kaal), verf volgt de ondergrond
+  gedempt en verkrijt/verbleekt in vlekken. **Roest** (metaal): `rust_coarse_01`-laag in holtes en op kale plekken, niet-metallisch, iets dikker.
+- **Glas**: dunne ruit (thin wall, IOR 1.52), stof bij randen en onderkant, krassen als dunne lijnen, druppels (voronoi) en lopers bij nat.
+  Achter de ruit een onverlichte kamer met één licht blok, zodat doorzicht én spiegeling te zien zijn.
+- **Testopstelling** (vaste lookdev-scène ongewijzigd, kalibratie geladen): 2 × 2 m vlak met 2.5 mm raster en echte displacement.
+  Muur op y = 0.55 achter de bollen, vloer onder de bollen, dak 40° achter de bollen. Camera's: `dichtbij` 50 mm op ±0.55 m,
+  `hero` (vaste camera), `veraf` 50 mm op ±9 m.
+- **Snelheid (fout gevonden door Rafi).** Een script dat een opgeslagen `.blend` opent, renderde stil op de CPU (±90 s per beeld, GPU ±10%):
+  apparaatvoorkeuren staan niet in een `.blend`. Nu roept elk renderscript eerst `tools/lookdev/cycles_gpu.py:use_gpu()` aan
+  (ook `render_crate.py` van niveau 1, dat dezelfde fout had). Twee Blender-processen tegelijk op één GPU bleken trager (38 s vs 16 s).
+
+### Beelden (`media/niveau2/`)
+
+| Bestand | Wat |
+|---|---|
+| `<preset>.png` | referentiefoto (CC0) naast dichtbij zon, dichtbij bewolkt en veraf bewolkt |
+| `<preset>_knoppen.png` | dichtbij per knop: basis, kleur, slijtage, vuil, nat (zon) |
+| `overzicht_dichtbij.png`, `overzicht_hero.png` | alle presets naast elkaar |
+
+### Wat werkte
+
+- Klinkers, asfalt, baksteen en dakpannen lezen dichtbij als echt: dat is vooral de kwaliteit van de scans plus echte displacement.
+- De knoppen doen wat ze moeten op alle materialen, met één gedeelde weer-laag; kleur/vuil/nat/slijtage zijn per script te zetten.
+- Belichting blijft gekalibreerd (zelfde `.calib.json`), dus materialen zijn onderling eerlijk te vergelijken.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **Niet Nederlands genoeg.** Baksteen: stenen ±30% te groot (±8 cm per laag i.p.v. ±6.2 cm voor waalformaat) en te oranje vergeleken met de foto.
+   Stoeptegels: de scan heeft tegels van ±60 × 30 cm i.p.v. de 30 × 30 stoeptegel. Dakpannen: mediterrane monnik-non-pannen, geen Hollandse (OVH-)pannen.
+2. **Geverfd hout**: schilfers liggen als gelijkmatige vlekjes over het hele vlak ("dalmatiër"), niet geconcentreerd op randen,
+   onderkant en plankkoppen waar verf echt loslaat. Verfkleur leest bijna wit.
+3. **Geverfd metaal** oogt als vlak plastic: te egaal, geen sinaasappelhuid, geen roestuitloop onder schilfers.
+4. **Roestig metaal**: de verfresten zijn grote witte vlekken die eerder op sneeuw/schuim lijken; nat doet bijna niets (porositeit 0, terwijl roest juist water opneemt).
+5. **Glas**: dichtbij zie je alleen de gespiegelde lucht; stof en krassen zijn bij de standaardwaarden nauwelijks zichtbaar. Geen kozijn, en dat maakt een ruit pas geloofwaardig.
+6. **Beton** heeft een gele, vlekkerige scan; leest meer als vuile garagevloer dan als Nederlands beton.
+7. **Veraf**: een vlak van 2 × 2 m laat herhaling van de textuur niet zien; de anti-herhalingsruis is daarmee niet echt getest. Een vlak van 10 × 10 m zou dat wel doen.
+8. **Puddels** zijn spiegelvlakken met een harde rand; geen rimpels, geen natte overgangszone, en displacement loopt er nog onder door.
+9. **Geen referentiefoto** (CC0) gevonden voor stucwerk en geverfd metaal; daar staat de hero-render in plaats van een foto.
+
+### Volgende keer anders
+
+- Waalformaat-baksteen en 30 × 30-stoeptegel als procedureel patroon (eigen stenen-indeling) met de scan alleen voor oppervlaktedetail.
+- Verfschilfers sturen met een randmasker (Geometry Nodes edge/pointiness of AO-bake) en zwaartekracht (onderkant).
+- Roest poreus maken (nat donkerder) en roestuitloop onder chips; verfresten kleiner en scherper.
+- Groot testvlak (10 × 10 m) voor het herhalingsprobleem; eigen foto's van Nederlandse straten als referentie.
+
+### Handwerk
+
+Geen. Substance Painter niet gebruikt.

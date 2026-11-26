@@ -11,6 +11,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "lookdev"))
+from cycles_gpu import use_gpu  # noqa: E402
+
 # (location, look-at, focal mm). Crate centre is at (0.45, 0, 0.20).
 CRATE_CAMS = {
     "crate34":  ((1.55, -1.55, 0.95), (0.45, 0.00, 0.20), 50.0),   # 3/4 view from above, like a product photo
@@ -27,6 +30,7 @@ a = ap.parse_args(argv)
 d = pathlib.Path(a.dir).resolve()
 bpy.ops.wm.open_mainfile(filepath=str(d / "scene.blend"))
 scene = bpy.context.scene
+use_gpu(scene, "crate")
 scene.cycles.samples = a.samples
 scene.render.resolution_x, scene.render.resolution_y = (int(v) for v in a.res.split("x"))
 hdri = pathlib.Path(scene.world.node_tree.nodes["Environment Texture"].image.filepath).stem.rsplit("_", 1)[0] \

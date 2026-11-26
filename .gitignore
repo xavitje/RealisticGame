@@ -4,3 +4,5 @@ renders/_tmp/
 .DS_Store
 Thumbs.db
 renders/niveau1/**/scene.blend
+renders/niveau2/**/scene.blend
+renders/*.log
