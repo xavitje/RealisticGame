@@ -1,10 +1,10 @@
 {
  "seed": 5,
  "lod": 0,
- "triangles": 243042,
+ "triangles": 200808,
  "specs": [
   {
-   "width": 6.88,
+   "width": 7.25,
    "floors": [
     3.85,
     3.23,
@@ -37,100 +37,27 @@
     0.85,
     0.82,
     0.74
-   ]
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
   },
   {
-   "width": 8.29,
+   "width": 8.03,
    "floors": [
-    3.86,
+    3.64,
     3.21,
-    3.02,
-    2.95,
-    2.72
+    3.01,
+    2.85
    ],
    "gable": "lijst",
    "bays": 4,
-   "win_w": 1.29,
-   "bars": "3x3",
-   "brick": [
-    0.62,
-    0.42,
-    0.36
-   ],
-   "stucco": true,
-   "frame": [
-    0.78,
-    0.73,
-    0.6
-   ],
-   "door": [
-    0.03,
-    0.03,
-    0.03
-   ],
-   "door_side": 0,
-   "steps": 3,
-   "seed": 68303,
-   "stucco_col": [
-    0.7,
-    0.7,
-    0.68
-   ]
-  },
-  {
-   "width": 5.93,
-   "floors": [
-    3.71,
-    3.21,
-    3.0,
-    2.85,
-    2.72
-   ],
-   "gable": "hals",
-   "bays": 3,
-   "win_w": 1.28,
+   "win_w": 1.26,
    "bars": "2x2",
    "brick": [
-    0.52,
-    0.36,
-    0.32
-   ],
-   "stucco": false,
-   "frame": [
-    0.05,
-    0.12,
-    0.08
-   ],
-   "door": [
-    0.3,
-    0.04,
-    0.03
-   ],
-   "door_side": 1,
-   "steps": 4,
-   "seed": 263081,
-   "stucco_col": [
-    0.7,
-    0.7,
-    0.68
-   ]
-  },
-  {
-   "width": 7.7,
-   "floors": [
-    3.86,
-    3.15,
-    3.09,
-    2.86
-   ],
-   "gable": "lijst",
-   "bays": 4,
-   "win_w": 1.13,
-   "bars": "6x6",
-   "brick": [
-    0.1,
-    0.1,
-    0.105
+    0.86,
+    0.62,
+    0.5
    ],
    "stucco": false,
    "frame": [
@@ -139,30 +66,32 @@
     0.76
    ],
    "door": [
-    0.3,
-    0.04,
+    0.03,
+    0.03,
     0.03
    ],
-   "door_side": 0,
+   "door_side": 1,
    "steps": 3,
-   "seed": 719287,
+   "seed": 208550,
    "stucco_col": [
-    0.7,
-    0.7,
-    0.68
-   ]
+    0.82,
+    0.76,
+    0.62
+   ],
+   "shop": false,
+   "dormer": true,
+   "chimney": true
   },
   {
-   "width": 7.23,
+   "width": 5.8,
    "floors": [
-    3.63,
-    3.18,
-    3.08,
-    2.94
+    3.71,
+    3.17,
+    3.01
    ],
-   "gable": "tuit",
+   "gable": "klok",
    "bays": 3,
-   "win_w": 1.14,
+   "win_w": 1.06,
    "bars": "2x2",
    "brick": [
     0.78,
@@ -176,109 +105,37 @@
     0.76
    ],
    "door": [
-    0.35,
-    0.22,
-    0.1
-   ],
-   "door_side": 1,
-   "steps": 3,
-   "seed": 277724,
-   "stucco_col": [
-    0.82,
-    0.76,
-    0.62
-   ]
-  },
-  {
-   "width": 7.48,
-   "floors": [
-    3.79,
-    3.21,
-    3.0,
-    2.9
-   ],
-   "gable": "trap",
-   "bays": 4,
-   "win_w": 1.11,
-   "bars": "2x2",
-   "brick": [
-    0.45,
-    0.12,
-    0.09
-   ],
-   "stucco": false,
-   "frame": [
-    0.1,
-    0.1,
-    0.1
-   ],
-   "door": [
-    0.3,
-    0.04,
-    0.03
-   ],
-   "door_side": 1,
-   "steps": 3,
-   "seed": 675349,
-   "stucco_col": [
-    0.7,
-    0.7,
-    0.68
-   ]
-  },
-  {
-   "width": 7.48,
-   "floors": [
-    3.65,
-    3.23,
-    3.06,
-    2.92
-   ],
-   "gable": "lijst",
-   "bays": 4,
-   "win_w": 1.15,
-   "bars": "6x6",
-   "brick": [
-    0.95,
-    0.78,
-    0.5
-   ],
-   "stucco": false,
-   "frame": [
-    0.8,
-    0.8,
-    0.76
-   ],
-   "door": [
     0.04,
     0.12,
     0.08
    ],
-   "door_side": 0,
-   "steps": 2,
-   "seed": 614935,
+   "door_side": 1,
+   "steps": 3,
+   "seed": 858278,
    "stucco_col": [
     0.7,
     0.7,
     0.68
-   ]
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
   },
   {
-   "width": 5.31,
+   "width": 7.34,
    "floors": [
-    3.79,
-    3.15,
-    3.05,
-    2.87
+    3.88,
+    3.19,
+    3.04
    ],
-   "gable": "trap",
-   "bays": 2,
-   "win_w": 1.06,
-   "bars": "2x2",
+   "gable": "hals",
+   "bays": 3,
+   "win_w": 1.18,
+   "bars": "3x3",
    "brick": [
-    0.52,
-    0.36,
-    0.32
+    0.1,
+    0.1,
+    0.105
    ],
    "stucco": false,
    "frame": [
@@ -293,23 +150,106 @@
    ],
    "door_side": 0,
    "steps": 4,
-   "seed": 37389,
+   "seed": 189707,
+   "stucco_col": [
+    0.82,
+    0.76,
+    0.62
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
+  },
+  {
+   "width": 5.73,
+   "floors": [
+    3.87,
+    3.18,
+    3.05,
+    2.91
+   ],
+   "gable": "tuit",
+   "bays": 3,
+   "win_w": 1.24,
+   "bars": "2x2",
+   "brick": [
+    0.62,
+    0.42,
+    0.36
+   ],
+   "stucco": true,
+   "frame": [
+    0.8,
+    0.8,
+    0.76
+   ],
+   "door": [
+    0.03,
+    0.03,
+    0.03
+   ],
+   "door_side": 1,
+   "steps": 4,
+   "seed": 640499,
    "stucco_col": [
     0.7,
     0.7,
     0.68
-   ]
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
   },
   {
-   "width": 5.86,
+   "width": 5.62,
    "floors": [
-    3.78,
-    3.17,
-    3.09
+    3.84,
+    3.21,
+    3.07,
+    2.88
    ],
-   "gable": "hals",
+   "gable": "klok",
    "bays": 3,
-   "win_w": 1.05,
+   "win_w": 1.17,
+   "bars": "geen",
+   "brick": [
+    0.52,
+    0.36,
+    0.32
+   ],
+   "stucco": false,
+   "frame": [
+    0.1,
+    0.1,
+    0.1
+   ],
+   "door": [
+    0.1,
+    0.15,
+    0.2
+   ],
+   "door_side": 0,
+   "steps": 2,
+   "seed": 776531,
+   "stucco_col": [
+    0.82,
+    0.76,
+    0.62
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
+  },
+  {
+   "width": 5.72,
+   "floors": [
+    3.83,
+    3.19,
+    3.07
+   ],
+   "gable": "trap",
+   "bays": 3,
+   "win_w": 1.12,
    "bars": "3x3",
    "brick": [
     0.62,
@@ -323,36 +263,38 @@
     0.76
    ],
    "door": [
-    0.35,
-    0.22,
-    0.1
+    0.3,
+    0.04,
+    0.03
    ],
-   "door_side": 1,
-   "steps": 2,
-   "seed": 576646,
+   "door_side": 0,
+   "steps": 4,
+   "seed": 893200,
    "stucco_col": [
+    0.85,
     0.82,
-    0.76,
-    0.62
-   ]
+    0.74
+   ],
+   "shop": true,
+   "dormer": false,
+   "chimney": true
   },
   {
-   "width": 6.43,
+   "width": 6.1,
    "floors": [
     3.7,
     3.21,
-    3.1,
-    2.93,
-    2.74
+    3.07,
+    2.93
    ],
-   "gable": "lijst",
+   "gable": "hals",
    "bays": 3,
-   "win_w": 1.25,
-   "bars": "6x6",
+   "win_w": 1.13,
+   "bars": "2x2",
    "brick": [
-    0.1,
-    0.1,
-    0.105
+    0.45,
+    0.12,
+    0.09
    ],
    "stucco": false,
    "frame": [
@@ -365,28 +307,111 @@
     0.22,
     0.1
    ],
-   "door_side": 1,
+   "door_side": 0,
    "steps": 4,
-   "seed": 500203,
+   "seed": 174244,
    "stucco_col": [
     0.85,
     0.82,
     0.74
-   ]
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": false
+  },
+  {
+   "width": 4.65,
+   "floors": [
+    3.65,
+    3.24,
+    3.01,
+    2.95
+   ],
+   "gable": "tuit",
+   "bays": 2,
+   "win_w": 1.17,
+   "bars": "6x6",
+   "brick": [
+    0.78,
+    0.6,
+    0.56
+   ],
+   "stucco": false,
+   "frame": [
+    0.8,
+    0.8,
+    0.76
+   ],
+   "door": [
+    0.1,
+    0.15,
+    0.2
+   ],
+   "door_side": 0,
+   "steps": 4,
+   "seed": 214293,
+   "stucco_col": [
+    0.85,
+    0.82,
+    0.74
+   ],
+   "shop": false,
+   "dormer": false,
+   "chimney": true
+  },
+  {
+   "width": 7.05,
+   "floors": [
+    3.89,
+    3.2,
+    3.03,
+    2.88
+   ],
+   "gable": "hals",
+   "bays": 3,
+   "win_w": 1.17,
+   "bars": "6x6",
+   "brick": [
+    0.62,
+    0.42,
+    0.36
+   ],
+   "stucco": false,
+   "frame": [
+    0.8,
+    0.8,
+    0.76
+   ],
+   "door": [
+    0.1,
+    0.15,
+    0.2
+   ],
+   "door_side": 1,
+   "steps": 4,
+   "seed": 673496,
+   "stucco_col": [
+    0.82,
+    0.76,
+    0.62
+   ],
+   "shop": true,
+   "dormer": false,
+   "chimney": true
   }
  ],
  "xs": [
   0.0,
-  6.88,
-  15.169999999999998,
-  21.099999999999998,
-  28.799999999999997,
-  36.03,
-  43.510000000000005,
-  50.99000000000001,
-  56.30000000000001,
-  62.16000000000001
+  7.25,
+  15.28,
+  21.08,
+  28.419999999999998,
+  34.15,
+  39.769999999999996,
+  45.489999999999995,
+  51.589999999999996,
+  56.239999999999995
  ],
- "seconds": 19.5,
- "exposure_ev": -4.16
+ "seconds": 34.9,
+ "exposure_ev": -2.37
 }

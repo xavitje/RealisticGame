@@ -1,17 +1,16 @@
 {
  "seed": 5,
  "spec": {
-  "width": 7.7,
+  "width": 7.34,
   "floors": [
-   3.86,
-   3.15,
-   3.09,
-   2.86
+   3.88,
+   3.19,
+   3.04
   ],
-  "gable": "lijst",
-  "bays": 4,
-  "win_w": 1.13,
-  "bars": "6x6",
+  "gable": "hals",
+  "bays": 3,
+  "win_w": 1.18,
+  "bars": "3x3",
   "brick": [
    0.1,
    0.1,
@@ -24,24 +23,27 @@
    0.76
   ],
   "door": [
-   0.3,
-   0.04,
-   0.03
+   0.1,
+   0.15,
+   0.2
   ],
   "door_side": 0,
-  "steps": 3,
-  "seed": 719287,
+  "steps": 4,
+  "seed": 189707,
   "stucco_col": [
-   0.7,
-   0.7,
-   0.68
-  ]
+   0.82,
+   0.76,
+   0.62
+  ],
+  "shop": true,
+  "dormer": false,
+  "chimney": true
  },
  "triangles": {
-  "0": 27510,
-  "1": 11192,
-  "2": 114
+  "0": 15228,
+  "1": 7676,
+  "2": 544
  },
- "seconds": 19.2,
- "exposure_ev": -2.16
+ "seconds": 20.7,
+ "exposure_ev": -2.6
 }

@@ -135,6 +135,9 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     het wisselen niet op. Goedkope LOD-panden vullen de achtergrond, zodat geen camera het einde van de wereld ziet.
 28. **Objecten aan een ouder hangen**: `matrix_world` van een net gemaakt object is nog niet bijgewerkt; zet de
     `matrix_parent_inverse` zelf (gevonden in N5: elk tweede pand stond op twee keer zijn x).
+29. **Een plek wordt echt door wat eromheen staat** (N5, ronde 2): bomen, palen en fietsen deden meer voor `straat` dan alle
+    geveldetail samen. Fotografeer zoals echte foto's genomen worden (grachten vanaf een brug) en zet de maten van de
+    omgeving goed (gracht 25 m, water 0,9 m onder de kade): anders kijk je naar iets wat niet bestaat.
 
 ---
 
@@ -890,3 +893,51 @@ Andere straat: `render_niveau5.bat --seed 12`. Elke `.json` naast een render bev
 ### Handwerk
 
 Geen. Alles via scripts.
+
+### Ronde 2 (gevraagd door Rafi op 26-11-2026)
+
+Rafi: "de gevels zijn niet realistisch genoeg, gebruik wat je hebt geleerd en wat jij zei dat nep oogt". Ronde 1 bewaard in
+`renders/niveau5_v1/` (code in commit cf1540f).
+
+**Wat we deden** (per punt van de nep-lijst van ronde 1):
+
+- **Te nieuw en te netjes** → de verouderingslaag van niveau 3 op elk pand (regenstrepen, vuil in de neggen en de spatzone,
+  afgesleten verf op kozijnranden; les 9: slijtage waar het in het echt gebeurt), plus een laag op de muur zelf:
+  vervangen/opnieuw gevoegde blokken (iets lichter of roder), grote zachte kleurverschillen en een door de zon gebleekte bovenkant.
+  Gevelankers (smeedijzer) op elke balklaag. Ramen staan per stuk ±12 mm scheef/verschoven (met de hand gemetseld), en elk
+  pand is behalve voorover ook 0,1° opzij gezakt.
+- **Te regelmatig, elke verdieping gelijk** → winkelpuien op de begane grond (glaspui met stijlen, bovenlichten, borstwering
+  en een naambord; minstens twee per straat, zoals op de foto's), schoorstenen met potten op 80% van de panden,
+  dakkapellen op 65% van de lijstgevels, en een vijfde geveltop: de **klokgevel**.
+- **Tuitgevel te groot en kaal** → alleen nog op smalle panden (4,6–5,8 m), steiler (64°), natuurstenen afdekking langs de
+  schuine kanten en een zandstenen topstuk met bol. Ook hals- en klokgevels kregen afdekkingen.
+- **Lege straat** → iepen langs de gracht om de 8–11 m (stam, gesplitste takken, bladkaarten: een getekende tak met ±70
+  bladeren als textuur, `tools/facade/make_leaves.py`, honderden kaarten per boom zoals in games), Amsterdammertjes langs de
+  stoeprand, fietsen ertegenaan (28-inch, spatborden, bagagedrager, spaken), lantaarnpalen, en aan de overkant van de gracht
+  een rij LOD2-panden. De gracht is nu 25 m breed (Herengracht), niet 55 m.
+- **Water** → troebel groenbruin, korte rimpels (5–20 cm) in plaats van lange strepen, water 0,9 m onder de kade; de
+  straatcamera staat nu op een brug (4,6 m), zoals de meeste grachtfoto's.
+- Nieuwe camera `kade`: over de kade langs de panden (vergelijk met de foto van de Binnenkant).
+
+**Beelden:** `v1_v2_straat.png`, `v1_v2_detail.png` (voor/na), `kade.png`, `kade_naast_foto.png`, en alle bladen opnieuw.
+
+**Wat werkte:** de bomen veranderen het meest: door hun schaduwen op de gevels en de bladeren voor de panden leest `straat`
+meteen als een gracht in plaats van een maquette. Klein bekeken lijken `kade` en `detail` op foto's. De oudere, gevlekte
+gevels met ankers en scheve ramen ogen gebruikt in plaats van nieuw. Afdekkingen maken de tuitgevel af.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **De woonboot** is gebouwd maar weggelaten: vanaf de overkant las hij als een betonnen doos. Geen boten, auto's of mensen.
+2. **Bomen** zijn van dichtbij te regelmatig (alle takken even dik en recht, geen kleine twijgjes) en de bladkaarten zijn alle
+   dezelfde tak; van een afstand prima.
+3. **Water** dicht bij de kade weerspiegelt vooral de bakstenen kademuur (natuurkundig juist, maar egaal bruin); nog geen
+   golfjes tegen de muur, drijfvuil of schuim.
+4. **Gevels** hebben nog geen lijsten boven de ramen, geen cordonbanden, geen jaartalstenen of gevelstenen; alle strekken zijn gelijk.
+5. **Winkelpuien** zijn leeg (geen uitstalling, geen opschrift).
+6. **Fietsen** hebben geen ketting, kettingkast of slot; van dichtbij simpel.
+7. **LOD 2 aan de overkant** is vlak (getekende ramen) en dat zie je vanaf de kade net; in de verte van `kade` houdt de overkant op en loopt het water door tot de horizon.
+
+### Volgende keer anders
+
+- Bomen met een echte L-systeem-groei en meerdere bladkaarten; een woonboot met romp in de vorm van een schip.
+- Gevelversieringen (lijsten, cordonbanden, gevelstenen) als aparte module.

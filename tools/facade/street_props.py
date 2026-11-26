@@ -1,0 +1,292 @@
+"""Niveau 5 round 2: what makes a canal street a street - elm trees along the water, Amsterdammertjes (bollards),
+bicycles, lamp posts and a houseboat. All procedural, real sizes, no brands.
+
+Import: sys.path.insert(0, "tools/facade"); import street_props as sp; sp.populate(coll, length, rng, quay=5.0)
+Sizes: elms 12-16 m, trunk 0.45-0.6 m; bollard 0.90 m (cast iron, Amsterdam red-brown); Dutch city bike wheelbase 1.15 m,
+28" wheels (0.70 m); lamp post 4.5 m; houseboat 15 x 4.2 m.
+"""
+import math
+import pathlib
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "room"))
+import build_shed as bs  # noqa: E402
+
+
+def _curve(name, splines, mat, coll, bevel=1.0, res=2):
+    """splines: list of [(x, y, z, radius), ...] -> one curve object with per-point radius (bevel_depth x radius)."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution, cu.use_fill_caps = "3D", bevel, res, True
+    for pts in splines:
+        sp = cu.splines.new("POLY")
+        sp.points.add(len(pts) - 1)
+        for p, (x, y, z, r) in zip(sp.points, pts):
+            p.co, p.radius = (x, y, z, 1.0), r
+    o = bs.link(bpy.data.objects.new(name, cu), coll)
+    o.data.materials.append(mat)
+    return o
+
+
+# ---------------------------------------------------------------------------- materials
+
+
+def materials():
+    if "Prop_bark" in bpy.data.materials:
+        return {k: bpy.data.materials[n] for k, n in (("bark", "Prop_bark"), ("leaf", "Prop_leaf"), ("iron", "Prop_bollard"),
+                                                       ("rubber", "Prop_rubber"), ("chrome", "Prop_chrome"),
+                                                       ("pole", "Prop_pole"), ("hull", "Prop_hull"))}
+    m = dict(bark=bark_material(),
+             leaf=leaf_material(),
+             iron=bs.lib("metaal_geverfd", "Prop_bollard", color=(0.22, 0.045, 0.03), wear=0.45, rust=0.35, paint=1.0,
+                         dirt=0.3),
+             rubber=bs.simple("Prop_rubber", (0.02, 0.02, 0.02), 0.6),
+             chrome=bs.simple("Prop_chrome", (0.6, 0.6, 0.6), 0.25, metallic=1.0),
+             pole=bs.lib("metaal_geverfd", "Prop_pole", color=(0.03, 0.06, 0.04), wear=0.25, rust=0.15, paint=1.0),
+             hull=bs.lib("metaal_geverfd", "Prop_hull", color=(0.05, 0.05, 0.06), wear=0.5, rust=0.5, paint=1.0))
+    return m
+
+
+def bark_material():
+    """Elm bark: grey-brown with deep vertical furrows (stretched noise as bump)."""
+    m = bs.simple("Prop_bark", (0.09, 0.08, 0.065), 0.9, noise=0.35, scale=6.0)
+    nt = m.node_tree
+    g = bs.matlib.G(nt)
+    pos = g.n("TexCoord").outputs["Object"]
+    v = g.n("VectorMath", {0: pos, 1: (14.0, 14.0, 2.5)}, operation="MULTIPLY").outputs[0]
+    ridges = g.n("TexWave", {"Vector": v, "Scale": 1.0, "Distortion": 6.0, "Detail": 6.0}, wave_type="BANDS",
+                 bands_direction="Z").outputs["Fac"]
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    g.feed(b.inputs["Normal"], g.n("Bump", {"Height": ridges, "Strength": 0.8, "Distance": 0.012}).outputs[0])
+    return m
+
+
+def leaf_material():
+    m = bpy.data.materials.new("Prop_leaf")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(str(ROOT / "assets" / "decals" / "leaves_elm.png"), check_existing=True)
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.55
+    tr = nt.nodes.new("ShaderNodeBsdfTranslucent")      # sun shines through leaves: yellow-green glow
+    hs = nt.nodes.new("ShaderNodeHueSaturation")
+    hs.inputs["Saturation"].default_value, hs.inputs["Value"].default_value = 1.3, 1.4
+    nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
+    nt.links.new(hs.outputs[0], tr.inputs["Color"])
+    mx = nt.nodes.new("ShaderNodeMixShader")
+    mx.inputs[0].default_value = 0.3
+    nt.links.new(b.outputs[0], mx.inputs[1])
+    nt.links.new(tr.outputs[0], mx.inputs[2])
+    tp = nt.nodes.new("ShaderNodeBsdfTransparent")
+    a = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(tex.outputs["Alpha"], a.inputs[0])
+    nt.links.new(tp.outputs[0], a.inputs[1])
+    nt.links.new(mx.outputs[0], a.inputs[2])
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(a.outputs[0], out.inputs["Surface"])
+    return m
+
+
+# ---------------------------------------------------------------------------- tree
+
+
+def tree(name, base, rng, mats, coll):
+    """Canal elm: straight trunk 3-4 m, then a vase of main limbs that split three times; leaf cards on the outer twigs."""
+    splines, clusters = [], []
+    H = rng.uniform(12.0, 15.5)
+    r0 = rng.uniform(0.22, 0.30)
+    bx, by, bz = base
+
+    def grow(p, d, length, r, depth):
+        pts = [(p.x, p.y, p.z, r)]
+        n = 5
+        q = Vector(p)
+        dd = Vector(d)
+        for i in range(1, n + 1):
+            dd = (dd + Vector((rng.uniform(-0.18, 0.18), rng.uniform(-0.18, 0.18), rng.uniform(-0.05, 0.12)))).normalized()
+            q = q + dd * (length / n)
+            pts.append((q.x, q.y, q.z, r * (1 - 0.45 * i / n)))
+        splines.append(pts)
+        if depth == 0:
+            clusters.append(q.copy())
+            return
+        for _ in range(rng.choice((2, 3))):
+            axis = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized()
+            nd = (Matrix.Rotation(math.radians(rng.uniform(22, 42)), 3, axis) @ dd)
+            nd.z = max(nd.z, 0.25)
+            grow(q, nd.normalized(), length * rng.uniform(0.6, 0.75), r * 0.55, depth - 1)
+        if depth <= 1:
+            clusters.append(q.copy())
+
+    trunk_h = rng.uniform(3.0, 4.2)
+    lean = Vector((rng.uniform(-0.05, 0.05), rng.uniform(-0.12, -0.02), 1)).normalized()   # elms by the water lean out
+    top = Vector(base) + lean * trunk_h
+    splines.append([(bx, by, bz - 0.2, r0 * 1.25), (bx, by, bz + 0.3, r0 * 1.05)] +
+                   [(*(Vector(base) + lean * trunk_h * t), r0 * (1 - 0.25 * t)) for t in (0.4, 0.8, 1.0)])
+    for k in range(rng.choice((3, 4))):
+        a = 2 * math.pi * k / 4 + rng.uniform(-0.4, 0.4)
+        d = Vector((math.cos(a) * 0.55, math.sin(a) * 0.55, 1.0)).normalized()
+        grow(top, d, (H - trunk_h) * 0.42, r0 * 0.6, 3)
+    wood = _curve(name + "_wood", splines, mats["bark"], coll)
+    # canopy: blobs around the branch ends, leaf cards scattered on them as hair particles
+    bm = bmesh.new()
+    for c in clusters:
+        r = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=rng.uniform(1.1, 1.8))
+        bmesh.ops.scale(bm, vec=(1.0, 1.0, 0.7), verts=r["verts"])
+        bmesh.ops.translate(bm, vec=c, verts=r["verts"])
+    em = bs.mesh_obj(name + "_canopy", bm, mats["bark"], coll)
+    em.show_instancer_for_render = False
+    card = bpy.data.objects.get("LeafCard")
+    if card is None:
+        cbm = bmesh.new()
+        v = [cbm.verts.new(p) for p in ((-0.3, 0, 0), (0.3, 0, 0), (0.3, 0, 0.6), (-0.3, 0, 0.6))]
+        f = cbm.faces.new(v)
+        uvl = cbm.loops.layers.uv.new("UVMap")
+        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            lp[uvl].uv = uv
+        card = bs.mesh_obj("LeafCard", cbm, mats["leaf"], coll)
+        card.location = (0, 0, -500)          # the original sits out of sight
+    ps = em.modifiers.new("Leaves", "PARTICLE_SYSTEM").particle_system
+    st = ps.settings
+    st.type, st.count, st.hair_length = "HAIR", 230 * len(clusters), 0.6
+    st.emit_from, st.use_emit_random = "FACE", True
+    st.render_type, st.instance_object = "OBJECT", card
+    st.particle_size, st.size_random = 0.9, 0.5
+    st.use_advanced_hair, st.use_rotations = True, True
+    st.rotation_mode, st.rotation_factor_random, st.phase_factor_random = "NOR", 0.6, 2.0
+    ps.seed = rng.randint(0, 9999)
+    return [wood, em]
+
+
+# ---------------------------------------------------------------------------- small street furniture
+
+
+def bollard(name, loc, mats, coll):
+    """Amsterdammertje: cast-iron post 0.90 m, tapered, with a collar and a rounded top (no city arms: no logos)."""
+    return bs.lathe(name, [(0.0, 0.0), (0.075, 0.0), (0.07, 0.62), (0.08, 0.66), (0.08, 0.70), (0.06, 0.72),
+                           (0.055, 0.84), (0.04, 0.89), (0.0, 0.90)], mats["iron"], loc, segs=20, coll=coll)
+
+
+def bike(name, loc, yaw, lean, color, mats, coll, rng):
+    """Dutch city bike (omafiets/opafiets): 28-inch wheels, upright bars, rear rack, mudguards. Local x = forward."""
+    paint = bs.simple(f"{name}_paint", color, 0.35, noise=0.05)
+    R = 0.35                                    # wheel radius (28")
+    rear, front = Vector((-0.57, 0, R)), Vector((0.58, 0, R))
+    bb = Vector((0.0, 0, 0.30))
+    seat_top, head_top, head_low = Vector((-0.16, 0, 0.88)), Vector((0.42, 0, 0.92)), Vector((0.47, 0, 0.72))
+    parts = []
+    for k, c in (("r", rear), ("f", front)):
+        tire = [[(c.x + R * math.cos(a), 0, c.z + R * math.sin(a), 0.019) for a in
+                 (2 * math.pi * i / 48 for i in range(49))]]
+        parts.append(_curve(f"{name}_tire{k}", tire, mats["rubber"], coll, res=3))
+        spokes = [[(c.x, 0, c.z, 0.002), (c.x + (R - 0.02) * math.cos(a), 0, c.z + (R - 0.02) * math.sin(a), 0.002)]
+                  for a in (2 * math.pi * i / 18 for i in range(18))]
+        parts.append(_curve(f"{name}_spokes{k}", spokes, mats["chrome"], coll, res=1))
+        guard = [[(c.x + (R + 0.05) * math.cos(a), 0, c.z + (R + 0.05) * math.sin(a), 0.03) for a in
+                  (math.radians(d) for d in range(20, 170, 10))]]
+        parts.append(_curve(f"{name}_guard{k}", guard, paint, coll, bevel=0.8, res=1))
+    tubes = [[(*bb, 0.019), (*seat_top, 0.017)], [(*bb, 0.02), (*head_low, 0.02)], [(*seat_top, 0.015), (*head_top, 0.016)],
+             [(*bb, 0.012), (*rear, 0.011)], [(*seat_top, 0.011), (*rear, 0.010)],
+             [(*head_top, 0.017), (*head_low, 0.018), (*front, 0.012)],
+             [(*head_top, 0.012), (head_top.x - 0.02, 0, 1.06, 0.012)]]
+    parts.append(_curve(f"{name}_frame", tubes, paint, coll, res=2))
+    bars = [[(0.30, -0.30, 1.04, 0.011), (0.40, -0.26, 1.06, 0.011), (head_top.x - 0.02, 0, 1.06, 0.011),
+             (0.40, 0.26, 1.06, 0.011), (0.30, 0.30, 1.04, 0.011)]]
+    parts.append(_curve(f"{name}_bars", bars, mats["chrome"], coll))
+    for sgn in (-1, 1):
+        parts.append(_curve(f"{name}_grip{sgn}", [[(0.30, sgn * 0.30, 1.04, 0.016), (0.24, sgn * 0.31, 1.035, 0.016)]],
+                            mats["rubber"], coll))
+    parts.append(_curve(f"{name}_seatpost", [[(*seat_top, 0.012), (seat_top.x - 0.03, 0, 0.98, 0.012)]], mats["chrome"],
+                        coll))
+    parts.append(bs.slab(f"{name}_saddle", (seat_top.x - 0.17, -0.09, 0.98), (seat_top.x + 0.08, 0.09, 1.04),
+                         mats["rubber"], bevel=0.02, coll=coll))
+    parts.append(bs.slab(f"{name}_rack", (rear.x - 0.18, -0.08, 0.78), (rear.x + 0.25, 0.08, 0.80), paint, coll=coll))
+    root = bs.link(bpy.data.objects.new(name, None), coll)
+    for o in parts:
+        o.parent = root
+    root.location = loc
+    root.rotation_euler = (math.radians(lean), 0, yaw)
+    return parts
+
+
+def lamp_post(name, loc, mats, coll):
+    return [bs.lathe(name, [(0, 0), (0.14, 0), (0.12, 0.6), (0.07, 0.75), (0.06, 4.2), (0.09, 4.25), (0.0, 4.26)],
+                     mats["pole"], loc, segs=16, coll=coll),
+            bs.lathe(name + "_head", [(0, 0), (0.06, 0), (0.18, 0.12), (0.20, 0.45), (0.24, 0.48), (0.10, 0.62),
+                                      (0.0, 0.66)], mats["pole"], (loc[0], loc[1], loc[2] + 4.26), segs=16, coll=coll)]
+
+
+def houseboat(name, x, y, mats, coll, rng):
+    """Woonark: steel hull, wooden cabin with a row of windows, flat roof with pots."""
+    L, Wd = rng.uniform(13, 17), rng.uniform(3.8, 4.4)
+    zw = -1.55
+    out = [bs.slab(name + "_hull", (x, y - Wd / 2, zw - 0.7), (x + L, y + Wd / 2, zw + 0.45), mats["hull"], bevel=0.05,
+                   coll=coll)]
+    cab = bs.lib("hout_geverfd", name + "_cabin", color=rng.choice(((0.10, 0.18, 0.16), (0.30, 0.18, 0.10),
+                                                                     (0.12, 0.14, 0.20))), wear=0.2, dirt=0.35, paint=1.0)
+    c0, c1, ch = x + 0.8, x + L - 0.8, zw + 0.45
+    out.append(bs.slab(name + "_cabin", (c0, y - Wd / 2 + 0.35, ch), (c1, y + Wd / 2 - 0.35, ch + 2.0), cab, coll=coll))
+    out.append(bs.slab(name + "_roof", (c0 - 0.15, y - Wd / 2 + 0.2, ch + 2.0), (c1 + 0.15, y + Wd / 2 - 0.2, ch + 2.12),
+                       mats["hull"], coll=coll))
+    glass = bpy.data.materials["Gevel_glass"]
+    room = bpy.data.materials["Gevel_room"]
+    n = int((c1 - c0) / 1.3)
+    for i in range(n):
+        wx = c0 + 0.4 + i * (c1 - c0 - 0.8) / n
+        for face_y, sgn in ((y - Wd / 2 + 0.35, -1),):
+            out.append(bs.slab(f"{name}_win{i}", (wx, face_y - 0.03, ch + 0.8), (wx + 0.8, face_y + 0.002, ch + 1.6),
+                               room, coll=coll))
+            out.append(bs.slab(f"{name}_wing{i}", (wx + 0.05, face_y - 0.035, ch + 0.85), (wx + 0.75, face_y - 0.03,
+                                                                                            ch + 1.55), glass, coll=coll))
+            white = bpy.data.materials.get(name + "_frame") or bs.simple(name + "_frame", (0.75, 0.74, 0.70), 0.4)
+            for (a0, b0, a1, b1) in ((wx, ch + 0.8, wx + 0.8, ch + 0.86), (wx, ch + 1.54, wx + 0.8, ch + 1.6),
+                                     (wx, ch + 0.8, wx + 0.06, ch + 1.6), (wx + 0.74, ch + 0.8, wx + 0.8, ch + 1.6)):
+                out.append(bs.slab(f"{name}_fr{i}_{a0:.2f}_{b0:.2f}", (a0, face_y - 0.05, b0), (a1, face_y - 0.03, b1),
+                                   white, coll=coll))
+    pots = bs.simple(name + "_pot", (0.42, 0.17, 0.08), 0.85)
+    green = bs.simple(name + "_plant", (0.05, 0.10, 0.03), 0.9, noise=0.4, scale=20)
+    for k in range(rng.randint(3, 6)):
+        px = c0 + rng.uniform(0.3, c1 - c0 - 0.3)
+        out.append(bs.lathe(f"{name}_pot{k}", [(0, 0), (0.15, 0), (0.2, 0.3), (0, 0.3)], pots, (px, y, ch + 2.12),
+                            segs=16, coll=coll))
+        bm = bmesh.new()
+        r = bmesh.ops.create_icosphere(bm, subdivisions=3, radius=rng.uniform(0.25, 0.45))
+        for v in r["verts"]:
+            v.co *= rng.uniform(0.8, 1.2)
+        out.append(bs.mesh_obj(f"{name}_plant{k}", bm, green, coll))
+        out[-1].location = (px, y, ch + 2.55)
+    return out
+
+
+def populate(coll, x_from, x_to, rng, quay=5.0):
+    """Trees every 8-11 m along the water, bollards along the kerb, bikes against them, lamp posts, a houseboat."""
+    mats = materials()
+    out = []
+    x = x_from + rng.uniform(1, 4)
+    k = 0
+    while x < x_to:
+        out += tree(f"Elm_{k}", (x, -quay + 1.3, 0.0), rng, mats, coll)
+        if k % 2 == 0:
+            out += lamp_post(f"Lamp_{k}", (x + 4.5, -quay + 0.7, 0.0), mats, coll)
+        x += rng.uniform(8.0, 11.0)
+        k += 1
+    x = x_from + 0.7
+    b = 0
+    while x < x_to:
+        out.append(bollard(f"Bollard_{b}", (x, -1.95, 0.0), mats, coll))
+        if rng.random() < 0.28:     # a bike leaning against the bollard row
+            col = rng.choice(((0.02, 0.02, 0.02),) * 4 + ((0.25, 0.03, 0.02), (0.05, 0.10, 0.20), (0.55, 0.50, 0.40)))
+            out += bike(f"Bike_{b}", (x + 0.6, -2.15, 0.0), math.radians(rng.uniform(-8, 8)), rng.uniform(6, 12), col,
+                        mats, coll, rng)
+        x += 1.6
+        b += 1
+    # houseboat(): built, but in round 2 it still read as a concrete box from across the canal; left out until it is better
+    return out

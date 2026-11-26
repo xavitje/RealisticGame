@@ -24,11 +24,14 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT / "tools" / "lookdev"))
 sys.path.insert(0, str(ROOT / "tools" / "room"))
 import gevel  # noqa: E402
+import street_props  # noqa: E402
 import build_shed as bs  # noqa: E402
 import render_shed as rs  # noqa: E402
 from cycles_gpu import use_gpu  # noqa: E402
 
 QUAY = 5.0
+CANAL = 25.0           # water width of an Amsterdam main canal (Herengracht ~25 m between the quay walls)
+FAR = -QUAY - 0.3 - CANAL
 SUN = dict(sun_el=38.0, sun_az=-125.0)     # afternoon sun from the left-front, so facades get raking light
 
 
@@ -38,7 +41,7 @@ def parse():
     ap.add_argument("--seed", type=int, default=5)
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--lod", type=int, default=0)
-    ap.add_argument("--cams", default="gevels,straat,detail")
+    ap.add_argument("--cams", default="gevels,straat,detail,kade")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--out", default=str(ROOT / "renders" / "niveau5"))
@@ -60,6 +63,10 @@ def street_specs(seed, n):
         except ValueError:
             continue
         specs.append(s)
+    # a canal is never all houses: make sure a few ground floors are shops (winkelpui), as in the CC0 photos
+    shops = [s for s in specs if s.get("shop")]
+    for s in rng.sample([s for s in specs if not s.get("shop")], max(0, 2 - len(shops))):
+        s["shop"] = True
     return specs
 
 
@@ -71,16 +78,21 @@ def ground(coll, length):
     nt = water.node_tree
     g = bs.matlib.G(nt)
     b = nt.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (0.020, 0.025, 0.015, 1.0)   # green-brown canal water
-    b.inputs["Roughness"].default_value = 0.07
+    b.inputs["Base Color"].default_value = (0.014, 0.018, 0.011, 1.0)   # murky green-brown canal water
+    b.inputs["Roughness"].default_value = 0.02     # crisp reflection, broken up by the ripples (bump), not blurred
     pos = g.n("NewGeometry").outputs["Position"]
-    wav = g.n("VectorMath", {0: pos, 1: (1.0, 3.5, 1.0)}, operation="MULTIPLY").outputs[0]
-    bump = g.n("Bump", {"Height": g.noise(wav, 1.6, detail=6.0, rough=0.55), "Strength": 0.45, "Distance": 0.03})
+    # small wind ripples (10-30 cm) on a slow swell: no long mirror streaks
+    wav = g.n("VectorMath", {0: pos, 1: (1.0, 2.2, 1.0)}, operation="MULTIPLY").outputs[0]
+    # wind ripples are short (5-20 cm) and steep enough to mix sky and houses in the reflection
+    h = g.math("ADD", g.math("MULTIPLY", g.noise(wav, 22.0, detail=6.0, rough=0.55), 1.0),
+               g.math("MULTIPLY", g.noise(wav, 4.0, detail=4.0), 0.5))
+    bump = g.n("Bump", {"Height": h, "Strength": 0.18, "Distance": 0.01})
     g.feed(b.inputs["Normal"], bump.outputs[0])
     out = [bs.slab("Quay", (-80, -QUAY, -0.30), (length + 80, 0.0, 0.0), klinkers, coll=coll),
            bs.slab("Quay_edge", (-80, -QUAY - 0.3, -2.0), (length + 80, -QUAY, 0.02), edge, coll=coll),
-           bs.slab("Water", (-200, -60, -1.6), (length + 200, -QUAY - 0.3, -1.5), water, coll=coll),
-           bs.slab("Far_bank", (-200, -64, -1.6), (length + 200, -60, 0.0), klinkers, coll=coll)]
+           bs.slab("Water", (-200, FAR, -1.0), (length + 200, -QUAY - 0.3, -0.9), water, coll=coll),   # water ~0.9 m below the quay
+           bs.slab("Far_wall", (-200, FAR - 0.3, -2.0), (length + 200, FAR, 0.02), edge, coll=coll),
+           bs.slab("Far_bank", (-200, FAR - 40, -0.3), (length + 200, FAR - 0.3, 0.0), klinkers, coll=coll)]
     # kerb between quay and the house fronts (stoep): a blue-stone edge 1.6 m out from the facades
     out.append(bs.slab("Kerb", (-80, -1.75, 0.0), (length + 80, -1.60, 0.12), bpy.data.materials["Gevel_bluestone"],
                        coll=coll))
@@ -193,6 +205,14 @@ def main():
                 gevel.build(s, x0=xr, lod=2, mats=mats, coll=coll)
                 xr += s["width"]
     ground(coll, length)
+    xo = -60.0
+    while xo < length + 60.0:
+        s2 = gevel.random_spec(frng)
+        piv = gevel.build(s2, x0=0.0, lod=2, mats=mats, coll=coll)[0].parent
+        piv.location = (xo + s2["width"], FAR - 5.3, 0.0)   # facade 5 m back from the far quay wall, facing +y
+        piv.rotation_euler.z = math.pi
+        xo += s2["width"]
+    props = street_props.populate(coll, xl + 5.0, xr - 5.0, random.Random(a.seed + 7))
     meta = dict(seed=a.seed, lod=a.lod, triangles=tris, specs=specs, xs=xs)
     print(f"[street] {len(specs)} houses, {length:.1f} m, {tris} triangles (LOD {a.lod})", flush=True)
     cams = a.cams.split(",")
@@ -200,17 +220,25 @@ def main():
     hmax = max(sum(s["floors"]) for s in specs) + 6.0
     if "gevels" in cams:          # elevation: the ten facades side by side, straight on (ortho, like a drawing)
         sc.render.resolution_x, sc.render.resolution_y = resx * 2, int(resx * 2 * (hmax + 2) / (length + 2))
-        camera(sc, "gevels", (length / 2, -40, hmax / 2), (length / 2, 0, hmax / 2), 50, ortho=length + 2)
+        camera(sc, "gevels", (length / 2, -20, hmax / 2), (length / 2, 0, hmax / 2), 50, ortho=length + 2)
+        for o in props:
+            o.hide_render = True
         render(sc, "gevels", out, rng, a.look, meta)
+        for o in props:
+            o.hide_render = False
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
     if "straat" in cams:          # standing on the far bank of the canal, a little to the side
-        camera(sc, "straat", (length * 0.30, -61.0, 1.7), (length * 0.55, 0, 7.0), 35, roll=-0.4)
+        # as most canal photos: from a bridge, ~4.5 m above the water, so the canal is in the picture
+        camera(sc, "straat", (length * 0.30, FAR + 2.0, 4.6), (length * 0.55, 0, 6.0), 28, roll=-0.4)
         render(sc, "straat", out, rng, a.look, meta)
     if "detail" in cams:          # on the quay, two houses up close
         i = min(3, len(specs) - 1)
         cx = xs[i] + specs[i]["width"] / 2
         camera(sc, "detail", (cx - 4.0, -4.6, 1.65), (cx + 0.5, 0, 5.5), 24, roll=0.5)
         render(sc, "detail", out, rng, a.look, meta)
+    if "kade" in cams:            # walking along the quay: trees, bollards, bikes and the facades receding
+        camera(sc, "kade", (xs[1], -3.0, 1.65), (xs[1] + 25.0, -0.8, 4.5), 28, roll=-0.6)
+        render(sc, "kade", out, rng, a.look, meta)
 
 
 def lodtest(sc, a, out, mats, rng):

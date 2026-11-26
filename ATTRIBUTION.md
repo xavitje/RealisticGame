@@ -65,6 +65,7 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Referentiefoto Herengracht 234 – `refs/Herengracht_234.jpg` | https://commons.wikimedia.org/wiki/File:Herengracht_234.JPG | zie `refs/Herengracht_234.json` | CC0 |
 | Referentiefoto Binnenkant – `refs/Sunlight_and_shadows_on_the_old_brick_house_facades_at_the_street_Binnenkant*.jpg` | Wikimedia Commons (titel in `tools/facade/compare.py`) | Fons Heijnsbroek | CC0 |
 | Gevelgenerator niveau 5 (`tools/facade/gevel.py`, `build_street.py`): panden, geveltoppen, ramen, deuren, LOD's, kade en gracht | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk |
+| Bladkaart `assets/decals/leaves_elm.png` en straatmeubilair (iepen, Amsterdammertjes, fietsen, lantaarnpalen) | Getekend/gebouwd door `tools/facade/make_leaves.py` en `street_props.py` | Lowland Games | Eigen werk |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

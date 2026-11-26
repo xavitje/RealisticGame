@@ -30,6 +30,8 @@ from mathutils import Matrix, Vector
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "room"))
 sys.path.insert(0, str(ROOT / "tools" / "materials"))
+sys.path.insert(0, str(ROOT / "tools" / "aging"))
+import age  # noqa: E402
 import build_shed as bs  # noqa: E402  (slab, uv_world, lib, simple, mesh_obj, link: the niveau 4 helpers)
 import matlib  # noqa: E402
 
@@ -38,7 +40,7 @@ PLINTH = 0.60
 ROOM = 0.90          # depth of the dark room behind each window
 DEPTH = 12.0         # house depth (for the roof and the side walls seen above lower neighbours)
 PIER_MIN = 0.45
-GABLES = ("lijst", "hals", "trap", "tuit")
+GABLES = ("lijst", "hals", "trap", "tuit", "klok")
 BARS = {"geen": (1, 1), "2x2": (2, 1), "3x3": (3, 1), "6x6": (3, 2)}   # (columns, rows) per sash
 SPEC_DOC = """spec keys: width, floors (list of storey heights, ground first), gable, bays, win_w, bars, brick (rgb tint),
 stucco (bool: painted plaster instead of brick), frame (rgb), door (rgb), door_side (0 = left, 1 = right), steps, seed"""
@@ -56,8 +58,8 @@ PALETTE_STUCCO = [(0.85, 0.82, 0.74), (0.70, 0.70, 0.68), (0.82, 0.76, 0.62)]
 
 
 def random_spec(rng, gable=None):
-    g = gable or rng.choices(GABLES, weights=(35, 25, 20, 20))[0]
-    width = round(rng.uniform(4.8, 7.6) if g != "lijst" else rng.uniform(5.6, 8.4), 2)
+    g = gable or rng.choices(GABLES, weights=(32, 18, 18, 12, 20))[0]
+    width = round({"lijst": rng.uniform(5.6, 8.4), "tuit": rng.uniform(4.6, 5.8)}.get(g, rng.uniform(4.8, 7.4)), 2)
     n_up = rng.choice((2, 3, 3, 4)) if g != "lijst" else rng.choice((3, 3, 4))
     floors = [round(rng.uniform(3.6, 3.9), 2)] + [round(3.2 - 0.15 * i + rng.uniform(-0.05, 0.05), 2) for i in range(n_up)]
     bays = 2 if width < 5.4 else (3 if width < 7.4 else 4)
@@ -66,14 +68,16 @@ def random_spec(rng, gable=None):
                 bars=rng.choice(("geen", "2x2", "2x2", "3x3", "6x6")),
                 brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.30 if g == "lijst" else 0.10)),
                 frame=rng.choice(PALETTE_FRAME), door=rng.choice(PALETTE_DOOR), door_side=rng.randint(0, 1),
-                steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO))
+                steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO),
+                shop=(bays >= 2 and rng.random() < 0.3), dormer=(g == "lijst" and rng.random() < 0.65),
+                chimney=rng.random() < 0.8)
 
 
 def check_spec(s):
     """Plausibility rules ("no facade looks weird"): raise ValueError with the reason."""
     w, b, ww = s["width"], s["bays"], s["win_w"]
     pier = (w - b * ww) / (b + 1)
-    if pier < PIER_MIN:
+    if pier < PIER_MIN - 1e-6:   # float tolerance: 0.449999 is 0.45
         raise ValueError(f"piers {pier:.2f} m < {PIER_MIN}")
     if not 4.4 <= w <= 9.0:
         raise ValueError(f"width {w}")
@@ -94,9 +98,19 @@ def gable_outline(s):
     pitch = math.radians(50)
     if g == "lijst":
         return [], 0.0, None
+    if g == "klok":
+        # bell gable: convex bell-shaped shoulders rising steeply from the side walls to a neck, round top
+        wn = max(1.7, min(W * 0.42, 2.8))
+        xn0, xn1 = W / 2 - wn / 2, W / 2 + wn / 2
+        hb_, hn = rng.uniform(1.9, 2.4), rng.uniform(3.9, 4.6)
+        bell = [(xn0 * t, hb_ * math.sin(math.pi * t / 2) ** 0.7) for t in (i / 10 for i in range(1, 11))]
+        arc = [(W / 2 + (wn / 2) * math.cos(a), hn + 0.55 * math.sin(a)) for a in (math.pi * i / 10 for i in range(1, 10))]
+        pts = [(0, 0), (W, 0)] + [(W - x, z) for x, z in bell] + [(xn1, hn)] + arc + [(xn0, hn)] + bell[::-1]
+        ridge = min((W / 2) * math.tan(pitch), hn - 0.3, 0.95 * hb_ * (W / 2) / xn0)
+        return pts, ridge, None
     if g == "tuit":
-        t = 1.0
-        hg = (W / 2 - t / 2) * math.tan(math.radians(62))
+        t = rng.uniform(0.9, 1.2)
+        hg = (W / 2 - t / 2) * math.tan(math.radians(64))
         pts = [(0, 0), (W, 0), (W / 2 + t / 2, hg), (W / 2, hg + 0.35), (W / 2 - t / 2, hg)]
         ridge = (W / 2) * math.tan(pitch)
         ridge = min(ridge, hg - 0.4)
@@ -502,6 +516,14 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                 openings.append(("win", x, z + sill, x + ww, z + top))
         z += h
     openings = [o for o in openings if o[0] != "row"]
+    if s.get("shop"):     # winkelpui: the ground-floor windows become one glazed front
+        gw = [o for o in openings if o[0] == "win" and o[2] < 2.0]
+        if gw:
+            openings = [o for o in openings if o not in gw]
+            openings.append(("shop", min(o[1] for o in gw), PLINTH + 0.45, max(o[3] for o in gw), floors[0] - 0.50))
+    # hand-built: nothing is exactly in line (+-12 mm sideways, +-15 mm in height, per opening)
+    openings = [(k, a + d, z0_ + e, c + d, z1_ + e) for (k, a, z0_, c, z1_), d, e in
+                ((o, rng.uniform(-0.012, 0.012), rng.uniform(-0.015, 0.015)) for o in openings)]
     # basement windows (souterrain) in the plinth, half height, under the ground-floor windows
     for (k, a, z0_, c, z1_) in list(openings):
         if k == "win" and z0_ < 2.0:
@@ -514,7 +536,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         top_h = max(zz for _, zz in pts)
         # first gable row (windows) if it fits, then the hatch with the hoisting beam
         sp = free_span(pts, 0.45, 2.05)
-        if sp and s["gable"] in ("trap", "hals"):
+        if sp and s["gable"] in ("trap", "hals", "klok"):
             room = sp[1] - sp[0]
             n = max(1, min(b, int((room + PIER_MIN) / (ww + PIER_MIN))))
             gp = (room - n * ww) / (n + 1)
@@ -551,6 +573,17 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             gpts = [(x, Hb + zz) for x, zz in pts]
             out.append(outline_wall(f"Gable_{tag}", gpts, wall_m, coll, ox,
                                     cutters=[(a, z0_ + Hb, c, z1_ + Hb) for a, z0_, c, z1_ in gcut]))
+            if lod < 2 and s["gable"] in ("tuit", "klok", "hals"):
+                cp = pts if s["gable"] != "hals" else [pt for pt in pts if pt[1] > 0.5]
+                out += coping(f"Coping_{tag}", ox, cp, Hb, mats["stone"], coll, skip_flat=s["gable"] != "klok")
+                if s["gable"] == "tuit":   # sandstone top piece with a ball
+                    tz = Hb + max(zz for _, zz in pts)
+                    out.append(bs.slab(f"Top_{tag}", (ox + W / 2 - 0.22, -0.08, tz - 0.05), (ox + W / 2 + 0.22, WALL,
+                                                                                          tz + 0.25), mats["stone"],
+                                       bevel=0.01, coll=coll))
+                    out.append(bs.lathe(f"Ball_{tag}", [(0, 0), (0.06, 0), (0.12, 0.08), (0.12, 0.16), (0.05, 0.27),
+                                                         (0, 0.28)], mats["stone"], (ox + W / 2, WALL / 2 - 0.04,
+                                                                                     tz + 0.25), segs=24, coll=coll))
     # plinth of blue stone across the front (stops at the door)
     out.append(bs.slab(f"Plinth_{tag}", (ox, -0.03, 0.0), (ox + W, 0.02, PLINTH - 0.05), mats["blue"], coll=coll)
                if lod == 2 else bs.slab(f"Plinth_{tag}", (ox, -0.03, PLINTH - 0.08), (ox + W, 0.0, PLINTH), mats["blue"],
@@ -586,10 +619,25 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             out += frame_ring(nm, ox, a, z0_, c, z1_, 0.08, 0.16, 0.06, frame_m, coll)
             out.append(pane(nm + "_g", ox, a + 0.06, z0_ + 0.06, c - 0.06, z1_ - 0.06, 0.12, mats["glass"], coll))
             out.append(pane(nm + "_r", ox, a, z0_, c, z1_, 0.6, mats["room"], coll))
+        elif kind == "shop":
+            out += shopfront(nm, ox, a, z0_, c, z1_, s, frame_m, door_m, mats, coll, rng, lod)
         elif kind == "door":
             out += front_door(nm, ox, a, z0_, c, z1_, s, frame_m, door_m, mats, coll, rng, lod)
         elif kind == "hatch":
             out += hatch(nm, ox, a, z0_, c, z1_, frame_m, door_m, mats, coll, lod)
+    # roof furniture: chimneys (most houses), dormers on cornice houses, wall anchors on every floor
+    if s.get("chimney"):
+        cx = W * rng.choice((0.28, 0.72))
+        if s["gable"] == "lijst":
+            zr = Hb + 0.42 + 3.2 * (4.5 / 6.0)
+            out += chimney(f"Chimney_{tag}", ox, cx, 4.5, zr - 0.3, Hb + 0.42 + 3.2 + 0.8, wall_m, mats["blue"], coll)
+        else:
+            zr = Hb + ridge * (1 - abs(cx - W / 2) / (W / 2))
+            out += chimney(f"Chimney_{tag}", ox, cx, 4.0, zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
+    if s.get("dormer") and s["gable"] == "lijst" and lod < 2:
+        out += dormer(f"Dormer_{tag}", ox, W / 2, Hb + 0.42, frame_m, mats["roof_dark"], mats, coll, rng, lod)
+    if lod == 0:
+        out += anchors(f"Anchor_{tag}", ox, W, floors, mats["iron"], coll, rng)
     if lod < 2:
         for kind, a, z0_, c, z1_ in all_open:
             if kind in ("win", "door", "hatch"):
@@ -612,6 +660,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                 out.append(bs.slab(f"Coping_{tag}_{len(out)}", (ox + min(xa, xb) - 0.03, -0.04, Hb + za),
                                    (ox + max(xa, xb) + 0.03, WALL + 0.02, Hb + za + 0.07), mats["stone"], bevel=0.005,
                                    coll=coll))
+    weather_facade(out, wall_m, rng)
     # Amsterdam facades lean forward ("op vlucht" built, 1-3 % out of plumb): tilt the house about its foot line
     lean = rng.uniform(0.3, 1.4)
     piv = bpy.data.objects.new(f"House_{tag}", None)
@@ -622,6 +671,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             o.parent = piv
             o.matrix_parent_inverse = Matrix.Translation((-ox, 0.0, 0.0))   # matrix_world is not updated yet
     piv.rotation_euler.x = math.radians(lean)     # positive about x: the top moves towards -y, the street
+    piv.rotation_euler.y = math.radians(rng.uniform(-0.12, 0.12))   # settled foundations: a slight sideways tilt
     return out
 
 
@@ -653,3 +703,135 @@ def tri_count(objs):
         n += len(me.loop_triangles)
         o.evaluated_get(dg).to_mesh_clear()
     return n
+
+
+# ---------------------------------------------------------------------------- round 2: age, irregularity, roofs, details
+
+
+def weather_facade(objs, wall_m, rng):
+    """The niveau 3 aging layer on everything of the house (rain streaks under sills and on the wall, dirt in recesses
+    and the splash zone, worn paint on frame edges) plus brick repairs and sun bleaching on the wall material."""
+    skip = ("Gevel_glass", "Gevel_window_far", "Gevel_room", "Gevel_curtain")
+    mats = {sl.material for o in objs if o.type in ("MESH", "CURVE") for sl in o.material_slots if sl.material}
+    for m in mats:
+        if m.name.startswith(skip) or m.get("glass") or "AGE" in m.node_tree.nodes:
+            continue
+        age.wrap_material(m)
+        age.set_age(m, 0.55, moss=0.0, rain=0.55, grey=0.0, fresh=0.0)
+    seed = rng.uniform(0, 100)
+
+    def repairs(g, col, rough, nrm):
+        pos = g.n("NewGeometry").outputs["Position"]
+        p = g.n("VectorMath", {0: pos, 1: (seed, seed * 0.7, 0.0)}, operation="ADD").outputs[0]
+        # repointed / replaced patches: blocky areas (noise on a coarse, stretched grid) slightly lighter or redder
+        blk = g.n("VectorMath", {0: p, 1: (1.6, 1.6, 3.2)}, operation="MULTIPLY").outputs[0]
+        flo = g.n("VectorMath", {0: blk}, operation="FLOOR").outputs[0]
+        patch = g.ramp(g.n("TexWhiteNoise", {"Vector": flo}, noise_dimensions="3D").outputs["Value"], 0.86, 0.9)
+        col = g.mix(g.math("MULTIPLY", patch, 0.5), col,
+                    g.n("HueSaturation", {"Color": col, "Value": 1.18, "Saturation": 0.9}).outputs[0])
+        # large soft variation of the whole wall (sun-bleached top, damp foot)
+        z = g.n("SeparateXYZ", {0: pos}).outputs[2]
+        big = g.ramp(g.noise(p, 0.35, detail=3.0), 0.3, 0.7, 0.88, 1.10)
+        top = g.ramp(z, 6.0, 16.0, 1.0, 1.08)
+        col = g.n("VectorMath", {0: col, "Scale": g.math("MULTIPLY", big, top)}, operation="SCALE").outputs[0]
+        return col, rough, nrm
+    bs.color_layer(wall_m, repairs)
+
+
+def anchors(name, ox, W, floors, iron, coll, rng):
+    """Wall anchors (gevelankers): wrought-iron ties at every floor beam, near both sides and on some piers."""
+    out = []
+    z = 0.0
+    for f, h in enumerate(floors[:-1]):
+        z += h
+        xs = [0.32, W - 0.32] + ([W / 2] if W > 6.5 and rng.random() < 0.6 else [])
+        for x in xs:
+            zz = z - 0.12 + rng.uniform(-0.03, 0.03)
+            out.append(bs.slab(f"{name}_{f}_{x:.1f}", (ox + x - 0.016, -0.018, zz - 0.20), (ox + x + 0.016, 0.0, zz + 0.20),
+                               iron, coll=coll))
+            out.append(bs.slab(f"{name}_{f}_{x:.1f}h", (ox + x - 0.05, -0.022, zz - 0.012), (ox + x + 0.05, -0.016,
+                                                                                           zz + 0.012), iron, coll=coll))
+    return out
+
+
+def coping(name, ox, pts, zb, mat, coll, skip_flat=True, t=0.09, over=0.05):
+    """Stone coping along the sloped and curved edges of a gable outline (afdekking): a slab per edge segment,
+    sitting on the edge, sticking out a little in front."""
+    out = []
+    n = len(pts)
+    for i in range(n):
+        (x0, z0), (x1, z1) = pts[i], pts[(i + 1) % n]
+        if (abs(z0) < 1e-6 and abs(z1) < 1e-6) or (skip_flat and abs(z1 - z0) < 1e-6) or abs(x1 - x0) < 1e-6 and \
+                skip_flat:
+            continue
+        L = math.hypot(x1 - x0, z1 - z0)
+        ang = math.atan2(z1 - z0, x1 - x0)
+        bm = bmesh.new()
+        r = bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(L + 0.04, WALL + over + 0.02, t), verts=r["verts"])
+        bmesh.ops.translate(bm, vec=(0, 0, t / 2), verts=r["verts"])
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-ang, 3, "Y"), verts=r["verts"])
+        bmesh.ops.translate(bm, vec=(ox + (x0 + x1) / 2, (WALL - over) / 2 - 0.01, zb + (z0 + z1) / 2), verts=r["verts"])
+        bs.uv_world(bm)
+        out.append(bs.mesh_obj(f"{name}_{i}", bm, mat, coll))
+    return out
+
+
+def chimney(name, ox, x, y, z0, z1, brick, cap_mat, coll):
+    out = [bs.slab(name, (ox + x - 0.28, y - 0.36, z0), (ox + x + 0.28, y + 0.36, z1), brick, coll=coll),
+           bs.slab(name + "_cap", (ox + x - 0.33, y - 0.41, z1), (ox + x + 0.33, y + 0.41, z1 + 0.08), cap_mat,
+                   bevel=0.01, coll=coll)]
+    for k in (-1, 1):
+        out.append(bs.lathe(f"{name}_pot{k}", [(0, 0), (0.09, 0), (0.08, 0.32), (0.10, 0.34), (0.10, 0.38), (0, 0.38)],
+                            cap_mat, (ox + x, y + k * 0.18, z1 + 0.08), segs=16, coll=coll))
+    return out
+
+
+def dormer(name, ox, xc, Hz, frame_m, roof_m, mats, coll, rng, lod):
+    """Dakkapel on the front plane of a lijst roof (roof rises 3.2 m over 6 m from y = 0 at height Hz)."""
+    w, h = rng.uniform(1.4, 2.0), 1.45
+    yd = 1.1
+    zr = Hz + 3.2 * (yd / 6.0)
+    depth = h / (3.2 / 6.0) + 0.2
+    out = [bs.slab(name + "_front", (ox + xc - w / 2, yd, zr - 0.1), (ox + xc + w / 2, yd + 0.08, zr + h), frame_m,
+                   coll=coll),
+           bs.slab(name + "_cheekL", (ox + xc - w / 2, yd, zr - 0.1), (ox + xc - w / 2 + 0.06, yd + depth, zr + h),
+                   frame_m, coll=coll),
+           bs.slab(name + "_cheekR", (ox + xc + w / 2 - 0.06, yd, zr - 0.1), (ox + xc + w / 2, yd + depth, zr + h),
+                   frame_m, coll=coll),
+           bs.slab(name + "_roof", (ox + xc - w / 2 - 0.08, yd - 0.12, zr + h), (ox + xc + w / 2 + 0.08, yd + depth,
+                                                                                    zr + h + 0.08), roof_m, coll=coll)]
+    # window in the front: cut by putting the frame + glass + dark room on top of the front board (it is wood anyway)
+    wx0, wx1, wz0, wz1 = xc - w / 2 + 0.15, xc + w / 2 - 0.15, zr + 0.15, zr + h - 0.15
+    out += frame_ring(name + "_kozijn", ox, wx0, wz0, wx1, wz1, yd - 0.03, yd + 0.01, 0.07, frame_m, coll)
+    out.append(pane(name + "_glass", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.012, mats["glass"], coll))
+    out.append(pane(name + "_room", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.006, mats["room"], coll))
+    return out
+
+
+def shopfront(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod):
+    """Winkelpui: a wide glazed front on the ground floor, wooden stallriser below, fascia board above, mullions."""
+    out = frame_ring(name + "_kozijn", ox, x0, z0, x1, z1, 0.08, 0.20, 0.10, frame_m, coll)
+    n = max(2, round((x1 - x0) / 1.1))
+    for k in range(1, n):
+        xm = x0 + (x1 - x0) * k / n
+        out.append(bs.slab(f"{name}_mul{k}", (ox + xm - 0.04, 0.08, z0 + 0.1), (ox + xm + 0.04, 0.2, z1 - 0.1), frame_m,
+                           grain=2, bevel=0.003, coll=coll))
+    zt = z1 - 0.55       # transom bar with small upper lights
+    out.append(bs.slab(name + "_transom", (ox + x0 + 0.1, 0.08, zt - 0.04), (ox + x1 - 0.1, 0.2, zt + 0.04), frame_m,
+                       grain=0, bevel=0.003, coll=coll))
+    out.append(pane(name + "_glass", ox, x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, 0.14, mats["glass"], coll))
+    # shop interior: lighter than a living room (white walls, shelves catch the light)
+    room = mats.get("shop") or bs.simple("Gevel_shop", (0.25, 0.22, 0.18), 0.8, noise=0.5, scale=3.0)
+    mats["shop"] = room
+    out.append(pane(name + "_room", ox, x0, z0, x1, z1, WALL + 2.0, room, coll))
+    if lod == 0:
+        for k in range(3):   # shelves / goods silhouettes in the window
+            zz = z0 + 0.5 + k * 0.55
+            out.append(bs.slab(f"{name}_shelf{k}", (ox + x0 + 0.2, WALL + 0.6, zz), (ox + x1 - 0.2, WALL + 0.9, zz + 0.03),
+                               door_m, coll=coll))
+    # stallriser (wooden panel under the glass) and fascia
+    out.append(bs.slab(name + "_riser", (ox + x0, 0.02, PLINTH), (ox + x1, 0.12, z0), frame_m, bevel=0.004, coll=coll))
+    out.append(bs.slab(name + "_fascia", (ox + x0 - 0.1, -0.06, z1), (ox + x1 + 0.1, 0.02, z1 + 0.42), door_m, bevel=0.006,
+                       coll=coll))
+    return out
