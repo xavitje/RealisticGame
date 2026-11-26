@@ -35,16 +35,18 @@ MATERIALS = {
     # joint = 62 mm course, 210 + 10 mm = 220 mm -> scale u 0.95, v 0.89. Tint: deeper Dutch red-brown instead of orange.
     "baksteen":    dict(tex="red_brick",          disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
                         scale=(0.95, 0.89), tint=(0.78, 0.60, 0.56),
-                        shuffle=(0.1657, 0.0498, 0.0)),  # brick 232 mm, course 69.7 mm, mortar at v=0 (texture UV)
+                        shuffle=(1 / 6, 1 / 20, 0.0481)),  # 6 bricks x 20 courses per scan, mortar at v=0.048
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
                         tint=(0.92, 0.89, 0.83)),
     # square 30 x 30 tiles (300 mm period in both directions, measured)
     "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024),
-                        shuffle=(0.1667, 0.16943, 0.15161)),
+                        shuffle=(0.0, 1 / 6, 0.1602)),  # 6 x 6 tiles; no sideways shift: the hand-laid tiles
+                        # in the scan are not on an exact grid, sideways shifts made joints jump 5-10 mm (v3)
     "klinkers":    dict(tex="brick_pavement_04",  disp=0.010, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020)),
-    # v2 used asphalt_02: its one crack repeated every 3 m as parallel lines (cracks belong in a decal layer, not the base)
-    "asfalt":      dict(tex="asphalt_04",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
-                        blend2=True, tint=(0.82, 0.82, 0.85)),
+    # asphalt_02 (Rafi prefers it over the smooth asphalt_04 of v3); its one crack repeated every 3 m as parallel lines,
+    # blend2 turns half of the area 90 degrees so the cracks no longer line up
+    "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
+                        blend2=True),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
     # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
@@ -218,9 +220,12 @@ def weather_group():
 def texture_set(g, tex_id, vec, scale=(1.0, 1.0), shuffle=None, blend2=False, res=RES):
     """Image maps as sockets (diff, rough, nor_gl, ao, disp, normal).
     scale   = (u, v) size correction, e.g. to bring a brick scan to waalformaat (measured from the height map).
-    shuffle = (pu, pv, phase) in texture UV: every row (course) of a brick/tile scan gets its own random shift of a whole
-              number of units pu. Rows stay intact (joints line up), but the scan no longer repeats as a visible pattern.
-    blend2  = for unstructured scans (asphalt): a second lookup with an offset, switched in with a soft noise mask."""
+    shuffle = (pu, pv, phase) in texture UV: every row (course) of a brick/tile scan samples a random other part of the scan:
+              shifted a whole number of units pu sideways and an even number of rows pv up/down (keeps the bond).
+              Joints stay continuous, but the scan no longer repeats as a visible pattern. pu, pv = 1/n (a seamless
+              scan holds a whole number of bricks/tiles); phase = where the joint sits (measured from the height map).
+    blend2  = for unstructured scans (asphalt): a second lookup, turned 90 degrees and offset, switched in with a soft
+              noise mask, so features of the scan (a crack) stop lining up into parallel lines."""
     meta = json.loads((TEX / tex_id / f"{tex_id}.json").read_text(encoding="utf-8"))
     size_m = (meta.get("real_size_cm") or [2000])[0] / 1000.0  # Poly Haven gives millimetres
     mapped = g.n("Mapping", {"Vector": vec, "Scale": (1 / (size_m * scale[0]), 1 / (size_m * scale[1]), 1 / size_m)}).outputs[0]
@@ -228,12 +233,17 @@ def texture_set(g, tex_id, vec, scale=(1.0, 1.0), shuffle=None, blend2=False, re
         pu, pv, phase = shuffle
         sep = g.n("SeparateXYZ", {0: mapped})
         row = g.math("FLOOR", g.math("DIVIDE", g.math("SUBTRACT", sep.outputs[1], phase), pv))
-        rnd = g.n("TexWhiteNoise", {"W": row}, noise_dimensions="1D").outputs["Value"]
-        shift = g.math("MULTIPLY", g.math("FLOOR", g.math("MULTIPLY", rnd, 9.0)), pu)
-        mapped = g.n("CombineXYZ", {0: g.math("ADD", sep.outputs[0], shift), 1: sep.outputs[1]}).outputs[0]
+        rnd = g.n("TexWhiteNoise", {"W": row}, noise_dimensions="1D").outputs["Color"]
+        rc = g.n("SeparateColor", {0: rnd})
+        shift = g.math("MULTIPLY", g.math("FLOOR", g.math("MULTIPLY", rc.outputs[0], 9.0)), pu)
+        vshift = g.math("MULTIPLY", g.math("FLOOR", g.math("MULTIPLY", rc.outputs[1], 7.0)), 2.0 * pv)
+        mapped = g.n("CombineXYZ", {0: g.math("ADD", sep.outputs[0], shift),
+                                    1: g.math("ADD", sep.outputs[1], vshift)}).outputs[0]
     lookups = [mapped]
     if blend2:
-        lookups.append(g.n("VectorMath", {0: mapped, 1: (0.37, 0.61, 0.0)}, operation="ADD").outputs[0])
+        sm = g.n("SeparateXYZ", {0: mapped})  # turned 90 degrees: (u, v) -> (-v, u), plus an offset
+        lookups.append(g.n("CombineXYZ", {0: g.math("SUBTRACT", 0.37, sm.outputs[1]),
+                                          1: g.math("ADD", sm.outputs[0], 0.61)}).outputs[0])
         pos = g.n("NewGeometry").outputs["Position"]
         bmask = g.ramp(g.noise(pos, 0.45, detail=2.0), 0.46, 0.54)
     out = {}
@@ -247,6 +257,10 @@ def texture_set(g, tex_id, vec, scale=(1.0, 1.0), shuffle=None, blend2=False, re
             node = g.n("TexImage", {"Vector": vec_in})
             node.image = img
             socks.append(node.outputs["Color"])
+        if key == "nor_gl" and len(socks) == 2:  # tangent-space normal of the turned lookup turns back: (r, g) -> (g, 1 - r)
+            nc = g.n("SeparateColor", {0: socks[1]})
+            socks[1] = g.n("CombineColor", {0: nc.outputs[1], 1: g.math("SUBTRACT", 1.0, nc.outputs[0]),
+                                            2: nc.outputs[2]}).outputs[0]
         out[key] = socks[0] if len(socks) == 1 else g.mix(bmask, socks[0], socks[1])
     out["normal"] = g.n("NormalMap", {"Color": out["nor_gl"], "Strength": 1.0}).outputs[0]
     out["size_m"] = size_m

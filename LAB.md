@@ -98,6 +98,14 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     CC0-foto's van Amsterdam. Voor stucwerk en geverfd metaal niets gevonden: eigen foto's van Rafi zijn de beste referentie.
 13. **Geen "seamless texture"-foto's als referentie**: die zijn vaak bewerkt of gegenereerd; neem foto's van echte situaties.
 
+**Werkwijze met Rafi**
+
+14. **Een oplossing mag het karakter niet vervangen** (N2, ronde 4). Een andere scan kiezen om een fout weg te werken
+    (gladde asfalt i.p.v. grof asfalt met scheuren) veranderde wat het materiaal *is*; Rafi vond het oude beter. Eerst de fout in
+    het bestaande materiaal oplossen; een ander soort oppervlak alleen als optie voorleggen.
+15. **Een naadloze scan bevat een heel aantal stenen/tegels**: periodes als 1/n rekenen (gemeten n afronden), niet als ruwe meting.
+    Met de hand gelegde scans (tegels) liggen niet op een exact raster: dan alleen langs de rijrichting schudden.
+
 ---
 
 ## Niveau 0 – Lookdev-testscène
@@ -502,3 +510,32 @@ Het asfalt heeft geen herhalende scheuren meer; geverfd metaal heeft geen vuilra
 3. **Asfalt** is nu een egaal, licht en wat glad oppervlak (meer een parkeerplaats dan een Nederlandse weg met grof ZOAB); dichtbij zachter (4 m-scan in 4k).
 4. **Dakpannen dichtbij** blijven wazig, ook in 8k: de scan zelf is zacht. Van normale afstand prima. Een scherpere pannenscan (of eigen procedurele pan) is nodig voor close-ups.
 5. Punten 3–6 van ronde 2 (randmasker voor modellen, glasdetails, referentiefoto's) staan nog open.
+
+### Ronde 4 (gevraagd door Rafi op 26-11-2026)
+
+Rafi vond het v2-asfalt (`asphalt_02`, grof, met scheuren) veel beter dan het gladde v3-asfalt: "lijkt gewoon ander soort asfalt".
+v3-renders bewaard in `renders/niveau2_v3/` (code in commit bf4bc49).
+
+**Wat we deden:**
+
+- **Asfalt terug naar `asphalt_02`.** De herhaling breken we nu door de helft van het oppervlak (ruismasker, vlekken van ±2 m)
+  met een 90° gedraaide en verschoven tweede lookup te tonen; de tangent-space normal van die lookup draait mee terug
+  ((r, g) → (g, 1 − r)). De scheur loopt dus niet meer als vier evenwijdige lijnen.
+- **Baksteen ook in de hoogte geschud**: elke laag pakt een willekeurige andere laag uit de scan (een even aantal lagen verder,
+  zodat het halfsteensverband klopt) én schuift een hele steen opzij. Periodes nu exact 1/6 (stenen) en 1/20 (lagen):
+  een naadloze scan bevat altijd een heel aantal stenen.
+- **Stoeptegels**: alleen nog in de hoogte geschud. De tegels in de scan liggen niet op een exact raster (met de hand gelegd);
+  zijwaarts schuiven liet voegen 5–10 mm verspringen.
+
+**Beelden:** `v3_v4_*.png`, `v2_v4_asfalt_*.png` (v2-look terug, zonder evenwijdige scheuren), `v2_v4_baksteen_groot_detail.png`.
+
+**Wat werkte:** het asfalt heeft de grove v2-look terug en de scheur vormt geen vier evenwijdige lijnen meer; de bakstenen muur
+heeft op 10 m geen vlekkenraster en geen banden meer; de voegen van de stoeptegels lopen weer recht door.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Asfalt op 10 m**: door de 90°-draaiing liggen er nu ook lange rechte dwarsscheuren; samen lijkt het soms op een raster
+   van betonplaten. Echte scheuren hebben willekeurige richtingen. Oplossing: scheuren als losse decals (later niveau) en de
+   basis-asfalt zonder scheur; of meer dan twee lookups met kleine draaiingen (dan wel opletten voor de normal map).
+2. **Baksteen**: een paar opvallend donkere stenen komen op 10 m herkenbaar terug (minder dan het raster, maar zichtbaar als je zoekt).
+3. Dakpannen dichtbij wazig, glasdetails, randmasker voor modellen en referentiefoto's (stucwerk, geverfd metaal) staan nog open.

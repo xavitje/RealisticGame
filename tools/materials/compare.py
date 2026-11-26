@@ -100,13 +100,16 @@ def main():
         if all(p.exists() for p, _, _ in k):
             row(k, M / f"{preset}_knoppen.png", h=360)
     # improvement rounds: each kept version (renders/niveau2_vN) next to the next one; the last round is the current renders
-    V1, V2 = ROOT / "renders" / "niveau2_v1", ROOT / "renders" / "niveau2_v2"
+    V1, V2, V3 = (ROOT / "renders" / f"niveau2_v{n}" for n in (1, 2, 3))
     rounds = [(V1, V2, "V1", "V2", [("baksteen", "dichtbij", OVC), ("stoeptegels", "hero", SUN), ("dakpannen", "hero", SUN),
                                     ("hout_geverfd", "hero", SUN), ("metaal_geverfd", "hero", SUN),
                                     ("metaal_roestig", "dichtbij", OVC), ("glas", "hero", SUN)]),
-              (V2, R, "V2", "V3", [("baksteen", "groot", SUN), ("stoeptegels", "groot", SUN), ("asfalt", "groot", SUN),
+              (V2, V3, "V2", "V3", [("baksteen", "groot", SUN), ("stoeptegels", "groot", SUN), ("asfalt", "groot", SUN),
                                    ("asfalt", "dichtbij", OVC), ("dakpannen", "dichtbij", OVC),
-                                   ("metaal_geverfd", "hero", SUN)])]
+                                   ("metaal_geverfd", "hero", SUN)]),
+              (V3, R, "V3", "V4", [("asfalt", "groot", SUN), ("asfalt", "dichtbij", OVC), ("baksteen", "groot", SUN),
+                                   ("stoeptegels", "groot", SUN), ("stoeptegels", "dichtbij", SUN)]),
+              (V2, R, "V2", "V4", [("asfalt", "groot", SUN), ("asfalt", "dichtbij", OVC)])]
     for old, new, la, lb, items in rounds:
         for preset, cam, hdri in items:
             a, b = old / hdri / f"{preset}_{cam}.png", new / hdri / f"{preset}_{cam}.png"
@@ -114,15 +117,15 @@ def main():
                 row([(a, f"{la}  {preset}, {cam}", 960), (b, f"{lb}  {preset}, {cam}", 960)],
                     M / f"{la.lower()}_{lb.lower()}_{preset}_{cam}.png")
     # brick wall detail (centre crop, full resolution): the repeating stain grid is only visible at this size
-    a, b = V2 / SUN / "baksteen_groot.png", R / SUN / "baksteen_groot.png"
+    a, b = V2 / SUN / "baksteen_groot.png", R / SUN / "baksteen_groot.png"  # v2 (stain grid) vs now
     if a.exists() and b.exists():
         crops = [Image.open(p).convert("RGB").crop((300, 150, 1600, 800)) for p in (a, b)]
         sheet = Image.new("RGB", (1300, 2 * 686), (20, 20, 20))
         d = ImageDraw.Draw(sheet)
-        for n, (im, label) in enumerate(zip(crops, ("V2: vlekkenraster herhaalt", "V3: rijen willekeurig verschoven"))):
+        for n, (im, label) in enumerate(zip(crops, ("V2: vlekkenraster herhaalt", "V4: lagen willekeurig verschoven (breed en hoog)"))):
             sheet.paste(im, (0, n * 686 + 36))
             d.text((8, n * 686 + 6), label, fill=(235, 235, 235), font=FONT)
-        sheet.save(M / "v2_v3_baksteen_groot_detail.png")
+        sheet.save(M / "v2_v4_baksteen_groot_detail.png")
     grid([(R / SUN / f"{p}_groot.png", f"{p}: 10 m vlak, 35 mm") for p in ("baksteen", "stoeptegels", "klinkers", "asfalt")],
          M / "herhaling_groot.png", cols=2, w=960, h=540)
     grid([(R / OVC / f"{p}_dichtbij.png", p) for p in matlib.PRESETS], M / "overzicht_dichtbij.png")
