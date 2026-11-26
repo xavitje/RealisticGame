@@ -400,3 +400,40 @@ bij zon ook het knoppenvel) → vergelijkingsbeelden (`tools/materials/compare.p
 ### Handwerk
 
 Geen. Substance Painter niet gebruikt.
+
+### Verbeterronde (v2, gevraagd door Rafi op 26-11-2026)
+
+v1-renders bewaard in `renders/niveau2_v1/` (code van v1 in commit 93320b9).
+
+**Wat we deden:**
+
+- **Baksteen in waalformaat.** Gemeten met autocorrelatie van de hoogtekaart: de scan had lagen van 69.7 mm en steen+voeg van 232 mm
+  (de v1-schatting "30% te groot" was dus te ruim, het was ±12%). Nu geschaald naar 62 mm per laag (50 mm steen + 12 mm voeg) en
+  220 mm per steen (u × 0.95, v × 0.89) via een nieuwe `scale` per materiaal. Standaardtint dieper rood-bruin (0.78 / 0.60 / 0.56).
+- **Stoeptegels 30 × 30.** Andere scan: `concrete_pavement_02` (Charlotte Baglioni, CC0), gemeten periode 300 mm in beide richtingen.
+- **Hollandse pannen.** `roof_09` (Rob Tuytel, CC0): S-vormige pannen in plaats van mediterrane monnik-non. De metadata zegt 4 m,
+  maar dan werden pannen 33 cm breed; geschaald × 0.68 (±23 cm, zoals een Hollandse pan). Tint warmer rood.
+- **Verf laat los waar het in het echt gebeurt:** in voegen en naden (lage AO), in de onderste 60 cm van een muur (spatzone),
+  in clusters. Gedeeltelijke dekking (`paint` < 1) geeft kleine, scherpe resten in plaats van grote vlekken.
+- **Geverfd metaal minder plastic:** sinaasappelhuid (bump ±1 mm), roestuitloop als dunne bruine strepen naar beneden (sterkte via `knob_rust`).
+- **Roestig metaal:** verfresten kleiner, scherper en grijsgroen; roest is nu poreus (wordt donkerder als het nat is), kaal staal niet.
+- **Glas met kozijn:** 8 × 7 cm, gemaakt met hetzelfde geverfd-houtmateriaal uit de bibliotheek (hergebruik getest; box-UV's in meters,
+  nerf langs de lange kant). Close-up nu op de onderhoek: kozijn, stof langs de onderrand, doorzicht.
+- **Herhalingstest:** `--groot` rendert baksteen (10 × 5 m muur), stoeptegels, klinkers en asfalt (10 × 10 m) met 35 mm van 9–13 m.
+
+**Beelden:** `v1_v2_<preset>.png` (voor/na), `herhaling_groot.png`, en alle `<preset>.png` / `_knoppen.png` / overzichten opnieuw.
+
+**Wat werkte:** baksteen leest nu als Nederlandse gevel (kleinere, donkerdere stenen); stoeptegels en pannen hebben de goede vorm
+en maat; geverfd hout bladdert af langs naden en onderaan in plaats van overal; roestig metaal heeft geloofwaardige verfresten;
+het kozijn maakt het glas meteen een raam; hetzelfde houtmateriaal werkte zonder aanpassing op het kozijn.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Herhaling op 10 m (nieuw zichtbaar dankzij de grote test):** in asfalt herhaalt dezelfde scheur elke 3 m als vier parallelle
+   lijnen: meteen nep. Op de bakstenen muur zie je een licht vlekkenpatroon dat zich herhaalt. Stoeptegels en klinkers vallen mee.
+   De grote ruis (±8%) is te zwak; nodig: textuur-"bombing" / willekeurig gedraaide en verschoven tegels, of scheuren als eigen decal-laag.
+2. **Dakpannen dichtbij** zijn wazig: de scan is na herschaling maar ±1.5 px/mm. Pannen zijn grijs-wit uitgeslagen; dat is de scan, niet ons vuil.
+3. **Geverfd metaal** is beter (sinaasappelhuid, roeststrepen), maar de afbladderzone onderaan lijkt nog meer op een vuilrand dan op verf die loslaat.
+4. **Geen randmasker voor echte modellen:** schilfers volgen voegen en de onderkant, niet de randen van een mesh (dat vraagt een gebakken randmasker per prop).
+5. **Glas**: het kozijn zit plat in de muur zonder sponning of kit; geen tussenroede/roeden zoals bij Nederlandse ramen.
+6. Nog steeds geen CC0-referentie voor stucwerk en geverfd metaal (eigen foto's welkom).

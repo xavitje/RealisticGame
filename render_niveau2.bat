@@ -26,7 +26,7 @@ python tools\materials\compare.py --fetch || exit /b 1
 for %%H in (kloofendal_48d_partly_cloudy_puresky kloofendal_overcast_puresky) do (
   echo === %%H ===
   set "KNOBS="
-  if "%%H"=="kloofendal_48d_partly_cloudy_puresky" set "KNOBS=--knobs"
+  if "%%H"=="kloofendal_48d_partly_cloudy_puresky" set "KNOBS=--knobs --groot"
   "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\lookdev\build_lookdev_scene.py -- --hdri %%H --cam hero --out renders\niveau2\%%H %* || exit /b 1
   "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\materials\render_materials.py -- renders\niveau2\%%H !KNOBS! %* || exit /b 1
 )

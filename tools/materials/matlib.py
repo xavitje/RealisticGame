@@ -31,15 +31,21 @@ RES = "4k"
 # name: texture id, displacement height (m), porosity (how much water darkens it), worn roughness,
 #       dirt colour (linear), default tint, extra knobs
 MATERIALS = {
-    "baksteen":    dict(tex="red_brick",          disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028)),
+    # red_brick scan: course 69.7 mm, brick+joint 232 mm (autocorrelation of the height map). Waalformaat = 50 mm + 12 mm
+    # joint = 62 mm course, 210 + 10 mm = 220 mm -> scale u 0.95, v 0.89. Tint: deeper Dutch red-brown instead of orange.
+    "baksteen":    dict(tex="red_brick",          disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
+                        scale=(0.95, 0.89), tint=(0.78, 0.60, 0.56)),
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
                         tint=(0.92, 0.89, 0.83)),
-    "stoeptegels": dict(tex="concrete_pavement",  disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024)),
+    # square 30 x 30 tiles (300 mm period in both directions, measured)
+    "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024)),
     "klinkers":    dict(tex="brick_pavement_04",  disp=0.010, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020)),
     "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032)),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
-    "dakpannen":   dict(tex="clay_roof_tiles_02", disp=0.035, poro=0.65, worn_rough=0.90, dirt=(0.030, 0.034, 0.022)),
+    # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
+    "dakpannen":   dict(tex="roof_09",            disp=0.030, poro=0.65, worn_rough=0.90, dirt=(0.030, 0.034, 0.022),
+                        scale=(0.68, 0.68), tint=(1.10, 0.86, 0.76)),  # metadata says 4 m: pans came out 33 cm wide, real ~23
     "hout":        dict(tex="weathered_planks",   disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022),
                         paint=True),
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
@@ -59,10 +65,10 @@ PRESETS = {
     "asfalt":         ("asfalt",      dict(wear=0.3, dirt=0.3, wet=0.0)),
     "beton":          ("beton",       dict(wear=0.2, dirt=0.35, wet=0.0)),
     "hout_kaal":      ("hout",        dict(wear=0.3, dirt=0.3, wet=0.0, paint=0.0)),
-    "hout_geverfd":   ("hout",        dict(color=(0.62, 0.66, 0.60), wear=0.35, dirt=0.3, wet=0.0, paint=1.0)),
+    "hout_geverfd":   ("hout",        dict(color=(0.70, 0.68, 0.60), wear=0.35, dirt=0.3, wet=0.0, paint=1.0)),
     "metaal_geverfd": ("metaal",      dict(color=(0.05, 0.16, 0.10), wear=0.3, dirt=0.3, wet=0.0, paint=1.0, rust=0.25)),
     "metaal_roestig": ("metaal",      dict(wear=0.6, dirt=0.3, wet=0.0, paint=0.35, rust=0.75,
-                                           color=(0.30, 0.31, 0.32))),
+                                           color=(0.10, 0.14, 0.12))),
     "glas":           ("glas",        dict(color=(0.93, 0.97, 0.95), wear=0.2, dirt=0.45, wet=0.0)),
     "dakpannen":      ("dakpannen",   dict(wear=0.2, dirt=0.45, wet=0.0)),
 }
@@ -205,10 +211,11 @@ def weather_group():
 # ---------------------------------------------------------------------------- texture set
 
 
-def texture_set(g, tex_id, vec):
+def texture_set(g, tex_id, vec, scale=(1.0, 1.0)):
+    """scale = (u, v) size correction, e.g. to bring a brick scan to waalformaat (measured from the height map)."""
     meta = json.loads((TEX / tex_id / f"{tex_id}.json").read_text(encoding="utf-8"))
     size_m = (meta.get("real_size_cm") or [2000])[0] / 1000.0  # Poly Haven gives millimetres
-    mapped = g.n("Mapping", {"Vector": vec, "Scale": (1 / size_m, 1 / size_m, 1 / size_m)}).outputs[0]
+    mapped = g.n("Mapping", {"Vector": vec, "Scale": (1 / (size_m * scale[0]), 1 / (size_m * scale[1]), 1 / size_m)}).outputs[0]
     out = {}
     for key, cs in [("diff", "sRGB"), ("rough", "Non-Color"), ("nor_gl", "Non-Color"), ("ao", "Non-Color"),
                     ("disp", "Non-Color")]:
@@ -258,7 +265,7 @@ def build(name):
     t = m.node_tree
     g = G(t)
     uv = g.n("UVMap", uv_map="UVMap").outputs[0]
-    tx = texture_set(g, spec["tex"], uv)
+    tx = texture_set(g, spec["tex"], uv, spec.get("scale", (1.0, 1.0)))
     k_col = knob(g, "knob_color", spec.get("tint", (1.0, 1.0, 1.0)))
     k_wear, k_dirt, k_wet = (knob(g, f"knob_{k}", 0.0) for k in ("wear", "dirt", "wet"))
     height = tx["disp"].outputs["Color"]
@@ -272,12 +279,22 @@ def build(name):
         k_paint = knob(g, "knob_paint", 0.0)
         # paint chips: where wear is high (edges/high points) and a chip noise; the knob 'paint' is coverage
         pos = g.n("NewGeometry").outputs["Position"]
-        # chip source ~uniform 0..1 (noise re-stretched), threshold = 1 - 0.8*wear -> wear 0.35 ~ 20% bare
-        chip = g.ramp(g.noise(pos, 20.0, detail=8.0, rough=0.7), 0.32, 0.68, smooth=False)
-        chip_src = g.math("ADD", g.math("MULTIPLY", chip, 0.8), g.math("MULTIPLY", g.ramp(hval, 0.2, 0.9, smooth=False), 0.2))
-        exposed = g.ramp(g.math("SUBTRACT", chip_src, g.math("SUBTRACT", 1.0, g.math("MULTIPLY", k_wear, 0.8))),
+        # Paint lets go where water gets at it: along grooves/joints (low AO), the bottom 60 cm of walls (splash zone),
+        # in clusters. Fine chip noise gives the ragged flake edge.
+        # shortcut: no convex-edge mask yet (pointiness is useless on low-poly meshes); needs a baked edge mask per prop.
+        chip = g.ramp(g.noise(pos, 22.0, detail=8.0, rough=0.7), 0.32, 0.68, smooth=False)
+        groove = g.ramp(ao, 0.85, 0.45, smooth=False)
+        zc = g.n("SeparateXYZ", {0: pos}).outputs[2]
+        bottom = g.ramp(zc, 0.6, 0.0)
+        cluster = g.ramp(g.noise(pos, 1.6, detail=3.0), 0.35, 0.65, smooth=False)
+        where = g.math("MAXIMUM", groove, g.math("MULTIPLY", bottom, 0.8))
+        chip_src = g.math("ADD", g.math("ADD", g.math("MULTIPLY", chip, 0.6), g.math("MULTIPLY", where, 0.45)),
+                          g.math("MULTIPLY", cluster, 0.25))
+        exposed = g.ramp(g.math("SUBTRACT", chip_src, g.math("SUBTRACT", 1.05, g.math("MULTIPLY", k_wear, 0.75))),
                          -0.01, 0.01)
-        cover = g.ramp(g.math("SUBTRACT", k_paint, g.math("MULTIPLY", g.noise(pos, 2.5, detail=6.0), 0.98)), -0.02, 0.02)
+        # partial coverage (paint < 1): smaller, sharper remnants instead of large blobs
+        cover = g.ramp(g.math("SUBTRACT", k_paint, g.math("MULTIPLY", g.ramp(g.noise(pos, 7.0, detail=8.0, rough=0.7),
+                                                                             0.3, 0.7, smooth=False), 1.0)), -0.01, 0.01)
         paint = g.math("MULTIPLY", cover, g.math("SUBTRACT", 1.0, exposed))
         bare_col, bare_rough = base_col, rval
         if spec.get("rust"):
@@ -301,13 +318,25 @@ def build(name):
         paint_col = g.n("HueSaturation", {"Color": k_col, "Saturation": g.ramp(fade, 0.3, 0.7, 1.0, 0.85),
                                           "Value": g.ramp(fade, 0.3, 0.7, 0.9, 1.12)}).outputs[0]
         paint_rough = g.math("ADD", 0.38, g.math("MULTIPLY", g.noise(uv, 40.0), 0.15))
+        if spec.get("rust"):
+            # rust bleeds out of chips and runs down over the paint as thin brown streaks
+            svec = g.n("VectorMath", {0: pos, 1: (35.0, 35.0, 1.2)}, operation="MULTIPLY").outputs[0]
+            bleed = g.math("MULTIPLY", g.ramp(g.noise(svec, 1.0, detail=4.0), 0.55, 0.75),
+                           g.math("MINIMUM", g.math("MULTIPLY", k_rust, 1.6), 0.8))
+            paint_col = g.mix(bleed, paint_col, (0.12, 0.05, 0.02))
+            paint_rough = g.mix(bleed, paint_rough, 0.75, "FLOAT")
         base_col = g.mix(paint, bare_col, paint_col)
         rval = g.mix(paint, bare_rough, paint_rough, "FLOAT")
         flat_n = g.n("NormalMap", {"Strength": 1.2 if spec.get("metal") else 0.6, "Color": tx["nor_gl"].outputs["Color"]}).outputs[0]
-        normal = g.mix(paint, normal, flat_n, "VECTOR")
+        # orange peel: paint is never perfectly smooth (tiny bumps, ~1 mm)
+        peel = g.n("Bump", {"Height": g.noise(pos, 700.0, detail=2.0), "Strength": 0.12, "Distance": 0.0005,
+                            "Normal": flat_n})
+        normal = g.mix(paint, normal, peel.outputs[0], "VECTOR")
         disp_h = g.math("ADD", disp_h, g.math("MULTIPLY", paint, 0.08))
         tint = (1.0, 1.0, 1.0)  # on paintable materials the colour knob is the paint colour
-        poro = g.mix(paint, spec["poro"], 0.08, "FLOAT")
+        # rust is porous (takes up water and darkens), bare steel is not
+        bare_poro = g.math("MULTIPLY", rust, 0.7) if spec.get("rust") else spec["poro"]
+        poro = g.mix(paint, bare_poro, 0.08, "FLOAT")
     else:
         poro = spec["poro"]
 

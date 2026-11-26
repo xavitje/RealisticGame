@@ -15,7 +15,7 @@ import time
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import matlib  # noqa: E402
@@ -38,9 +38,13 @@ CAMS = {
 _rt = Vector((0.3, ROOF_EDGE[0] + 0.6 * math.cos(math.radians(ROOF_PITCH)),
               ROOF_EDGE[1] + 0.6 * math.sin(math.radians(ROOF_PITCH))))
 # glass: close camera slightly below the target, so the pane reflects sky instead of the grey ground
-CAMS["glass"] = {"dichtbij": ((0.53, WALL_Y - 0.52, 1.05), (0.35, WALL_Y, 1.30), 50.0), "veraf": CAMS["wall"]["veraf"]}
+# (aimed at the bottom-right corner: frame, dust along the lower edge and sky reflection in one view)
+CAMS["glass"] = {"dichtbij": ((1.12, WALL_Y - 0.55, 0.30), (0.80, WALL_Y, 0.30), 50.0), "veraf": CAMS["wall"]["veraf"]}
 CAMS["roof"] = {"dichtbij": (tuple(_rt + N_ROOF * 0.55 + Vector((0.12, 0, 0))), tuple(_rt), 50.0),
                 "veraf": CAMS["wall"]["veraf"]}
+# tiling test: 10 m wide plane (1 cm grid), wide camera. Floors 10 x 10 m, the wall 10 x 5 m.
+GROOT = ["baksteen", "stoeptegels", "klinkers", "asfalt"]
+GROOT_CAMS = {"floor": ((0.0, -9.0, 4.5), (0.0, 4.0, 0.0), 35.0), "wall": ((0.0, -13.0, 2.2), (0.0, WALL_Y, 2.2), 35.0)}
 KLEUR = {"stucwerk": (0.55, 0.62, 0.70), "glas": (0.80, 0.90, 1.00), "hout": (0.50, 0.10, 0.08),
          "metaal": (0.50, 0.10, 0.08)}
 KLEUR_DEFAULT = (1.20, 0.90, 0.65)   # tint: warmer / more orange than the scan
@@ -52,19 +56,22 @@ def parse():
     ap.add_argument("dir")
     ap.add_argument("--presets", default="all")
     ap.add_argument("--knobs", action="store_true")
+    ap.add_argument("--groot", action="store_true", help="also a 10 m plane per GROOT preset, seen from far (tiling test)")
     ap.add_argument("--samples", type=int, default=None)
     ap.add_argument("--res", default=None)
     return ap.parse_args(argv)
 
 
-def plane(name, mat):
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=GRID, y_subdivisions=GRID, size=2.0, calc_uvs=True)
+def plane(name, mat, w=2.0, h=2.0, grid=GRID):
+    """w x h meter grid in local XY, UVs in meters (matlib convention)."""
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=grid, y_subdivisions=round(grid * h / w), size=1.0, calc_uvs=True)
     o = bpy.context.active_object
     o.name = name
     me = o.data
+    me.transform(Matrix.Diagonal((w, h, 1.0, 1.0)))
     uv = np.empty(len(me.uv_layers[0].data) * 2, dtype=np.float32)
     me.uv_layers[0].data.foreach_get("uv", uv)
-    me.uv_layers[0].data.foreach_set("uv", uv * 2.0)  # 0..1 -> 0..2: UVs in meters (matlib convention)
+    me.uv_layers[0].data.foreach_set("uv", (uv.reshape(-1, 2) * (w, h)).ravel())
     me.uv_layers[0].name = "UVMap"
     me.materials.append(mat)
     me.shade_smooth()
@@ -81,11 +88,24 @@ def simple_mat(name, albedo, rough):
     return m
 
 
-def box(name, size, loc, mat):
+def box(name, size, loc, mat, uv_m=False):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
     o = bpy.context.active_object
     o.name, o.scale = name, size
     o.data.materials.append(mat)
+    if uv_m:  # box-mapped UVs in meters, grain (texture v) along the longest side, for matlib materials
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        me, longest = o.data, max(range(3), key=lambda i: size[i])
+        uvl = me.uv_layers[0] if me.uv_layers else me.uv_layers.new()
+        uvl.name = "UVMap"
+        for poly in me.polygons:
+            dom = max(range(3), key=lambda i: abs(poly.normal[i]))
+            a, b = [i for i in range(3) if i != dom]
+            if a == longest:
+                a, b = b, a
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                uvl.data[li].uv = (co[a] + 5.0, co[b] + 5.0)
     return o
 
 
@@ -112,6 +132,13 @@ def place(preset, mat):
                               ("room_floor", (2.1, 1.05, 0.02), (0, 1.1, 0.01))]:
             objs.append(box(nm, size, loc, dark))
         objs.append(box("room_block", (0.5, 0.3, 0.8), (0.45, 1.3, 0.42), simple_mat("room_block", (0.45,) * 3, 0.7)))
+        # window frame: 8 x 7 cm, reusing the library's painted-wood preset (the same material as hout_geverfd)
+        frame = matlib.apply_preset("hout_geverfd")
+        for nm, size, loc in [("frame_left", (0.08, 0.07, 2.08), (-1.0, WALL_Y, 1.0)),
+                              ("frame_right", (0.08, 0.07, 2.08), (1.0, WALL_Y, 1.0)),
+                              ("frame_top", (2.08, 0.07, 0.08), (0.0, WALL_Y, 2.0)),
+                              ("frame_bottom", (2.08, 0.07, 0.08), (0.0, WALL_Y, 0.04))]:
+            objs.append(box(nm, size, loc, frame, uv_m=True))
     return orient, objs
 
 
@@ -171,6 +198,17 @@ def main():
             matlib.set_knobs(mat, **base)
         for o in objs + [c for k, c in cams.items() if k != "hero"]:
             bpy.data.objects.remove(o, do_unlink=True)
+        if a.groot and preset in GROOT:
+            big = plane(f"GROOT_{preset}", mat, 10.0, 10.0 if orient == "floor" else 5.0, grid=1000)
+            if orient == "floor":
+                big.location = (0.0, 4.3, 0.003)
+            else:
+                big.rotation_euler = (math.radians(90), 0, 0)
+                big.location = (0.0, WALL_Y, 2.5)
+            cam = camera(f"{preset}_groot", *GROOT_CAMS[orient])
+            times[f"{preset}_groot"] = render(scene, cam, d / f"{preset}_groot.png")
+            for o in (big, cam):
+                bpy.data.objects.remove(o, do_unlink=True)
     (d / "materials_times.txt").write_text("\n".join(f"{k} {v}" for k, v in times.items()), encoding="utf-8")
 
 

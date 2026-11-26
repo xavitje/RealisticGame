@@ -99,6 +99,16 @@ def main():
         k = [(R / SUN / f"{preset}_knob_{v}.png", v, 640) for v in ("basis", "kleur", "slijtage", "vuil", "nat")]
         if all(p.exists() for p, _, _ in k):
             row(k, M / f"{preset}_knoppen.png", h=360)
+    # verbeterronde: v1 (renders/niveau2_v1) next to the current version
+    V1 = ROOT / "renders" / "niveau2_v1"
+    for preset, cam, hdri in [("baksteen", "dichtbij", OVC), ("stoeptegels", "hero", SUN), ("dakpannen", "hero", SUN),
+                              ("hout_geverfd", "hero", SUN), ("metaal_geverfd", "hero", SUN),
+                              ("metaal_roestig", "dichtbij", OVC), ("glas", "hero", SUN)]:
+        if (V1 / hdri / f"{preset}_{cam}.png").exists():
+            row([(V1 / hdri / f"{preset}_{cam}.png", f"V1  {preset}, {cam}", 960),
+                 (R / hdri / f"{preset}_{cam}.png", f"V2  {preset}, {cam}", 960)], M / f"v1_v2_{preset}.png")
+    grid([(R / SUN / f"{p}_groot.png", f"{p}: 10 m vlak, 35 mm") for p in ("baksteen", "stoeptegels", "klinkers", "asfalt")],
+         M / "herhaling_groot.png", cols=2, w=960, h=540)
     grid([(R / OVC / f"{p}_dichtbij.png", p) for p in matlib.PRESETS], M / "overzicht_dichtbij.png")
     grid([(R / SUN / f"{p}_hero.png", p) for p in matlib.PRESETS], M / "overzicht_hero.png")
 
