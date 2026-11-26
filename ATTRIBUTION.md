@@ -49,6 +49,14 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Referentiefoto kaal hout – `refs/Weatherworn_planks_on_top_of_wooden_table.jpg` | https://commons.wikimedia.org/wiki/File:Weatherworn_planks_on_top_of_wooden_table.jpg | W.carter | CC0 |
 | Referentiefoto geverfd hout + glas – `refs/Reflection_in_a_window_with_hand-blown_glass_1.jpg` | https://commons.wikimedia.org/wiki/File:Reflection_in_a_window_with_hand-blown_glass_1.jpg | W.carter | CC0 |
 | Materiaalbibliotheek niveau 2 (`assets/materials/matlib.blend`): node-opbouw, knoppen, weer-laag, verf/roest/glas | Procedureel gemaakt door Lowland Games (`tools/materials/matlib.py`) | Lowland Games | Eigen werk (texturen CC0) |
+| Referentiefoto verweerd hout met roestige spijkers – `refs/20171016Nagel1.jpg` | https://commons.wikimedia.org/wiki/File:20171016Nagel1.jpg | AnRo0002 | CC0 |
+| Referentiefoto algen/mos aan de voet van een bakstenen muur – `refs/A_moss_covered_bricks_on_basement.jpg` | https://commons.wikimedia.org/wiki/File:A_moss_covered_bricks_on_basement.jpg | VladimirWorkspace | CC0 |
+| Referentiefoto nieuw asfalt – `refs/Asfalt_1.jpg` | https://commons.wikimedia.org/wiki/File:Asfalt_1.JPG | Øyvind Holmstad | CC0 |
+| Referentiefoto mos in een scheur in de weg – `refs/Bryo-Saginetum_in_een_scheur_van_een_weg.jpg` | https://commons.wikimedia.org/wiki/File:Bryo-Saginetum_in_een_scheur_van_een_weg.jpg | Lendskaip | CC0 |
+| Verouderingssysteem niveau 3 (`tools/aging/`): node group `AGE_Weathering`, roest-, etiket- en scheurdecals, verouderde kratten `assets/props/crate_<staat>.blend` | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk |
+| Etiket `assets/decals/label_lowland.png`: **nepmerk** "Lowland Fruit" (naam van de studio zelf), nep-streepjescode (willekeurige streepjes, geen geldige EAN) | Getekend door `tools/aging/make_decals.py` | Lowland Games | Eigen werk |
+| Lettertype op het etiket: Aileron Regular (ingebouwd in Pillow, `ImageFont.load_default`) | https://dotcolon.net/fonts/aileron | Sora Sagano (dotcolon) | CC0 |
+| Scheurmaskers `assets/decals/crack_<n>.png` (random walk met vertakkingen) | Getekend door `tools/aging/make_decals.py` | Lowland Games | Eigen werk |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

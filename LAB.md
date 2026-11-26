@@ -105,6 +105,13 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     het bestaande materiaal oplossen; een ander soort oppervlak alleen als optie voorleggen.
 15. **Een naadloze scan bevat een heel aantal stenen/tegels**: periodes als 1/n rekenen (gemeten n afronden), niet als ruwe meting.
     Met de hand gelegde scans (tegels) liggen niet op een exact raster: dan alleen langs de rijrichting schudden.
+16. **Een scan heeft al een leeftijd** (N3). `rough_wood` is al verweerd hout: "nieuw" moest dat terugdraaien (blank grenen, minder
+    contrast, vlakkere normal). Voor procedurele veroudering liefst een scan in neutrale staat kiezen; ook `asphalt_02` heeft al een scheur.
+17. **Decals pas op definitieve geometrie** (N3). De golving van de planken (Displace op GLOBAL-coördinaten) veranderde toen het
+    krat in de scène werd verplaatst; het etiket kreeg een gat. Eerst modifiers toepassen ("bevriezen"), dan decals projecteren.
+18. **Begroeiing is een laag, geen tint** (N3). Groen vermenigvuldigen met rode baksteen geeft bruin; algen/mos moeten de kleur
+    vervangen (mix), niet vermenigvuldigen.
+19. **Wikimedia beperkt snelle scripts** (HTTP 429): een paar seconden wachten tussen verzoeken (`tools/aging/compare.py --fetch` doet dat).
 
 ---
 
@@ -539,3 +546,91 @@ heeft op 10 m geen vlekkenraster en geen banden meer; de voegen van de stoeptege
    basis-asfalt zonder scheur; of meer dan twee lookups met kleine draaiingen (dan wel opletten voor de normal map).
 2. **Baksteen**: een paar opvallend donkere stenen komen op 10 m herkenbaar terug (minder dan het raster, maar zichtbaar als je zoekt).
 3. Dakpannen dichtbij wazig, glasdetails, randmasker voor modellen en referentiefoto's (stucwerk, geverfd metaal) staan nog open.
+
+---
+
+## Niveau 3 – Verouderingssysteem (nieuw, gebruikt, oud)
+
+### Draaien
+
+```powershell
+.\render_niveau3.bat
+```
+
+Dat doet: texturen en CC0-referentiefoto's ophalen → decal-texturen tekenen (`tools/aging/make_decals.py`) → per staat het krat
+bouwen (`build_crate.py --chips`) en verouderen (`tools/aging/age_crate.py`) → krat in de lookdev-scène voor beide HDRI's
+(+ `render_crate.py`) → bakstenen muur en asfalt in drie staten (`tools/aging/render_planes.py`) → vergelijkingsbeelden
+(`tools/aging/compare.py`). Totaal ±12 minuten; OptiX overal gecontroleerd in `renders/niveau3.log`.
+
+### Wat we deden
+
+- **Eén getal voor de leeftijd**: 0 = nieuw, 0.5 = gebruikt, 1 = oud. Per effect staat in `age.AMOUNTS` hoe sterk het is per staat;
+  elk effect is per materiaal te overschrijven (`set_age(mat, 1.0, moss=0)`: zo krijgt asfalt alleen mos in de scheuren).
+- **Werkt op elk object** (`tools/aging/age.py`): de invoer van elke Principled BSDF (kleur, ruwheid, normal, metallic) gaat door één
+  gedeelde node group `AGE_Weathering`. De maskers komen uit de geometrie tijdens het renderen, dus geen UV's of bakken nodig:
+  holtes = Cycles-AO-node (3 cm, andere objecten tellen mee: de kier tussen twee planken is een holte), bolle randen = Bevel-node
+  vergeleken met de echte normaal (alleen waar AO hoog is, dus geen binnenhoeken), boven/zijkant uit de wereldnormaal,
+  spatzone (onderste 18 cm) en vochtzone (onderste 10 cm) uit de hoogte boven de grond. Knoppen: Value-nodes `age_<effect>`.
+- **Effecten**: vuil (holtes, spatzone, stof op bovenvlakken), randslijtage (hout lichter, metaal kaal staal), roest (alleen metaal,
+  eerst in holtes; oranje tot donkerbruin, niet-metallisch, ruw), regenstrepen (verticale vlakken), mos/algen (laag, holtes en
+  bovenvlakken, in eilanden; algenfilm plus mos-kussentjes met bump), hout vergrijst (blootgestelde vlakken eerst, kieren blijven bruin)
+  of is juist vers gezaagd.
+- **Decals** (zoals mesh-decals in een game): een rastermesh die met ray-casts op het oppervlak wordt geprojecteerd en stopt bij randen
+  en kieren. Drie soorten, allemaal eigen werk:
+  - *roestuitloop*: onder een spijker een vlek rond de kop en een streep naar beneden die smaller en zwakker wordt; vermenigvuldigt
+    wat erachter ligt (gekleurde Transparent BSDF), zodat de houtnerf blijft. Gebruikt: 20 van de 48 spijkers, oud: alle 48.
+  - *etiket*: nepmerk "Lowland Fruit" (naam van de studio, nep-streepjescode, lettertype Aileron CC0). Met de leeftijd vergeeld,
+    verbleekte inkt, grauw, waterranden, vuil van onderen, rafelige randen en bij oud een afgescheurde hoek.
+  - *asfaltscheuren*: 6 gegenereerde scheurmaskers (random walk met vertakkingen), willekeurig gekozen, geschaald (0.8–2.4 m)
+    en gedraaid; gebruikt 7, oud 16 op 10 × 10 m; bij oud mos in de scheur.
+- **Krat (uitgestelde punten van niveau 1)**: spijkers zijn bolle koppen (±0.8 mm boven het hout, iets scheef ingeslagen) in plaats
+  van platte schijfjes; de spijkers zijn schoon staal en roesten via de verouderingslaag; het vuilverloop onderin zit niet meer in
+  `build_crate.py` maar in de verouderingslaag (`render_niveau1.bat` geeft dus nu een schoner krat dan in niveau 1);
+  `--chips` (0.25 / 0.6 / 1.0) maakt de afbrokkeling dieper met de leeftijd (zelfde seed, dezelfde planken).
+  Correctie: het krat heeft 48 spijkers, niet 96 zoals bij niveau 1 stond.
+- **Materiaalvlakken**: bakstenen muur (2 × 2 m; camera's dichtbij, voet en heel) en asfalt (10 × 10 m; dichtbij en veraf).
+  Nieuw asfalt is donkerder (vers bitumen) via de kleurknop van de bibliotheek.
+
+### Beelden (`media/niveau3/`)
+
+| Bestand | Wat |
+|---|---|
+| `krat_drie_staten.png` | krat nieuw / gebruikt / oud: 3/4, ooghoogte en macro (bewolkt) |
+| `krat_drie_staten_zon.png` | 3/4 bij zon |
+| `krat_nieuw_referentie.png`, `krat_oud_referentie.png` | naast nieuwe kratten en verweerd hout met roestige spijkers (CC0) |
+| `muur_drie_staten.png`, `muur_oud_referentie.png` | bakstenen muur; oud naast algen aan de voet van een muur (CC0) |
+| `asfalt_drie_staten.png`, `asfalt_nieuw_referentie.png`, `asfalt_oud_referentie.png` | asfalt met scheur-decals; naast nieuw asfalt en mos in een scheur (CC0) |
+
+### Wat werkte
+
+- De drie staten van het krat lezen meteen als nieuw (blank grenen, glanzende spijkers, schoon etiket), gebruikt (bruin-grijs,
+  etiket iets vergeeld) en oud (zilvergrijs, roestige spijkers met uitloop, vergaan etiket, algen onderin).
+- Roestuitloop en etiket volgen de echte plank en stoppen bij de rand.
+- Asfaltscheuren dichtbij overtuigen: onregelmatig, vertakt, in alle richtingen, bij oud groen in de scheur.
+- Eén node group voor hout, staal, baksteen en asfalt, zonder aanpassing per object.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **Oud hout is te koud en te donker** naast de referentie: echt verweerd hout is lichter, zilver-beige met warme plekken; ons oud
+   is vrij egaal donkergrijs (vuil, regenstrepen en vergrijzen stapelen).
+2. **Algen onderaan het oude krat** vormen een te gelijkmatige band langs de hele onderrand; in de referentie zit het groen in plekken.
+3. **Nieuw krat**: de scan houdt zijn diepe scheuren en nerfgroeven; een echt nieuw krat is glad geschaafd (andere scan nodig, zie les 16).
+4. **Asfalt veraf**: de rechte scheuren uit de basisscan (`asphalt_02`) blijven als raster zichtbaar, ook bij "nieuw"; de decals zijn
+   op 10 m nauwelijks te zien.
+5. **Muur**: "gebruikt" verschilt bijna niet van "nieuw"; regenstrepen zijn ruis en beginnen niet onder een dorpel of afdekking.
+   Algen aan de voet zijn een dunne groene rand, geen plukjes in de voegen.
+6. **Mos is alleen kleur + bump**, geen echte plukjes; dichtbij leest het als groene verf.
+7. **Spijkers**: geen ingedeukt hout rond de kop, en geen enkele is krom of uitgestoken (de referentie heeft dat juist).
+8. **Etiket** plakt perfect vlak; een oud etiket krult en bladdert op aan de randen.
+9. **Voor Unreal (niveau 4)** moeten de AO- en Bevel-maskers gebakken worden (vertex colors of textuur): Unreal heeft geen AO/Bevel-shadernode.
+10. Geen CC0-referentie voor een "gebruikt" krat gevonden; dat oordeel is op gevoel.
+
+### Volgende keer anders
+
+- Een geschaafde houtscan als basis voor procedurele veroudering in plaats van een al verweerde scan.
+- Uitrekenen waar water blijft staan (ray-cast naar boven: beschut of niet) in plaats van alleen hoogte en holtes.
+- Kromme en uitstekende spijkers als variatie; echte mos-geometrie voor dichtbij.
+
+### Handwerk
+
+Geen. Alles via scripts; Substance Painter niet gebruikt.

@@ -17,7 +17,7 @@ import sys
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEX_DIR = ROOT / "assets" / "textures" / "rough_wood"
@@ -35,6 +35,7 @@ STEP_LEN, STEP_SEC = 0.005, 0.0012  # mesh resolution along the grain / across t
 CHIP_BAND = 0.006               # chips and tear-outs only within 6 mm of an edge
 CHIP_MAX = 0.003                # deepest chip 3 mm
 NAIL_R = 0.0032
+CHIPS = 1.0                     # chip depth factor (--chips)
 
 
 def parse_args():
@@ -43,6 +44,8 @@ def parse_args():
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--plain", action="store_true", help="'before' version: sharp boxes, flat colour")
     ap.add_argument("--out", default=str(OUT))
+    ap.add_argument("--chips", type=float, default=1.0,
+                    help="chip/tear-out depth factor (niveau 3: 0.25 new, 0.6 used, 1 old); same seed = same boards")
     return ap.parse_args(argv)
 
 
@@ -104,17 +107,8 @@ def wood_material():
     aomix.inputs["Factor"].default_value = 0.5
     links.new(hsv.outputs["Color"], sock(aomix.inputs, "A")); links.new(ao.outputs["Color"], sock(aomix.inputs, "B"))
 
-    # grime: a little darker towards the bottom of the crate (object Z of the root is not available per board,
-    # so use world Z; the crate stands on the ground at z=0)
-    geo = nodes.new("ShaderNodeNewGeometry")
-    sep = nodes.new("ShaderNodeSeparateXYZ"); links.new(geo.outputs["Position"], sep.inputs[0])
-    gmap = nodes.new("ShaderNodeMapRange"); gmap.inputs["From Min"].default_value = 0.0; gmap.inputs["From Max"].default_value = 0.12
-    gmap.inputs["To Min"].default_value = 0.35; gmap.inputs["To Max"].default_value = 0.0
-    links.new(sep.outputs["Z"], gmap.inputs["Value"])
-    grime = nodes.new("ShaderNodeMix"); grime.data_type = "RGBA"; grime.blend_type = "MULTIPLY"
-    sock(grime.inputs, "B").default_value = (0.45, 0.40, 0.33, 1.0)
-    links.new(gmap.outputs["Result"], grime.inputs["Factor"])
-    links.new(sock(aomix.outputs, "Result"), sock(grime.inputs, "A"))
+    # dirt (the bottom grime gradient of niveau 1) now comes from the aging layer, tools/aging/age.py
+    grime = aomix
 
     # END GRAIN (saw cuts at the board ends): growth rings around a heart that lies outside the board,
     # like in a real log; darker and rougher than side grain. Mask = object-space normal along X (board length).
@@ -193,19 +187,13 @@ def plain_material():
 
 
 def nail_material():
+    """Clean bright steel; rust is added by the aging layer (tools/aging/age.py)."""
     m = bpy.data.materials.new("Nail_Steel")
     m.use_nodes = True
-    nodes, links = m.node_tree.nodes, m.node_tree.links
-    b = nodes["Principled BSDF"]
-    noise = nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value = 900.0
-    ramp = nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].color = (0.30, 0.29, 0.28, 1)   # grey steel
-    ramp.color_ramp.elements[1].color = (0.22, 0.10, 0.04, 1)   # rust
-    ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.45, 0.6
-    links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-    links.new(ramp.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Metallic"].default_value = 0.8
-    b.inputs["Roughness"].default_value = 0.55
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.55, 0.55, 0.54, 1)
+    b.inputs["Metallic"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.4
     return m
 
 
@@ -244,7 +232,7 @@ def wear(co, h, rng):
         x, y, z = co[i]
         v = noise.noise(Vector((x * 25, y * 140, z * 140)) + seed)  # stretched along the grain: splintery tear-outs
         thr = 0.30 - 0.25 * near_end[i]
-        depth[i] = min(CHIP_MAX, max(0.0, (v - thr) * 0.02)) * band[i]  # steep ramp = sharp chip walls
+        depth[i] = min(CHIP_MAX * CHIPS, max(0.0, (v - thr) * 0.02 * CHIPS)) * band[i]  # steep ramp = sharp chip walls
     if idx.size:
         inward = np.clip(co[idx], -(h - CHIP_BAND), h - CHIP_BAND) - co[idx]
         inward /= np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-9)
@@ -325,12 +313,17 @@ def place(o, loc, rot, rng, plain, jitter_mm=1.5, jitter_deg=0.6):
 
 
 def nail(name, loc, normal, mat, rng):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=NAIL_R * rng.uniform(0.9, 1.1), depth=0.0012)
+    """Domed nail head (flat-head crate nail): a flattened sphere, ~0.8 mm proud, lower half hidden in the wood.
+    Slightly tilted (hammered at an angle) and not all equally deep."""
+    r = NAIL_R * rng.uniform(0.9, 1.1)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=1.0)
     o = bpy.context.active_object
     o.name = name
-    o.rotation_euler = Vector(normal).to_track_quat("Z", "X" if abs(normal[1]) > 0.5 else "Y").to_euler()
-    o.location = Vector(loc) + Vector(normal) * (0.0004 + rng.uniform(-0.0003, 0.0003))  # some sit proud, some sunk
-    bev = o.modifiers.new("Bevel", "BEVEL"); bev.width = 0.0005; bev.segments = 2
+    o.scale = (r, r, 0.0011)
+    tilt = Matrix.Rotation(math.radians(rng.uniform(0, 6)), 3, Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized())
+    q = Vector(normal).to_track_quat("Z", "X" if abs(normal[1]) > 0.5 else "Y").to_matrix() @ tilt
+    o.rotation_euler = q.to_euler()
+    o.location = Vector(loc) + Vector(normal) * (-0.0003 + rng.uniform(-0.0003, 0.0002))  # some sit proud, some sunk
     for p in o.data.polygons:
         p.use_smooth = True
     o.data.materials.append(mat)
@@ -339,6 +332,8 @@ def nail(name, loc, normal, mat, rng):
 
 def build(a):
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    global CHIPS
+    CHIPS = a.chips
     rng = random.Random(a.seed)
     wood = plain_material() if a.plain else wood_material()
     steel = nail_material()

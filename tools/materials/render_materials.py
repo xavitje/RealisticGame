@@ -212,4 +212,5 @@ def main():
     (d / "materials_times.txt").write_text("\n".join(f"{k} {v}" for k, v in times.items()), encoding="utf-8")
 
 
-main()
+if __name__ == "__main__":
+    main()
