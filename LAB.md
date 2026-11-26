@@ -61,6 +61,10 @@ Substance 3D Painter en de Unreal-editor zijn GUI-tools. Daarom:
 
 Binaire bestanden (exr, png, blend, glb, …) gaan via Git LFS (`.gitattributes`).
 
+## Vaste wensen van Rafi (meenemen in het eerstvolgende niveau waar het past)
+
+- **Drijvende blaadjes op het water** (gevraagd bij de goedkeuring van niveau 5, 27-11-2026).
+
 ## Lessen (blijvend, bijwerken na elk niveau)
 
 Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, met het niveau waar ze vandaan komen.
