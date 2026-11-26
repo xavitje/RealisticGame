@@ -21,7 +21,7 @@ Elk niveau bouwt voort op het vorige; de testscène van niveau 0 blijft altijd h
 - **Blender is de bron van waarheid**: geometrie, schaal, materialen en scène-opbouw ontstaan in Blender-scripts en gaan van daaruit naar Unreal.
 - **De Blender Cycles-lookdevscène blijft de neutrale referentie.** Een path tracer met gekalibreerde belichting is
   de maatstaf waartegen we Unreal later vergelijken.
-- **De engine telt vanaf niveau 4.** Tot die tijd werken we alleen in Blender/Cycles.
+- **De engine telt vanaf niveau 4.** Niveau 4 is eerst in Blender/Cycles gebouwd als referentie; de Unreal-versie volgt na akkoord.
 
 ## Gereedschap
 
@@ -112,6 +112,17 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 18. **Begroeiing is een laag, geen tint** (N3). Groen vermenigvuldigen met rode baksteen geeft bruin; algen/mos moeten de kleur
     vervangen (mix), niet vermenigvuldigen.
 19. **Wikimedia beperkt snelle scripts** (HTTP 429): een paar seconden wachten tussen verzoeken (`tools/aging/compare.py --fetch` doet dat).
+
+**Licht en camera**
+
+20. **Licht in echte eenheden** (N4). Cycles: 1 W = 683 lm; de fysieke lucht is absoluut (gemeten ±93.000 lux zon). Lampen dus in
+    lumen/683 W, zon en lucht onaangepast, en dan meten zoals een camera (log-gemiddelde op ±16% grijs). Nooit binnen "bijlichten".
+21. **Glas houdt zon tegen in Cycles** (N4): licht door brekend glas is een caustic. Schaduwstralen moeten een gekleurde
+    Transparent BSDF zien (Light Path → Is Shadow Ray), anders komt er geen zonvlek binnen.
+22. **Referentie voor een ruimte: een CC0-HDRI van een echte ruimte** (N4), gerenderd met dezelfde camera en grading. Eerlijker
+    dan een foto met een onbekende camera. Let op merken in HDRI's (de Poly Haven-garage heeft verfemmers met logo's: niet gebruikt).
+23. **Bloom en lensgloed alleen op begrensde hooglichten** (N4): een kale lamp is ±1000× de middentoon; ongeklemd waast hij het halve beeld.
+24. **Eerst de camera's, dan inrichten** (N4): spullen die geen camera ziet zijn verspild werk.
 
 ---
 
@@ -630,6 +641,107 @@ bouwen (`build_crate.py --chips`) en verouderen (`tools/aging/age_crate.py`) →
 - Een geschaafde houtscan als basis voor procedurele veroudering in plaats van een al verweerde scan.
 - Uitrekenen waar water blijft staan (ray-cast naar boven: beschut of niet) in plaats van alleen hoogte en holtes.
 - Kromme en uitstekende spijkers als variatie; echte mos-geometrie voor dichtbij.
+
+### Handwerk
+
+Geen. Alles via scripts; Substance Painter niet gebruikt.
+
+---
+
+## Niveau 4 – Eén ruimte: een stenen tuinschuur
+
+### Draaien
+
+```powershell
+.\render_niveau4.bat
+```
+
+Dat doet: texturen, decals en de CC0-HDRI `pump_house` ophalen → de drie kratten van niveau 3 opnieuw verouderen (met de
+fixes hieronder) → de schuur bouwen (`tools/room/build_shed.py` → `assets/scenes/schuur.blend`) → dag en avond vanuit drie
+camera's renderen, belichten en graderen (`tools/room/render_shed.py`) → referentiebeelden van een echte ruimte door dezelfde
+camera en grading (`tools/room/render_ref.py`) → vergelijkingsbeelden (`tools/room/compare.py`). Totaal ±7 minuten:
+dag ±45 s en avond ±20 s per beeld (1920×1080, 256 samples, OptiX).
+
+### Waarom een schuur
+
+Alles wat erin staat bestaat al in het lab: baksteen, beton, planken, geverfd hout, metaal, glas, de kratten en het
+verouderingssysteem. Zo gaat dit niveau over het licht, niet over nieuwe materialen. Een keuken vraagt eerst kastjes, tegels,
+apparaten en kranen.
+
+### Wat we deden
+
+- **Echte maten** (constanten bovenin `build_shed.py`): binnen 3,00 × 2,40 m, halfsteens muren (100 mm), lessenaarsdak van
+  2,35 naar 2,05 m, sporen 44 × 120 mm h.o.h. 600 mm met dakbeschot van 18 mm, raam 800 × 700 mm (borstwering 1,05 m) met
+  middenstijl, deur 850 × 2000 mm naar buiten open, werkbank 1,60 × 0,60 m (blad op 900 mm), wandplanken op stalen hoeksteunen.
+- **Alles uit eerdere niveaus**: elk materiaal is een eigen kopie uit de bibliotheek van niveau 2 met eigen knoppen
+  (binnenkant van de muur doffer en stoffiger dan een gevel), daarna de verouderingslaag van niveau 3 (vuil in hoeken, slijtage op
+  randen, stof op bovenvlakken; binnen geen regen of mos). De drie kratten (nieuw, gebruikt, oud) komen uit niveau 3.
+- **Rommel** (allemaal procedureel en merkloos): verfblikken met hengsel, terracotta potten, weckpotten, oude planken tegen de
+  muur, kartonnen dozen met tape, zakken potgrond, zinken emmer en gieter, tuinslang aan de muur, schop, bezem, kruk,
+  opbouw-leidingbuis met schakelaar, vlekken en gemorste potgrond op de vloer. Buiten: een betegelde tuin, schutting en de muur van de buren.
+- **Licht in echte eenheden.** Gemeten: Cycles rekent 1 W = 683 lm, en de fysieke lucht (`MULTIPLE_SCATTERING`) geeft
+  ±93.000 lux zon op 60° en ±10.000 lux van de lucht alleen. Dus:
+  - *lucht*: fysieke lucht zonder zonneschijf; *zon*: een Sun-lamp met de directe instraling die het luchtmodel op die
+    hoogte geeft (gemeten tabel `SUN_IRR`, bv. 24°: ±115 W/m² en warm), hoek 0,53° zoals de echte zon;
+  - *lamp*: gloeilamp 60 W-equivalent, 806 lm → 1,18 W, 2700 K (kleur via Planck); de matte peer gloeit met de
+    luminantie die bij die lichtstroom hoort, het licht zelf komt van een puntlamp (geen dubbele telling);
+  - dag: zon 24° hoog, schijnt schuin door het raam (zonvlek met de schaduw van de middenstijl en de schutting op de muur);
+    avond: zon 6° onder de horizon (einde burgerlijke schemering), de lamp neemt het over.
+- **Belichten zoals een camera** (`render_shed.py`): eerst een ruwe scene-lineaire EXR, dan meten zoals matrixmeting
+  (centrumgewogen log-gemiddelde, felste 3% genegeerd) en dat op 16% grijs leggen. Dag binnen: +0,6 tot +2,3 EV, avond:
+  +6,4 tot +6,9 EV: de schuur is 's avonds ±4,6 stops donkerder dan overdag, zoals in het echt. Raam en deur klappen
+  overdag dicht (wit), zoals bij een echte foto van binnen.
+- **Gradering in lineair licht**, vóór AgX (Medium High Contrast): automatische witbalans op halve sterkte (een camera haalt
+  een gloeilampzweem nooit helemaal weg), lensgloed en bloom rond begrensde hooglichten, vignettering, laterale chromatische
+  aberratie (±0,06%), sensorruis (schot- plus leesruis), scherptediepte (f/4, f/2,8) en een camera die nooit helemaal recht
+  wordt gehouden (0,6–1,2° rol).
+- **Referentie: een echte kleine ruimte.** Geen CC0-foto van een schuur van binnen gevonden. Wel een HDRI van een echt
+  bakstenen pomphuisje met raam (Poly Haven `pump_house`, CC0): `render_ref.py` kijkt daarin met dezelfde 22 mm-camera en
+  stuurt het beeld door precies dezelfde belichting, witbalans, lens en AgX. Zelfde "camera", dus een eerlijke vergelijking.
+- **Fixes uit niveau 3** (in `tools/aging/age.py`; de kratten van niveau 3 zijn opnieuw verouderd): oud hout is nu
+  zilver-beige met warme plekken in plaats van egaal koud grijs, en algen groeien in eilanden in plaats van als gelijkmatige
+  band langs de onderrand. Binnen staat het mos van het oude krat op 0,35 (opgedroogd). Mos als echte plukjes staat nog open.
+
+### Beelden (`media/niveau4/`)
+
+| Bestand | Wat |
+|---|---|
+| `schuur_dag_<camera>.png`, `schuur_avond_<camera>.png` | de "foto's": deur (in de deuropening), hoek (naar raam en deur), bank (werkbank onder het raam) |
+| `klein_bekeken.png` | alle zes op 480 px breed naast twee beelden van het echte pomphuis: de test "klein bekeken" |
+| `dag_avond.png` | dezelfde drie standpunten overdag en 's avonds |
+| `naast_referentie.png`, `naast_referentie_raam.png` | schuur naast het echte pomphuis, zelfde camera en grading |
+
+### Wat werkte
+
+- Klein bekeken lezen vooral `dag deur` en `avond deur` als foto: het licht doet het werk. De zonvlek met de schaduw van de
+  middenstijl en de schutting, het dichtgeslagen raam, het zachte indirecte licht op de achterwand en de warme lamp met
+  harde schaduwen 's avonds komen allemaal vanzelf uit de echte verhoudingen; niets is met de hand bijgelicht.
+- Fysieke eenheden plus camerameting geven vanzelf de goede verhouding tussen binnen en buiten, en tussen dag en avond.
+- Hergebruik werkte: bibliotheekmaterialen, verouderingslaag en kratten zonder aanpassing in een nieuwe scène.
+- Gemiddelde sRGB van `dag deur` 122/101/87, van het echte pomphuis 110/101/83: dezelfde orde van helderheid en kleur.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **Baksteen is te netjes.** Naast het pomphuis zie je het meteen: echte binnenmuren hebben uitgeknepen, ongelijke voegen,
+   kalkuitslag, scheve stenen en vlekken. Onze muur is overal even regelmatig (behangpapier van dichtbij).
+2. **Te opgeruimd, te weinig kleine dingen.** Geen spinnenwebben, geen stof op de planken, geen losse schroeven, lappen,
+   handschoenen of kabels; alles staat los van elkaar.
+3. **Verfblikken** zonder etiket (bewust: geen merken) lezen als plastic bakjes. Een eigen nep-etiketset zou helpen.
+4. **Zakken potgrond** lezen als groene blokken.
+5. **Avond: buiten te verzadigd blauw.** De halve witbalans (blauw × 1,9) maakt de schemering door de deur feller blauw dan een telefoon zou doen.
+6. **Ramen**: het stof op het glas leest als matglas, de schutting erachter als witte strepen.
+7. **Geen stof in de lucht**: geen zichtbare zonnestraal door het raam (volumetrisch licht niet gedaan).
+8. **Hooglichten**: het nieuwe krat in de zon klapt bijna wit dicht (2,35% van `dag deur` is geclipt, het pomphuis 0%);
+   een echte foto loopt zachter af in de hooglichten.
+9. **Buiten** is kaal: tegels, schutting en een muur, geen groen.
+10. **Unreal**: nog niet gedaan. De scène is Cycles-only; voor Unreal moeten de AO/Bevel-maskers van de verouderingslaag
+    gebakken worden en de lichteenheden vertaald (lux/candela, belichting in EV100).
+
+### Volgende keer anders
+
+- Eerst de camera's neerzetten, dan inrichten: in de eerste opzet stonden planken, schop en bezem tegen de linkermuur, die geen camera ziet.
+- Een "binnenmuur"-variant van baksteen (uitgeknepen voegen, kalk, vochtplekken) en decals voor kleine rommel en spinnenwebben.
+- Meer referenties van echte ruimtes via CC0-HDRI's van Poly Haven (workshop, garage, attic).
 
 ### Handwerk
 

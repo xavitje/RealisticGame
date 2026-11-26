@@ -1,0 +1,12 @@
+{
+ "state": "avond",
+ "cam": "deur",
+ "seconds": 21.1,
+ "exposure_ev": 6.9,
+ "wb_gain": [
+  0.57,
+  1.038,
+  1.891
+ ],
+ "metered": 0.00134
+}

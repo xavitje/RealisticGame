@@ -112,7 +112,11 @@ def weathering_group():
     fresh = g.math("MULTIPLY", I["Fresh"], wood)
     col = g.mix(fresh, col, pine)
     exposure = g.math("MULTIPLY", g.ramp(ao, 0.5, 0.95), g.math("ADD", 0.65, g.math("MULTIPLY", top, 0.35)))
-    greyed = vmul(g.n("RGBToBW", {0: col}).outputs[0], (1.30, 1.31, 1.34))   # silver grey, lighter than the scan
+    # silver grey, lighter than the scan. N4 fix: real weathered wood is silver-beige with warm patches, not a cold
+    # even grey (niveau 3 looked too cold and dark next to the reference)
+    bwc = g.n("RGBToBW", {0: col}).outputs[0]
+    warm = g.ramp(g.noise(pos, 3.0, detail=3.0), 0.35, 0.7)
+    greyed = g.mix(warm, vmul(bwc, (1.40, 1.38, 1.36)), vmul(bwc, (1.55, 1.44, 1.27)))
     col = g.mix(g.math("MULTIPLY", g.math("MULTIPLY", I["Grey"], wood), exposure), col, greyed)
 
     # 2. edge wear: convex edges, ragged by fine noise. Wood: lighter fresh fibres; metal: bare bright steel.
@@ -148,7 +152,7 @@ def weathering_group():
     # patchy: the patch noise multiplies (no uniform green band), so it grows in islands
     msrc = g.math("MULTIPLY", g.math("ADD", g.math("ADD", g.math("MULTIPLY", cav, 0.6), g.math("MULTIPLY", damp, 0.6)),
                                      g.math("MULTIPLY", top, 0.15)),
-                  g.math("ADD", 0.35, g.math("MULTIPLY", patch, 0.95)))
+                  g.math("ADD", 0.05, g.math("MULTIPLY", g.ramp(patch, 0.35, 0.85), 1.25)))  # N4: islands, not a band
     film = g.math("MULTIPLY", thresh(msrc, I["Moss"], 0.15), nonmetal)
     col = g.mix(g.math("MULTIPLY", film, 0.6), col, (0.075, 0.11, 0.035))   # algae is a green coating, not a tint
     islands = g.ramp(g.noise(pos, 16.0, detail=3.0), 0.45, 0.7)   # cushions only in some places, not as a band

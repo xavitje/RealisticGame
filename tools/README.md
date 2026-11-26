@@ -7,3 +7,7 @@ Alle scripts van het lab. Niets met de hand: elke asset, scène en render komt u
   Kalibreert per HDRI belichting en witbalans op patch 22 (`assets/hdri/<hdri>.calib.json`).
 - `unreal/` – Unreal Python editor-scripts (vanaf niveau 4).
 - `lookdev/postprocess.py` – contactsheet + belichtingsmeting (grijze bal, patch 22).
+- `room/build_shed.py` – niveau 4: bouwt de tuinschuur (echte maten, bibliotheekmaterialen, verouderingslaag, rommel, lamp).
+- `room/render_shed.py` – licht in echte eenheden (lucht, zon, lamp), camerameting, gradering en AgX; dag en avond.
+- `room/render_ref.py` – referentiebeeld van een echte ruimte uit een CC0-HDRI, door dezelfde camera en gradering.
+- `room/compare.py` – vergelijkingsbladen naar `media/niveau4/`.

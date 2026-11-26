@@ -8,3 +8,4 @@ renders/niveau2/**/scene.blend
 renders/*.log
 renders/niveau3/**/scene.blend
 assets/props/crate_base_*.blend
+renders/niveau4/**/*.exr

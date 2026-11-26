@@ -1,0 +1,12 @@
+{
+ "state": "dag",
+ "cam": "deur",
+ "seconds": 47.8,
+ "exposure_ev": 2.26,
+ "wb_gain": [
+  0.695,
+  1.047,
+  1.434
+ ],
+ "metered": 0.03346
+}
