@@ -1,0 +1,13 @@
+{
+  "id": "rough_wood",
+  "name": "Rough Wood",
+  "page": "https://polyhaven.com/a/rough_wood",
+  "authors": [
+    "Rob Tuytel"
+  ],
+  "real_size_cm": [
+    500,
+    500
+  ],
+  "license": "CC0"
+}

@@ -1,11 +1,14 @@
-"""Download CC0 HDRIs from Poly Haven into assets/hdri/ (idempotent).
+"""Download CC0 assets (idempotent): Poly Haven HDRIs/textures and CC0 Wikimedia Commons reference photos.
 
-Usage: python tools/fetch_assets.py [--4k] [ids...]
-Writes <id>_<res>.exr plus <id>.json (name, url, authors, license) for ATTRIBUTION.md.
+Usage: python tools/fetch_assets.py [--4k] [ids...]          HDRIs -> assets/hdri/
+       python tools/fetch_assets.py --tex ID [--res 2k]       PBR texture -> assets/textures/<id>/
+       python tools/fetch_assets.py --ref "File:Name.jpg"     CC0 photo -> refs/ (refuses anything not CC0)
+Each download gets a .json (name, url, authors, license) for ATTRIBUTION.md.
 """
 import argparse
 import json
 import pathlib
+import urllib.parse
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -57,11 +60,68 @@ def fetch(asset_id, res):
     print(f"ok     {dest.name}  by {', '.join(meta['authors'])}  (CC0)")
 
 
+TEX_MAPS = {"Diffuse": "diff", "Rough": "rough", "nor_gl": "nor_gl", "AO": "ao", "Displacement": "disp"}
+
+
+def fetch_texture(asset_id, res):
+    out = ROOT / "assets" / "textures" / asset_id
+    out.mkdir(parents=True, exist_ok=True)
+    files = get_json(f"https://api.polyhaven.com/files/{asset_id}")
+    info = get_json(f"https://api.polyhaven.com/info/{asset_id}")
+    for key, short in TEX_MAPS.items():
+        entry = files[key][res]["png" if short in ("disp",) else "jpg"]  # 16-bit png keeps height smooth
+        dest = out / f"{asset_id}_{short}_{res}{pathlib.Path(entry['url']).suffix}"
+        if dest.exists():
+            print(f"skip   {dest.name} (exists)")
+            continue
+        print(f"fetch  {entry['url']}")
+        download(entry["url"], dest)
+        if dest.stat().st_size != entry["size"]:
+            dest.unlink()
+            raise RuntimeError(f"size mismatch for {dest.name}")
+    meta = {"id": asset_id, "name": info.get("name", asset_id), "page": f"https://polyhaven.com/a/{asset_id}",
+            "authors": list(info.get("authors", {}).keys()), "real_size_cm": info.get("dimensions"),
+            "license": "CC0"}
+    (out / f"{asset_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"ok     texture {asset_id} by {', '.join(meta['authors'])} (CC0)")
+
+
+def fetch_ref(title, max_px=2400):
+    """Wikimedia Commons photo, only if its license is CC0. Saved downscaled to refs/<name>.jpg + .json."""
+    q = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "titles": title, "prop": "imageinfo",
+        "iiprop": "url|extmetadata", "iiurlwidth": max_px,
+        "iiextmetadatafilter": "LicenseShortName|Artist|ImageDescription"})
+    page = next(iter(get_json(q)["query"]["pages"].values()))
+    ii = page["imageinfo"][0]
+    lic = ii["extmetadata"]["LicenseShortName"]["value"]
+    if not lic.startswith("CC0"):
+        raise SystemExit(f"refusing {title}: license is {lic!r}, not CC0")
+    stem = pathlib.Path(title.split(":", 1)[1]).stem.replace(" ", "_")
+    dest = ROOT / "refs" / f"{stem}.jpg"
+    if not dest.exists():
+        download(ii.get("thumburl", ii["url"]), dest)
+    meta = {"title": title, "page": ii["descriptionurl"], "license": lic,
+            "artist_html": ii["extmetadata"].get("Artist", {}).get("value", ""),
+            "description_html": ii["extmetadata"].get("ImageDescription", {}).get("value", "")}
+    (ROOT / "refs" / f"{stem}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"ok     {dest.name} ({lic})")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ids", nargs="*", default=DEFAULT_IDS)
     ap.add_argument("--4k", dest="res4k", action="store_true", help="also fetch 4k versions")
+    ap.add_argument("--tex", help="Poly Haven texture id")
+    ap.add_argument("--res", default="2k")
+    ap.add_argument("--ref", help='Wikimedia Commons title, e.g. "File:Name.jpg" (CC0 only)')
     a = ap.parse_args()
+    if a.tex or a.ref:
+        if a.tex:
+            fetch_texture(a.tex, a.res)
+        if a.ref:
+            fetch_ref(a.ref)
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     for asset_id in a.ids:
         fetch(asset_id, "2k")

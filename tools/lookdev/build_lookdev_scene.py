@@ -101,6 +101,9 @@ def parse_args():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--cam", default="all", help="all or one of: " + ", ".join(CAMERAS))
     ap.add_argument("--subject", default=None, help=".blend (all objects appended) or .glb/.gltf")
+    ap.add_argument("--out", default=None,
+                    help="render folder (default renders/lookdev); when set, assets/scenes/lookdev.blend is left alone "
+                         "and the scene is saved as <out>/scene.blend")
     ap.add_argument("--recalibrate", action="store_true",
                     help="ignore assets/hdri/<name>.calib.json and measure exposure/white balance again")
     ap.add_argument("--no-calib", action="store_true", help="render uncalibrated (exposure 0, no white balance)")
@@ -469,7 +472,11 @@ def pixel(scene, cam, world_pt):
 
 
 def main():
+    global OUT_DIR, BLEND_OUT
     a = parse_args()
+    if a.out:
+        OUT_DIR = pathlib.Path(a.out).resolve()
+        BLEND_OUT = OUT_DIR / "scene.blend"
     hdri_path, hdri_name = resolve_hdri(a.hdri)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene

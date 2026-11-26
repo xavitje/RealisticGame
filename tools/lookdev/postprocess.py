@@ -1,6 +1,6 @@
 """Contact sheet + exposure probe for the lookdev renders. Plain Python + Pillow (not Blender's Python).
 
-Usage: python tools/lookdev/postprocess.py <hdri_name>
+Usage: python tools/lookdev/postprocess.py <hdri_name> [render_dir]
 Writes renders/lookdev/<hdri>_contact.png and <hdri>_measure.json, prints the measurements.
 """
 import json
@@ -58,7 +58,10 @@ def measure(hdri):
 
 
 def main():
+    global OUT
     hdri = sys.argv[1]
+    if len(sys.argv) > 2:
+        OUT = pathlib.Path(sys.argv[2]).resolve()
     contact_sheet(hdri)
     m = measure(hdri)
     print(f"[{hdri}] grey ball lit side ({m['grey_ball_lit_side']['where']}): {m['grey_ball_lit_side']['srgb']}"

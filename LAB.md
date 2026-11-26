@@ -199,3 +199,83 @@ een zachte lijn zichtbaar: die zit in de HDRI zelf (overgang lucht/egale onderka
 - Blender 5.3 gebruikt; ook 4.0 en 4.5 LTS staan op deze pc. Het batchbestand kiest de nieuwste.
 - `lookdev.blend` wordt per HDRI-run overschreven (laatste wint).
 - `--subject` is gebouwd maar nog niet getest met een echt model.
+
+---
+
+## Niveau 1 – Oud houten krat (60 × 40 × 40 cm)
+
+### Draaien
+
+```powershell
+.\render_niveau1.bat
+```
+
+Dat doet: textuur + referentiefoto ophalen → krat bouwen (`tools/props/build_crate.py`, ook een kale "voor"-versie met
+`--plain`) → beide kratten in de vaste lookdev-scène renderen voor beide HDRI's (vaste camera's + drie extra krat-camera's
+via `tools/props/render_crate.py`) → contactsheets → vergelijkingsbeelden (`tools/props/compare.py`).
+Totaal ±8 minuten; de renders zelf 3.5–6 s per camera, de rest is Blender opstarten en kalibratie laden.
+
+Output: `renders/niveau1/<crate|plain>/<hdri>/`, selectie in `media/niveau1/`.
+
+### Wat we deden
+
+- **Bronnen (CC0, gelogd in `ATTRIBUTION.md`)**
+  - Textuur Poly Haven `rough_wood` (Rob Tuytel), 2k, echte maat 50 × 50 cm: diffuse, roughness, normal (OpenGL), AO, displacement (16-bit png).
+  - Referentiefoto Wikimedia Commons "Wooden crates for supermarkets" (CC0). `fetch_assets.py --ref` weigert alles wat niet CC0 is.
+  - `tools/fetch_assets.py` kan nu ook `--tex ID` (Poly Haven-texturen) en `--ref "File:…"` (Commons-foto's).
+- **Krat** (`tools/props/build_crate.py`, alles in meters, oorsprong onderaan in het midden):
+  - opbouw als een fruitkrat: 4 hoekpalen 4 × 4 cm, per zijde 3 latten van 11 cm × 1.5 cm, 4 bodemlatten van 8.5 cm, 96 spijkers;
+  - **ronde randen overal**: Bevel-modifier 1.8–3.5 mm (per plank anders), 3 segmenten;
+  - **onregelmatigheden**: plankbreedte ±2 mm en -dikte ±0.8 mm, positie ±1.5 mm, scheefstand ±0.6°, lichte kromming (bend ±1.2°),
+    golvend oppervlak (clouds-displacement ±0.6 mm op een fijn verdeelde mesh), spijkers die iets uitsteken of verzonken zijn;
+  - **UV's per plank** in het script: de houtnerf loopt altijd in de lengte van de plank, 1 UV = 50 cm (echte textuurmaat),
+    per plank een willekeurige UV-verschuiving zodat geen twee planken hetzelfde stuk textuur tonen;
+  - **materiaal**: base color × textuur-AO (50%) × lichte vuilgradiënt onderin (eerste 12 cm), per plank ±15% helderheid en
+    een klein beetje kleurtoon (geen twee planken uit dezelfde boom); roughness-map herschaald naar 0.62–0.95 (droog hout is mat);
+    normal map + bump uit de displacement-map (2 mm); spijkers: staal met roestvlekjes (procedurele noise);
+  - zelftest in het script: geëvalueerde maat moet 60 × 40 × 40 cm zijn (±1.2 cm) en het krat staat met zijn laagste punt op de grond.
+    Resultaat: 60.7 × 41.0 × 40.4 cm (de extra mm's zijn spijkerkoppen en de scheefstand).
+- **Lookdev-scène** onveranderd; nieuw: `--out MAP` (renders én `scene.blend` daarheen, `assets/scenes/lookdev.blend` blijft
+  van niveau 0) en `postprocess.py <hdri> [map]`. De kalibratie verandert niet door het krat: patch 22 blijft 121/121/120 (zon) en 122/121/121 (bewolkt).
+
+### Beelden (`media/niveau1/`)
+
+| Bestand | Wat |
+|---|---|
+| `referentie_vs_render.png` | echte kratten (foto) naast de render, bewolkt |
+| `voor_na_crate34.png`, `voor_na_crateeye.png` | kale blokken vs. eindresultaat, zon |
+| `krat_zon_34.png`, `krat_bewolkt_34.png` | 3/4-aanzicht in beide lichtsituaties |
+| `krat_zon_hoek_macro.png` | macro (100 mm) op een hoek: bevels, nerf, spijkers |
+| `krat_zon_hero.png` | vaste hero-camera, krat naast grijze bal/kaart voor schaal |
+
+### Wat werkte
+
+- Schaal klopt naast meetlat en grijze bal; het krat leest direct als "echt hout" in de 3/4-weergave en de bewolkte versie.
+- De per-plank variatie (kleur, UV-verschuiving, scheefstand) haalt het "gekopieerde plank"-effect weg.
+- Bevels vangen een dun lichtrandje op de bovenkanten bij zon: precies wat de kale versie mist.
+- Alles in één batchbestand, reproduceerbaar (vaste seed 7), niets met de hand.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **Hout klopt niet met de referentie.** De foto toont nieuw, licht, geschaafd grenenhout met smalle latten (5–6 per kant)
+   en open tussenruimtes; ons krat is grijs verweerd hout met 3 brede latten. Het is een *oud* krat (zoals gevraagd),
+   maar daardoor is het geen 1-op-1-vergelijking. Een eigen foto van een écht oud krat zou een eerlijkere referentie zijn.
+2. **Kopse kanten** (zaagvlakken aan de plankuiteinden) tonen dezelfde nerfstrepen als de zijkant, geen jaarringen of zaagsporen.
+3. **Randen te netjes.** Bevels zijn overal gelijkmatig rond; echte oude planken hebben afgebrokkelde hoeken, splinters,
+   uitgesleten randen en lichtere/donkerdere slijtplekken precies op de randen. Daar is nu geen randmasker voor.
+4. **Vuil alleen op hoogte.** Geen vuil in hoeken, tussen latten of rond spijkers; geen roestuitloop onder spijkers.
+5. **Textuur-scherpte.** 2k op 50 cm = 4 px/mm: in de macro net zacht. 4k zou helpen voor close-ups.
+6. **Planken zijn perfect recht gezaagd** aan de uiteinden en allemaal exact dezelfde lengte.
+7. **Spijkers** zijn alleen koppen, te klein om op afstand iets te doen, en precies gelijk van vorm.
+8. **"Voor"-versie** heeft smooth shading zonder bevels, waardoor de randen extra blobbig ogen; het verschil is daardoor iets overdreven.
+
+### Volgende keer anders
+
+- Randmasker (bijv. Geometry Nodes "edge angle" of een AO/pointiness-bake) voor slijtage en lichtere randen.
+- Aparte kopse-kant-textuur (jaarringen) en willekeurig afgezaagde/afgebrokkelde uiteinden.
+- 4k-textuur voor de macro-camera.
+- Referentie: liefst een eigen foto van een oud krat bij bewolkt weer, op 1–2 m, met iets van bekende maat ernaast.
+
+### Handwerk
+
+Geen. Substance Painter is niet gebruikt.

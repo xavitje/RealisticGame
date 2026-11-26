@@ -3,3 +3,4 @@ __pycache__/
 renders/_tmp/
 .DS_Store
 Thumbs.db
+renders/niveau1/**/scene.blend

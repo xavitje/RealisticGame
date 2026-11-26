@@ -23,6 +23,10 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Referentiewaarden kleurenkaart (24 sRGB-waarden, D65) – alleen numerieke data, geen logo of merknaam | Gepubliceerde ColorChecker Classic-gemiddelden van BabelColor (D. Pascale, "RGB coordinates of the Macbeth ColorChecker") / X-Rite, zoals vermeld op https://en.wikipedia.org/wiki/ColorChecker | – | Feitelijke meetwaarden (geen auteursrechtelijk werk) |
 | Kalibratiebestanden `assets/hdri/*.calib.json` | Gemeten door `build_lookdev_scene.py` | Lowland Games | Eigen werk |
 | Lookdev-testscène: grond, raster, grijze bal, chroombal, standaards, kleurenkaart-geometrie, meetlat, camera's | Procedureel gemaakt door Lowland Games (`tools/lookdev/build_lookdev_scene.py`) | Lowland Games | Eigen werk |
-| Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's CC0) |
+| Textuur "Rough Wood" (diffuse, roughness, normal GL, AO, displacement, 2k) – `assets/textures/rough_wood/` | https://polyhaven.com/a/rough_wood | Rob Tuytel | CC0 |
+| Referentiefoto "Wooden crates for supermarkets" – `refs/Wooden_crates_for_supermarkets.jpg` (verkleind naar 2400 px) | https://commons.wikimedia.org/wiki/File:Wooden_crates_for_supermarkets.jpg | Fumikas Sagisavas (Wikimedia Commons) | CC0 |
+| Houten krat niveau 1 (`assets/props/crate_old.blend`, `crate_plain.blend`): planken, palen, spijkers, materiaalopbouw | Procedureel gemaakt door Lowland Games (`tools/props/build_crate.py`) | Lowland Games | Eigen werk (textuur CC0) |
+| Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
-Metadata per HDRI staat ook in `assets/hdri/<id>.json` (geschreven door `tools/fetch_assets.py`).
+Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
+in `refs/<naam>.json` (allemaal geschreven door `tools/fetch_assets.py`; `--ref` weigert alles wat niet CC0 is).
