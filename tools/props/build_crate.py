@@ -16,7 +16,8 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+import numpy as np
+from mathutils import Vector, noise
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TEX_DIR = ROOT / "assets" / "textures" / "rough_wood"
@@ -28,7 +29,11 @@ T = 0.015                       # slat thickness
 SIDE_SLATS = 3
 BOTTOM_SLATS = 4
 TEX_SIZE = 0.50                 # rough_wood covers 50 cm
+TEX_RES = "4k"                  # 4k over 50 cm = 8 px/mm, sharp enough for the 100 mm macro camera
 BEVEL = 0.0025                  # 2.5 mm rounded edges (sawn wood, worn)
+STEP_LEN, STEP_SEC = 0.005, 0.0012  # mesh resolution along the grain / across the section (chips need it)
+CHIP_BAND = 0.006               # chips and tear-outs only within 6 mm of an edge
+CHIP_MAX = 0.003                # deepest chip 3 mm
 NAIL_R = 0.0032
 
 
@@ -50,7 +55,7 @@ def sock(sockets, name):
 def tex(nodes, name, colorspace):
     p = TEX_DIR / name
     if not p.exists():
-        sys.exit(f"missing {p}; run: python tools/fetch_assets.py --tex rough_wood")
+        sys.exit(f"missing {p}; run: python tools/fetch_assets.py --tex rough_wood --res {TEX_RES}")
     n = nodes.new("ShaderNodeTexImage")
     n.image = bpy.data.images.load(str(p))
     n.image.colorspace_settings.name = colorspace
@@ -74,11 +79,11 @@ def wood_material():
     links.new(uv.outputs["UV"], add.inputs[0]); links.new(off.outputs[0], add.inputs[1])
     vec = add.outputs[0]
 
-    diff = tex(nodes, "rough_wood_diff_2k.jpg", "sRGB")
-    rough = tex(nodes, "rough_wood_rough_2k.jpg", "Non-Color")
-    nor = tex(nodes, "rough_wood_nor_gl_2k.jpg", "Non-Color")
-    ao = tex(nodes, "rough_wood_ao_2k.jpg", "Non-Color")
-    disp = tex(nodes, "rough_wood_disp_2k.png", "Non-Color")
+    diff = tex(nodes, f"rough_wood_diff_{TEX_RES}.jpg", "sRGB")
+    rough = tex(nodes, f"rough_wood_rough_{TEX_RES}.jpg", "Non-Color")
+    nor = tex(nodes, f"rough_wood_nor_gl_{TEX_RES}.jpg", "Non-Color")
+    ao = tex(nodes, f"rough_wood_ao_{TEX_RES}.jpg", "Non-Color")
+    disp = tex(nodes, f"rough_wood_disp_{TEX_RES}.png", "Non-Color")
     for n in (diff, rough, nor, ao, disp):
         links.new(vec, n.inputs["Vector"])
 
@@ -110,11 +115,58 @@ def wood_material():
     sock(grime.inputs, "B").default_value = (0.45, 0.40, 0.33, 1.0)
     links.new(gmap.outputs["Result"], grime.inputs["Factor"])
     links.new(sock(aomix.outputs, "Result"), sock(grime.inputs, "A"))
-    links.new(sock(grime.outputs, "Result"), bsdf.inputs["Base Color"])
 
-    # roughness: raw weathered wood is very matte; keep the map's variation, lift it a bit
+    # END GRAIN (saw cuts at the board ends): growth rings around a heart that lies outside the board,
+    # like in a real log; darker and rougher than side grain. Mask = object-space normal along X (board length).
+    tc = nodes.new("ShaderNodeTexCoord")
+    sepn = nodes.new("ShaderNodeSeparateXYZ"); links.new(tc.outputs["Normal"], sepn.inputs[0])
+    absn = nodes.new("ShaderNodeMath"); absn.operation = "ABSOLUTE"; links.new(sepn.outputs["X"], absn.inputs[0])
+    endm = nodes.new("ShaderNodeMapRange"); endm.inputs["From Min"].default_value = 0.65
+    endm.inputs["From Max"].default_value = 0.9
+    links.new(absn.outputs[0], endm.inputs["Value"])
+    heart = nodes.new("ShaderNodeCombineXYZ")  # heart offset per board: +-14 cm (Y), +-11 cm (Z)
+    for axis, k, mulk in (("Y", 0.14, 13.7), ("Z", 0.11, 29.3)):
+        mk = nodes.new("ShaderNodeMath"); mk.operation = "MULTIPLY"; mk.inputs[1].default_value = mulk
+        fr = nodes.new("ShaderNodeMath"); fr.operation = "FRACT"
+        ma = nodes.new("ShaderNodeMath"); ma.operation = "MULTIPLY_ADD"
+        ma.inputs[1].default_value = 2 * k; ma.inputs[2].default_value = -k
+        links.new(info.outputs["Random"], mk.inputs[0]); links.new(mk.outputs[0], fr.inputs[0])
+        links.new(fr.outputs[0], ma.inputs[0]); links.new(ma.outputs[0], heart.inputs[axis])
+    hadd = nodes.new("ShaderNodeVectorMath"); hadd.operation = "ADD"
+    links.new(tc.outputs["Object"], hadd.inputs[0]); links.new(heart.outputs[0], hadd.inputs[1])
+    rings = nodes.new("ShaderNodeTexWave"); rings.wave_type = "RINGS"; rings.rings_direction = "X"
+    rings.wave_profile = "SAW"
+    rings.inputs["Scale"].default_value = 70.0      # ring period 2*pi/(20*70) = 4.5 mm
+    rings.inputs["Distortion"].default_value = 3.0
+    rings.inputs["Detail"].default_value = 3.0
+    rings.inputs["Detail Scale"].default_value = 1.5
+    links.new(hadd.outputs[0], rings.inputs["Vector"])
+    late = nodes.new("ShaderNodeMapRange")          # thin dark latewood band at the end of each ring
+    late.inputs["From Min"].default_value = 0.75; late.inputs["From Max"].default_value = 1.0
+    late.inputs["To Min"].default_value = 1.0; late.inputs["To Max"].default_value = 0.55
+    links.new(rings.outputs["Fac"], late.inputs["Value"])
+    tint = nodes.new("ShaderNodeCombineColor")      # end grain absorbs more: darker and a bit warmer
+    for ch, k in (("Red", 0.80), ("Green", 0.74), ("Blue", 0.66)):
+        mm = nodes.new("ShaderNodeMath"); mm.operation = "MULTIPLY"; mm.inputs[1].default_value = k
+        links.new(late.outputs["Result"], mm.inputs[0]); links.new(mm.outputs[0], tint.inputs[ch])
+    endcol = nodes.new("ShaderNodeMix"); endcol.data_type = "RGBA"; endcol.blend_type = "MULTIPLY"
+    endcol.inputs["Factor"].default_value = 1.0
+    links.new(sock(grime.outputs, "Result"), sock(endcol.inputs, "A"))
+    links.new(tint.outputs["Color"], sock(endcol.inputs, "B"))
+    basemix = nodes.new("ShaderNodeMix"); basemix.data_type = "RGBA"
+    links.new(endm.outputs["Result"], basemix.inputs["Factor"])
+    links.new(sock(grime.outputs, "Result"), sock(basemix.inputs, "A"))
+    links.new(sock(endcol.outputs, "Result"), sock(basemix.inputs, "B"))
+    links.new(sock(basemix.outputs, "Result"), bsdf.inputs["Base Color"])
+
+    # roughness: raw weathered wood is very matte; keep the map's variation, lift it a bit; end grain 0.95
     rmap = nodes.new("ShaderNodeMapRange"); rmap.inputs["To Min"].default_value = 0.62; rmap.inputs["To Max"].default_value = 0.95
-    links.new(rough.outputs["Color"], rmap.inputs["Value"]); links.new(rmap.outputs["Result"], bsdf.inputs["Roughness"])
+    links.new(rough.outputs["Color"], rmap.inputs["Value"])
+    rend = nodes.new("ShaderNodeMix"); rend.data_type = "FLOAT"
+    next(x for x in rend.inputs if x.name == "B" and x.type == "VALUE").default_value = 0.95
+    links.new(endm.outputs["Result"], rend.inputs["Factor"])
+    links.new(rmap.outputs["Result"], next(x for x in rend.inputs if x.name == "A" and x.type == "VALUE"))
+    links.new(next(x for x in rend.outputs if x.type == "VALUE"), bsdf.inputs["Roughness"])
 
     nmap = nodes.new("ShaderNodeNormalMap"); nmap.inputs["Strength"].default_value = 1.0
     links.new(nor.outputs["Color"], nmap.inputs["Color"])
@@ -122,7 +174,11 @@ def wood_material():
     if "Strength" in bump.inputs:
         bump.inputs["Strength"].default_value = 0.6
     links.new(disp.outputs["Color"], bump.inputs["Height"]); links.new(nmap.outputs["Normal"], bump.inputs["Normal"])
-    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    rb = nodes.new("ShaderNodeMath"); rb.operation = "MULTIPLY"  # rings slightly raised (latewood is harder)
+    links.new(late.outputs["Result"], rb.inputs[0]); links.new(endm.outputs["Result"], rb.inputs[1])
+    bump2 = nodes.new("ShaderNodeBump"); bump2.inputs["Distance"].default_value = 0.0003
+    links.new(rb.outputs[0], bump2.inputs["Height"]); links.new(bump.outputs["Normal"], bump2.inputs["Normal"])
+    links.new(bump2.outputs["Normal"], bsdf.inputs["Normal"])
     bsdf.inputs["Specular IOR Level"].default_value = 0.4  # dry wood: weak specular
     return m
 
@@ -154,16 +210,71 @@ def nail_material():
 
 
 # ---------------------------------------------------------------- geometry
+def dense_box(bm, size, steps):
+    """Cube scaled to size, cut into an all-quad grid of about steps[i] metres along each axis."""
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=size, verts=bm.verts)
+    for axis in range(3):
+        cuts = max(1, round(size[axis] / steps[axis])) - 1
+        edges = [e for e in bm.edges if abs((e.verts[0].co - e.verts[1].co)[axis]) > 1e-7]
+        if cuts:
+            bmesh.ops.subdivide_edges(bm, edges=edges, cuts=cuts, use_grid_fill=True)
+
+
+def wear(co, h, rng):
+    """Box -> worn board, on an (N, 3) array of box-surface points (half extents h, length along X):
+    rounded edges (radius per board), chips/tear-outs along the grain near edges (deeper near the ends,
+    where crates get knocked), ends sawn slightly out of square with a rough saw surface."""
+    h = np.asarray(h)
+    seed = Vector([rng.uniform(-100, 100) for _ in range(3)])
+    # rounded box: every point is pulled onto a box with corner radius r
+    r = BEVEL * rng.uniform(0.7, 1.4)
+    inner = np.clip(co, -(h - r), h - r)
+    d = co - inner
+    n = np.linalg.norm(d, axis=1, keepdims=True)
+    on = n[:, 0] > 1e-9
+    co[on] = inner[on] + d[on] / n[on] * r
+    # chips: distance to the nearest edge = second-smallest distance to a face
+    dist = np.sort(h - np.abs(co), axis=1)[:, 1]
+    near_end = np.clip((np.abs(co[:, 0]) - (h[0] - 0.03)) / 0.03, 0, 1)  # 0..1 over the last 3 cm
+    band = np.clip(1 - dist / CHIP_BAND, 0, 1)
+    idx = np.nonzero(band > 0)[0]
+    depth = np.zeros(len(co))
+    for i in idx:
+        x, y, z = co[i]
+        v = noise.noise(Vector((x * 25, y * 140, z * 140)) + seed)  # stretched along the grain: splintery tear-outs
+        thr = 0.30 - 0.25 * near_end[i]
+        depth[i] = min(CHIP_MAX, max(0.0, (v - thr) * 0.02)) * band[i]  # steep ramp = sharp chip walls
+    if idx.size:
+        inward = np.clip(co[idx], -(h - CHIP_BAND), h - CHIP_BAND) - co[idx]
+        inward /= np.maximum(np.linalg.norm(inward, axis=1, keepdims=True), 1e-9)
+        co[idx] += inward * depth[idx, None]
+    # ends: out of square (up to +-2 deg both ways) + rough saw surface (+-0.3 mm), faded in along the length
+    t = co[:, 0] / h[0]
+    for sign in (1, -1):
+        a, b = (math.tan(math.radians(rng.uniform(-2, 2))) for _ in range(2))
+        sd = Vector([rng.uniform(-100, 100) for _ in range(3)])
+        m = t * sign > 0
+        off = a * co[m, 1] + b * co[m, 2]
+        off += 0.0003 * np.array([noise.noise(Vector((0, y * 300, z * 300)) + sd) for y, z in co[m, 1:]])
+        co[m, 0] += t[m] * off
+    return co
+
+
 def board(name, length, width, thick, rng, plain):
-    """Box with its LENGTH along local X, width along Y, thickness along Z, centred.
+    """Board with its LENGTH along local X, width along Y, thickness along Z, centred.
     UVs: wood grain (texture V axis) follows local X; 1 UV unit = TEX_SIZE metres."""
     if not plain:  # sawn boards are never exactly to size
+        length += rng.uniform(-0.003, 0.003)
         width += rng.uniform(-0.002, 0.002)
         thick += rng.uniform(-0.0008, 0.0008)
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0)
-    bmesh.ops.scale(bm, vec=(length, width, thick), verts=bm.verts)
+    if plain:
+        bmesh.ops.create_cube(bm, size=1.0)
+        bmesh.ops.scale(bm, vec=(length, width, thick), verts=bm.verts)
+    else:
+        dense_box(bm, (length, width, thick), (STEP_LEN, STEP_SEC, STEP_SEC))
     uvl = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         n = f.normal
@@ -179,19 +290,17 @@ def board(name, length, width, thick, rng, plain):
             lp[uvl].uv = (u / TEX_SIZE, v / TEX_SIZE)
     bm.to_mesh(me)
     bm.free()
+    if not plain:
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = wear(co.reshape(-1, 3), (length / 2, width / 2, thick / 2), rng)
+        me.vertices.foreach_set("co", co.ravel())
+        me.update()
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     for p in me.polygons:
         p.use_smooth = True
     if not plain:
-        bev = o.modifiers.new("Bevel", "BEVEL")
-        bev.width = BEVEL * rng.uniform(0.7, 1.4)
-        bev.segments = 3
-        bev.limit_method = "ANGLE"
-        bev.harden_normals = False
-        sub = o.modifiers.new("Dice", "SUBSURF")
-        sub.subdivision_type = "SIMPLE"
-        sub.levels = sub.render_levels = 3
         # irregular surface: sub-millimetre waviness + slight warp along the length
         t = bpy.data.textures.new(name + "_noise", "CLOUDS")
         t.noise_scale = 0.08
@@ -279,14 +388,20 @@ def build(a):
 
     # self-check: real-world size of the evaluated crate (incl. bevels/warp) must stay 60 x 40 x 40 cm (+-1 cm)
     dg = bpy.context.evaluated_depsgraph_get()
-    pts = []
+    pts, faces = [], 0
     for o in parts:
         e = o.evaluated_get(dg)
-        pts += [e.matrix_world @ v.co for v in e.to_mesh().vertices]
+        m = e.to_mesh()
+        c = np.empty(len(m.vertices) * 3)
+        m.vertices.foreach_get("co", c)
+        mw = np.array(e.matrix_world)
+        pts.append(c.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3])
+        faces += len(m.polygons)
         e.to_mesh_clear()
-    lo = Vector([min(p[i] for p in pts) for i in range(3)])
-    hi = Vector([max(p[i] for p in pts) for i in range(3)])
+    pts = np.concatenate(pts)
+    lo, hi = Vector(pts.min(axis=0)), Vector(pts.max(axis=0))
     size = hi - lo
+    print(f"[crate] {faces} faces")
     print(f"[crate] {len(parts)} parts, size {size.x*100:.1f} x {size.y*100:.1f} x {size.z*100:.1f} cm, "
           f"lowest point {lo.z*1000:.1f} mm, lifted onto the ground")
     assert all(abs(s - t) < 0.012 for s, t in zip(size, (L, D, H))), "crate is not 60x40x40 cm"

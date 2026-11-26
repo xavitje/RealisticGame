@@ -38,6 +38,14 @@ def main():
         side_by_side([(R / "plain" / SUN / f"{SUN}_{cam}.png", "VOOR: scherpe blokken, egale kleur"),
                       (R / "crate" / SUN / f"{SUN}_{cam}.png", "NA: PBR-hout, ronde randen, onregelmatig, spijkers")],
                      M / f"voor_na_{cam}.png")
+    # verbeterronde: v1 (first version, kept in renders/niveau1/crate_v1) vs the current crate
+    v1 = R / "crate_v1" / SUN
+    if v1.exists():
+        for cam in ("corner", "crate34"):
+            side_by_side([(v1 / f"{SUN}_{cam}.png", "V1: gladde bevels, 2k, rechte uiteinden"),
+                          (R / "crate" / SUN / f"{SUN}_{cam}.png",
+                           "V2: jaarringen, afgebrokkelde randen, 4k, scheve uiteinden")],
+                         M / f"v1_v2_{cam}.png")
 
 
 if __name__ == "__main__":

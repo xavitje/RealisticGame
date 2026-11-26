@@ -279,3 +279,41 @@ Output: `renders/niveau1/<crate|plain>/<hdri>/`, selectie in `media/niveau1/`.
 ### Handwerk
 
 Geen. Substance Painter is niet gebruikt.
+
+### Verbeterronde (v2, akkoord Rafi 26-11-2026)
+
+Vuil en roest bewust overgeslagen (komt in niveau 3). v1-renders bewaard in `renders/niveau1/crate_v1/` (niet meer
+reproduceerbaar met het huidige script; de code van v1 staat in commit e0fb2fa).
+
+**Wat we deden** (alles in `tools/props/build_crate.py`):
+
+- **Jaarringen op de kopse kanten**: in de shader. Masker = normaal in objectruimte langs de plank (kopse kant).
+  Wave-textuur "rings" rond een hart dat per plank 0–14 cm buiten de plank ligt (zoals in een echte stam), ringafstand ±4.5 mm,
+  vervormd met ruis, donkere smalle "latewood"-band per ring, kopse kant donkerder/warmer en ruwer (0.95), ringen licht verhoogd (bump 0.3 mm).
+- **Afgebrokkelde randen en splinterige uitscheuringen**: echte geometrie. Elke plank is nu een dicht raster
+  (5 mm in de lengte, 1.2 mm dwars) in plaats van een kubus met bevel-modifier. In Python (numpy):
+  ronde randen via een "rounded box" (straal 1.8–3.5 mm per plank), daarna binnen 6 mm van een rand stukjes weggedrukt
+  tot 3 mm diep met ruis die 5× uitgerekt is langs de nerf (lange, dunne uitscheuringen zoals afgebroken splinters),
+  met een steile drempel (scherpe breukwanden). In de laatste 3 cm van elke plank breekt meer af (daar wordt een krat gestoten).
+- **Scheve, ongelijke uiteinden**: elke plankkop is tot ±2° uit het haakse gezaagd (in twee richtingen), heeft een ruw
+  zaagvlak (±0.3 mm) en planken verschillen ±3 mm in lengte.
+- **Scherpere textuur**: `rough_wood` in 4k (8 px/mm i.p.v. 4 px/mm). `fetch_assets.py --tex rough_wood --res 4k`.
+- Totaal 410k vlakken; het krat bouwen duurt ±4 s, renders 3.6–6.4 s per camera (zelfde als v1). Kalibratie ongewijzigd
+  (patch 22: 121/121/120 zon, 122/121/121 bewolkt).
+
+**Beelden**: `v1_v2_corner.png` en `v1_v2_crate34.png` (v1 naast v2), `krat_v2_zon_34.png`, `krat_v2_bewolkt_34.png`,
+`krat_v2_zon_hoek_macro.png`. `referentie_vs_render.png` en `voor_na_*.png` tonen nu v2.
+
+**Wat werkte**: de macro is duidelijk scherper; randen zijn niet meer overal even rond maar hebben hier en daar
+een hap eruit, vooral aan de plankkoppen; de bovenrand van het krat vangt nu onregelmatig licht.
+
+**Wat nog nep oogt (eerlijk)**:
+
+1. **Jaarringen** zie je bij 15 mm dikke latten vooral als strepen; op de bovenkant van de palen (4 × 4 cm) zijn ze te
+   regelmatig en het kopse hout heeft geen zaagsporen of uitgerafelde vezels.
+2. **Uitscheuringen** zijn ingedrukte stukjes, geen losse splinters die omhoogstaan. Het breukvlak houdt dezelfde houttextuur
+   (in het echt is vers gebroken hout lichter en vezeliger dan het verweerde oppervlak).
+3. **Spijkers** zijn platte grijze schijfjes: geen bolling, geen ingedeukt hout eromheen (bewust bewaard voor niveau 3, samen met roest/vuil).
+4. Hout wijkt nog steeds af van de referentiefoto (nieuw grenen vs. oud verweerd hout); een eigen foto van een oud krat blijft welkom.
+5. Een ronde rand + afbrokkeling is nog steeds overal min of meer even groot; echte slijtage zit vooral op de plekken
+   waar het krat wordt vastgepakt en neergezet.
