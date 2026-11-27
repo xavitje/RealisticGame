@@ -67,6 +67,10 @@ def main():
     (PROJ / "RealismLab.uproject").write_text(json.dumps(UPROJECT, indent=1), encoding="utf-8")
     (PROJ / "Config" / "DefaultEngine.ini").write_text(ENGINE_INI, encoding="utf-8")
     (PROJ / "Config" / "DefaultGame.ini").write_text(GAME_INI, encoding="utf-8")
+    # the editor drops to ~8 fps when its window is not in front: that made the N6 r4 fps measurement worthless
+    (PROJ / "Config" / "DefaultEditorPerProjectUserSettings.ini").write_text(
+        "[/Script/UnrealEd.EditorPerformanceSettings]\nbThrottleCPUWhenNotForeground=False\nbMonitorEditorPerformance=False\n",
+        encoding="utf-8")
     assert json.loads((PROJ / "RealismLab.uproject").read_text(encoding="utf-8"))["EngineAssociation"] == "5.8"
     print("[unreal] project at", PROJ)
 

@@ -77,18 +77,80 @@ def card(seed, out, hue=1.0):
 
 
 def fallen(n, out):
-    """One fallen elm leaf (256 px = 10 cm): green, yellow or brown, for leaves floating on the canal."""
+    """One fallen leaf (512 px = 12 cm), as it really lies in a canal in late autumn: elm or plane-tree (lobed) shape,
+    green to yellow to brown with a darker rim, veins, brown rot spots and black tar spots, holes eaten by insects,
+    a torn edge. Eight variants (n = 0..7)."""
     rng = random.Random(100 + n)
-    im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    S = 512
+    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    col = [(70, 100, 35), (150, 140, 40), (120, 80, 30), (90, 60, 30)][n % 4]
-    leaf(d, 30, 128, 200, rng.uniform(-0.1, 0.1), col + (255,), rng)
-    d.line([(10, 128), (32, 128)], fill=(70, 55, 40, 255), width=4)      # stalk
-    im.save(out)
+    mask = Image.new("L", (S, S), 0)          # the leaf outline: veins must not stick out of it
+    md = ImageDraw.Draw(mask)
+    base = [(95, 110, 40), (165, 150, 45), (150, 105, 40), (115, 75, 35), (175, 120, 40), (95, 65, 35), (135, 125, 45),
+            (105, 85, 40)][n % 8]
+    if n % 3 == 2:      # plane-tree leaf: five pointed lobes
+        cx, cy, R = S / 2, S / 2 + 20, S * 0.42
+        pts = []
+        for i in range(60):
+            a = -math.pi / 2 + 2 * math.pi * i / 60
+            lobe = 0.55 + 0.45 * abs(math.cos(2.5 * (a + math.pi / 2))) ** 3
+            r = R * lobe * (0.6 if math.sin(a) > 0.7 else 1.0) * rng.uniform(0.96, 1.04)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+        d.polygon(pts, fill=base + (255,))
+        md.polygon(pts, fill=255)
+        md.line([(cx, cy), (cx, cy + R * 0.7)], fill=255, width=7)
+        for k in range(5):
+            a = -math.pi / 2 + (k - 2) * 0.9
+            d.line([(cx, cy), (cx + R * 0.8 * math.cos(a), cy + R * 0.8 * math.sin(a))],
+                   fill=tuple(int(c * 1.15) for c in base) + (255,), width=4)
+        d.line([(cx, cy), (cx, cy + R * 0.7)], fill=(80, 60, 35, 255), width=7)
+    else:               # elm: oval with a drawn-out tip, lop-sided base, double-serrated edge, 12-16 vein pairs
+        L, W = S * 0.86, S * rng.uniform(0.40, 0.48)
+        x0, cy = 40, S / 2
+        top, bot = [], []
+        for i in range(121):
+            t = i / 120
+            w = math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.9 * (1 - 0.35 * max(t - 0.75, 0) / 0.25) * W / 2
+            saw = 1.0 - 0.06 * (i % 3 == 0) - 0.03 * (i % 6 == 0)
+            top.append((x0 + t * L, cy - w * saw * (1.08 if t < 0.15 else 1.0)))
+            bot.append((x0 + t * L, cy + w * saw * (0.85 if t < 0.15 else 1.0)))
+        d.polygon(top + bot[::-1], fill=base + (255,))
+        md.polygon(top + bot[::-1], fill=255)
+        md.line([(10, cy), (x0 + 4, cy)], fill=255, width=8)
+        vein = tuple(int(c * 0.8) for c in base) + (255,)
+        d.line([(x0, cy), (x0 + L * 0.95, cy)], fill=vein, width=5)
+        k = rng.randint(12, 16)
+        for i in range(1, k):
+            t = i / k
+            for sgn in (-1, 1):
+                d.line([(x0 + t * L, cy), (x0 + (t + 0.07) * L, cy + sgn * W * 0.42 * math.sin(math.pi * t))], fill=vein, width=2)
+        d.line([(10, cy), (x0 + 4, cy)], fill=(70, 55, 40, 255), width=8)
+    a = np.asarray(im).astype(np.float32)
+    a[..., 3] *= np.asarray(mask) > 0
+    inside = a[..., 3] > 0
+    yy, xx = np.mgrid[0:S, 0:S]
+    noise = Image.effect_noise((S // 32, S // 32), 90).resize((S, S), Image.BICUBIC).filter(ImageFilter.GaussianBlur(12))
+    noise = np.asarray(noise).astype(np.float32) / 255
+    noise = (noise - noise.min()) / (noise.max() - noise.min() + 1e-6)
+    a[..., :3] *= (0.7 + 0.5 * noise)[..., None]                                     # blotchy, not grainy
+    edge = np.asarray(Image.fromarray(inside.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(25))) == 0
+    a[edge & inside, :3] *= 0.6                                                      # dry brown rim
+    for _ in range(rng.randint(3, 12)):                                              # rot and tar spots
+        x, y, r = rng.uniform(60, S - 60), rng.uniform(60, S - 60), rng.uniform(5, 30)
+        f = np.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (2 * r * r))                  # soft-edged spot
+        k = 0.85 if rng.random() < 0.3 else 0.45
+        a[..., :3] *= (1 - k * f * inside)[..., None]
+    for _ in range(rng.randint(0, 5)):                                               # insect holes and a torn edge
+        x, y, r = rng.uniform(60, S - 60), rng.uniform(60, S - 60), rng.uniform(4, 16)
+        a[(xx - x) ** 2 + (yy - y) ** 2 < r * r, 3] = 0
+    if rng.random() < 0.5:
+        x, y = rng.uniform(0, S), rng.choice((0, S))
+        a[(xx - x) ** 2 + (yy - y) ** 2 < rng.uniform(40, 110) ** 2, 3] = 0
+    Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(out)
 
 
 def main():
-    for n in range(4):
+    for n in range(8):
         fallen(n, OUT.with_name(f"leaf_fallen_{n}.png"))
     card(11, OUT)
     # three more twigs (different shape, slightly yellower or bluer greens) so neighbouring cards never repeat

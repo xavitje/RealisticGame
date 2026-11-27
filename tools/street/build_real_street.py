@@ -26,11 +26,12 @@ import bpy
 from mathutils import Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-for sub in ("facade", "room", "lookdev", "materials", "aging"):
+for sub in ("street", "facade", "room", "lookdev", "materials", "aging"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import gevel  # noqa: E402
 import street_props as sp  # noqa: E402
 import build_street as bst  # noqa: E402
+import bridge  # noqa: E402
 import build_shed as bs  # noqa: E402
 import matlib  # noqa: E402
 
@@ -325,7 +326,7 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450, mats=None):
     """Fallen leaves on the canal (Rafi's wish): 7-11 cm leaf quads lying on the water, gathered by the wind along the
     quay walls and behind bridge piers (more near the edge), some half under water (darker, see-through)."""
     mats = mats or []
-    for k in range(4 if not mats else 0):
+    for k in range(8 if not mats else 0):
         m = bs.image_material(f"Leaf_fallen_{k}", f"leaf_fallen_{k}.png", 0.35)
         nt = m.node_tree
         tex = next(nd for nd in nt.nodes if nd.type == "TEX_IMAGE")
@@ -373,12 +374,7 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450, mats=None):
         a = rng.uniform(0, 2 * math.pi)
         z = water_z + 0.026 - (0.01 if rng.random() < 0.2 else 0.0)   # above the ripple crests (+-2 cm)
         c, sn = math.cos(a), math.sin(a)
-        vs = [bm.verts.new((x + (u * c - v * sn) * s, y + (u * sn + v * c) * s, z)) for u, v in
-              ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
-        f = bm.faces.new(vs)
-        f.material_index = rng.randrange(4)
-        for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-            lp[uvl].uv = uv
+        curled_leaf(bm, uvl, x, y, z, s, a, rng.uniform(0.0, 0.25), rng.randrange(8))
         placed += 1
     me = bpy.data.meshes.new("Leaves_floating")
     bm.to_mesh(me)
@@ -394,10 +390,31 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450, mats=None):
 
 
 
+def curled_leaf(bm, uvl, x, y, z, s, a, curl, mat):
+    """One leaf as a 4x3 grid: the sides curl up (dry leaves roll along the midrib), the tip and stalk lift a little,
+    so leaves catch light and cast tiny shadows instead of being flat stickers."""
+    c, sn = math.cos(a), math.sin(a)
+    nu, nv = 4, 3
+    grid = []
+    for i in range(nu + 1):
+        row = []
+        for j in range(nv + 1):
+            u, v = i / nu - 0.5, j / nv - 0.5
+            h = curl * s * (4 * v * v) + 0.15 * curl * s * (4 * u * u)
+            row.append(bm.verts.new((x + (u * c - v * sn) * s, y + (u * sn + v * c) * s, z + h)))
+        grid.append(row)
+    for i in range(nu):
+        for j in range(nv):
+            f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
+            f.material_index = mat
+            for lp, (di, dj) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = ((i + di) / nu, (j + dj) / nv)
+
+
 def street_leaves(land_rings, trees, coll, rng, per_tree=60):
     """Fallen leaves on the street: dense under every tree (6 m around it), thinning out, drifted against kerbs and
     walls; brown and yellow (late autumn/winter), lying flat with a little curl."""
-    mats = [bpy.data.materials[f"Leaf_fallen_{k}"] for k in range(4)]
+    mats = [bpy.data.materials[f"Leaf_fallen_{k}"] for k in range(8)]
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
     n = 0
@@ -410,12 +427,8 @@ def street_leaves(land_rings, trees, coll, rng, per_tree=60):
             t = rng.uniform(0, 2 * math.pi)
             c, sn = math.cos(t), math.sin(t)
             z = 0.004 + rng.uniform(0, 0.004)
-            vs = [bm.verts.new((x + (u * c - v * sn) * s, y + (u * sn + v * c) * s, z + 0.01 * abs(u))) for u, v in
-                  ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
-            f = bm.faces.new(vs)
-            f.material_index = rng.choice((1, 2, 2, 3, 3))      # mostly yellow and brown on the ground
-            for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
-                lp[uvl].uv = uv
+            # dry leaves on the ground curl up more than wet ones on the water; mostly yellow and brown
+            curled_leaf(bm, uvl, x, y, z, s, t, rng.uniform(0.1, 0.6), rng.choice((1, 2, 3, 3, 4, 5, 5, 7)))
             n += 1
     me = bpy.data.meshes.new("Leaves_street")
     bm.to_mesh(me)
@@ -604,7 +617,7 @@ def main():
                  stone=gmats["stone"])
     for k, r in enumerate(scene["roads"]):
         if r["bridge"] and len(r["line"]) >= 2:
-            arch_bridge(f"Bridge_{k}", r["line"], r["width"] + 2.0, wz, bmats, coll)
+            bridge.build(f"Bridge_{k}", r["line"], r["width"] + 2.0, wz, coll, rng)     # round 4: the bridge generator
 
     # trees, lamps, posts (OSM + added along the quays), bikes against trees and railings
     trees = list(scene["trees"])
@@ -619,11 +632,31 @@ def main():
     # no posts at the water's edge (this quay has parked cars there, not bollards); bikes against the trees instead
     for k, (x, y) in enumerate(scene["bollards"]):
         sp.bollard(f"Post_{k}", (x, y, 0.0), pmats, coll)
-    for k, (x, y) in enumerate(scene["added"]["trees"]):
-        if rng.random() < 0.45:
-            col = rng.choice(((0.02, 0.02, 0.02),) * 4 + ((0.25, 0.03, 0.02), (0.05, 0.10, 0.20), (0.55, 0.50, 0.40)))
-            sp.bike(f"Bike_{k}", (x + rng.uniform(-0.6, 0.6), y + rng.uniform(-0.6, 0.6), 0.0),
-                    rng.uniform(0, 2 * math.pi), rng.uniform(6, 12), col, pmats, coll, rng)
+    # bikes lean against a tree: parked 0.55 m from the trunk centre, frame parallel to the trunk side (tangent),
+    # never inside another tree, lamp post or another bike (N6 r4: bikes stood in trees - they used the un-jittered
+    # tree positions)
+    obstacles = [(tx, ty, 0.45) for tx, ty in trees] + [(lx, ly, 0.25) for lx, ly in scene["lamps"] + scene["added"]["lamps"]]
+    nb = 0
+    for k, (tx, ty) in enumerate(trees):
+        if rng.random() > 0.45:
+            continue
+        for _ in range(12):
+            ang = rng.uniform(0, 2 * math.pi)
+            bx, by = tx + 0.55 * math.cos(ang), ty + 0.55 * math.sin(ang)
+            yaw = ang + math.pi / 2                       # frame tangent to the trunk
+            pts = [(bx + d * math.cos(yaw), by + d * math.sin(yaw)) for d in (-0.95, -0.5, 0.0, 0.5, 0.95)]
+            clear = all(math.hypot(px - ox, py - oy) > orad + 0.12 for px, py in pts for ox, oy, orad in obstacles
+                        if (ox, oy) != (tx, ty)) and all(math.hypot(px - tx, py - ty) > 0.42 for px, py in pts)
+            if clear:
+                break
+        else:
+            continue
+        col = rng.choice(((0.02, 0.02, 0.02),) * 4 + ((0.25, 0.03, 0.02), (0.05, 0.10, 0.20), (0.55, 0.50, 0.40)))
+        lean = rng.uniform(6, 10)
+        sp.bike(f"Bike_{k}", (bx, by, 0.0), yaw, lean, col, pmats, coll, rng)
+        obstacles += [(px, py, 0.3) for px, py in pts]
+        nb += 1
+    print(f"[real] {nb} bikes, none inside a tree or post")
 
     pathlib.Path(a.save).parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=a.save)

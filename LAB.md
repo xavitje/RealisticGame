@@ -172,6 +172,11 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     waterpeil, maar de golfkammen zijn ±2 cm: 450 bladeren onzichtbaar. Altijd vergelijken met de golfhoogte.
 43. **"Te perfect" zit in de textures, niet in de modellen** (N6, ronde 3): eerst render en foto uitvergroot naast elkaar
     leggen en per oppervlak benoemen wat schoner/egaler is dan de foto; dan pas aanpassen.
+44. **Geplaatste dingen controleren tegen wat er al staat** (N6, ronde 4): fietsen stonden in bomen omdat ze de boomposities
+    van vóór een verschuiving gebruikten. Plaats altijd tegen de definitieve lijst en controleer botsingen in code.
+45. **Fps meten met de editor vooraan** (N6, ronde 4): Unreal remt de editor tot ±8 fps als zijn venster niet vooraan staat;
+    dat gaf een ongeldige meting. `bThrottleCPUWhenNotForeground=False` in de projectinstellingen.
+46. **Een boolean voegt een lege materiaalslot toe** (N6, ronde 4): het brugdek bleef wit; na een boolean de slots opnieuw zetten.
 
 ---
 
@@ -1209,3 +1214,36 @@ schoon (de echte: kalkuitslag, zwarte getijdenrand), schors veel te licht, geen 
    alleen in Blender (les 41).
 
 Unreal na ronde 3: ±120 fps op alle vijf camera's (1%-laagste 96–116 fps), 2,9 miljoen driehoeken.
+
+### Ronde 4 (gevraagd door Rafi op 27-11-2026)
+
+Rafi: brug als eigen generator (de brug en de railing zijn te perfect en glad), stoeptrapjes te perfect, blaadjes beter en
+realistischer, en sommige fietsen staan in bomen.
+
+**Wat we deden:**
+
+- **Brug-generator** (`tools/street/bridge.py`): bakstenen lijf met één elliptische boog die onder water doorloopt (zoals op
+  de foto's: je ziet alleen het bovenste deel), zandstenen wigstenen van ±32 cm (elk iets anders van breedte) met een grotere
+  sluitsteen, zandstenen band langs de rijbaan, kämpferstenen en hoekstenen, een bolle rijbaan (0,9 m) van oude klinkers.
+  Alles verweerd: donkere handvormsteen met kalk en lekstrepen, vuile zandsteen, algen.
+- **Gietijzeren hek**: palen met bollen om de ±2 m (een paar mm uit het lood), platte bovenregel, onderregel, spijlen om de 12 cm;
+  donkergroen geverfd metaal uit de bibliotheek met afbladderende verf, roest en vuil in plaats van een gladde kleur.
+- **Stoeptrappen**: hardsteen (een steenscan donker blauwgrijs, randen afgesleten, vuil in de hoeken), elke trede iets scheef,
+  verzakt en verschoven, afgeschuurde randen. Ook dorpels en plinten gebruiken die hardsteen.
+- **Bladeren**: acht soorten (iep met getande rand en nerven, plataan met vijf lobben), van groen via geel naar bruin, met
+  vlekkerige kleur, een droge rand, rotte en teervlekken, insectengaatjes en gescheurde randen; als 4×3-raster opgekruld (droge
+  bladeren op straat meer dan natte op het water), zodat ze licht vangen en schaduw werpen.
+- **Fietsen**: stonden in bomen omdat ze de bomen van vóór de verschuiving gebruikten. Nu: 55 cm van de echte stam, frame
+  langs de stam, en een controle dat geen enkel punt van de fiets in een boom, paal of andere fiets staat (108 fietsen).
+
+**Beelden:** `v3_v4_winter_brugzicht.png`, `v3_v4_winter_keizersgracht.png`, `v3_v4_winter_detail.png` en alle bladen opnieuw.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **De boog is nog te laag**: de straat ligt in onze data maar 1,1 m boven het water, daardoor blijft de brug plat; de echte
+   bruggen liggen hoger en de boog is ronder. Het brugdek moet hoger dan de kade kunnen (aanloop).
+2. **De zandsteen** is te donker en egaal; echte zandsteen is lichter met zwarte korsten.
+3. **Fietsen** zijn simpel (geen ketting, geen slot), en staan nog niet in rijen tegen de brugleuningen.
+4. **Unreal** krijgt de nieuwe geometrie; de veroudering op de brug (kalk, algen) zit alleen in Blender.
+
+Unreal na ronde 4: ±120 fps op alle vijf camera's (1%-laagste 112–115 fps), 3,5 miljoen driehoeken.

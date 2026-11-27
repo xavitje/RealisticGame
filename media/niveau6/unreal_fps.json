@@ -1,27 +1,27 @@
 {
  "brug": {
-  "avg_fps": 120.0,
-  "low1_fps": 96.1,
-  "avg_ms": 8.33
+  "avg_fps": 119.1,
+  "low1_fps": 112.9,
+  "avg_ms": 8.39
  },
  "brugzicht": {
   "avg_fps": 120.0,
-  "low1_fps": 115.8,
+  "low1_fps": 114.2,
   "avg_ms": 8.33
  },
  "detail": {
   "avg_fps": 119.7,
-  "low1_fps": 114.1,
+  "low1_fps": 112.0,
   "avg_ms": 8.35
  },
  "kade": {
   "avg_fps": 119.7,
-  "low1_fps": 115.5,
-  "avg_ms": 8.35
+  "low1_fps": 114.1,
+  "avg_ms": 8.36
  },
  "keizersgracht": {
-  "avg_fps": 119.7,
-  "low1_fps": 116.3,
+  "avg_fps": 119.6,
+  "low1_fps": 115.0,
   "avg_ms": 8.36
  }
 }

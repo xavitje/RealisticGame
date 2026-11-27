@@ -192,7 +192,7 @@ def materials():
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
     m = dict(stone=bs.simple("Gevel_stone", (0.50, 0.47, 0.41), 0.8, noise=0.15, scale=8.0),
              roof_dark=bs.lib("dakpannen", "Gevel_roof_dark", color=(0.34, 0.32, 0.31), dirt=0.5, wear=0.2),
-             blue=bs.simple("Gevel_bluestone", (0.10, 0.105, 0.11), 0.7, noise=0.25, scale=20.0),
+             blue=bluestone(),
              glass=glass, roof=roof,
              room=bs.simple("Gevel_room", (0.035, 0.03, 0.025), 0.9, noise=0.5, scale=1.5),
              curtain=bs.simple("Gevel_curtain", (0.75, 0.72, 0.65), 0.95, noise=0.2, scale=30.0),
@@ -218,6 +218,15 @@ def wavy_glass(m):
     if prev is not None:
         g.feed(bump.inputs["Normal"], prev)
     g.feed(b.inputs["Normal"], bump.outputs[0])
+
+
+def bluestone():
+    """Belgian blue stone (hardsteen) of stoops, sills and plinths: a stone scan made dark blue-grey, worn pale on
+    the edges and treads, dirty in the corners (N6 r4: the flat dark material looked like plastic)."""
+    m = bs.lib("beton", "Gevel_bluestone", color=(0.30, 0.32, 0.36), dirt=0.6, wear=0.6)
+    age.wrap_material(m)
+    age.set_age(m, 0.9, moss=0.2, rain=0.6, grey=0.0, fresh=0.0)
+    return m
 
 
 def window_far_material():
@@ -406,9 +415,13 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
     # stoop: steps up to the door sill
     n = s["steps"]
     rise = z0 / n
-    for k in range(n):
-        out.append(bs.slab(f"{name}_step{k}", (ox + x0 - 0.15, -0.30 * (n - k), k * rise),
-                           (ox + x1 + 0.15, 0.10, (k + 1) * rise), mats["blue"], bevel=0.006, coll=coll))
+    for k in range(n):    # old stoop: every tread a little sunken/tilted and shifted, edges chipped (bevel), worn
+        tilt = Matrix.Rotation(math.radians(rng.uniform(-0.8, 0.8)), 3, "X") @ Matrix.Rotation(
+            math.radians(rng.uniform(-0.6, 0.6)), 3, "Y")
+        dx = rng.uniform(-0.02, 0.02)
+        out.append(bs.slab(f"{name}_step{k}", (ox + x0 - 0.15 + dx, -0.30 * (n - k) + rng.uniform(-0.015, 0.015), k * rise),
+                           (ox + x1 + 0.15 + dx, 0.10, (k + 1) * rise - rng.uniform(0.0, 0.012)), mats["blue"],
+                           bevel=rng.uniform(0.008, 0.02), coll=coll, rot=tilt))
     return out
 
 

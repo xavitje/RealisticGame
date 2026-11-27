@@ -16,6 +16,7 @@ eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 cams = sorted([a for a in eas.get_all_level_actors() if a.get_actor_label().startswith("Cam_")],
               key=lambda a: a.get_actor_label())
 state = dict(i=0, frame=0, dts=[], results={})
+# (the editor's background throttle is switched off in Config/DefaultEditorPerProjectUserSettings.ini, make_project.py)
 unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
 unreal.SystemLibrary.execute_console_command(None, "r.VSync 0")
 
