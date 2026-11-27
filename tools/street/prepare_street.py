@@ -1,0 +1,222 @@
+"""Niveau 6: turn the downloaded open data into one local scene file (plain Python: pyproj + shapely).
+
+Usage: python tools/street/prepare_street.py [--name reguliersgracht]
+Reads assets/street/<name>/{osm.json,3dbag.json}, writes assets/street/<name>/scene.json in LOCAL METERS:
+x east, y north, z up, origin = the middle of the focus canal at street level (NAP of the median ground height).
+  buildings  [{id, ground, floors, roof:[poly3d], walls:[poly3d], fronts:[{a, b, eave, peak, focus}]}]
+             fronts = LoD2.2 wall surfaces on the footprint edge that face a street or the water (outward normal
+             towards the nearest street line < 14 m, at least 3 m wide); a: b is the base edge with the outside on the
+             right; eave/peak = lowest and highest top of that wall above the ground; focus = on the focus canal.
+  land       [ring, holes...] polygons of everything that is not water (ground level), sidewalks along buildings
+  water      [rings] canal water, water_z = NAP -0.40 (Amsterdam canal level) in local z
+  roads      [{kind, name, line, width, bridge}]
+  trees/lamps/bollards  [xy]
+Blender has neither pyproj nor shapely, so all geometry work happens here.
+"""
+import argparse
+import json
+import math
+import pathlib
+import statistics
+
+from pyproj import Transformer
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
+from shapely.ops import unary_union
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FOCUS = {"reguliersgracht": "Reguliersgracht"}
+# fixed scene origin (RD New): the middle of the Reguliersgracht between Herengracht and Keizersgracht, so cameras keep
+# their place when the download box grows
+ORIGIN = {"reguliersgracht": (121539.5, 486304.6)}
+WATER_NAP = -0.40           # Amsterdam canal water level (stadspeil)
+ROAD_W = {"residential": 6.0, "pedestrian": 5.0, "busway": 7.0, "cycleway": 2.5, "footway": 2.0, "service": 4.0}
+
+
+def lod22(obj):
+    for g in obj.get("geometry", []):
+        if str(g["lod"]) == "2.2":
+            return g
+    return None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", default="reguliersgracht")
+    a = ap.parse_args()
+    d = ROOT / "assets" / "street" / a.name
+    osm = json.loads((d / "osm.json").read_text(encoding="utf-8"))["elements"]
+    bag = json.loads((d / "3dbag.json").read_text(encoding="utf-8"))
+    to_rd = Transformer.from_crs("EPSG:4326", "EPSG:28992", always_xy=True)
+    tf = bag["metadata"]["transform"] if "transform" in bag["metadata"] else None
+    focus_name = FOCUS.get(a.name)
+
+    # --- OSM to RD
+    def ll(pts):
+        return [to_rd.transform(p["lon"], p["lat"]) for p in pts]
+
+    canal_lines = [LineString(ll(e["geometry"])) for e in osm if e["type"] == "way" and
+                   e.get("tags", {}).get("waterway") == "canal" and e["tags"].get("name") == focus_name]
+    focus_line = unary_union(canal_lines)
+    c = focus_line.centroid
+    ox, oy = ORIGIN.get(a.name, (c.x, c.y))
+
+    roads, street_lines = [], []
+    for e in osm:
+        t = e.get("tags", {})
+        if e["type"] == "way" and t.get("highway") in ROAD_W:
+            line = LineString(ll(e["geometry"]))
+            roads.append(dict(kind=t["highway"], name=t.get("name", ""), bridge=t.get("bridge") == "yes",
+                              width=float(t.get("width", ROAD_W[t["highway"]]) or ROAD_W[t["highway"]]),
+                              line=[(x - ox, y - oy) for x, y in line.coords]))
+            street_lines.append(line)
+    streets = unary_union(street_lines)
+    water_polys = []
+    for e in osm:
+        t = e.get("tags", {})
+        if e["type"] == "way" and t.get("natural") == "water" and len(e["geometry"]) > 3:
+            water_polys.append(Polygon(ll(e["geometry"])).buffer(0))
+        if e["type"] == "relation" and t.get("natural") == "water":
+            outers = [Polygon(ll(m["geometry"])) for m in e.get("members", []) if m.get("role") == "outer" and "geometry" in m]
+            inners = [Polygon(ll(m["geometry"])) for m in e.get("members", []) if m.get("role") == "inner" and "geometry" in m]
+            if outers:
+                water_polys.append(unary_union(outers).difference(unary_union(inners)).buffer(0))
+    water = unary_union(water_polys)
+    pts = lambda kind, val: [(to_rd.transform(e["lon"], e["lat"])[0] - ox, to_rd.transform(e["lon"], e["lat"])[1] - oy)  # noqa: E731
+                             for e in osm if e["type"] == "node" and e.get("tags", {}).get(kind) == val]
+
+    # --- 3DBAG buildings
+    scale = tf["scale"] if tf else [1, 1, 1]
+    trans = tf["translate"] if tf else [0, 0, 0]
+    grounds, buildings = [], []
+    footprints = []
+    for f in bag["features"]:
+        sc, tr = (f["transform"]["scale"], f["transform"]["translate"]) if "transform" in f else (scale, trans)
+        verts = [(v[0] * sc[0] + tr[0], v[1] * sc[1] + tr[1], v[2] * sc[2] + tr[2]) for v in f["vertices"]]
+        objs = f["CityObjects"]
+        main = next(o for k, o in objs.items() if o["type"] == "Building")
+        attrs = main.get("attributes", {})
+        for k, o in objs.items():
+            if o["type"] != "BuildingPart":
+                continue
+            g = lod22(o)
+            if g is None:
+                continue
+            sem = g.get("semantics", {})
+            surfaces, values = sem.get("surfaces", []), sem.get("values", [[]])[0]
+            roof, walls, ground_polys = [], [], []
+            for i, shell_face in enumerate(g["boundaries"][0]):
+                ring = [verts[vi] for vi in shell_face[0]]
+                st = surfaces[values[i]] if values and values[i] is not None else {}
+                typ = st.get("type")
+                if typ == "RoofSurface":
+                    roof.append(ring)
+                elif typ == "WallSurface":
+                    walls.append((ring, st.get("on_footprint_edge", False)))
+                elif typ == "GroundSurface":
+                    ground_polys.append(Polygon([(x, y) for x, y, _ in ring]))
+            gz = attrs.get("b3_h_maaiveld", 0.0)
+            grounds.append(gz)
+            buildings.append(dict(id=k, attrs=attrs, roof=roof, walls=walls, ground=gz, foot=unary_union(ground_polys)))
+            footprints.append(unary_union(ground_polys))
+    z0 = statistics.median(grounds)
+    # self-check: 3DBAG and OSM must line up (a wrong vertex transform once shifted every building 87 m)
+    osm_b = {e["tags"]["ref:bag"].zfill(16): Polygon(ll(e["geometry"])).centroid for e in osm
+             if e["type"] == "way" and "ref:bag" in e.get("tags", {}) and len(e["geometry"]) > 3}
+    offs = [b["foot"].centroid.distance(osm_b[b["id"].split(".")[-1].split("-")[0]]) for b in buildings
+            if b["id"].split(".")[-1].split("-")[0] in osm_b and not b["foot"].is_empty]
+    assert offs and statistics.median(offs) < 2.0, f"3DBAG and OSM do not line up: median {statistics.median(offs):.1f} m"
+    print(f"[prepare] 3DBAG vs OSM footprints: median offset {statistics.median(offs):.2f} m over {len(offs)} buildings")
+
+    out_b = []
+    n_front = 0
+    for b in buildings:
+        fronts, walls_out = [], []
+        for ring, _ in b["walls"]:
+            walls_out.append([(x - ox, y - oy, z - z0) for x, y, z in ring])
+        # fronts from the BAG footprint (2D), not from LoD2 walls: those are split at every roof step and low
+        # stoops/porches start them at 2 m (found on Reguliersgracht: 15 of ~35 fronts survived)
+        at = b["attrs"]
+        foot = b["foot"].simplify(0.15)
+        polys = foot.geoms if isinstance(foot, MultiPolygon) else [foot]
+        for poly in polys:
+            ring = list(poly.exterior.coords)
+            for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+                w = math.dist((x0, y0), (x1, y1))
+                if w < 3.0:
+                    continue
+                p0, p1 = (x0, y0), (x1, y1)
+                dx, dy = (x1 - x0) / w, (y1 - y0) / w
+                nx, ny = dy, -dx                             # right-hand side of a -> b
+                mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+                if poly.contains(Point(mx + nx * 0.3, my + ny * 0.3)):
+                    nx, ny, p0, p1 = -nx, -ny, p1, p0        # keep the outside on the right of a -> b
+                near = streets.interpolate(streets.project(Point(mx, my)))
+                dist = near.distance(Point(mx, my))
+                to_st = ((near.x - mx) / max(dist, 1e-6), (near.y - my) / max(dist, 1e-6))
+                if dist > 14.0 or nx * to_st[0] + ny * to_st[1] < 0.6:
+                    continue
+                probe = Point(mx + nx * 0.8, my + ny * 0.8)   # a wall against another building is not a front
+                if any(fp.contains(probe) for fp in footprints if fp is not b["foot"]):
+                    continue
+                g0 = at.get("b3_h_maaiveld") or b["ground"]
+                slanted = at.get("b3_dak_type") == "slanted"
+                top = at.get("b3_h_dak_max") or (g0 + 12.0)
+                eave = (at.get("b3_h_dak_min") if slanted else at.get("b3_h_dak_70p")) or (top - 1.0)
+                eave, peak = eave - g0, top - g0
+                focus = focus_line.distance(Point(mx, my)) < 22.0
+                fronts.append(dict(a=(p0[0] - ox, p0[1] - oy), b=(p1[0] - ox, p1[1] - oy), width=round(w, 2),
+                                   eave=round(max(eave, 3.5), 2), peak=round(peak, 2), slanted=slanted, focus=focus))
+                n_front += 1
+        out_b.append(dict(id=b["id"], ground=round(b["ground"] - z0, 3), floors=b["attrs"].get("b3_bouwlagen"),
+                          roof=[[(x - ox, y - oy, z - z0) for x, y, z in r] for r in b["roof"]], walls=walls_out,
+                          fronts=fronts))
+    # --- land: the box minus water; sidewalks 1.8 m along building faces on land
+    xs = [p[0] for b in out_b for r in b["roof"] for p in r]
+    ys = [p[1] for b in out_b for r in b["roof"] for p in r]
+    bb = box(min(xs) + ox - 10, min(ys) + oy - 10, max(xs) + ox + 10, max(ys) + oy + 10)
+    land = bb.difference(water)
+    blds = unary_union(footprints)
+    side = blds.buffer(1.8, join_style=2).difference(blds).intersection(land)
+
+    def rings(geom):
+        geoms = geom.geoms if isinstance(geom, MultiPolygon) else [geom]
+        return [[[(x - ox, y - oy) for x, y in p.exterior.coords]] + [[(x - ox, y - oy) for x, y in h.coords] for h in p.interiors]
+                for p in geoms if not p.is_empty and p.area > 0.5]
+
+    # Street furniture along the focus canal. OSM has no trees, lamps or bollards on this stretch although the photos
+    # show them: they are ADDED (procedural, at the real spacing), only where there is quay (land, no building, no
+    # bridge). Flagged as such in the scene and in LAB.md.
+    fwater = unary_union([g for g in (water.geoms if hasattr(water, "geoms") else [water]) if g.intersects(focus_line)])
+    bridges = unary_union([LineString([(x + ox, y + oy) for x, y in r["line"]]).buffer(r["width"] / 2 + 3.0)
+                           for r in roads if r["bridge"]])
+    free = land.difference(blds.buffer(1.0)).difference(bridges)
+
+    def along(offset, step):
+        out = []
+        for g in (fwater.geoms if hasattr(fwater, "geoms") else [fwater]):
+            ringl = g.buffer(offset, join_style=2).exterior
+            n = int(ringl.length / step)
+            for i in range(n):
+                p = ringl.interpolate(i * step)
+                if free.contains(p) and focus_line.distance(p) < 40:
+                    out.append((round(p.x - ox, 2), round(p.y - oy, 2)))
+        return out
+    quay_trees = along(1.4, 9.5)
+    quay_lamps = along(0.8, 26.0)
+    quay_posts = along(0.35, 2.2)             # low iron posts along the water's edge (cars must not roll in)
+
+    scene = dict(name=a.name, origin_rd=(ox, oy), z0_nap=z0, water_z=round(WATER_NAP - z0, 3),
+                 buildings=out_b, land=rings(land), sidewalks=rings(side), water=rings(water.intersection(bb)),
+                 focus_water=rings(fwater), roads=roads, trees=pts("natural", "tree"), lamps=pts("highway", "street_lamp"),
+                 bollards=pts("barrier", "bollard"), added=dict(trees=quay_trees, lamps=quay_lamps, posts=quay_posts))
+    print(f"[prepare] added along {focus_name}: {len(quay_trees)} trees, {len(quay_lamps)} lamps, {len(quay_posts)} posts")
+    (d / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
+    nf = sum(1 for b in out_b for f in b["fronts"] if f["focus"])
+    assert out_b and scene["water"] and nf > 10, (len(out_b), nf)
+    print(f"[prepare] {len(out_b)} building parts, {n_front} fronts ({nf} on {focus_name}), "
+          f"{len(scene['water'])} water polygons, {len(roads)} roads, {len(scene['trees'])} trees; "
+          f"ground NAP {z0:.2f} m, water at {scene['water_z']:.2f} m local")
+
+
+if __name__ == "__main__":
+    main()

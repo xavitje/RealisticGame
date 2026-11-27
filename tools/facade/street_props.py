@@ -37,7 +37,8 @@ def _curve(name, splines, mat, coll, bevel=1.0, res=2):
 
 
 def materials():
-    if "Prop_bark" in bpy.data.materials:
+    if all(n in bpy.data.materials for n in ("Prop_bark", "Prop_leaf", "Prop_bollard", "Prop_rubber", "Prop_chrome",
+                                             "Prop_pole", "Prop_hull")):
         return {k: bpy.data.materials[n] for k, n in (("bark", "Prop_bark"), ("leaf", "Prop_leaf"), ("iron", "Prop_bollard"),
                                                        ("rubber", "Prop_rubber"), ("chrome", "Prop_chrome"),
                                                        ("pole", "Prop_pole"), ("hull", "Prop_hull"))}
@@ -164,8 +165,9 @@ def tree(name, base, rng, mats, coll):
     the outer branches arch out and droop under their own weight; leaf cards along the last two orders of twigs, not
     only at the tips, so the crown is full but you still see light and branches through it."""
     splines, leaf_pts = [], []
-    H = rng.uniform(13.0, 16.0)
-    r0 = rng.uniform(0.24, 0.32)
+    age_f = rng.choice((0.55, 0.8, 1.0, 1.0, 1.1))   # young replanted trees between the old ones
+    H = rng.uniform(13.0, 16.0) * age_f
+    r0 = rng.uniform(0.24, 0.32) * age_f
     b = Vector(base)
 
     def grow(p, d, length, r, depth):

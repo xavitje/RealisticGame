@@ -63,7 +63,7 @@ Binaire bestanden (exr, png, blend, glb, …) gaan via Git LFS (`.gitattributes`
 
 ## Vaste wensen van Rafi (meenemen in het eerstvolgende niveau waar het past)
 
-- **Drijvende blaadjes op het water** (gevraagd bij de goedkeuring van niveau 5, 27-11-2026).
+- **Drijvende blaadjes op het water** (gevraagd bij de goedkeuring van niveau 5, 27-11-2026). Gedaan in niveau 6; blijft standaard bij water.
 
 ## Lessen (blijvend, bijwerken na elk niveau)
 
@@ -149,6 +149,21 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     close-up ging van 153 naar 48 s. Dezelfde gedachte als LOD's en als Nanite in Unreal.
 33. **Water is een spiegel met golfjes, geen kleur** (N5, ronde 4): echte golven (Ocean-modifier) en een heldere spiegeling
     met de goede brekingsindex; vervaagde reflecties of ruis-bump geven een bruine vlek.
+
+**Open data en engine**
+
+34. **Open data altijd tegen elkaar controleren** (N6): de 3DBAG-API geeft per pagina een eigen coördinaat-transform; met één
+    transform lagen alle gebouwen 87 m verkeerd. Een zelftest (3DBAG tegen OSM, mediaan < 2 m) vangt dat nu.
+35. **Wat de data niet heeft, is verzonnen: zeg het** (N6): bomen en lantaarns langs de Reguliersgracht staan niet in OSM,
+    wel op de foto's. Toegevoegd, en apart gemarkeerd in de scène en in LAB.md.
+36. **Blender-materialen gaan niet naar Unreal, hun knoppen wel** (N6): exporteer per materiaal de parameters (scan, maat,
+    tint) en bouw in Unreal master-materialen met instances uit dezelfde CC0-scans.
+37. **Unreal-assets opslaan en standaardtexturen geven** (N6): een nieuw materiaal staat pas op schijf na `save_loaded_asset`,
+    en een textuurparameter zonder standaardtextuur compileert niet (grijs ruitjespatroon).
+38. **Eén depsgraph voor een export** (N6): na elk nieuw object rekent Blender alles opnieuw door; 265 bomen maakten van een
+    export uren. Eerst alles realiseren, dan pas objecten maken. Bladkaarten in één bmesh, niet als 26.000 objecten.
+39. **Unreal headless kan geen level vullen** (N6): de commandlet maakt assets, maar actors plaatsen en screenshots maken vraagt
+    de editor met venster; `-ExecutePythonScript` stopt vóór het eerste beeld, dus een taakbestand + `init_unreal.py`.
 
 ---
 
@@ -1034,3 +1049,87 @@ schors met mos onderaan; de close-up is drie keer sneller zonder zichtbaar versc
 3. **De grens van 18 m** is een harde knip: een gevel net binnen en net buiten krijgt verschillend reliëf. Op deze beelden
    zie je dat niet; in een bewegende camera zou je het kunnen zien (Unreal/Nanite lost dit geleidelijk op).
 4. Punten van ronde 3 blijven: dezelfde baksteenscan op elk pand, geen boten, spiegelingen tonen de LOD2-overkant.
+
+---
+
+## Niveau 6 – Eén straat: de Reguliersgracht (Blender én Unreal Engine 5.8)
+
+### Draaien
+
+```powershell
+.\render_niveau6.bat
+```
+
+Dat doet: open data ophalen (`tools/street/fetch_street.py`) → omzetten naar een lokale scène in meters
+(`prepare_street.py`) → de straat bouwen en renderen in Blender (`build_real_street.py`, `render_real.py`) → exporteren
+voor Unreal (`export_ue.py`) → Unreal-project, assets en level per script (`tools/unreal/`), screenshots en fps → vergelijkingsbladen
+(`tools/street/compare.py`). Duur: Blender-bouw ±25 min, renders ±10 min, export ±45 min, Unreal ±10 min.
+
+### Wat we deden
+
+- **Straat**: de Reguliersgracht tussen Herengracht en Keizersgracht, met de rest tot de Prinsengracht voor het zicht door de gracht.
+- **Open data** (licenties in `ATTRIBUTION.md`):
+  - *3DBAG* (CC BY 4.0): 1089 gebouwen met echte vorm en dakhoogte (LoD 2.2), plus bouwlagen, nok- en goothoogte;
+  - *OpenStreetMap* (ODbL): straten, water, bruggen, bomen (180), lantaarns, paaltjes.
+  - Zelftest: de gebouwen van 3DBAG en OSM moeten op elkaar liggen. De eerste keer lagen ze 87 m uit elkaar: elke
+    pagina van de 3DBAG-API heeft een eigen coördinaat-transform (les 34). Nu 4 cm (mediaan over 1052 gebouwen).
+- **Gevels**: elke gevelrand van 3DBAG die naar een straat of het water kijkt, krijgt een gegenereerde gevel van
+  niveau 5, op de echte breedte, goothoogte en dakhoogte (de geveltop past zich aan het dak aan). Brede panden worden 2–3
+  huizen. Aan de Reguliersgracht LOD 0 (86 gevels), daaromheen LOD 2 (117); verder weg tekent het muurmateriaal ramen op de 3DBAG-muren.
+- **Kades en water**: het land uit OSM is naar beneden doorgetrokken tot onder het water: dat zijn de kademuren.
+  Waterpeil NAP −0,40 m (Amsterdams stadspeil), de straat ligt op NAP +0,69: water 1,1 m onder de kade.
+- **Bruggen**: elke OSM-brug wordt een bakstenen boogbrug met bolle rijbaan, zandstenen boogrand, gietijzeren hek met spijlen.
+- **Bomen, lantaarns, fietsen**: OSM heeft op dit stuk géén bomen, terwijl de foto's ze wel tonen. Daarom zijn er langs de
+  kades bomen om de ±9,5 m **toegevoegd** (met gaten en jonge bomen ertussen), plus lantaarns en fietsen tegen de bomen.
+  Dat is bewust "verzonnen", niet uit de data.
+- **Drijvende blaadjes** (Rafi's wens): 450 gevallen iepenbladeren (vier kleuren, 7–11 cm), door de wind langs de kademuren verzameld.
+- **Unreal Engine 5.8** (alles per script, geen handwerk):
+  - project met Lumen, Nanite, virtual shadow maps, hardware raytracing (`tools/unreal/make_project.py`);
+  - export uit Blender per huis en per 3DBAG-blok van 60 m, 6 boom-prototypes met hun bladkaarten (265 bomen als instances);
+  - materialen: dezelfde CC0-scans als in Blender, als master-materialen + ±650 materiaal-instances met de knopwaarden van niveau 2;
+  - licht: fysieke zon (75.000 lux) met sky atmosphere, sky light en hoogtemist; belichting handmatig zoals een camera
+    (f/8, 1/160 s, ISO 100);
+  - water: donker, glad, met rimpels uit een zelfgemaakte normal map (pure wiskunde, geen externe afbeelding).
+- **Prestaties in Unreal** (RTX 4060 Ti, 1920×1080, editor-venster): ±120 fps op alle vier camera's (1%-laagste 89–116 fps),
+  ±1,07 miljoen driehoeken aan bomen plus ±0,6 miljoen aan gebouwen, allemaal Nanite. 120 fps is waarschijnlijk de limiet van
+  scherm/editor, dus het echte plafond ligt hoger. "Vloeiend in de engine" is gehaald.
+
+### Beelden (`media/niveau6/`)
+
+| Bestand | Wat |
+|---|---|
+| `blender_unreal_echt_<camera>.png` | per standpunt: Blender (offline) – Unreal (realtime) – foto van de echte gracht |
+| `<camera>_naast_foto.png`, `klein_bekeken.png` | Blender-render naast de CC0-foto's van Fons Heijnsbroek (januari 2022) |
+| `unreal_fps.json` | gemeten fps per camera |
+
+### Wat werkte
+
+- De straat **klopt**: gebouwen, kades, bruggen en water liggen op de echte plek met de echte hoogtes; de rij gevels heeft
+  het ritme van de echte gracht, en de bruggen staan waar ze horen.
+- De hele pijplijn draait van open data tot Unreal zonder handwerk, en Unreal haalt ±120 fps met Lumen en Nanite.
+- Unreal ziet er al bijna hetzelfde uit als Blender: dezelfde scans, dezelfde maten, fysiek licht in beide.
+
+### Wat nog nep oogt (eerlijk)
+
+1. **Herkenbaarheid**: de foto's zijn van januari: kale bomen, grijze lucht, auto's langs het water, mensen. Onze versie is
+   een zonnige zomerdag met volle bomen en zonder auto's of mensen. Dezelfde plek, maar een ander moment: klein bekeken lijkt
+   het daardoor minder op de foto dan het zou kunnen.
+2. **Bruggen**: van dichtbij te glad en te dun; de echte bruggen hebben zware zandstenen randen, pijlers en een gietijzeren hek
+   met krullen. In Unreal is het hek wit in plaats van donkergroen (het materiaal kwam niet goed over).
+3. **Gevels**: alle panden gebruiken dezelfde baksteenscan; echte grachtpanden verschillen veel meer (gepleisterd, geschilderd,
+   19e-eeuws, winkels). De 3DBAG-muren zonder eigen gevel tonen een getekend raampatroon.
+4. **Bomen** staan nu bijna overal; bij de echte gracht staan ze op vaste plekken die we niet uit de data hebben.
+5. **Unreal**: het water spiegelt goed maar is in de verte groenig-egaal; nog geen nat glanzende kade, geen schaduw van
+   zachte wolken; lantaarns zijn simpel.
+6. **Fietsen** zijn er maar 50 en staan los tegen bomen; in het echt staan ze in rijen tegen elke brugleuning.
+
+### Volgende keer anders
+
+- Een "winter"- en "bewolkt"-variant (kale bomen, grijze lucht) om echt naast de foto's te kunnen leggen.
+- Bruggen als eigen generator (pijlers, zandstenen banden, krullenhek), en auto's/mensen als placeholders.
+- Bomen alleen waar de gemeente ze heeft: Amsterdam heeft een open bomenkaart (licentie nog te controleren).
+
+### Handwerk
+
+Geen. Alles via scripts, ook in Unreal (`tools/unreal/`, plus `unreal/RealismLab/Content/Python/init_unreal.py` voor de
+taak die een venster nodig heeft).

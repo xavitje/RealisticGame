@@ -12,6 +12,8 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Fab / Quixel Megascans | Fab Standard License | Assetnaam, Fab-ID/URL, licentie | Alleen gebruiken onder de Fab Standard License; licentie per asset noteren. |
 | BlenderKit | Verschilt per asset (Royalty Free of CC0) | Assetnaam, URL/ID, exacte licentie, auteur | Alleen assets waarvan de licentie gebruik in een **commercieel uitgebrachte game** toestaat. **Twijfel? Niet gebruiken en het Rafi vragen.** |
 | Substance 3D (Adobe) assets | Onder de Adobe-licentievoorwaarden van Rafi | Assetnaam, bron (Substance 3D Assets), ID/URL | Per asset vastleggen; alleen binnen de voorwaarden van Rafi's licentie. |
+| OpenStreetMap | ODbL 1.0 | Straten, water, bruggen, bomen, gebouwen (per gebied in `assets/street/<naam>/meta.json`) | Naamsvermelding verplicht: "© OpenStreetMap contributors". Afgeleide databases onder ODbL; gerenderde beelden en de game zijn een "produced work" en mogen. |
+| 3DBAG (3DGI / TU Delft) | CC BY 4.0 | Gebouwvormen en hoogtes per gebied | Naamsvermelding verplicht: "© 3DBAG by 3DGI and the 3D geoinformation group, TU Delft". |
 | Niet toegestaan | – | – | Google Maps/Street View, willekeurige internetfoto's, assets zonder duidelijke licentie, echte merken/logo's. |
 
 ## Gebruikte bronnen
@@ -68,6 +70,11 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Bladkaart `assets/decals/leaves_elm.png` en straatmeubilair (iepen, Amsterdammertjes, fietsen, lantaarnpalen) | Getekend/gebouwd door `tools/facade/make_leaves.py` en `street_props.py` | Lowland Games | Eigen werk |
 | Textuur "Bark Willow 02" (2k; 2.15 m) – `assets/textures/bark_willow_02/` | https://polyhaven.com/a/bark_willow_02 | Charlotte Baglioni | CC0 |
 | Textuur "Jolcham Oak Bark 01" (2k; 1.0 x 2.0 m) – `assets/textures/jolcham_oak_bark_01/` | https://polyhaven.com/a/jolcham_oak_bark_01 | Charlotte Baglioni | CC0 |
+| Gebouwen Reguliersgracht – `assets/street/reguliersgracht/3dbag.json` (1089 panden) | https://3dbag.nl (api.3dbag.nl) | © 3DBAG by 3DGI and the 3D geoinformation group, TU Delft | CC BY 4.0 |
+| Straten, water, bruggen, bomen Reguliersgracht – `assets/street/reguliersgracht/osm.json` | https://www.openstreetmap.org (Overpass API) | © OpenStreetMap contributors | ODbL 1.0 |
+| Referentiefoto's Reguliersgracht (3) – `refs/*Reguliersgracht*Fons*.jpg` | Wikimedia Commons (titels in `tools/street/compare.py`) | Fons Heijnsbroek | CC0 |
+| Referentiefoto "Herfstopname Reguliersgracht" – `refs/Herfstopname_Reguliersgracht,_Bestanddeelnr_917-0527.jpg` | Wikimedia Commons (Nationaal Archief) | zie `refs/*.json` | CC0 |
+| Straat niveau 6 (`tools/street/`), Unreal-project en -scripts (`unreal/RealismLab`, `tools/unreal/`), gevallen bladeren `assets/decals/leaf_fallen_<n>.png`, rimpel-normal map | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van bovenstaande open data) |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

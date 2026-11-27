@@ -14,3 +14,6 @@ Alle scripts van het lab. Niets met de hand: elke asset, scène en render komt u
 - `facade/gevel.py` – niveau 5: generator voor grachtenpanden (vier geveltoppen, ramen, deur, LOD 0/1/2).
 - `facade/build_street.py` – tien willekeurige panden aan een gracht renderen, plus de LOD-test (`--lodtest`).
 - `facade/compare.py` – vergelijkingsbladen naar `media/niveau5/`.
+- `street/fetch_street.py`, `prepare_street.py` – niveau 6: open data (3DBAG, OSM) ophalen en omzetten naar een lokale scène.
+- `street/build_real_street.py`, `render_real.py`, `export_ue.py`, `compare.py` – de echte straat in Blender, renders, export naar Unreal.
+- `unreal/make_project.py`, `build_level.py`, `shoot.py` – Unreal-project, assets en level per script, screenshots en fps.

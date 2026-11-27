@@ -555,6 +555,9 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
 
     # gable
     pts, ridge, _ = gable_outline(s)
+    if pts and s.get("gable_h"):    # niveau 6: fit the gable to the real roof height from 3DBAG
+        f = s["gable_h"] / max(zz for _, zz in pts)
+        pts, ridge = [(x, zz * f) for x, zz in pts], ridge * f
     gable_openings = []
     if s["gable"] != "lijst":
         top_h = max(zz for _, zz in pts)
@@ -620,17 +623,21 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                                        bevel=0.004, coll=coll))
 
     # side walls and body behind the facade (seen above lower neighbours) and the roof
+    # (niveau 6: body=False, the real building volume and roof come from 3DBAG)
     top_body = Hb + (0.42 if s["gable"] == "lijst" else 0.0)
-    out.append(bs.slab(f"Body_{tag}", (ox + 0.01, WALL + ROOM + 0.05, 0.0), (ox + W - 0.01, DEPTH, top_body), wall_m,
+    has_body = s.get("body", True)
+    if has_body:
+        out.append(bs.slab(f"Body_{tag}", (ox + 0.01, WALL + ROOM + 0.05, 0.0), (ox + W - 0.01, DEPTH, top_body), wall_m,
                        coll=coll))
     for k, (a, c) in enumerate(((0.0, 0.12), (W - 0.12, W))):
         out.append(bs.slab(f"Side_{tag}_{k}", (ox + a, WALL, 0.0), (ox + c, WALL + ROOM + 0.06, top_body), wall_m,
                            coll=coll))
     if s["gable"] == "lijst":
         # cornice houses mostly have dark (glazed or weathered) tiles; gable houses keep the red pantiles
-        out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb + 0.42, 3.2, mats["roof_dark"], coll, along="x", y0=0.3))
+        if has_body:
+            out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb + 0.42, 3.2, mats["roof_dark"], coll, along="x", y0=0.3))
         out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
-    else:
+    elif has_body:
         out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll))
 
     # windows, door, hatch (LOD2: painted quads)
@@ -656,7 +663,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         elif kind == "hatch":
             out += hatch(nm, ox, a, z0_, c, z1_, frame_m, door_m, mats, coll, lod)
     # roof furniture: chimneys (most houses), dormers on cornice houses, wall anchors on every floor
-    if s.get("chimney"):
+    if s.get("chimney") and has_body:
         cx = W * rng.choice((0.28, 0.72))
         if s["gable"] == "lijst":
             zr = Hb + 0.42 + 3.2 * (4.5 / 6.0)
@@ -664,7 +671,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         else:
             zr = Hb + ridge * (1 - abs(cx - W / 2) / (W / 2))
             out += chimney(f"Chimney_{tag}", ox, cx, 4.0, zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
-    if s.get("dormer") and s["gable"] == "lijst" and lod < 2:
+    if s.get("dormer") and s["gable"] == "lijst" and lod < 2 and has_body:
         out += dormer(f"Dormer_{tag}", ox, W / 2, Hb + 0.42, frame_m, mats["roof_dark"], mats, coll, rng, lod)
     if lod == 0:
         out += anchors(f"Anchor_{tag}", ox, W, floors, mats["iron"], coll, rng)

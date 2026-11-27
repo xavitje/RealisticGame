@@ -1,5 +1,4 @@
 # tools/unreal/
 
-Unreal Engine 5.8 Python editor-scripts (imports, material instances, levelopbouw, renderinstellingen).
-Wat in de Unreal-editor gebeurt, gaat via een script hier. Wat toch met de hand moet, log je in `LAB.md`.
-De engine komt pas vanaf niveau 4 aan bod; deze map is tot die tijd leeg.
+Unreal Engine 5.8 Python editor-scripts. Niveau 6: `make_project.py` (project), `build_level.py` (stap 1 headless: textures,
+materialen, meshes; stap 2 `level` in de editor: level, licht, camera's) en `shoot.py` (screenshots en fps). Zie `render_niveau6.bat`.

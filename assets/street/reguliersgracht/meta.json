@@ -1,0 +1,30 @@
+{
+  "name": "reguliersgracht",
+  "bbox_wgs84": [
+    52.3606,
+    4.89105,
+    52.367,
+    4.8987
+  ],
+  "bbox_rd": [
+    121202.7,
+    485972.0,
+    121728.6,
+    486680.6
+  ],
+  "downloaded": "2026-11-27",
+  "sources": [
+    {
+      "what": "OpenStreetMap (Overpass API)",
+      "licence": "ODbL 1.0",
+      "credit": "(c) OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "what": "3DBAG (api.3dbag.nl)",
+      "licence": "CC BY 4.0",
+      "credit": "(c) 3DBAG by 3DGI and the 3D geoinformation group, TU Delft",
+      "url": "https://3dbag.nl"
+    }
+  ]
+}

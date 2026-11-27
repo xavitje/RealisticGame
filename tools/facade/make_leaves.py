@@ -76,7 +76,20 @@ def card(seed, out, hue=1.0):
     print(f"[leaves] {out.name}: {cover:.0%} covered")
 
 
+def fallen(n, out):
+    """One fallen elm leaf (256 px = 10 cm): green, yellow or brown, for leaves floating on the canal."""
+    rng = random.Random(100 + n)
+    im = Image.new("RGBA", (256, 256), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    col = [(70, 100, 35), (150, 140, 40), (120, 80, 30), (90, 60, 30)][n % 4]
+    leaf(d, 30, 128, 200, rng.uniform(-0.1, 0.1), col + (255,), rng)
+    d.line([(10, 128), (32, 128)], fill=(70, 55, 40, 255), width=4)      # stalk
+    im.save(out)
+
+
 def main():
+    for n in range(4):
+        fallen(n, OUT.with_name(f"leaf_fallen_{n}.png"))
     card(11, OUT)
     # three more twigs (different shape, slightly yellower or bluer greens) so neighbouring cards never repeat
     for n, (seed, hue) in enumerate(((23, 1.0), (37, 1.12), (51, 0.9))):

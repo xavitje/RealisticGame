@@ -10,3 +10,14 @@ renders/niveau3/**/scene.blend
 assets/props/crate_base_*.blend
 renders/niveau4/**/*.exr
 renders/niveau5/**/*.exr
+assets/scenes/reguliersgracht.blend
+renders/niveau6/**/*.exr
+renders/niveau6_test/
+unreal/RealismLab/Saved/
+unreal/RealismLab/Intermediate/
+unreal/RealismLab/DerivedDataCache/
+unreal/export/
+unreal/RealismLab/Content/Lab/
+unreal/RealismLab/Content/Maps/
+unreal/RealismLab/Content/Collections/
+unreal/RealismLab/Content/Developers/

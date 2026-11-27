@@ -1,0 +1,435 @@
+"""Niveau 6: build the Reguliersgracht level in Unreal Engine 5.8 from the Blender export (no clicking: lab rule 1).
+
+Run (headless):
+  UnrealEditor-Cmd.exe unreal/RealismLab/RealismLab.uproject -run=pythonscript -script=tools/unreal/build_level.py -unattended
+Reads unreal/export/reguliersgracht/ (tools/street/export_ue.py). Steps:
+  1. import the CC0 scan textures used by the street (same files as Blender), normal maps as normal maps
+  2. master materials made from expressions: M_Scan (PBR scan, UVs in meters / scan size, tint), M_Paint (painted wood:
+     colour + the wood scan's normal), M_Glass, M_Leaf (masked, two-sided foliage), M_Water (panning ripples), M_Simple
+  3. a material instance per Blender material, with the niveau 2 knob values as parameters
+  4. FBX import with Nanite on (legacy FBX importer, so the options below are honoured)
+  5. the level: meshes, tree/bike/lamp instances, sun + sky atmosphere + sky light + height fog (all physical, real time),
+     a post-process volume with MANUAL exposure (EV100, as metered in Blender), cine cameras at the Blender camera spots
+Blender (m, right-handed, Y north) -> UE (cm, left-handed): x*100, -y*100, z*100; yaw = -angle.
+"""
+import json
+import math
+import pathlib
+
+import unreal
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+EXP = ROOT / "unreal" / "export" / "reguliersgracht"
+TEX = ROOT / "assets" / "textures"
+DEC = ROOT / "assets" / "decals"
+G = "/Game/Lab"
+at = unreal.AssetToolsHelpers.get_asset_tools()
+mel = unreal.MaterialEditingLibrary
+# a texture parameter without a default texture does not compile: the material falls back to the grey checker
+DEFAULT_TEX = {"Diff": "/Engine/EngineResources/DefaultTexture", "Normal": "/Engine/EngineMaterials/DefaultNormal",
+               "Rough": "/Engine/EngineResources/WhiteSquareTexture"}
+eal = unreal.EditorAssetLibrary
+
+
+def log(*a):
+    unreal.log("[ue] " + " ".join(str(x) for x in a))
+
+
+def ue(p):
+    return unreal.Vector(p[0] * 100.0, -p[1] * 100.0, p[2] * 100.0)
+
+
+# ---------------------------------------------------------------------------- import
+
+
+def import_file(path, dest, options=None, name=None):
+    t = unreal.AssetImportTask()
+    t.filename = str(path)
+    t.destination_path = dest
+    t.destination_name = name or ""
+    t.automated, t.replace_existing, t.save = True, True, True
+    if options is not None:
+        t.options = options
+    at.import_asset_tasks([t])
+    return [unreal.load_asset(p) for p in t.imported_object_paths]
+
+
+def texture(path, normal=False, srgb=True):
+    name = "T_" + path.stem.replace(".", "_")
+    dest = f"{G}/Textures"
+    full = f"{dest}/{name}"
+    if not eal.does_asset_exist(full):
+        import_file(path, dest, name=name)
+    t = unreal.load_asset(full)
+    if normal:
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+        t.set_editor_property("srgb", False)
+        t.set_editor_property("flip_green_channel", True)      # Poly Haven 'nor_gl' (OpenGL) -> UE (DirectX)
+    elif not srgb:
+        t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+        t.set_editor_property("srgb", False)
+    eal.save_loaded_asset(t)
+    return t
+
+
+def scan_textures(tex_id):
+    d = TEX / tex_id
+    pick = lambda key: next(iter(sorted(d.glob(f"{tex_id}_{key}_*.*"))), None)  # noqa: E731
+    return dict(diff=texture(pick("diff")), nor=texture(pick("nor_gl"), normal=True), rough=texture(pick("rough"), srgb=False))
+
+
+# ---------------------------------------------------------------------------- master materials
+
+
+def new_material(name):
+    path = f"{G}/Materials/{name}"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    return at.create_asset(name, f"{G}/Materials", unreal.Material, unreal.MaterialFactoryNew())
+
+
+def expr(m, cls, x, y, **props):
+    e = mel.create_material_expression(m, cls, x, y)
+    for k, v in props.items():
+        e.set_editor_property(k, v)
+    return e
+
+
+def master_scan():
+    """PBR scan: UV (meters) / (ScaleU, ScaleV) -> diffuse * Tint, normal, roughness."""
+    m = new_material("M_Scan")
+    uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -900, 0)
+    su = expr(m, unreal.MaterialExpressionScalarParameter, -900, 120, parameter_name="ScaleU", default_value=2.0)
+    sv = expr(m, unreal.MaterialExpressionScalarParameter, -900, 220, parameter_name="ScaleV", default_value=2.0)
+    app = expr(m, unreal.MaterialExpressionAppendVector, -700, 160)
+    mel.connect_material_expressions(su, "", app, "A")
+    mel.connect_material_expressions(sv, "", app, "B")
+    div = expr(m, unreal.MaterialExpressionDivide, -500, 40)
+    mel.connect_material_expressions(uv, "", div, "A")
+    mel.connect_material_expressions(app, "", div, "B")
+    out = {}
+    for i, (pn, st) in enumerate((("Diff", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                                  ("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL),
+                                  ("Rough", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+        s = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -300, i * 260, parameter_name=pn, sampler_type=st,
+                 texture=unreal.load_asset(DEFAULT_TEX[pn]))
+        mel.connect_material_expressions(div, "", s, "UVs")
+        out[pn] = s
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -300, -200, parameter_name="Tint",
+                default_value=unreal.LinearColor(1, 1, 1, 1))
+    mul = expr(m, unreal.MaterialExpressionMultiply, 0, -80)
+    mel.connect_material_expressions(out["Diff"], "RGB", mul, "A")
+    mel.connect_material_expressions(tint, "", mul, "B")
+    mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(out["Normal"], "RGB", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(out["Rough"], "R", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_paint():
+    """Painted wood: flat paint colour, semi-gloss, the wood scan's normal underneath (grain shows through)."""
+    m = new_material("M_Paint")
+    uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -700, 200, u_tiling=0.5, v_tiling=0.5)
+    n = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -400, 200, parameter_name="Normal",
+             sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, texture=unreal.load_asset(DEFAULT_TEX["Normal"]))
+    mel.connect_material_expressions(uv, "", n, "UVs")
+    c = expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Tint",
+             default_value=unreal.LinearColor(0.8, 0.8, 0.76, 1))
+    r = expr(m, unreal.MaterialExpressionScalarParameter, -400, 60, parameter_name="Roughness", default_value=0.45)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(n, "RGB", unreal.MaterialProperty.MP_NORMAL)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_simple():
+    m = new_material("M_Simple")
+    c = expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Color",
+             default_value=unreal.LinearColor(0.4, 0.4, 0.4, 1))
+    r = expr(m, unreal.MaterialExpressionScalarParameter, -400, 60, parameter_name="Roughness", default_value=0.7)
+    mt = expr(m, unreal.MaterialExpressionScalarParameter, -400, 160, parameter_name="Metallic", default_value=0.0)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(mt, "", unreal.MaterialProperty.MP_METALLIC)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_glass():
+    """Window glass seen from the street: a dark, smooth mirror (opaque: the room behind is dark anyway, and Lumen
+    reflections on opaque surfaces are much cheaper than translucency)."""
+    m = new_material("M_Glass")
+    c = expr(m, unreal.MaterialExpressionConstant3Vector, -300, -100, constant=unreal.LinearColor(0.012, 0.014, 0.016, 1))
+    r = expr(m, unreal.MaterialExpressionConstant, -300, 40, r=0.04)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_leaf():
+    m = new_material("M_Leaf")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    m.set_editor_property("two_sided", True)
+    t = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -400, 0, parameter_name="Diff",
+             texture=unreal.load_asset(DEFAULT_TEX["Diff"]))
+    mel.connect_material_property(t, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(t, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+    sub = expr(m, unreal.MaterialExpressionMultiply, -100, 200)
+    k = expr(m, unreal.MaterialExpressionConstant, -300, 260, r=0.6)
+    mel.connect_material_expressions(t, "RGB", sub, "A")
+    mel.connect_material_expressions(k, "", sub, "B")
+    mel.connect_material_property(sub, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    r = expr(m, unreal.MaterialExpressionConstant, -300, 120, r=0.55)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_water(normal_tex):
+    """Canal water: very dark, smooth, two panning layers of a tiling ripple normal (wind ripples of 10-30 cm)."""
+    m = new_material("M_Water")
+    c = expr(m, unreal.MaterialExpressionConstant3Vector, -300, -200, constant=unreal.LinearColor(0.010, 0.013, 0.008, 1))
+    r = expr(m, unreal.MaterialExpressionConstant, -300, -60, r=0.03)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1100, 200)
+    mask = expr(m, unreal.MaterialExpressionComponentMask, -900, 200, r=True, g=True, b=False, a=False)
+    mel.connect_material_expressions(wp, "", mask, "")
+    adds = []
+    for i, (scale, sx, sy) in enumerate(((1 / 250.0, 0.02, 0.01), (1 / 90.0, -0.015, 0.025))):
+        mul = expr(m, unreal.MaterialExpressionMultiply, -700, 120 + i * 220)
+        k = expr(m, unreal.MaterialExpressionConstant, -900, 320 + i * 220, r=scale)
+        mel.connect_material_expressions(mask, "", mul, "A")
+        mel.connect_material_expressions(k, "", mul, "B")
+        pan = expr(m, unreal.MaterialExpressionPanner, -500, 120 + i * 220, speed_x=sx, speed_y=sy)
+        mel.connect_material_expressions(mul, "", pan, "Coordinate")
+        s = expr(m, unreal.MaterialExpressionTextureSample, -300, 120 + i * 220, texture=normal_tex,
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        mel.connect_material_expressions(pan, "", s, "UVs")
+        adds.append(s)
+    blend = expr(m, unreal.MaterialExpressionAdd, -100, 200)
+    mel.connect_material_expressions(adds[0], "RGB", blend, "A")
+    mel.connect_material_expressions(adds[1], "RGB", blend, "B")
+    flat = expr(m, unreal.MaterialExpressionMultiply, 50, 200)
+    k = expr(m, unreal.MaterialExpressionConstant3Vector, -100, 360, constant=unreal.LinearColor(0.35, 0.35, 1.0, 1))
+    mel.connect_material_expressions(blend, "", flat, "A")
+    mel.connect_material_expressions(k, "", flat, "B")
+    nrm = expr(m, unreal.MaterialExpressionNormalize, 200, 200)
+    mel.connect_material_expressions(flat, "", nrm, "")
+    mel.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def instance(name, parent, params):
+    path = f"{G}/Materials/Instances/MI_{name}"
+    if eal.does_asset_exist(path):
+        mi = unreal.load_asset(path)
+    else:
+        mi = at.create_asset(f"MI_{name}", f"{G}/Materials/Instances", unreal.MaterialInstanceConstant,
+                             unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(mi, parent)
+    for k, v in params.items():
+        if isinstance(v, unreal.Texture):
+            mel.set_material_instance_texture_parameter_value(mi, k, v)
+        elif isinstance(v, (tuple, list)):
+            mel.set_material_instance_vector_parameter_value(mi, k, unreal.LinearColor(v[0], v[1], v[2], 1.0))
+        else:
+            mel.set_material_instance_scalar_parameter_value(mi, k, float(v))
+    eal.save_loaded_asset(mi)
+    return mi
+
+
+def ripple_texture():
+    """A tiling ripple normal map made here with plain maths (no external image): sum of a few sine waves in random
+    directions -> height -> normal. 512 px, imported as a normal map."""
+    out = EXP / "T_WaterRipple.tga"
+    if not out.exists():
+        import random
+        import struct
+        rng = random.Random(3)
+        waves = [(rng.uniform(0, 2 * math.pi), rng.randint(2, 9), rng.uniform(0, 2 * math.pi), rng.uniform(0.4, 1.0))
+                 for _ in range(14)]
+        N = 512
+        h = [[sum(a * math.sin(2 * math.pi * k * (x * math.cos(t) + y * math.sin(t)) / N + p) for t, k, p, a in waves)
+              for x in range(N)] for y in range(N)]
+        px = bytearray()
+        for y in range(N - 1, -1, -1):
+            for x in range(N):
+                dx = (h[y][(x + 1) % N] - h[y][x - 1]) * 0.5
+                dy = (h[(y + 1) % N][x] - h[y - 1][x]) * 0.5
+                nx, ny, nz = -dx * 0.15, -dy * 0.15, 1.0
+                ln = math.sqrt(nx * nx + ny * ny + nz * nz)
+                px += bytes((int((nz / ln * 0.5 + 0.5) * 255), int((ny / ln * 0.5 + 0.5) * 255),
+                             int((nx / ln * 0.5 + 0.5) * 255)))
+        hdr = struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, N, N, 24, 0)
+        out.write_bytes(hdr + bytes(px))
+    return texture(out, normal=True)
+
+
+# ---------------------------------------------------------------------------- meshes and level
+
+
+def import_fbx(path):
+    opts = unreal.FbxImportUI()
+    opts.set_editor_property("import_mesh", True)
+    opts.set_editor_property("import_materials", False)
+    opts.set_editor_property("import_textures", False)
+    opts.set_editor_property("import_as_skeletal", False)
+    sd = opts.static_mesh_import_data
+    sd.set_editor_property("combine_meshes", True)
+    sd.set_editor_property("build_nanite", True)
+    sd.set_editor_property("generate_lightmap_u_vs", False)
+    sd.set_editor_property("auto_generate_collision", False)
+    sd.set_editor_property("import_uniform_scale", 1.0)
+    res = import_file(path, f"{G}/Meshes", opts, name="SM_" + path.stem)
+    return next((r for r in res if isinstance(r, unreal.StaticMesh)), None)
+
+
+def main_assets():
+    """Stage 1 (headless commandlet): textures, materials, meshes. Spawning actors needs an editor world: stage 2."""
+    unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
+    mats = json.loads((EXP / "materials.json").read_text(encoding="utf-8"))
+    place = json.loads((EXP / "placements.json").read_text(encoding="utf-8"))
+    masters = dict(M_Scan=master_scan(), M_Paint=master_paint(), M_Simple=master_simple(), M_Glass=master_glass(),
+                   M_Leaf=master_leaf(), M_Water=master_water(ripple_texture()))
+    wood = scan_textures("weathered_planks")
+    mi = {}
+    for bname, info in mats.items():
+        p = info.get("params", {})
+        master = info["master"]
+        safe = "".join(ch if ch.isalnum() else "_" for ch in bname)
+        if master == "M_Scan":
+            tx = scan_textures(p["tex"])
+            mi[bname] = instance(safe, masters[master], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
+                                                              Tint=p.get("tint", (1, 1, 1)), ScaleU=p["size_u"],
+                                                              ScaleV=p["size_v"]))
+        elif master == "M_Paint":
+            mi[bname] = instance(safe, masters[master], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
+        elif master == "M_Leaf":
+            img = (p.get("image") or "leaves_elm.png")
+            mi[bname] = instance(safe, masters[master], dict(Diff=texture(DEC / img)))
+        elif master == "M_Simple":
+            mi[bname] = instance(safe, masters[master], dict(Color=p["color"], Roughness=p["roughness"],
+                                                              Metallic=p["metallic"]))
+        else:
+            mi[bname] = masters[master]
+    log(f"{len(mi)} material instances")
+
+    meshes = {}
+    for f in sorted(EXP.glob("*.fbx")):
+        if eal.does_asset_exist(f"{G}/Meshes/SM_{f.stem}"):
+            meshes[f.stem] = unreal.load_asset(f"{G}/Meshes/SM_{f.stem}")
+            continue
+        sm = import_fbx(f)
+        if sm is None:
+            log("import failed", f.name)
+            continue
+        meshes[f.stem] = sm
+    safe = {"".join(ch if ch.isalnum() else "_" for ch in k): k for k in mi}
+    for stem, sm in meshes.items():         # (re)assign every slot: also meshes imported in an earlier run
+        for i, smat in enumerate(sm.get_editor_property("static_materials")):
+            nm = str(smat.material_slot_name)
+            base = nm[:-4] if nm[-4:-3] == "_" and nm[-3:].isdigit() else nm      # Blender copies: Prop_bark.001
+            key = safe.get(nm) or safe.get(base)
+            if key:
+                sm.set_material(i, mi[key])
+            else:
+                unreal.log_warning(f"[ue] no material for slot {nm} in {stem}")
+        eal.save_loaded_asset(sm)
+    log(f"{len(meshes)} meshes imported (Nanite)")
+
+
+def main_level():
+    """Stage 2 (editor with a world, -ExecutePythonScript): the level, then the screenshots/fps (shoot.py)."""
+    place = json.loads((EXP / "placements.json").read_text(encoding="utf-8"))
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    # the map is the editor's startup map, so it cannot be deleted while open: load it and empty it instead
+    if eal.does_asset_exist("/Game/Maps/Reguliersgracht"):
+        les.load_level("/Game/Maps/Reguliersgracht")
+    else:
+        les.new_level("/Game/Maps/Reguliersgracht")
+    for actor in eas.get_all_level_actors():
+        eas.destroy_actor(actor)
+    meshes = {f.stem: unreal.load_asset(f"{G}/Meshes/SM_{f.stem}") for f in sorted(EXP.glob("*.fbx"))}
+    for stem, sm in meshes.items():
+        if sm and not stem.startswith("tree_"):
+            eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    masters = {n: unreal.load_asset(f"{G}/Materials/{n}") for n in ("M_Water",)}
+
+    for t in place["trees"]:
+        sm = meshes.get(f"tree_{t['proto']}")
+        if sm:
+            eas.spawn_actor_from_object(sm, ue(t["pos"]), unreal.Rotator(0, 0, t["yaw"]))
+    # water: a plane at the canal level with the ripple material
+    plane = unreal.load_asset("/Engine/BasicShapes/Plane")
+    wz = place["water_z"]
+    w = eas.spawn_actor_from_object(plane, unreal.Vector(0, 0, wz * 100.0), unreal.Rotator(0, 0, 0))
+    w.set_actor_scale3d(unreal.Vector(1200, 1200, 1))
+    w.static_mesh_component.set_material(0, masters["M_Water"])
+
+    # light: physical sun + atmosphere + sky light + fog; exposure manual (EV100 for a sunny afternoon street)
+    el, az = place["sun"]["elevation"], place["sun"]["azimuth"]
+    sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1000))
+    # Blender: sun at azimuth az (deg from +x, ccw); UE light points FROM the sun: pitch = -el, yaw = 180 + (-az)
+    sun.set_actor_rotation(unreal.Rotator(0.0, -el, 180.0 - az), False)
+    lc = sun.light_component
+    lc.set_editor_property("intensity", 75000.0)          # lux, like the measured Blender sky sun at ~38 deg
+    lc.set_editor_property("atmosphere_sun_light", True)
+    eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+    sky = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 500))
+    sky.light_component.set_editor_property("real_time_capture", True)
+    eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0))
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+    ppv.set_editor_property("unbound", True)
+    s = ppv.settings
+    s.set_editor_property("override_auto_exposure_method", True)
+    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
+    # manual exposure like a real camera: f/8, 1/160 s, ISO 100 = EV100 13.3 (a sunny street with tree shade)
+    s.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
+    s.set_editor_property("auto_exposure_apply_physical_camera_exposure", True)
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 0.0)
+    s.set_editor_property("override_camera_shutter_speed", True)
+    s.set_editor_property("camera_shutter_speed", 160.0)
+    s.set_editor_property("override_camera_iso", True)
+    s.set_editor_property("camera_iso", 100.0)
+    s.set_editor_property("override_depth_of_field_fstop", True)
+    s.set_editor_property("depth_of_field_fstop", 8.0)
+    ppv.set_editor_property("settings", s)
+    for name, c in place["cams"].items():
+        cam = eas.spawn_actor_from_class(unreal.CineCameraActor, ue(c["loc"]))
+        d = unreal.Vector(c["target"][0] - c["loc"][0], -(c["target"][1] - c["loc"][1]), c["target"][2] - c["loc"][2])
+        cam.set_actor_rotation(d.rotator(), False)
+        cam.set_actor_label(f"Cam_{name}")
+        cc = cam.get_cine_camera_component()
+        cc.set_editor_property("current_focal_length", c["focal"])
+        fb = cc.filmback
+        fb.sensor_width, fb.sensor_height = 36.0, 20.25
+        cc.set_editor_property("filmback", fb)
+    les.save_current_level()
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    log("level saved: /Game/Maps/Reguliersgracht")
+
+
+import sys  # noqa: E402
+
+if "level" in sys.argv:
+    main_level()
+    sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+    log("starting shoot.py")
+    import shoot  # noqa: E402,F401  (registers its tick callback: screenshots, fps, quit)
+    log(f"shoot registered, {len(shoot.cams)} cameras")
+else:
+    main_assets()

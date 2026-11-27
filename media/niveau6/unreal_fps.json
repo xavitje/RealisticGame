@@ -1,0 +1,22 @@
+{
+ "brug": {
+  "avg_fps": 115.8,
+  "low1_fps": 88.9,
+  "avg_ms": 8.63
+ },
+ "brugzicht": {
+  "avg_fps": 120.0,
+  "low1_fps": 114.2,
+  "avg_ms": 8.33
+ },
+ "kade": {
+  "avg_fps": 119.7,
+  "low1_fps": 115.0,
+  "avg_ms": 8.36
+ },
+ "keizersgracht": {
+  "avg_fps": 119.7,
+  "low1_fps": 115.9,
+  "avg_ms": 8.36
+ }
+}
