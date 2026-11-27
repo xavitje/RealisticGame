@@ -15,6 +15,7 @@ set PROJ=%~dp0unreal\RealismLab\RealismLab.uproject
 python tools\fetch_assets.py --tex bark_willow_02 --res 2k || exit /b 1
 python tools\fetch_assets.py --tex jolcham_oak_bark_01 --res 2k || exit /b 1
 python tools\fetch_assets.py --tex brick_wall_10 --res 4k || exit /b 1
+python tools\fetch_assets.py --tex floor_klinkers_01 --res 4k || exit /b 1
 python tools\facade\make_leaves.py || exit /b 1
 python tools\street\compare.py --fetch || exit /b 1
 python tools\street\fetch_street.py || exit /b 1
