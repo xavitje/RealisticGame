@@ -88,6 +88,10 @@ def bark_material():
     tint = g.n("CombineXYZ", {0: g.math("ADD", 0.9, g.math("MULTIPLY", rnd, 0.2)), 1: 0.95,
                               2: g.math("ADD", 0.85, g.math("MULTIPLY", rnd, 0.2))}).outputs[0]
     col = g.n("VectorMath", {0: col, 1: tint}, operation="MULTIPLY").outputs[0]
+    col = g.n("VectorMath", {0: col, "Scale": 0.55}, operation="SCALE").outputs[0]   # N6 r3: the willow scan is too light
+    alg = g.math("MULTIPLY", g.ramp(g.noise(pos, 2.5, detail=5.0, rough=0.6), 0.45, 0.65),
+                 g.math("ADD", g.ramp(z, 3.0, 0.2), g.ramp(ny, 0.0, 0.9)))
+    col = g.mix(g.math("MINIMUM", alg, 0.85), col, (0.035, 0.05, 0.02))
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     g.feed(bsdf.inputs["Base Color"], col)
     g.feed(bsdf.inputs["Roughness"], g.n("SeparateColor", {0: g.mix(mask, a["rough"], b["rough"])}).outputs[0])

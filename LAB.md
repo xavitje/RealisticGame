@@ -168,6 +168,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     bomen leek dezelfde scène ineens op de foto's. Eerst het moment van de referentie namaken, dan pas details beoordelen.
 41. **Shader-trucs reizen niet mee** (N6, ronde 2): wat in Blender een ruismasker of nodelaag is (schuim, windvlagen), bestaat in
     Unreal niet vanzelf; controleer elke export op beeld, niet alleen op aantallen.
+42. **Iets dat op water drijft moet boven de golven liggen** (N6, ronde 3): de bladeren lagen 4 mm boven het gemiddelde
+    waterpeil, maar de golfkammen zijn ±2 cm: 450 bladeren onzichtbaar. Altijd vergelijken met de golfhoogte.
+43. **"Te perfect" zit in de textures, niet in de modellen** (N6, ronde 3): eerst render en foto uitvergroot naast elkaar
+    leggen en per oppervlak benoemen wat schoner/egaler is dan de foto; dan pas aanpassen.
 
 ---
 
@@ -1172,3 +1176,36 @@ water zijn het beeld van de Reguliersgracht. Het water is niet meer één gladde
 
 Unreal na ronde 2: ±120 fps op alle camera's (1%-laagste 111–114 fps), 2,8 miljoen driehoeken in Nanite. Het schuim was in Unreal
 een witte rechthoek (het ruismasker gaat niet mee): nu als water weergegeven.
+
+### Ronde 3 (gevraagd door Rafi op 27-11-2026)
+
+Rafi: "alles is te perfect, het lijkt een nieuwe straat; te glad; waar zijn de blaadjes? straat en bomen: te perfecte
+textures. De modellen zijn goed, de textures niet. Water troebeler, drijfvuil en vlekken."
+
+Eerst gemeten waar het zit: render en foto uitvergroot naast elkaar (kade). Straat egaal en schoon, kademuur oranje en
+schoon (de echte: kalkuitslag, zwarte getijdenrand), schors veel te licht, geen blad op straat.
+
+**Wat we deden:**
+
+- **Straat**: andere scan, `floor_klinkers_01` (oude Nederlandse klinkers met mos en zand in de voegen, gemeten 52 mm per
+  laag = klinker op zijn kant), getint naar Amsterdams grijsrood; meer vuil en slijtage, plus de vlekken en verzakking van ronde 2.
+- **Kademuur**: de rommelige muurlaag van niveau 4 (kalkuitslag, lekstrepen, uitgesmeerde voegen) plus een zwartgroene
+  getijdenrand 20–50 cm boven het water.
+- **Gevels**: elk pand ouder (leeftijd 0,6–1,0 in plaats van 0,35–0,9), meer vuil (0,5–0,9) en afgesleten kozijnverf.
+- **Bomen**: schors 45% donkerder (de wilgenscan was te licht) en groene algen aan de voet en de weerkant.
+- **Blaadjes**: lagen in ronde 2 ónder de golfkammen (±2 cm) en waren daardoor onzichtbaar (les 42). Nu 9000 drijvende
+  bladeren (9–15 cm), langs de wanden opgehoopt maar ook verspreid, en 15.300 op straat rond de bomen.
+- **Water**: troebel bruingroen (meer licht komt terug uit het slib) met grotere doffe vlekken.
+- Nieuwe camera `detail`: naar beneden op de kaderand, water en bladeren.
+
+**Beelden:** `v2_v3_winter_kade.png`, `v2_v3_winter_brug.png` (voor/na), `klein_bekeken_winter.png`, `zomer_winter_echt_<camera>.png`.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **Bruggen**: nog steeds te dun en plat (zie ronde 2) - het grootste verschil met de foto's.
+2. **Gevels in de verte** zijn vlak met getekende ramen; geen auto's, mensen, verkeersborden, fietsen in rijen.
+3. **Klinkers** zijn nu misschien wat te geel-bruin; de echte zijn grauwer.
+4. **Unreal** krijgt de nieuwe textures en bladeren, maar de schaduwlaag-trucs (kalk, getijdenrand, algen op schors) zitten
+   alleen in Blender (les 41).
+
+Unreal na ronde 3: ±120 fps op alle vijf camera's (1%-laagste 96–116 fps), 2,9 miljoen driehoeken.

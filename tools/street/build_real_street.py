@@ -40,6 +40,7 @@ CAMS = {
     "kade": ((-11.2, 82.0, 1.65), (-6.5, 30.0, 4.0), 24.0, 0.6),          # on the west quay looking south
     "keizersgracht": ((0.5, -6.0, 2.5), (-1.0, 100.0, 3.0), 35.0, 0.4),   # on Brug 39 looking north
     "brugzicht": ((-9.5, 21.0, 1.65), (0.5, -5.0, -0.2), 28.0, -0.5),     # on the west quay, the arch of Brug 39
+    "detail": ((-9.8, 62.0, 1.3), (-8.2, 54.0, -0.9), 35.0, 0.8),       # looking down at the quay edge: leaves, water, wall
 }
 
 
@@ -86,8 +87,18 @@ def background_wall():
 
 def quay_wall():
     """Quay wall brick: dark and wet near the waterline, a green algae band just above it."""
-    m = bs.lib("baksteen", "Quay_brick", color=(0.55, 0.43, 0.40), dirt=0.5)
-    return m
+    m = bpy.data.materials.get("Quay_brick")
+    if m:
+        return m
+    m = bs.lib("baksteen", "Quay_brick", color=(0.50, 0.40, 0.38), dirt=0.7, wear=0.4)
+    bs.masonry_layer(m)                       # lime bloom, leak streaks, smeared joints (niveau 4)
+
+    def tide(g, col, rough, nrm):             # wet black-green band where the water level goes up and down
+        z = g.n("SeparateXYZ", {0: g.n("NewGeometry").outputs["Position"]}).outputs[2]
+        band = g.math("MULTIPLY", g.ramp(z, -0.55, -0.95), g.ramp(g.noise(g.n("NewGeometry").outputs["Position"], 2.0), 0.2, 0.5))
+        col = g.mix(band, col, (0.018, 0.022, 0.012))
+        return col, g.mix(band, rough, 0.3, "FLOAT"), nrm
+    return bs.color_layer(m, tide)
 
 
 # ---------------------------------------------------------------------------- geometry helpers
@@ -310,11 +321,11 @@ def arch_bridge(name, line, width, water_z, mats, coll):
 # ---------------------------------------------------------------------------- floating leaves
 
 
-def floating_leaves(water_rings, water_z, coll, rng, n=450):
+def floating_leaves(water_rings, water_z, coll, rng, n=450, mats=None):
     """Fallen leaves on the canal (Rafi's wish): 7-11 cm leaf quads lying on the water, gathered by the wind along the
     quay walls and behind bridge piers (more near the edge), some half under water (darker, see-through)."""
-    mats = []
-    for k in range(4):
+    mats = mats or []
+    for k in range(4 if not mats else 0):
         m = bs.image_material(f"Leaf_fallen_{k}", f"leaf_fallen_{k}.png", 0.35)
         nt = m.node_tree
         tex = next(nd for nd in nt.nodes if nd.type == "TEX_IMAGE")
@@ -356,11 +367,11 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450):
         if not inside(x, y):
             continue
         dd = edge_dist(x, y)
-        if rng.random() > math.exp(-dd / 1.8):       # wind piles them up along the walls
+        if rng.random() > 0.25 + 0.75 * math.exp(-dd / 1.8):   # spread over the canal, piled up along the walls
             continue
-        s = rng.uniform(0.07, 0.11)
+        s = rng.uniform(0.09, 0.15)    # elm and plane-tree leaves, 9-15 cm
         a = rng.uniform(0, 2 * math.pi)
-        z = water_z + 0.004 - (0.01 if rng.random() < 0.2 else 0.0)
+        z = water_z + 0.026 - (0.01 if rng.random() < 0.2 else 0.0)   # above the ripple crests (+-2 cm)
         c, sn = math.cos(a), math.sin(a)
         vs = [bm.verts.new((x + (u * c - v * sn) * s, y + (u * sn + v * c) * s, z)) for u, v in
               ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
@@ -383,6 +394,40 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450):
 
 
 
+def street_leaves(land_rings, trees, coll, rng, per_tree=60):
+    """Fallen leaves on the street: dense under every tree (6 m around it), thinning out, drifted against kerbs and
+    walls; brown and yellow (late autumn/winter), lying flat with a little curl."""
+    mats = [bpy.data.materials[f"Leaf_fallen_{k}"] for k in range(4)]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    n = 0
+    for tx, ty in trees:
+        for _ in range(per_tree):
+            r = abs(rng.gauss(0, 2.5))
+            a = rng.uniform(0, 2 * math.pi)
+            x, y = tx + r * math.cos(a), ty + r * math.sin(a)
+            s = rng.uniform(0.09, 0.15)
+            t = rng.uniform(0, 2 * math.pi)
+            c, sn = math.cos(t), math.sin(t)
+            z = 0.004 + rng.uniform(0, 0.004)
+            vs = [bm.verts.new((x + (u * c - v * sn) * s, y + (u * sn + v * c) * s, z + 0.01 * abs(u))) for u, v in
+                  ((-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5))]
+            f = bm.faces.new(vs)
+            f.material_index = rng.choice((1, 2, 2, 3, 3))      # mostly yellow and brown on the ground
+            for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = uv
+            n += 1
+    me = bpy.data.meshes.new("Leaves_street")
+    bm.to_mesh(me)
+    bm.free()
+    for m in mats:
+        me.materials.append(m)
+    o = bpy.data.objects.new("Leaves_street", me)
+    coll.objects.link(o)
+    print(f"[real] {n} leaves on the street")
+    return o
+
+
 # ---------------------------------------------------------------------------- round 2: nothing is perfect
 
 
@@ -394,11 +439,12 @@ def roughen_water(m):
     b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     pos = g.n("NewGeometry").outputs["Position"]
     gust = g.ramp(g.noise(pos, 0.06, detail=3.0), 0.35, 0.75)                     # 10-20 m wind patches
-    film = g.ramp(g.noise(pos, 0.6, detail=5.0, rough=0.6), 0.55, 0.8)            # dust/pollen film, metres
+    film = g.ramp(g.noise(pos, 0.6, detail=5.0, rough=0.6), 0.45, 0.75)           # dust/pollen film, metres
     rough = g.math("ADD", g.math("ADD", 0.015, g.math("MULTIPLY", gust, 0.05)), g.math("MULTIPLY", film, 0.18))
     g.feed(b.inputs["Roughness"], rough)
-    tint = g.mix(g.ramp(g.noise(pos, 0.15, detail=2.0), 0.3, 0.7), (0.010, 0.013, 0.008), (0.016, 0.014, 0.010))
-    g.feed(b.inputs["Base Color"], g.mix(film, tint, (0.05, 0.05, 0.04)))
+    # N6 r3: murkier - more light comes back out of the water (brown-green suspended silt), bigger dull patches
+    tint = g.mix(g.ramp(g.noise(pos, 0.15, detail=2.0), 0.3, 0.7), (0.028, 0.026, 0.014), (0.040, 0.030, 0.016))
+    g.feed(b.inputs["Base Color"], g.mix(film, tint, (0.07, 0.065, 0.05)))
     # gusts also make the ripples stronger: scale the existing bump
     bump = next(n for n in nt.nodes if n.type == "BUMP")
     g.feed(bump.inputs["Strength"], g.math("ADD", 0.04, g.math("MULTIPLY", gust, 0.16)))
@@ -443,16 +489,16 @@ def debris(water_rings, water_z, coll, rng, n=160):
         if r < 0.75:     # twig 15-60 cm
             ln = rng.uniform(0.15, 0.6)
             a = rng.uniform(0, math.pi)
-            o = sp._curve(f"Twig_{k}", [[(x, y, water_z + 0.005, 0.006), (x + ln * math.cos(a), y + ln * math.sin(a),
-                                                                            water_z + 0.004, 0.004)]], twig, coll, res=1)
+            o = sp._curve(f"Twig_{k}", [[(x, y, water_z + 0.024, 0.006), (x + ln * math.cos(a), y + ln * math.sin(a),
+                                                                            water_z + 0.023, 0.004)]], twig, coll, res=1)
         elif r < 0.85:   # bottle lying in the water, half under
             o = bs.lathe(f"Bottle_{k}", [(0, 0), (0.035, 0.0), (0.037, 0.18), (0.015, 0.24), (0.014, 0.27), (0, 0.27)],
-                         rng.choice(plastic), (x, y, water_z + 0.012), segs=16, coll=coll)
+                         rng.choice(plastic), (x, y, water_z + 0.03), segs=16, coll=coll)
             o.rotation_euler = (math.radians(90), 0, rng.uniform(0, 6.28))
         else:            # foam/scum patch, 0.5-2 m, irregular (alpha from noise)
             s = rng.uniform(0.5, 2.0)
             bm = bmesh.new()
-            vs = [bm.verts.new((x + dx * s, y + dy * s * 0.4, water_z + 0.003)) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            vs = [bm.verts.new((x + dx * s, y + dy * s * 0.4, water_z + 0.022)) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             bm.faces.new(vs)
             o = bs.mesh_obj(f"Scum_{k}", bm, foam, coll)
             o.visible_shadow = False
@@ -512,6 +558,7 @@ def main():
                 if sub["width"] < 4.4:
                     continue
                 s = fit_front(sub, rng)
+                s.update(age=rng.uniform(0.6, 1.0), dirt=rng.uniform(0.5, 0.9), wear=rng.uniform(0.3, 0.6))
                 try:
                     gevel.check_spec(s)
                 except ValueError as e:
@@ -525,7 +572,7 @@ def main():
     print(f"[real] {len(scene['buildings'])} 3DBAG building parts, {n_front} generated fronts", flush=True)
 
     # ground: land (extruded down to below the water: the quay walls), sidewalks, water
-    klinkers = roughen_street(bs.lib("klinkers", "Real_klinkers", dirt=0.55, wear=0.45))
+    klinkers = roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
     tiles = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
     poly_mesh("Land", scene["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=quay_wall())
     poly_mesh("Sidewalks", scene["sidewalks"], 0.12, tiles, coll, depth=0.14)
@@ -548,7 +595,8 @@ def main():
     w.location = (min(xs) + 12.5, min(ys) + 12.5, wz)
     w.data.materials.append(water_m)
     roughen_water(water_m)
-    floating_leaves(scene["focus_water"], wz, coll, rng)
+    floating_leaves(scene["focus_water"], wz, coll, rng, n=9000)
+    street_leaves(scene["land"], scene["added"]["trees"], coll, rng, per_tree=150)
     debris(scene["focus_water"], wz, coll, rng)
 
     # bridges

@@ -23,6 +23,8 @@ REF_TITLES = {
             "Heijnsbroek, 2022-01.jpg",
     "keizersgracht": "File:Amsterdam free canal photo with brick old bridge, location Reguliersgracht 01-2022, Fons "
                      "Heijnbroek.jpg",
+    "detail": "File:Amsterdam free canal photo with brick old bridge, location Reguliersgracht 01-2022, Fons "
+              "Heijnbroek.jpg",
     "brugzicht": "File:Amsterdam free canal photo with brick old bridge, location Reguliersgracht 01-2022, Fons "
                  "Heijnbroek.jpg",
 }
@@ -53,9 +55,9 @@ def main():
                  (REF[cam], "echt, januari 2022 (CC0, Fons Heijnsbroek)", None)], M / f"zomer_winter_echt_{cam}.png", h=400)
     if (R / "winter_brug.png").exists():
         grid([(R / f"winter_{c}.png", f"winter {c}") for c in REF] + [(REF[c], f"echt ({c})") for c in REF],
-             M / "klein_bekeken_winter.png", cols=4, w=480, h=270)
+             M / "klein_bekeken_winter.png", cols=len(REF), w=480, h=270)
     grid([(R / f"{c}.png", c) for c in REF] + [(REF[c], f"echt ({c})") for c in REF], M / "klein_bekeken.png",
-         cols=4, w=480, h=270)
+         cols=len(REF), w=480, h=270)
 
 
 if __name__ == "__main__":
