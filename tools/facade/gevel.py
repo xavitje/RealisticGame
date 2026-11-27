@@ -69,6 +69,8 @@ def random_spec(rng, gable=None):
                 brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.30 if g == "lijst" else 0.10)),
                 frame=rng.choice(PALETTE_FRAME), door=rng.choice(PALETTE_DOOR), door_side=rng.randint(0, 1),
                 steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO),
+                brick_tex=rng.choice(("baksteen",) * 3 + ("baksteen_donker",) * 2), age=rng.uniform(0.35, 0.9),
+                dirt=rng.uniform(0.25, 0.7), wear=rng.uniform(0.1, 0.45),
                 shop=(bays >= 2 and rng.random() < 0.3), dormer=(g == "lijst" and rng.random() < 0.65),
                 chimney=rng.random() < 0.8)
 
@@ -508,7 +510,9 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
     if s["stucco"]:
         wall_m = bs.lib("stucwerk", f"Stucco_{tag}", color=s["stucco_col"], dirt=0.4, wear=0.2)
     else:
-        wall_m = bs.lib("baksteen", f"Brick_{tag}", color=s["brick"], dirt=0.35, wear=0.2)
+        kind = s.get("brick_tex", "baksteen")
+        tint = s["brick"] if kind == "baksteen" else tuple(min(1.0, c * 1.35) for c in s["brick"])
+        wall_m = bs.lib(kind, f"Brick_{tag}", color=tint, dirt=s.get("dirt", 0.35), wear=s.get("wear", 0.2))
     fc = tuple(c * f for c, f in zip(s["frame"], (1.0, rng.uniform(0.95, 1.0), rng.uniform(0.86, 0.98))))
     frame_m = bs.lib("hout_geverfd", f"Frame_{tag}", color=fc, wear=0.5, dirt=0.4, paint=1.0)
     door_m = bs.lib("hout_geverfd", f"Door_{tag}", color=s["door"], wear=0.3, dirt=0.25, paint=1.0)
@@ -697,6 +701,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                 out.append(bs.slab(f"Coping_{tag}_{len(out)}", (ox + min(xa, xb) - 0.03, -0.04, Hb + za),
                                    (ox + max(xa, xb) + 0.03, WALL + 0.02, Hb + za + 0.07), mats["stone"], bevel=0.005,
                                    coll=coll))
+    weather_facade.age = s.get("age", 0.55)       # every house its own age (N6 round 2: "too perfect")
     weather_facade(out, wall_m, rng)
     # Amsterdam facades lean forward ("op vlucht" built, 1-3 % out of plumb): tilt the house about its foot line
     lean = rng.uniform(0.3, 1.4)
@@ -754,7 +759,8 @@ def weather_facade(objs, wall_m, rng):
         if m.name.startswith(skip) or m.get("glass") or "AGE" in m.node_tree.nodes:
             continue
         age.wrap_material(m)
-        age.set_age(m, 0.55, moss=0.0, rain=0.55, grey=0.0, fresh=0.0)
+        a = getattr(weather_facade, "age", 0.55)
+        age.set_age(m, a, moss=0.0, rain=0.25 + 0.6 * a, grey=0.0, fresh=0.0)
     seed = rng.uniform(0, 100)
 
     def repairs(g, col, rough, nrm):

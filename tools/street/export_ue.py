@@ -54,10 +54,16 @@ def material_info(m):
         return dict(master="M_Leaf", params=dict(image=img))
     if n.startswith("Prop_bark"):
         return dict(master="M_Scan", params=dict(tex="bark_willow_02", size_u=2.15, size_v=2.15, tint=(0.8, 0.78, 0.74)))
-    if n == "Canal_water":
+    if n == "Canal_water" or n.startswith("Scum"):     # scum is a noise-masked film: no UE equivalent yet, render as water
         return dict(master="M_Water")
     b = next((nd for nd in nodes if nd.type == "BSDF_PRINCIPLED"), None)
-    col = tuple(b.inputs["Base Color"].default_value[:3]) if b and not b.inputs["Base Color"].is_linked else (0.4, 0.4, 0.4)
+    col = (0.4, 0.4, 0.4)
+    if b and not b.inputs["Base Color"].is_linked:
+        col = tuple(b.inputs["Base Color"].default_value[:3])
+    elif b:     # bs.simple(noise=...): colour * noise via a Vector Math node; its first input holds the colour
+        src = b.inputs["Base Color"].links[0].from_node
+        if src.type == "VECT_MATH" and not src.inputs[0].is_linked:
+            col = tuple(src.inputs[0].default_value[:3])
     rough = b.inputs["Roughness"].default_value if b and not b.inputs["Roughness"].is_linked else 0.7
     metal = b.inputs["Metallic"].default_value if b and not b.inputs["Metallic"].is_linked else 0.0
     return dict(master="M_Simple", params=dict(color=col, roughness=rough, metallic=metal))

@@ -164,6 +164,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     export uren. Eerst alles realiseren, dan pas objecten maken. Bladkaarten in één bmesh, niet als 26.000 objecten.
 39. **Unreal headless kan geen level vullen** (N6): de commandlet maakt assets, maar actors plaatsen en screenshots maken vraagt
     de editor met venster; `-ExecutePythonScript` stopt vóór het eerste beeld, dus een taakbestand + `init_unreal.py`.
+40. **Vergelijk met hetzelfde moment** (N6, ronde 2): een zomerdag naast januarifoto's lijkt nooit; met grijze lucht en kale
+    bomen leek dezelfde scène ineens op de foto's. Eerst het moment van de referentie namaken, dan pas details beoordelen.
+41. **Shader-trucs reizen niet mee** (N6, ronde 2): wat in Blender een ruismasker of nodelaag is (schuim, windvlagen), bestaat in
+    Unreal niet vanzelf; controleer elke export op beeld, niet alleen op aantallen.
 
 ---
 
@@ -1133,3 +1137,38 @@ voor Unreal (`export_ue.py`) → Unreal-project, assets en level per script (`to
 
 Geen. Alles via scripts, ook in Unreal (`tools/unreal/`, plus `unreal/RealismLab/Content/Python/init_unreal.py` voor de
 taak die een venster nodig heeft).
+
+### Ronde 2 (gevraagd door Rafi op 27-11-2026)
+
+Rafi: "de straat nog niet goed genoeg; water te perfect, huizen en straat ook nog te perfect" (plus mijn eigen lijst: bruggen,
+seizoen van de foto's, auto's).
+
+**Wat we deden:**
+
+- **Water** (`roughen_water`, `debris`): windvlagen van 10–20 m maken matte stukken naast spiegelgladde, een stof- en
+  stuifmeelfilm maakt het water dof in vlekken, de kleur wisselt tussen groenbruin en grijsbruin; drijfvuil: 120 takjes,
+  een paar plastic flesjes en schuim-/kroosvlekken (naast de 450 blaadjes).
+- **Huizen**: een tweede baksteenscan (`brick_wall_10`, donkere handvormsteen; gemeten 86 mm per laag → ×0,72 = waalformaat),
+  willekeurig per pand; elk pand een eigen leeftijd (0,35–0,9), vuil en slijtage, dus ook meer of minder regenstrepen.
+- **Straat** (`roughen_street`): verzakte en bolle klinkers (lage bump over meters), donkere natte/olievlekken, kauwgomvlekjes.
+- **Bruggen**: zwaardere zandstenen boogrand (dieper en verder naar voren); het hek is nu donkergroen, ook in Unreal.
+- **Winter** (`render_real.py --winter`): dezelfde scène op een grijze januaridag zoals de foto's: bewolkte CC0-hemel
+  (Poly Haven, de lookdev-HDRI), geen zon, kale bomen, natte straat. Pas zo vergelijk je eerlijk met de foto's.
+
+**Beelden:** `zomer_winter_echt_<camera>.png`, `klein_bekeken_winter.png`.
+
+**Wat werkte:** de wintervariant lijkt klein bekeken veel meer op de foto's: kale bomen, grijze lucht en donker spiegelend
+water zijn het beeld van de Reguliersgracht. Het water is niet meer één gladde spiegel en de gevels verschillen per pand.
+
+**Wat nog nep oogt (eerlijk):**
+
+1. **De bruggen** blijven het zwakste punt en juist het herkenningspunt: te dun, de boog te plat. De echte zijn massief, met
+   een halfronde boog, pijlers en een zwaar sierhek. Een eigen brug-generator is nodig.
+2. **Geen auto's en mensen**; op de foto's staan auto's langs het water en fietsers op straat.
+3. **Gevels in de verte** (LOD 2 en de 3DBAG-muren) zijn nog steeds vlak met getekende ramen.
+4. **Unreal** heeft de nieuwe huizen en de hekkleur, maar nog het oude, gladde water: de windvlagen, film en het drijfvuil
+   zitten alleen in Blender.
+5. De kale bomen zijn de zomerbomen zonder bladeren: te weinig fijne twijgen.
+
+Unreal na ronde 2: ±120 fps op alle camera's (1%-laagste 111–114 fps), 2,8 miljoen driehoeken in Nanite. Het schuim was in Unreal
+een witte rechthoek (het ruismasker gaat niet mee): nu als water weergegeven.

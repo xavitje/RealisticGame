@@ -47,6 +47,13 @@ def main():
         if (R / "ue" / f"ue_{cam}.png").exists():
             row([(R / f"{cam}.png", f"Blender/Cycles: {cam}", None), (R / "ue" / f"ue_{cam}.png", f"Unreal 5.8 realtime: {cam}", None),
                  (REF[cam], "echt (CC0, Fons Heijnsbroek)", None)], M / f"blender_unreal_echt_{cam}.png", h=400)
+    for cam in REF:                    # summer | winter (same grey January day as the photos) | the real canal
+        if (R / f"winter_{cam}.png").exists():
+            row([(R / f"{cam}.png", f"zomer: {cam}", None), (R / f"winter_{cam}.png", f"winter: {cam}", None),
+                 (REF[cam], "echt, januari 2022 (CC0, Fons Heijnsbroek)", None)], M / f"zomer_winter_echt_{cam}.png", h=400)
+    if (R / "winter_brug.png").exists():
+        grid([(R / f"winter_{c}.png", f"winter {c}") for c in REF] + [(REF[c], f"echt ({c})") for c in REF],
+             M / "klein_bekeken_winter.png", cols=4, w=480, h=270)
     grid([(R / f"{c}.png", c) for c in REF] + [(REF[c], f"echt ({c})") for c in REF], M / "klein_bekeken.png",
          cols=4, w=480, h=270)
 

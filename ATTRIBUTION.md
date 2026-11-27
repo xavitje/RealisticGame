@@ -75,6 +75,7 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Referentiefoto's Reguliersgracht (3) – `refs/*Reguliersgracht*Fons*.jpg` | Wikimedia Commons (titels in `tools/street/compare.py`) | Fons Heijnsbroek | CC0 |
 | Referentiefoto "Herfstopname Reguliersgracht" – `refs/Herfstopname_Reguliersgracht,_Bestanddeelnr_917-0527.jpg` | Wikimedia Commons (Nationaal Archief) | zie `refs/*.json` | CC0 |
 | Straat niveau 6 (`tools/street/`), Unreal-project en -scripts (`unreal/RealismLab`, `tools/unreal/`), gevallen bladeren `assets/decals/leaf_fallen_<n>.png`, rimpel-normal map | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van bovenstaande open data) |
+| Textuur "Brick Wall 10" (4k; 1.90 m, gebruikt ×0,72) – `assets/textures/brick_wall_10/` | https://polyhaven.com/a/brick_wall_10 | Dimitrios Savva | CC0 |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

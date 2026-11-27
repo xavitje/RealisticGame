@@ -36,6 +36,8 @@ MATERIALS = {
     "baksteen":    dict(tex="red_brick",          disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
                         scale=(0.95, 0.89), tint=(0.78, 0.60, 0.56),
                         shuffle=(1 / 6, 1 / 20, 0.0481)),  # 6 bricks x 20 courses per scan, mortar at v=0.048
+    "baksteen_donker": dict(tex="brick_wall_10", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
+                        scale=(0.72, 0.72)),   # measured (FFT of the height map): 86 mm courses -> waalformaat 62 mm
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
                         tint=(0.92, 0.89, 0.83)),
     # square 30 x 30 tiles (300 mm period in both directions, measured)
@@ -65,6 +67,7 @@ ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wal
 # Named knob sets. A preset = material + knob values (the material graph stays the same).
 PRESETS = {
     "baksteen":       ("baksteen",    dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_donker": ("baksteen_donker", dict(wear=0.2, dirt=0.35, wet=0.0)),
     "stucwerk":       ("stucwerk",    dict(wear=0.1, dirt=0.35, wet=0.0)),
     "stoeptegels":    ("stoeptegels", dict(wear=0.3, dirt=0.4, wet=0.0)),
     "klinkers":       ("klinkers",    dict(wear=0.3, dirt=0.45, wet=0.0)),

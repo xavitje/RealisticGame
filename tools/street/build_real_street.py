@@ -268,9 +268,9 @@ def arch_bridge(name, line, width, water_z, mats, coll):
     for s_off in (-width / 2 - 0.03, width / 2 + 0.03):
         rb = bmesh.new()
         inner = [(-span / 2 + span * i / seg, spring + rise * math.sin(math.pi * i / seg)) for i in range(seg + 1)]
-        outer = [(x * (span / 2 + 0.38) / (span / 2), spring + (rise + 0.32) * math.sin(math.pi * i / seg))
+        outer = [(x * (span / 2 + 0.55) / (span / 2), spring + (rise + 0.45) * math.sin(math.pi * i / seg))
                  for i, (x, _) in enumerate(inner)]
-        thick = 0.06 if s_off > 0 else -0.06
+        thick = 0.12 if s_off > 0 else -0.12
         vi = [rb.verts.new(mid + d * x + n * s_off + Vector((0, 0, z))) for x, z in inner]
         vo = [rb.verts.new(mid + d * x + n * s_off + Vector((0, 0, z))) for x, z in outer]
         for i in range(seg):
@@ -381,6 +381,104 @@ def floating_leaves(water_rings, water_z, coll, rng, n=450):
     return o
 
 
+
+
+# ---------------------------------------------------------------------------- round 2: nothing is perfect
+
+
+def roughen_water(m):
+    """Canal water is not a clean mirror: wind gusts make matte patches next to glassy calm ones, a thin film of dust and
+    pollen dulls it near the walls and in corners, the colour drifts between green-brown and grey-brown."""
+    nt = m.node_tree
+    g = matlib.G(nt)
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    pos = g.n("NewGeometry").outputs["Position"]
+    gust = g.ramp(g.noise(pos, 0.06, detail=3.0), 0.35, 0.75)                     # 10-20 m wind patches
+    film = g.ramp(g.noise(pos, 0.6, detail=5.0, rough=0.6), 0.55, 0.8)            # dust/pollen film, metres
+    rough = g.math("ADD", g.math("ADD", 0.015, g.math("MULTIPLY", gust, 0.05)), g.math("MULTIPLY", film, 0.18))
+    g.feed(b.inputs["Roughness"], rough)
+    tint = g.mix(g.ramp(g.noise(pos, 0.15, detail=2.0), 0.3, 0.7), (0.010, 0.013, 0.008), (0.016, 0.014, 0.010))
+    g.feed(b.inputs["Base Color"], g.mix(film, tint, (0.05, 0.05, 0.04)))
+    # gusts also make the ripples stronger: scale the existing bump
+    bump = next(n for n in nt.nodes if n.type == "BUMP")
+    g.feed(bump.inputs["Strength"], g.math("ADD", 0.04, g.math("MULTIPLY", gust, 0.16)))
+    return m
+
+
+def debris(water_rings, water_z, coll, rng, n=160):
+    """Floating rubbish that every canal has: twigs, a few plastic bottles and cups, foam/scum strips along the walls."""
+    polys = [r[0] for r in water_rings]
+    twig = bs.simple("Twig", (0.08, 0.06, 0.04), 0.8, noise=0.3, scale=60)
+    plastic = [bs.simple(f"Plastic_{k}", c, 0.25) for k, c in enumerate(((0.7, 0.72, 0.75), (0.05, 0.25, 0.08),
+                                                                          (0.6, 0.05, 0.04), (0.85, 0.85, 0.8)))]
+    foam = bs.simple("Scum", (0.32, 0.30, 0.25), 0.9)
+    nt = foam.node_tree
+    g = matlib.G(nt)
+    pos = g.n("NewGeometry").outputs["Position"]
+    a = g.ramp(g.noise(pos, 6.0, detail=6.0, rough=0.7), 0.55, 0.7)
+    b = next(nd for nd in nt.nodes if nd.type == "BSDF_PRINCIPLED")
+    mix = g.n("MixShader", {0: a, 1: g.n("BsdfTransparent").outputs[0], 2: b.outputs[0]})
+    out = next(nd for nd in nt.nodes if nd.type == "OUTPUT_MATERIAL")
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+
+    def inside(x, y):
+        c = False
+        for ring in polys:
+            j = len(ring) - 1
+            for i in range(len(ring)):
+                (xi, yi), (xj, yj) = ring[i], ring[j]
+                if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi:
+                    c = not c
+                j = i
+        return c
+    xs = [p[0] for r in polys for p in r]
+    ys = [p[1] for r in polys for p in r]
+    objs, k, tries = [], 0, 0
+    while k < n and tries < n * 50:
+        tries += 1
+        x, y = rng.uniform(min(xs), max(xs)), rng.uniform(min(ys), max(ys))
+        if not inside(x, y):
+            continue
+        r = rng.random()
+        if r < 0.75:     # twig 15-60 cm
+            ln = rng.uniform(0.15, 0.6)
+            a = rng.uniform(0, math.pi)
+            o = sp._curve(f"Twig_{k}", [[(x, y, water_z + 0.005, 0.006), (x + ln * math.cos(a), y + ln * math.sin(a),
+                                                                            water_z + 0.004, 0.004)]], twig, coll, res=1)
+        elif r < 0.85:   # bottle lying in the water, half under
+            o = bs.lathe(f"Bottle_{k}", [(0, 0), (0.035, 0.0), (0.037, 0.18), (0.015, 0.24), (0.014, 0.27), (0, 0.27)],
+                         rng.choice(plastic), (x, y, water_z + 0.012), segs=16, coll=coll)
+            o.rotation_euler = (math.radians(90), 0, rng.uniform(0, 6.28))
+        else:            # foam/scum patch, 0.5-2 m, irregular (alpha from noise)
+            s = rng.uniform(0.5, 2.0)
+            bm = bmesh.new()
+            vs = [bm.verts.new((x + dx * s, y + dy * s * 0.4, water_z + 0.003)) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            bm.faces.new(vs)
+            o = bs.mesh_obj(f"Scum_{k}", bm, foam, coll)
+            o.visible_shadow = False
+        objs.append(o)
+        k += 1
+    print(f"[real] {k} pieces of floating debris")
+    return objs
+
+
+def roughen_street(m):
+    """Klinkers that carried a city for decades: sunken and humped patches (low bump), darker damp/oil patches, chewing
+    gum spots, sand bleached joints; lighter wheel tracks."""
+    def fn(g, col, rough, nrm):
+        pos = g.n("NewGeometry").outputs["Position"]
+        sag = g.noise(pos, 0.35, detail=3.0)                       # a few cm over metres: the bump does that
+        nrm = g.n("Bump", {"Height": sag, "Strength": 0.35, "Distance": 0.06, "Normal": nrm}).outputs[0]
+        damp = g.ramp(g.noise(pos, 0.9, detail=5.0, rough=0.6), 0.6, 0.78)
+        col = g.mix(g.math("MULTIPLY", damp, 0.5), col, g.n("VectorMath", {0: col, "Scale": 0.55}, operation="SCALE").outputs[0])
+        rough = g.mix(damp, rough, 0.45, "FLOAT")
+        gum = g.ramp(g.n("TexVoronoi", {"Vector": pos, "Scale": 9.0}).outputs["Distance"], 0.03, 0.0)
+        gum = g.math("MULTIPLY", gum, g.ramp(g.noise(pos, 30.0), 0.62, 0.66))
+        col = g.mix(gum, col, (0.12, 0.12, 0.11))
+        return col, rough, nrm
+    return bs.color_layer(m, fn)
+
+
 # ---------------------------------------------------------------------------- main
 
 
@@ -427,7 +525,7 @@ def main():
     print(f"[real] {len(scene['buildings'])} 3DBAG building parts, {n_front} generated fronts", flush=True)
 
     # ground: land (extruded down to below the water: the quay walls), sidewalks, water
-    klinkers = bs.lib("klinkers", "Real_klinkers", dirt=0.45, wear=0.35)
+    klinkers = roughen_street(bs.lib("klinkers", "Real_klinkers", dirt=0.55, wear=0.45))
     tiles = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
     poly_mesh("Land", scene["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=quay_wall())
     poly_mesh("Sidewalks", scene["sidewalks"], 0.12, tiles, coll, depth=0.14)
@@ -449,7 +547,9 @@ def main():
     oc.wind_velocity, oc.wave_scale, oc.choppiness, oc.random_seed, oc.time = 2.0, 0.02, 0.5, 7, 3.0
     w.location = (min(xs) + 12.5, min(ys) + 12.5, wz)
     w.data.materials.append(water_m)
+    roughen_water(water_m)
     floating_leaves(scene["focus_water"], wz, coll, rng)
+    debris(scene["focus_water"], wz, coll, rng)
 
     # bridges
     bmats = dict(brick=quay_wall(), rail=bs.simple("Rail_green", (0.03, 0.08, 0.06), 0.4, noise=0.1, scale=10.0),
