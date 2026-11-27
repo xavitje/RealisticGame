@@ -14,12 +14,14 @@ set PROJ=%~dp0unreal\RealismLab\RealismLab.uproject
 
 python tools\fetch_assets.py --tex bark_willow_02 --res 2k || exit /b 1
 python tools\fetch_assets.py --tex jolcham_oak_bark_01 --res 2k || exit /b 1
+python tools\fetch_assets.py --tex brick_wall_10 --res 4k || exit /b 1
 python tools\facade\make_leaves.py || exit /b 1
 python tools\street\compare.py --fetch || exit /b 1
 python tools\street\fetch_street.py || exit /b 1
 python tools\street\prepare_street.py || exit /b 1
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\street\build_real_street.py -- --cams brug || exit /b 1
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\street\render_real.py || exit /b 1
+"%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\street\render_real.py -- --winter || exit /b 1
 "%BLENDER%" -b --factory-startup --python-exit-code 1 -P tools\street\export_ue.py || exit /b 1
 
 python tools\unreal\make_project.py || exit /b 1
