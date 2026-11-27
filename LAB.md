@@ -1247,3 +1247,5 @@ realistischer, en sommige fietsen staan in bomen.
 4. **Unreal** krijgt de nieuwe geometrie; de veroudering op de brug (kalk, algen) zit alleen in Blender.
 
 Unreal na ronde 4: ±120 fps op alle vijf camera's (1%-laagste 112–115 fps), 3,5 miljoen driehoeken.
+
+**Goedgekeurd door Rafi op 27-11-2026 na ronde 4.** Open voor later: brugdek hoger dan de kade (aanloop), lichtere zandsteen, fietsen in rijen.
