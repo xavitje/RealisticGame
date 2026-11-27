@@ -12,6 +12,10 @@ if task.exists():
     task.unlink()
     root = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())).parents[1]
     sys.path.insert(0, str(root / "tools" / "unreal"))
-    sys.argv = ["build_level.py", what]
     unreal.log(f"[ue] lab task: {what}")
-    import build_level  # noqa: F401  (runs the task on import)
+    if what == "district":                      # niveau 7
+        sys.argv = ["build_district.py", what]
+        import build_district  # noqa: F401  (runs the task on import)
+    else:                                       # niveau 6
+        sys.argv = ["build_level.py", what]
+        import build_level  # noqa: F401  (runs the task on import)

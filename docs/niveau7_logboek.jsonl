@@ -1,0 +1,264 @@
+{"type": "start", "id": "setup-log", "title": "Logboek opzetten", "desc": "Script tools/lablog.py dat elke activiteit met begin- en eindtijd vastlegt (jsonl + tabel in md). Gestart bij ontvangst van de opdracht om 16:56.", "time": "2026-11-27T16:57:16.583099+01:00"}
+{"type": "note", "text": "Opdracht van Rafi ontvangen om 16:56:34: hele wijk, eerst plan met tijdschatting, logboek van elke activiteit, daarna Unreal open of uitleg.", "time": "2026-11-27T16:57:16.646730+01:00"}
+{"type": "end", "id": "setup-log", "result": "werkt", "time": "2026-11-27T16:57:16.715526+01:00"}
+{"type": "start", "id": "lessen", "title": "LAB.md-lessen doorlezen", "desc": "Alle 46 lessen nalopen en per stap van het plan bepalen welke gelden.", "time": "2026-11-27T16:57:16.783960+01:00"}
+{"type": "note", "text": "Activiteit 1 (logboek opzetten) is achteraf vastgelegd: het schrijven van tools/lablog.py liep in werkelijkheid van ±16:56:40 tot 16:57:10.", "time": "2026-11-27T16:57:26.928007+01:00"}
+{"type": "end", "id": "lessen", "result": "46 lessen doorgelopen, per stap vastgelegd in het plan", "time": "2026-11-27T16:57:53.957821+01:00"}
+{"type": "start", "id": "plan", "title": "Plan met tijdschatting schrijven", "desc": "docs/niveau7_plan.md: wijk, lessen per stap, aanpak (tegels, World Partition, HLOD), 11 stappen met schatting (±7,5 uur), risico's.", "time": "2026-11-27T16:57:54.024204+01:00"}
+{"type": "end", "id": "plan", "result": "docs/niveau7_plan.md klaar", "time": "2026-11-27T16:57:54.089053+01:00"}
+{"type": "note", "text": "Activiteiten 2 en 3 (lessen, plan) zijn achteraf afgesloten; het schrijven van het plan liep van ±16:58 tot 17:03.", "time": "2026-11-27T16:57:54.158223+01:00"}
+{"type": "start", "id": "data", "title": "Wijk afbakenen en open data ophalen", "desc": "Grachtengordel-Oost: Vijzelstraat–Amstel, Herengracht–Prinsengracht (bbox 52.3600,4.8895 – 52.3672,4.9010). 3DBAG + OSM via fetch_street.py, met de zelftest uit les 34.", "time": "2026-11-27T16:57:54.222102+01:00"}
+{"type": "end", "id": "data", "result": "1841 gebouwen (3DBAG), 1921 OSM-gebouwen, 312 bomen, 19 bruggen, 17 lantaarns", "time": "2026-11-27T17:00:37.924278+01:00"}
+{"type": "start", "id": "tegels", "title": "Data omzetten in tegels van 100 m", "desc": "prepare_street.py uitbreiden: meerdere grachten + Amstel als 'focus', voorgevels op alle straten, bomen/lantaarns langs alle kades, alles per tegel van 100 m geknipt (land, stoepen, water, gebouwen, bomen, bruggen).", "time": "2026-11-27T17:00:37.994627+01:00"}
+{"type": "end", "id": "tegels", "result": "85 tegels; 1843 gebouwdelen, 1851 voorgevels, 735 bomen en 261 lantaarns toegevoegd langs de kades; zelftest 3DBAG-OSM 4 cm", "time": "2026-11-27T17:01:25.740509+01:00"}
+{"type": "note", "text": "Beslissing: alle 1851 voorgevels krijgen LOD 0 (in de wijk staat elke gevel aan een straat); in niveau 6 kregen alleen de gevels aan de Reguliersgracht LOD 0.", "time": "2026-11-27T17:01:25.805825+01:00"}
+{"type": "start", "id": "bouwscript", "title": "Bouwscript per tegel schrijven", "desc": "tools/district/build_tile.py: hergebruikt build_real_street (gevels, 3DBAG-volumes, kades, bruggen, bomen, fietsen, blad, drijfvuil) maar voor één tegel, en exporteert die tegel meteen als één FBX + plaatsingen + materialen (export_ue).", "time": "2026-11-27T17:01:25.874904+01:00"}
+{"type": "end", "id": "bouwscript", "result": "tools/district/build_tile.py werkt: testtegel 0_0 (Reguliersgracht) 36 gebouwen, 28 gevels, 612.300 driehoeken, bouwen 15 s + export 125 s", "time": "2026-11-27T17:04:32.591506+01:00"}
+{"type": "note", "text": "Meting: de export (FBX schrijven) kost 90% van de tijd per tegel, niet het bouwen.", "time": "2026-11-27T17:04:32.661344+01:00"}
+{"type": "start", "id": "bouwall", "title": "Script om alle tegels parallel te bouwen", "desc": "tools/district/build_all.py: 4 Blender-processen tegelijk (CPU-werk, les 2), elke tegel apart gelogd in het logboek.", "time": "2026-11-27T17:04:32.733157+01:00"}
+{"type": "end", "id": "bouwall", "result": "tools/district/build_all.py klaar", "time": "2026-11-27T17:04:46.560427+01:00"}
+{"type": "start", "id": "alletegels", "title": "Alle 85 tegels bouwen en exporteren", "desc": "build_all.py met 4 processen tegelijk; elke tegel apart in het logboek.", "time": "2026-11-27T17:04:46.676605+01:00"}
+{"type": "start", "id": "tile-1_-3", "title": "Tegel 1_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-3", "time": "2026-11-27T17:04:46.970142+01:00"}
+{"type": "start", "id": "tile--2_-3", "title": "Tegel -2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-3", "time": "2026-11-27T17:04:46.972301+01:00"}
+{"type": "start", "id": "tile--2_-2", "title": "Tegel -2_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-2", "time": "2026-11-27T17:04:46.972363+01:00"}
+{"type": "start", "id": "tile-1_-1", "title": "Tegel 1_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-1", "time": "2026-11-27T17:04:46.976304+01:00"}
+{"type": "end", "id": "tile--2_-2", "result": "MISLUKT: ", "time": "2026-11-27T17:04:49.209515+01:00"}
+{"type": "start", "id": "tile-2_-3", "title": "Tegel 2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-3", "time": "2026-11-27T17:04:49.268656+01:00"}
+{"type": "start", "id": "tile--3_-4", "title": "Tegel -3_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-4", "time": "2026-11-27T17:04:49.268863+01:00"}
+{"type": "end", "id": "tile--3_-4", "result": "MISLUKT: ", "time": "2026-11-27T17:04:51.183329+01:00"}
+{"type": "start", "id": "tile--1_-2", "title": "Tegel -1_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-2", "time": "2026-11-27T17:04:51.247709+01:00"}
+{"type": "end", "id": "tile--1_-2", "result": "MISLUKT: ", "time": "2026-11-27T17:04:53.353735+01:00"}
+{"type": "start", "id": "tile--4_-3", "title": "Tegel -4_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-3", "time": "2026-11-27T17:04:53.425986+01:00"}
+{"type": "end", "id": "tile--4_-3", "result": "MISLUKT: ", "time": "2026-11-27T17:04:55.176673+01:00"}
+{"type": "start", "id": "tile--1_-4", "title": "Tegel -1_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-4", "time": "2026-11-27T17:04:55.246483+01:00"}
+{"type": "end", "id": "tile--1_-4", "result": "MISLUKT: ", "time": "2026-11-27T17:04:57.113288+01:00"}
+{"type": "start", "id": "tile--4_3", "title": "Tegel -4_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_3", "time": "2026-11-27T17:04:57.180948+01:00"}
+{"type": "end", "id": "tile--4_3", "result": "MISLUKT: ", "time": "2026-11-27T17:04:58.935474+01:00"}
+{"type": "start", "id": "tile--1_3", "title": "Tegel -1_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_3", "time": "2026-11-27T17:04:59.007524+01:00"}
+{"type": "end", "id": "tile--1_3", "result": "MISLUKT: ", "time": "2026-11-27T17:05:00.797977+01:00"}
+{"type": "start", "id": "tile-2_-1", "title": "Tegel 2_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-1", "time": "2026-11-27T17:05:00.864184+01:00"}
+{"type": "end", "id": "tile-2_-3", "result": "MISLUKT: Traceback (most recent call last): | KeyError: 'bpy_prop_collection[key]: key \"Leaf_fallen_0\" not found' | Error: script failed, file: 'D:\\RealisticGame\\tools\\district\\build_tile.py', exiting.", "time": "2026-11-27T17:05:52.917543+01:00"}
+{"type": "start", "id": "tile--2_-4", "title": "Tegel -2_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-4", "time": "2026-11-27T17:05:52.993194+01:00"}
+{"type": "end", "id": "tile--2_-4", "result": "MISLUKT: ", "time": "2026-11-27T17:05:55.054994+01:00"}
+{"type": "start", "id": "tile--4_-1", "title": "Tegel -4_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-1", "time": "2026-11-27T17:05:55.135622+01:00"}
+{"type": "end", "id": "tile--4_-1", "result": "MISLUKT: ", "time": "2026-11-27T17:05:57.019998+01:00"}
+{"type": "start", "id": "tile-2_-2", "title": "Tegel 2_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-2", "time": "2026-11-27T17:05:57.089407+01:00"}
+{"type": "note", "text": "Fout 1: tegels met een min-teken (zoals -2_-2) faalden direct: argparse las '-2_-2' als optie. Opgelost met --tile=KEY.", "time": "2026-11-27T17:06:07.617321+01:00"}
+{"type": "note", "text": "Fout 2: tegels zonder water faalden: de bladmaterialen worden pas bij het drijvende blad gemaakt. Opgelost: materialen altijd aanmaken.", "time": "2026-11-27T17:06:07.687338+01:00"}
+{"type": "end", "id": "alletegels", "result": "afgebroken na 2 fouten (zie notities); opnieuw gestart", "time": "2026-11-27T17:06:07.755488+01:00"}
+{"type": "start", "id": "alletegels2", "title": "Alle 85 tegels bouwen en exporteren (2e poging)", "desc": "build_all.py met 4 processen; al geëxporteerde tegels worden overgeslagen.", "time": "2026-11-27T17:06:07.827505+01:00"}
+{"type": "start", "id": "tile-1_-1", "title": "Tegel 1_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-1", "time": "2026-11-27T17:06:07.998478+01:00"}
+{"type": "start", "id": "tile-1_-3", "title": "Tegel 1_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-3", "time": "2026-11-27T17:06:07.998740+01:00"}
+{"type": "start", "id": "tile--2_-3", "title": "Tegel -2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-3", "time": "2026-11-27T17:06:07.998967+01:00"}
+{"type": "start", "id": "tile--2_-2", "title": "Tegel -2_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-2", "time": "2026-11-27T17:06:07.999966+01:00"}
+{"type": "note", "text": "Logboek: een activiteit die opnieuw start (herkansing) krijgt nu een eigen regel.", "time": "2026-11-27T17:06:18.425079+01:00"}
+{"type": "note", "text": "Bij de herstart om ±17:3x zijn de lopende tegels van de eerste poging gestopt; die staan als 'afgebroken' in de tabel.", "time": "2026-11-27T17:06:27.761313+01:00"}
+{"type": "end", "id": "tile--2_-2", "result": "-2_-2: 54 buildings, 17 fronts, 12 trees, 3 bikes, 390,206 tris, build 10 s, total 122 s", "time": "2026-11-27T17:08:12.335637+01:00"}
+{"type": "start", "id": "tile--3_-4", "title": "Tegel -3_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-4", "time": "2026-11-27T17:08:12.413371+01:00"}
+{"type": "end", "id": "tile-1_-1", "result": "1_-1: 59 buildings, 25 fronts, 5 trees, 3 bikes, 494,888 tris, build 21 s, total 216 s", "time": "2026-11-27T17:09:46.513117+01:00"}
+{"type": "start", "id": "tile-2_-3", "title": "Tegel 2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-3", "time": "2026-11-27T17:09:46.575858+01:00"}
+{"type": "end", "id": "alletegels2", "result": "gestopt: 10 tegels mislukt, en Rafi's screenshots tonen fouten die eerst opgelost moeten worden", "time": "2026-11-27T17:16:30.408789+01:00"}
+{"type": "note", "text": "16:13 Rafi stuurt 9 screenshots van de Reguliersgracht in Unreal met fouten: zwevende stoeptrappen, brug komt niet tot de grond, boom steekt uit de kaderand, uitgerekte schors met naad, blaadjes zonder textuur en met vouwlijnen, blaadjes op straatniveau boven het water, daken sluiten niet aan op de gevel. Beslissing: bouwen gestopt, eerst deze fouten oplossen (anders zitten ze 85 keer in de wijk).", "time": "2026-11-27T17:16:30.473960+01:00"}
+{"type": "start", "id": "fix-bugs", "title": "Fouten uit Rafi's screenshots oplossen", "desc": "Zeven fouten in gedeelde code: trappen, brug, boom op kaderand, schors, blaadjes textuur/vouwen, blaadjes boven water, dak-gevel gat", "time": "2026-11-27T17:18:47.339096+01:00"}
+{"type": "note", "text": "Blad-texturen opnieuw: 1024 px met nerfjesnet, kleurverloop geel/roodbruin/olijf, korrel en schimmelstipjes (tools/facade/make_leaves.py detail())", "time": "2026-11-27T17:25:59.894467+01:00"}
+{"type": "start", "id": "test-fix", "title": "Testtegel -1_1 bouwen met de fixes", "desc": "Reguliersgracht-tegel (brug, kade, trapgevels) opnieuw bouwen en als .blend bewaren om te controleren", "time": "2026-11-27T17:26:33.652561+01:00"}
+{"type": "end", "id": "test-fix", "result": "exitcode 0", "time": "2026-11-27T17:28:50.782022+01:00"}
+{"type": "start", "id": "check-fix", "title": "Controle-renders testtegel", "desc": "Eevee-renders van tegel -1_1: daken van boven, brug-einde, gracht met bomen en blaadjes, straat met stoepen", "time": "2026-11-27T17:29:26.739372+01:00"}
+{"type": "end", "id": "check-fix", "result": "exitcode 0", "time": "2026-11-27T17:30:51.034158+01:00"}
+{"type": "end", "id": "fix-bugs", "result": "Alle zeven aangepast en op testtegel -1_1 gecontroleerd: gevels volgen het echte 3DBAG-dakprofiel (trapgevel alleen waar de nok naar achter loopt) met een kort dak achter elke topgevel; 3DBAG-muurdeel boven de gevel blijft staan; gevels op straatniveau en onderste trede 25 cm de grond in; brugdek loopt af naar straatniveau; bomen minimaal 1,6 m van de waterkant (gemeten 1,60); straatblaadjes niet boven water (12 van 5290 hoekpunten net over de kaderand); blaadjes 6x4 en glad, minder gekruld, texturen 1024 px met nerfjesnet; schors in Unreal wereld-geprojecteerd (M_Bark)", "time": "2026-11-27T17:32:55.538968+01:00"}
+{"type": "note", "text": "Oorzaken: (1) zwevende trappen: gevel stond op de 3DBAG-maaiveldhoogte (tot +1,4 m) terwijl onze straat vlak op 0 ligt; (2) gat dak-gevel: trapgevel ook waar het 3DBAG-dak evenwijdig aan de straat loopt, en het hele 3DBAG-muurvlak werd weggelaten; (3) brug: dek eindigde 35 cm boven de straat; (4) boom: OSM/aangevulde bomen zonder afstandscontrole tot het water; (5) schors: curve-UV's lopen 0..1 over een hele tak; (6) blaadjes: 4x3 hoekig, vlak gearceerd, simpele 512 px textuur; (7) straatblaadjes: gauss rond boom zonder land-check, dus op straathoogte boven het water", "time": "2026-11-27T17:32:55.609291+01:00"}
+{"type": "start", "id": "alletegels3", "title": "Alle 85 tegels bouwen en exporteren (met fixes)", "desc": "tools/district/build_all.py --jobs 4, grootste tegels eerst; elke tegel is een eigen regel in dit logboek", "time": "2026-11-27T17:32:59.211410+01:00"}
+{"type": "start", "id": "tile-1_-1", "title": "Tegel 1_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-1", "time": "2026-11-27T17:32:59.400865+01:00"}
+{"type": "start", "id": "tile-1_-3", "title": "Tegel 1_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-3", "time": "2026-11-27T17:32:59.401576+01:00"}
+{"type": "start", "id": "tile--2_-2", "title": "Tegel -2_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-2", "time": "2026-11-27T17:32:59.401664+01:00"}
+{"type": "start", "id": "tile--2_-3", "title": "Tegel -2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-3", "time": "2026-11-27T17:32:59.401806+01:00"}
+{"type": "end", "id": "tile--2_-2", "result": "-2_-2: 54 buildings, 17 fronts, 12 trees, 6 bikes, 491,840 tris, build 9 s, total 85 s", "time": "2026-11-27T17:34:27.037610+01:00"}
+{"type": "start", "id": "tile--3_-4", "title": "Tegel -3_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-4", "time": "2026-11-27T17:34:27.108066+01:00"}
+{"type": "end", "id": "tile-1_-1", "result": "1_-1: 59 buildings, 25 fronts, 3 trees, 3 bikes, 547,174 tris, build 15 s, total 206 s", "time": "2026-11-27T17:36:27.534433+01:00"}
+{"type": "start", "id": "tile-2_-3", "title": "Tegel 2_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-3", "time": "2026-11-27T17:36:27.593732+01:00"}
+{"type": "end", "id": "tile-1_-3", "result": "1_-3: 58 buildings, 45 fronts, 5 trees, 1 bikes, 892,868 tris, build 37 s, total 560 s", "time": "2026-11-27T17:42:22.369587+01:00"}
+{"type": "start", "id": "tile--1_-2", "title": "Tegel -1_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-2", "time": "2026-11-27T17:42:22.435544+01:00"}
+{"type": "end", "id": "tile-2_-3", "result": "2_-3: 51 buildings, 41 fronts, 4 trees, 2 bikes, 768,730 tris, build 26 s, total 434 s", "time": "2026-11-27T17:43:44.455720+01:00"}
+{"type": "start", "id": "tile--4_-3", "title": "Tegel -4_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-3", "time": "2026-11-27T17:43:44.524108+01:00"}
+{"type": "end", "id": "tile--2_-3", "result": "-2_-3: 57 buildings, 55 fronts, 6 trees, 3 bikes, 971,214 tris, build 46 s, total 680 s", "time": "2026-11-27T17:44:21.973463+01:00"}
+{"type": "start", "id": "tile--1_-4", "title": "Tegel -1_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-4", "time": "2026-11-27T17:44:22.047970+01:00"}
+{"type": "end", "id": "tile--3_-4", "result": "-3_-4: 54 buildings, 60 fronts, 7 trees, 3 bikes, 1,099,409 tris, build 66 s, total 861 s", "time": "2026-11-27T17:48:51.968996+01:00"}
+{"type": "start", "id": "tile--4_3", "title": "Tegel -4_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_3", "time": "2026-11-27T17:48:52.033718+01:00"}
+{"type": "end", "id": "tile--1_-2", "result": "-1_-2: 50 buildings, 42 fronts, 14 trees, 6 bikes, 828,528 tris, build 32 s, total 466 s", "time": "2026-11-27T17:50:11.830305+01:00"}
+{"type": "start", "id": "tile--1_3", "title": "Tegel -1_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_3", "time": "2026-11-27T17:50:11.893486+01:00"}
+{"type": "end", "id": "tile--4_-3", "result": "-4_-3: 50 buildings, 43 fronts, 19 trees, 12 bikes, 963,497 tris, build 27 s, total 536 s", "time": "2026-11-27T17:52:44.299117+01:00"}
+{"type": "start", "id": "tile-2_-1", "title": "Tegel 2_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-1", "time": "2026-11-27T17:52:44.372923+01:00"}
+{"type": "end", "id": "tile-2_-1", "result": "2_-1: 43 buildings, 21 fronts, 0 trees, 0 bikes, 404,531 tris, build 14 s, total 179 s", "time": "2026-11-27T17:55:46.042539+01:00"}
+{"type": "start", "id": "tile--2_-4", "title": "Tegel -2_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-4", "time": "2026-11-27T17:55:46.112592+01:00"}
+{"type": "end", "id": "tile--1_3", "result": "-1_3: 44 buildings, 38 fronts, 7 trees, 1 bikes, 735,225 tris, build 36 s, total 502 s", "time": "2026-11-27T17:58:36.575756+01:00"}
+{"type": "start", "id": "tile--4_-1", "title": "Tegel -4_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-1", "time": "2026-11-27T17:58:36.643571+01:00"}
+{"type": "end", "id": "tile--1_-4", "result": "-1_-4: 46 buildings, 54 fronts, 1 trees, 1 bikes, 1,029,954 tris, build 47 s, total 1065 s", "time": "2026-11-27T18:02:10.331013+01:00"}
+{"type": "start", "id": "tile-2_-2", "title": "Tegel 2_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-2", "time": "2026-11-27T18:02:10.397359+01:00"}
+{"type": "end", "id": "tile--4_-1", "result": "-4_-1: 41 buildings, 31 fronts, 0 trees, 0 bikes, 455,188 tris, build 21 s, total 254 s", "time": "2026-11-27T18:02:53.096615+01:00"}
+{"type": "start", "id": "tile-0_0", "title": "Tegel 0_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_0", "time": "2026-11-27T18:02:53.165334+01:00"}
+{"type": "end", "id": "tile--4_3", "result": "-4_3: 45 buildings, 61 fronts, 4 trees, 1 bikes, 1,115,789 tris, build 86 s, total 1111 s", "time": "2026-11-27T18:07:26.115771+01:00"}
+{"type": "start", "id": "tile-1_0", "title": "Tegel 1_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_0", "time": "2026-11-27T18:07:26.184824+01:00"}
+{"type": "end", "id": "tile-2_-2", "result": "2_-2: 40 buildings, 30 fronts, 17 trees, 7 bikes, 788,870 tris, build 28 s, total 363 s", "time": "2026-11-27T18:08:16.454719+01:00"}
+{"type": "start", "id": "tile--3_-3", "title": "Tegel -3_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-3", "time": "2026-11-27T18:08:16.522742+01:00"}
+{"type": "end", "id": "tile-1_0", "result": "1_0: 35 buildings, 13 fronts, 12 trees, 4 bikes, 458,586 tris, build 9 s, total 92 s", "time": "2026-11-27T18:09:00.300671+01:00"}
+{"type": "start", "id": "tile--1_0", "title": "Tegel -1_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_0", "time": "2026-11-27T18:09:00.378012+01:00"}
+{"type": "end", "id": "tile-0_0", "result": "0_0: 36 buildings, 28 fronts, 13 trees, 6 bikes, 757,749 tris, build 31 s, total 419 s", "time": "2026-11-27T18:09:55.323807+01:00"}
+{"type": "start", "id": "tile-1_1", "title": "Tegel 1_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_1", "time": "2026-11-27T18:09:55.396429+01:00"}
+{"type": "end", "id": "tile-1_1", "result": "1_1: 33 buildings, 14 fronts, 15 trees, 8 bikes, 561,639 tris, build 12 s, total 154 s", "time": "2026-11-27T18:12:32.113121+01:00"}
+{"type": "start", "id": "tile--1_-3", "title": "Tegel -1_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-3", "time": "2026-11-27T18:12:32.173806+01:00"}
+{"type": "end", "id": "tile--1_0", "result": "-1_0: 33 buildings, 26 fronts, 13 trees, 5 bikes, 678,026 tris, build 26 s, total 312 s", "time": "2026-11-27T18:14:15.326428+01:00"}
+{"type": "start", "id": "tile--1_2", "title": "Tegel -1_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_2", "time": "2026-11-27T18:14:15.400547+01:00"}
+{"type": "end", "id": "tile--1_-3", "result": "-1_-3: 32 buildings, 32 fronts, 15 trees, 8 bikes, 903,623 tris, build 32 s, total 484 s", "time": "2026-11-27T18:20:39.545817+01:00"}
+{"type": "start", "id": "tile--2_2", "title": "Tegel -2_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_2", "time": "2026-11-27T18:20:39.608892+01:00"}
+{"type": "end", "id": "tile--3_-3", "result": "-3_-3: 34 buildings, 49 fronts, 0 trees, 0 bikes, 1,031,066 tris, build 81 s, total 1057 s", "time": "2026-11-27T18:25:57.485851+01:00"}
+{"type": "start", "id": "tile-0_-3", "title": "Tegel 0_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_-3", "time": "2026-11-27T18:25:57.549250+01:00"}
+{"type": "end", "id": "tile--2_2", "result": "-2_2: 31 buildings, 41 fronts, 1 trees, 1 bikes, 749,704 tris, build 42 s, total 510 s", "time": "2026-11-27T18:29:12.798647+01:00"}
+{"type": "start", "id": "tile-2_2", "title": "Tegel 2_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_2", "time": "2026-11-27T18:29:12.862292+01:00"}
+{"type": "end", "id": "tile-0_-3", "result": "0_-3: 31 buildings, 29 fronts, 17 trees, 8 bikes, 831,112 tris, build 22 s, total 265 s", "time": "2026-11-27T18:30:24.982428+01:00"}
+{"type": "start", "id": "tile-2_0", "title": "Tegel 2_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_0", "time": "2026-11-27T18:30:25.042282+01:00"}
+{"type": "end", "id": "tile--2_-4", "result": "-2_-4: 42 buildings, 76 fronts, 2 trees, 1 bikes, 1,494,168 tris, build 170 s, total 2237 s", "time": "2026-11-27T18:33:07.435257+01:00"}
+{"type": "start", "id": "tile--4_-2", "title": "Tegel -4_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-2", "time": "2026-11-27T18:33:07.503927+01:00"}
+{"type": "end", "id": "tile--1_2", "result": "-1_2: 32 buildings, 57 fronts, 13 trees, 3 bikes, 1,209,850 tris, build 104 s, total 1210 s", "time": "2026-11-27T18:34:28.914722+01:00"}
+{"type": "start", "id": "tile--2_-1", "title": "Tegel -2_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_-1", "time": "2026-11-27T18:34:28.987666+01:00"}
+{"type": "end", "id": "tile-2_0", "result": "2_0: 30 buildings, 29 fronts, 17 trees, 4 bikes, 806,624 tris, build 27 s, total 336 s", "time": "2026-11-27T18:36:03.708448+01:00"}
+{"type": "start", "id": "tile--5_-3", "title": "Tegel -5_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_-3", "time": "2026-11-27T18:36:03.781252+01:00"}
+{"type": "end", "id": "tile--4_-2", "result": "-4_-2: 28 buildings, 32 fronts, 21 trees, 10 bikes, 877,871 tris, build 25 s, total 415 s", "time": "2026-11-27T18:40:05.802014+01:00"}
+{"type": "start", "id": "tile--5_-1", "title": "Tegel -5_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_-1", "time": "2026-11-27T18:40:05.900782+01:00"}
+{"type": "end", "id": "tile--5_-1", "result": "-5_-1: 27 buildings, 19 fronts, 1 trees, 0 bikes, 308,478 tris, build 13 s, total 140 s", "time": "2026-11-27T18:42:29.601675+01:00"}
+{"type": "start", "id": "tile--3_-1", "title": "Tegel -3_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-1", "time": "2026-11-27T18:42:29.719281+01:00"}
+{"type": "end", "id": "tile--5_-3", "result": "-5_-3: 27 buildings, 30 fronts, 0 trees, 0 bikes, 630,977 tris, build 25 s, total 454 s", "time": "2026-11-27T18:43:40.506276+01:00"}
+{"type": "start", "id": "tile-3_-3", "title": "Tegel 3_-3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_-3", "time": "2026-11-27T18:43:40.583964+01:00"}
+{"type": "end", "id": "tile--2_-1", "result": "-2_-1: 28 buildings, 29 fronts, 7 trees, 6 bikes, 795,512 tris, build 33 s, total 554 s", "time": "2026-11-27T18:43:45.938624+01:00"}
+{"type": "start", "id": "tile-1_-2", "title": "Tegel 1_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-2", "time": "2026-11-27T18:43:46.000131+01:00"}
+{"type": "end", "id": "tile-3_-3", "result": "3_-3: 27 buildings, 13 fronts, 5 trees, 3 bikes, 247,653 tris, build 5 s, total 55 s", "time": "2026-11-27T18:44:37.545486+01:00"}
+{"type": "start", "id": "tile-0_-4", "title": "Tegel 0_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_-4", "time": "2026-11-27T18:44:37.622187+01:00"}
+{"type": "end", "id": "tile-2_2", "result": "2_2: 30 buildings, 43 fronts, 13 trees, 6 bikes, 1,112,609 tris, build 54 s, total 963 s", "time": "2026-11-27T18:45:19.219314+01:00"}
+{"type": "start", "id": "tile-0_-1", "title": "Tegel 0_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_-1", "time": "2026-11-27T18:45:19.294325+01:00"}
+{"type": "end", "id": "tile-1_-2", "result": "1_-2: 26 buildings, 23 fronts, 43 trees, 20 bikes, 927,583 tris, build 18 s, total 260 s", "time": "2026-11-27T18:48:08.509141+01:00"}
+{"type": "start", "id": "tile-0_3", "title": "Tegel 0_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_3", "time": "2026-11-27T18:48:08.571156+01:00"}
+{"type": "end", "id": "tile-0_-1", "result": "0_-1: 25 buildings, 23 fronts, 11 trees, 3 bikes, 695,221 tris, build 20 s, total 251 s", "time": "2026-11-27T18:49:33.511878+01:00"}
+{"type": "start", "id": "tile--1_-1", "title": "Tegel -1_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-1", "time": "2026-11-27T18:49:33.582750+01:00"}
+{"type": "end", "id": "tile-0_-4", "result": "0_-4: 26 buildings, 26 fronts, 17 trees, 9 bikes, 768,142 tris, build 24 s, total 347 s", "time": "2026-11-27T18:50:27.763891+01:00"}
+{"type": "start", "id": "tile--2_3", "title": "Tegel -2_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_3", "time": "2026-11-27T18:50:27.836581+01:00"}
+{"type": "end", "id": "tile--1_-1", "result": "-1_-1: 24 buildings, 21 fronts, 17 trees, 7 bikes, 730,562 tris, build 20 s, total 265 s", "time": "2026-11-27T18:54:01.139779+01:00"}
+{"type": "start", "id": "tile-3_-1", "title": "Tegel 3_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_-1", "time": "2026-11-27T18:54:01.210972+01:00"}
+{"type": "end", "id": "tile-3_-1", "result": "3_-1: 23 buildings, 18 fronts, 1 trees, 0 bikes, 346,719 tris, build 11 s, total 134 s", "time": "2026-11-27T18:56:18.063136+01:00"}
+{"type": "start", "id": "tile-2_1", "title": "Tegel 2_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_1", "time": "2026-11-27T18:56:18.129817+01:00"}
+{"type": "end", "id": "tile--3_-1", "result": "-3_-1: 27 buildings, 43 fronts, 0 trees, 0 bikes, 883,912 tris, build 59 s, total 833 s", "time": "2026-11-27T18:56:25.959937+01:00"}
+{"type": "start", "id": "tile--4_-4", "title": "Tegel -4_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_-4", "time": "2026-11-27T18:56:26.029694+01:00"}
+{"type": "end", "id": "tile-0_3", "result": "0_3: 25 buildings, 41 fronts, 8 trees, 4 bikes, 770,950 tris, build 40 s, total 514 s", "time": "2026-11-27T18:56:45.403180+01:00"}
+{"type": "start", "id": "tile--4_0", "title": "Tegel -4_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_0", "time": "2026-11-27T18:56:45.479087+01:00"}
+{"type": "end", "id": "tile-2_1", "result": "2_1: 23 buildings, 17 fronts, 7 trees, 5 bikes, 550,767 tris, build 13 s, total 231 s", "time": "2026-11-27T19:00:11.644012+01:00"}
+{"type": "start", "id": "tile--1_1", "title": "Tegel -1_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_1", "time": "2026-11-27T19:00:11.726359+01:00"}
+{"type": "end", "id": "tile--4_-4", "result": "-4_-4: 22 buildings, 22 fronts, 14 trees, 10 bikes, 590,765 tris, build 17 s, total 232 s", "time": "2026-11-27T19:00:20.647595+01:00"}
+{"type": "start", "id": "tile-0_-2", "title": "Tegel 0_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_-2", "time": "2026-11-27T19:00:20.724665+01:00"}
+{"type": "end", "id": "tile-0_-2", "result": "0_-2: 20 buildings, 21 fronts, 37 trees, 19 bikes, 733,245 tris, build 12 s, total 151 s", "time": "2026-11-27T19:02:54.557459+01:00"}
+{"type": "start", "id": "tile--3_-2", "title": "Tegel -3_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_-2", "time": "2026-11-27T19:02:54.627742+01:00"}
+{"type": "end", "id": "tile--1_1", "result": "-1_1: 21 buildings, 19 fronts, 27 trees, 12 bikes, 891,611 tris, build 21 s, total 328 s", "time": "2026-11-27T19:05:42.425902+01:00"}
+{"type": "start", "id": "tile-0_1", "title": "Tegel 0_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_1", "time": "2026-11-27T19:05:42.500968+01:00"}
+{"type": "end", "id": "tile--3_-2", "result": "-3_-2: 20 buildings, 21 fronts, 17 trees, 8 bikes, 640,340 tris, build 15 s, total 201 s", "time": "2026-11-27T19:06:18.646408+01:00"}
+{"type": "start", "id": "tile--4_2", "title": "Tegel -4_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_2", "time": "2026-11-27T19:06:18.723762+01:00"}
+{"type": "end", "id": "tile--4_0", "result": "-4_0: 21 buildings, 31 fronts, 16 trees, 9 bikes, 967,547 tris, build 40 s, total 613 s", "time": "2026-11-27T19:07:01.317389+01:00"}
+{"type": "start", "id": "tile-3_-2", "title": "Tegel 3_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_-2", "time": "2026-11-27T19:07:01.390256+01:00"}
+{"type": "end", "id": "tile--2_3", "result": "-2_3: 24 buildings, 44 fronts, 3 trees, 2 bikes, 1,092,166 tris, build 79 s, total 1016 s", "time": "2026-11-27T19:07:27.613900+01:00"}
+{"type": "start", "id": "tile-2_3", "title": "Tegel 2_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_3", "time": "2026-11-27T19:07:27.682135+01:00"}
+{"type": "end", "id": "tile-3_-2", "result": "3_-2: 17 buildings, 13 fronts, 15 trees, 8 bikes, 504,855 tris, build 8 s, total 99 s", "time": "2026-11-27T19:08:42.619594+01:00"}
+{"type": "start", "id": "tile--5_3", "title": "Tegel -5_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_3", "time": "2026-11-27T19:08:42.689494+01:00"}
+{"type": "end", "id": "tile-2_3", "result": "2_3: 17 buildings, 22 fronts, 23 trees, 7 bikes, 725,393 tris, build 15 s, total 172 s", "time": "2026-11-27T19:10:22.018290+01:00"}
+{"type": "start", "id": "tile-0_2", "title": "Tegel 0_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_2", "time": "2026-11-27T19:10:22.091661+01:00"}
+{"type": "end", "id": "tile-0_2", "result": "0_2: 15 buildings, 8 fronts, 23 trees, 11 bikes, 378,744 tris, build 5 s, total 41 s", "time": "2026-11-27T19:11:05.855540+01:00"}
+{"type": "start", "id": "tile-1_-4", "title": "Tegel 1_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-4", "time": "2026-11-27T19:11:05.967384+01:00"}
+{"type": "end", "id": "tile-0_1", "result": "0_1: 19 buildings, 27 fronts, 18 trees, 6 bikes, 829,958 tris, build 25 s, total 385 s", "time": "2026-11-27T19:12:09.950659+01:00"}
+{"type": "start", "id": "tile-1_3", "title": "Tegel 1_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_3", "time": "2026-11-27T19:12:10.017165+01:00"}
+{"type": "end", "id": "tile--4_2", "result": "-4_2: 18 buildings, 24 fronts, 32 trees, 15 bikes, 921,586 tris, build 23 s, total 376 s", "time": "2026-11-27T19:12:37.497075+01:00"}
+{"type": "start", "id": "tile-3_0", "title": "Tegel 3_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_0", "time": "2026-11-27T19:12:37.565526+01:00"}
+{"type": "end", "id": "tile-3_0", "result": "3_0: 14 buildings, 11 fronts, 16 trees, 8 bikes, 529,414 tris, build 6 s, total 62 s", "time": "2026-11-27T19:13:41.914364+01:00"}
+{"type": "start", "id": "tile-3_1", "title": "Tegel 3_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_1", "time": "2026-11-27T19:13:41.989438+01:00"}
+{"type": "end", "id": "tile-1_-4", "result": "1_-4: 15 buildings, 20 fronts, 15 trees, 5 bikes, 496,711 tris, build 13 s, total 174 s", "time": "2026-11-27T19:14:02.711720+01:00"}
+{"type": "start", "id": "tile--2_1", "title": "Tegel -2_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_1", "time": "2026-11-27T19:14:02.779070+01:00"}
+{"type": "end", "id": "tile-3_1", "result": "3_1: 13 buildings, 19 fronts, 4 trees, 3 bikes, 766,279 tris, build 14 s, total 186 s", "time": "2026-11-27T19:16:50.578880+01:00"}
+{"type": "start", "id": "tile--5_1", "title": "Tegel -5_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_1", "time": "2026-11-27T19:16:50.644332+01:00"}
+{"type": "end", "id": "tile--5_3", "result": "-5_3: 16 buildings, 31 fronts, 6 trees, 2 bikes, 809,196 tris, build 36 s, total 495 s", "time": "2026-11-27T19:17:00.192561+01:00"}
+{"type": "start", "id": "tile--2_0", "title": "Tegel -2_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -2_0", "time": "2026-11-27T19:17:00.259519+01:00"}
+{"type": "note", "text": "17:36-19:15 UTC sessie offline (Claude-sessie viel weg); de tegelbouw liep zelfstandig door: 52/85 klaar om 19:16 lokaal, geen nieuwe mislukkingen", "time": "2026-11-27T19:17:03.956837+01:00"}
+{"type": "end", "id": "tile--2_0", "result": "-2_0: 11 buildings, 12 fronts, 10 trees, 4 bikes, 454,365 tris, build 5 s, total 59 s", "time": "2026-11-27T19:18:00.979938+01:00"}
+{"type": "start", "id": "tile--3_2", "title": "Tegel -3_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_2", "time": "2026-11-27T19:18:01.044505+01:00"}
+{"type": "end", "id": "tile--5_1", "result": "-5_1: 12 buildings, 29 fronts, 0 trees, 0 bikes, 694,421 tris, build 17 s, total 294 s", "time": "2026-11-27T19:21:46.537972+01:00"}
+{"type": "start", "id": "tile--3_1", "title": "Tegel -3_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_1", "time": "2026-11-27T19:21:46.598500+01:00"}
+{"type": "end", "id": "tile--3_2", "result": "-3_2: 11 buildings, 25 fronts, 34 trees, 14 bikes, 961,725 tris, build 14 s, total 270 s", "time": "2026-11-27T19:22:33.232928+01:00"}
+{"type": "start", "id": "tile--5_-2", "title": "Tegel -5_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_-2", "time": "2026-11-27T19:22:33.294103+01:00"}
+{"type": "end", "id": "tile--3_1", "result": "-3_1: 10 buildings, 11 fronts, 13 trees, 3 bikes, 470,828 tris, build 5 s, total 49 s", "time": "2026-11-27T19:22:37.640672+01:00"}
+{"type": "start", "id": "tile-1_2", "title": "Tegel 1_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_2", "time": "2026-11-27T19:22:37.706772+01:00"}
+{"type": "end", "id": "tile--2_1", "result": "-2_1: 13 buildings, 30 fronts, 17 trees, 2 bikes, 1,134,098 tris, build 46 s, total 527 s", "time": "2026-11-27T19:22:52.905335+01:00"}
+{"type": "start", "id": "tile--4_1", "title": "Tegel -4_1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_1", "time": "2026-11-27T19:22:52.972957+01:00"}
+{"type": "end", "id": "tile-1_2", "result": "1_2: 9 buildings, 11 fronts, 2 trees, 2 bikes, 230,335 tris, build 3 s, total 29 s", "time": "2026-11-27T19:23:08.476172+01:00"}
+{"type": "start", "id": "tile--5_0", "title": "Tegel -5_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_0", "time": "2026-11-27T19:23:08.536701+01:00"}
+{"type": "end", "id": "tile--5_-2", "result": "-5_-2: 9 buildings, 13 fronts, 16 trees, 7 bikes, 484,888 tris, build 4 s, total 48 s", "time": "2026-11-27T19:23:23.368509+01:00"}
+{"type": "start", "id": "tile--5_-4", "title": "Tegel -5_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_-4", "time": "2026-11-27T19:23:23.429832+01:00"}
+{"type": "end", "id": "tile--5_0", "result": "-5_0: 7 buildings, 9 fronts, 8 trees, 2 bikes, 351,494 tris, build 4 s, total 33 s", "time": "2026-11-27T19:23:43.448172+01:00"}
+{"type": "start", "id": "tile--1_-5", "title": "Tegel -1_-5 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_-5", "time": "2026-11-27T19:23:43.509271+01:00"}
+{"type": "end", "id": "tile--1_-5", "result": "-1_-5: 6 buildings, 12 fronts, 0 trees, 0 bikes, 220,987 tris, build 3 s, total 30 s", "time": "2026-11-27T19:24:15.632854+01:00"}
+{"type": "start", "id": "tile--5_2", "title": "Tegel -5_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_2", "time": "2026-11-27T19:24:15.695728+01:00"}
+{"type": "end", "id": "tile--4_1", "result": "-4_1: 8 buildings, 16 fronts, 7 trees, 5 bikes, 517,042 tris, build 7 s, total 122 s", "time": "2026-11-27T19:24:57.021775+01:00"}
+{"type": "start", "id": "tile--3_0", "title": "Tegel -3_0 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_0", "time": "2026-11-27T19:24:57.081161+01:00"}
+{"type": "end", "id": "tile--5_-4", "result": "-5_-4: 6 buildings, 19 fronts, 1 trees, 1 bikes, 526,820 tris, build 10 s, total 156 s", "time": "2026-11-27T19:26:01.402979+01:00"}
+{"type": "start", "id": "tile--3_3", "title": "Tegel -3_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_3", "time": "2026-11-27T19:26:01.463531+01:00"}
+{"type": "end", "id": "tile--5_2", "result": "-5_2: 5 buildings, 15 fronts, 11 trees, 5 bikes, 658,029 tris, build 8 s, total 138 s", "time": "2026-11-27T19:26:36.011845+01:00"}
+{"type": "start", "id": "tile-3_-4", "title": "Tegel 3_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_-4", "time": "2026-11-27T19:26:36.077466+01:00"}
+{"type": "end", "id": "tile-3_-4", "result": "3_-4: 3 buildings, 9 fronts, 12 trees, 7 bikes, 335,358 tris, build 3 s, total 33 s", "time": "2026-11-27T19:27:11.441413+01:00"}
+{"type": "start", "id": "tile-0_-5", "title": "Tegel 0_-5 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 0_-5", "time": "2026-11-27T19:27:11.500753+01:00"}
+{"type": "end", "id": "tile-0_-5", "result": "0_-5: 2 buildings, 1 fronts, 5 trees, 2 bikes, 70,902 tris, build 1 s, total 1 s", "time": "2026-11-27T19:27:14.578961+01:00"}
+{"type": "start", "id": "tile--3_4", "title": "Tegel -3_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -3_4", "time": "2026-11-27T19:27:14.636646+01:00"}
+{"type": "end", "id": "tile--3_0", "result": "-3_0: 4 buildings, 15 fronts, 17 trees, 8 bikes, 703,390 tris, build 9 s, total 141 s", "time": "2026-11-27T19:27:19.799568+01:00"}
+{"type": "start", "id": "tile--5_-5", "title": "Tegel -5_-5 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -5_-5", "time": "2026-11-27T19:27:19.862507+01:00"}
+{"type": "end", "id": "tile--5_-5", "result": "-5_-5: 2 buildings, 0 fronts, 0 trees, 0 bikes, 335 tris, build 1 s, total 1 s", "time": "2026-11-27T19:27:22.350238+01:00"}
+{"type": "start", "id": "tile-1_-5", "title": "Tegel 1_-5 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_-5", "time": "2026-11-27T19:27:22.410473+01:00"}
+{"type": "end", "id": "tile-1_-5", "result": "1_-5: 2 buildings, 5 fronts, 0 trees, 0 bikes, 124,391 tris, build 2 s, total 11 s", "time": "2026-11-27T19:27:35.460216+01:00"}
+{"type": "start", "id": "tile--4_4", "title": "Tegel -4_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -4_4", "time": "2026-11-27T19:27:35.520913+01:00"}
+{"type": "end", "id": "tile--3_4", "result": "-3_4: 2 buildings, 8 fronts, 0 trees, 0 bikes, 198,125 tris, build 3 s, total 23 s", "time": "2026-11-27T19:27:39.093172+01:00"}
+{"type": "start", "id": "tile-2_-4", "title": "Tegel 2_-4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_-4", "time": "2026-11-27T19:27:39.155471+01:00"}
+{"type": "end", "id": "tile-2_-4", "result": "2_-4: 1 buildings, 0 fronts, 18 trees, 7 bikes, 154,266 tris, build 1 s, total 1 s", "time": "2026-11-27T19:27:42.080231+01:00"}
+{"type": "start", "id": "tile-3_4", "title": "Tegel 3_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_4", "time": "2026-11-27T19:27:42.144603+01:00"}
+{"type": "end", "id": "tile-1_3", "result": "1_3: 15 buildings, 53 fronts, 14 trees, 5 bikes, 1,363,981 tris, build 93 s, total 939 s", "time": "2026-11-27T19:27:52.557246+01:00"}
+{"type": "start", "id": "tile-3_3", "title": "Tegel 3_3 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_3", "time": "2026-11-27T19:27:52.617705+01:00"}
+{"type": "end", "id": "tile-3_3", "result": "3_3: 0 buildings, 0 fronts, 16 trees, 6 bikes, 293,632 tris, build 2 s, total 3 s", "time": "2026-11-27T19:27:56.908418+01:00"}
+{"type": "start", "id": "tile-1_4", "title": "Tegel 1_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 1_4", "time": "2026-11-27T19:27:56.970326+01:00"}
+{"type": "end", "id": "tile-1_4", "result": "1_4: 0 buildings, 0 fronts, 6 trees, 1 bikes, 322,526 tris, build 1 s, total 2 s", "time": "2026-11-27T19:28:00.590714+01:00"}
+{"type": "start", "id": "tile-2_4", "title": "Tegel 2_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 2_4", "time": "2026-11-27T19:28:00.652179+01:00"}
+{"type": "end", "id": "tile-2_4", "result": "2_4: 0 buildings, 0 fronts, 11 trees, 4 bikes, 168,318 tris, build 1 s, total 1 s", "time": "2026-11-27T19:28:03.750973+01:00"}
+{"type": "start", "id": "tile-3_2", "title": "Tegel 3_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 3_2", "time": "2026-11-27T19:28:03.818374+01:00"}
+{"type": "end", "id": "tile--4_4", "result": "-4_4: 1 buildings, 9 fronts, 0 trees, 0 bikes, 220,272 tris, build 3 s, total 28 s", "time": "2026-11-27T19:28:05.895871+01:00"}
+{"type": "start", "id": "tile-4_2", "title": "Tegel 4_2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 4_2", "time": "2026-11-27T19:28:05.968831+01:00"}
+{"type": "end", "id": "tile-4_2", "result": "4_2: 0 buildings, 0 fronts, 5 trees, 2 bikes, 61,380 tris, build 1 s, total 1 s", "time": "2026-11-27T19:28:08.631522+01:00"}
+{"type": "start", "id": "tile-4_-2", "title": "Tegel 4_-2 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 4_-2", "time": "2026-11-27T19:28:08.693062+01:00"}
+{"type": "end", "id": "tile-3_2", "result": "3_2: 0 buildings, 0 fronts, 11 trees, 8 bikes, 467,744 tris, build 2 s, total 3 s", "time": "2026-11-27T19:28:08.822768+01:00"}
+{"type": "start", "id": "tile-4_-1", "title": "Tegel 4_-1 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile 4_-1", "time": "2026-11-27T19:28:08.882154+01:00"}
+{"type": "end", "id": "tile-3_4", "result": "3_4: 1 buildings, 8 fronts, 0 trees, 0 bikes, 214,198 tris, build 3 s, total 25 s", "time": "2026-11-27T19:28:08.922471+01:00"}
+{"type": "start", "id": "tile--1_4", "title": "Tegel -1_4 bouwen + exporteren", "desc": "Blender headless, tools/district/build_tile.py --tile -1_4", "time": "2026-11-27T19:28:08.978382+01:00"}
+{"type": "end", "id": "tile-4_-2", "result": "4_-2: 0 buildings, 0 fronts, 10 trees, 4 bikes, 163,598 tris, build 1 s, total 1 s", "time": "2026-11-27T19:28:11.619472+01:00"}
+{"type": "end", "id": "tile-4_-1", "result": "4_-1: 0 buildings, 0 fronts, 5 trees, 2 bikes, 239,060 tris, build 1 s, total 2 s", "time": "2026-11-27T19:28:12.195305+01:00"}
+{"type": "end", "id": "tile--1_4", "result": "-1_4: 0 buildings, 0 fronts, 0 trees, 0 bikes, 256,522 tris, build 2 s, total 2 s", "time": "2026-11-27T19:28:12.875511+01:00"}
+{"type": "end", "id": "tile--3_3", "result": "-3_3: 4 buildings, 29 fronts, 7 trees, 1 bikes, 1,072,817 tris, build 21 s, total 345 s", "time": "2026-11-27T19:31:49.115623+01:00"}
+{"type": "end", "id": "alletegels3", "result": "klaar, zie tegelregels en renders/niveau7_build.log", "time": "2026-11-27T19:31:49.183847+01:00"}
+{"type": "end", "id": "alletegels3", "result": "85/85 tegels klaar in 7130 s (1u59), geen mislukkingen", "time": "2026-11-27T19:31:57.631972+01:00"}
+{"type": "start", "id": "ue-assets", "title": "Unreal stap 1: import", "desc": "Headless commandlet: mastermaterialen (incl. M_Bark), materiaal-instances, 85 tegel-FBX's als Nanite, botsing voor lopen", "time": "2026-11-27T19:32:04.668159+01:00"}
+{"type": "end", "id": "ue-assets", "result": "exitcode 4294967295", "time": "2026-11-27T20:56:54.769349+01:00"}
+{"type": "end", "id": "ue-assets", "result": "gestopt na 9/85 tegels: elke set_material bouwt de hele Nanite-mesh opnieuw (107 slots per tegel, ~8 min per tegel = ~12 uur); ook 6905 materiaal-instances (1 uur) terwijl er maar 2067 verschillende zijn", "time": "2026-11-27T20:56:55.070400+01:00"}
+{"type": "note", "text": "Fix UE-import: alle materiaalslots in één keer zetten (static_materials) en identieke materialen delen één instance", "time": "2026-11-27T20:56:55.188239+01:00"}
+{"type": "start", "id": "ue-assets", "title": "Unreal stap 1: import (2e poging)", "desc": "Zelfde, met alle slots in één keer en gedeelde instances", "time": "2026-11-27T20:57:14.336956+01:00"}
+{"type": "note", "text": "Na de fix: ~20 s per tegel in Unreal in plaats van ~8 min (44/85 om 21:10)", "time": "2026-11-27T21:11:02.877884+01:00"}
+{"type": "end", "id": "ue-assets", "result": "exitcode 0", "time": "2026-11-27T21:22:10.480788+01:00"}
+{"type": "start", "id": "ue-level", "title": "Unreal stap 2: wijk-level", "desc": "Editor met taak 'district': World Partition-map /Game/Maps/Wijk met 85 tegels, 890 bomen, water, licht, PlayerStart, 6 camera's; daarna fps + screenshots (shoot.py)", "time": "2026-11-27T21:22:24.133731+01:00"}
+{"type": "note", "text": "Stap 2 faalde om 21:24 (sorteren van dicts in tiles(), TypeError); editor stond daarna stil tot 22:09. Gerepareerd en opnieuw gestart.", "time": "2026-11-27T22:09:15.254004+01:00"}
+{"type": "end", "id": "ue-level", "result": "exitcode 4294967295", "time": "2026-11-27T22:09:15.595250+01:00"}
+{"type": "start", "id": "ue-level", "title": "Unreal stap 2: wijk-level (2e poging)", "desc": "Zelfde, na reparatie van tiles()", "time": "2026-11-27T22:09:23.960766+01:00"}
+{"type": "end", "id": "ue-level", "result": "exitcode 3", "time": "2026-11-27T22:13:31.185932+01:00"}
+{"type": "note", "text": "2e poging stap 2 crashte om 22:13 bij het opslaan (World Partition-assert CanResolveDataLayers tijdens het opstarten van de editor). Opslaan nu een paar frames later vanuit de editor-tick; half opgeslagen Wijk-map weggegooid.", "time": "2026-11-27T22:14:08.160888+01:00"}
+{"type": "start", "id": "ue-level", "title": "Unreal stap 2: wijk-level (3e poging)", "desc": "Zelfde, opslaan uitgesteld tot na het opstarten", "time": "2026-11-27T22:14:11.834451+01:00"}
+{"type": "end", "id": "ue-level", "result": "exitcode 0", "time": "2026-11-27T22:20:34.320751+01:00"}
+{"type": "note", "text": "Screenshots 22:20: 76 van de 85 tegels grijs schaakbord (WorldGridMaterial): de materialen in één keer zetten werkte niet, want elk item uit een unreal.Array is een kopie. Gerepareerd (eerst naar een Python-lijst); stap 1 en 2 opnieuw.", "time": "2026-11-27T22:21:45.027180+01:00"}
+{"type": "start", "id": "ue-assets", "title": "Unreal stap 1: materialen opnieuw toewijzen", "desc": "Meshes bestaan al; alleen de slots opnieuw zetten", "time": "2026-11-27T22:21:45.106630+01:00"}
+{"type": "end", "id": "ue-assets", "result": "exitcode 0", "time": "2026-11-27T22:26:06.542955+01:00"}
+{"type": "start", "id": "ue-level", "title": "Unreal stap 2: wijk-level (4e poging)", "desc": "Opnieuw met de juiste materialen", "time": "2026-11-27T22:26:37.757646+01:00"}
+{"type": "end", "id": "ue-level", "result": "exitcode 0", "time": "2026-11-27T22:47:12.675393+01:00"}
+{"type": "note", "text": "4e poging stap 2: materialen nu goed (gecontroleerd: alle slots gevuld), level opgebouwd en opgeslagen. Meting ongeldig: de RealismLab-editor draaide achter Rafi's MensenLab-editor en werd op 8 fps geremd, dus maar 1 van 6 screenshots. Meting en screenshots opnieuw zodra de editor vooraan kan staan.", "time": "2026-11-27T22:47:53.350586+01:00"}

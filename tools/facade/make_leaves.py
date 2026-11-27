@@ -146,7 +146,49 @@ def fallen(n, out):
     if rng.random() < 0.5:
         x, y = rng.uniform(0, S), rng.choice((0, S))
         a[(xx - x) ** 2 + (yy - y) ** 2 < rng.uniform(40, 110) ** 2, 3] = 0
+    a = detail(a, n)
     Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(out)
+
+
+def detail(a, n):
+    """Niveau 7 (Rafi: "the leaves have no texture, just one colour"): 1024 px and the fine structure a real leaf has
+    up close - the net of small veins between the side veins, a mottled shift between yellow, red-brown and olive,
+    leaf-surface grain and tiny dark specks of fungus."""
+    S = 1024
+    a = np.asarray(Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((S, S), Image.LANCZOS)).astype(np.float32)
+    inside = (a[..., 3] > 8).astype(np.float32)
+    r = np.random.default_rng(200 + n)
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    C = 13.0                                              # vein net: borders of a jittered Voronoi grid (~5 mm cells)
+    g = int(S // C) + 2
+    jit = r.random((g, g, 2)).astype(np.float32)
+    cx, cy = (xx // C).astype(int), (yy // C).astype(int)
+    d1 = np.full((S, S), 1e9, np.float32)
+    d2 = d1.copy()
+    for oy in (-1, 0, 1):
+        for ox in (-1, 0, 1):
+            nx, ny = np.clip(cx + ox, 0, g - 1), np.clip(cy + oy, 0, g - 1)
+            d = np.hypot(xx - (nx + jit[ny, nx, 0]) * C, yy - (ny + jit[ny, nx, 1]) * C)
+            d2 = np.where(d < d1, d1, np.minimum(d2, d))
+            d1 = np.minimum(d1, d)
+    net = np.exp(-((d2 - d1) / 1.4) ** 2)
+    a[..., :3] *= (1 - 0.10 * net * inside)[..., None]
+
+    def smooth(scale, seed):
+        im = Image.fromarray((np.random.default_rng(seed).random((S // scale, S // scale)) * 255).astype(np.uint8))
+        v = np.asarray(im.resize((S, S), Image.BICUBIC).filter(ImageFilter.GaussianBlur(scale / 2))).astype(np.float32)
+        return (v - v.min()) / (v.max() - v.min() + 1e-6)
+    m = smooth(64, 300 + n) - 0.5                         # colour drift over the leaf: yellower here, redder there
+    hue = np.array((0.55, 0.15, -0.45), np.float32) * (1 if n % 2 else -1)
+    a[..., :3] *= 1 + 0.5 * m[..., None] * hue
+    a[..., :3] *= (0.8 + 0.4 * smooth(16, 400 + n))[..., None]                       # blotches, ~1-2 cm
+    grain = np.asarray(Image.fromarray((r.random((S, S)) * 255).astype(np.uint8)).filter(
+        ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255 - 0.5
+    a[..., :3] *= (1 + 0.35 * grain)[..., None]                                     # surface grain
+    specks = np.asarray(Image.fromarray(((r.random((S, S)) < 0.0008) * 255).astype(np.uint8)).filter(
+        ImageFilter.GaussianBlur(1.2))).astype(np.float32) / 255
+    a[..., :3] *= (1 - np.clip(specks * 6, 0, 0.7))[..., None]                      # fungus specks
+    return a
 
 
 def main():

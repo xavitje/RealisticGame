@@ -24,10 +24,13 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FOCUS = {"reguliersgracht": "Reguliersgracht"}
+FOCUS = {"reguliersgracht": "Reguliersgracht",
+         # niveau 7: every canal and the Amstel are 'focus' (LOD 0 fronts, trees and leaves along every quay)
+         "grachtengordel_oost": ("Reguliersgracht", "Herengracht", "Keizersgracht", "Prinsengracht", "Amstel")}
+TILE = 100.0                # niveau 7: everything is cut into 100 m tiles (build, export and streaming per tile)
 # fixed scene origin (RD New): the middle of the Reguliersgracht between Herengracht and Keizersgracht, so cameras keep
 # their place when the download box grows
-ORIGIN = {"reguliersgracht": (121539.5, 486304.6)}
+ORIGIN = {"reguliersgracht": (121539.5, 486304.6), "grachtengordel_oost": (121539.5, 486304.6)}
 WATER_NAP = -0.40           # Amsterdam canal water level (stadspeil)
 ROAD_W = {"residential": 6.0, "pedestrian": 5.0, "busway": 7.0, "cycleway": 2.5, "footway": 2.0, "service": 4.0}
 
@@ -54,8 +57,9 @@ def main():
     def ll(pts):
         return [to_rd.transform(p["lon"], p["lat"]) for p in pts]
 
+    names = (focus_name,) if isinstance(focus_name, str) else tuple(focus_name)
     canal_lines = [LineString(ll(e["geometry"])) for e in osm if e["type"] == "way" and
-                   e.get("tags", {}).get("waterway") == "canal" and e["tags"].get("name") == focus_name]
+                   e.get("tags", {}).get("waterway") in ("canal", "river") and e["tags"].get("name") in names]
     focus_line = unary_union(canal_lines)
     c = focus_line.centroid
     ox, oy = ORIGIN.get(a.name, (c.x, c.y))
@@ -187,6 +191,7 @@ def main():
     # show them: they are ADDED (procedural, at the real spacing), only where there is quay (land, no building, no
     # bridge). Flagged as such in the scene and in LAB.md.
     fwater = unary_union([g for g in (water.geoms if hasattr(water, "geoms") else [water]) if g.intersects(focus_line)])
+    fwater = fwater.intersection(bb)
     bridges = unary_union([LineString([(x + ox, y + oy) for x, y in r["line"]]).buffer(r["width"] / 2 + 3.0)
                            for r in roads if r["bridge"]])
     free = land.difference(blds.buffer(1.0)).difference(bridges)
@@ -198,12 +203,20 @@ def main():
             n = int(ringl.length / step)
             for i in range(n):
                 p = ringl.interpolate(i * step)
-                if free.contains(p) and focus_line.distance(p) < 40:
+                if free.contains(p) and focus_line.distance(p) < 60:
                     out.append((round(p.x - ox, 2), round(p.y - oy, 2)))
         return out
     quay_trees = along(1.4, 9.5)
     quay_lamps = along(0.8, 26.0)
     quay_posts = along(0.35, 2.2)             # low iron posts along the water's edge (cars must not roll in)
+
+    def rings0(geom):
+        """rings() for geometry that is already in local coordinates"""
+        if geom.is_empty:
+            return []
+        geoms = geom.geoms if hasattr(geom, "geoms") else [geom]
+        return [[list(p.exterior.coords)] + [list(h.coords) for h in p.interiors]
+                for p in geoms if isinstance(p, Polygon) and not p.is_empty and p.area > 0.5]
 
     scene = dict(name=a.name, origin_rd=(ox, oy), z0_nap=z0, water_z=round(WATER_NAP - z0, 3),
                  buildings=out_b, land=rings(land), sidewalks=rings(side), water=rings(water.intersection(bb)),
@@ -211,6 +224,40 @@ def main():
                  bollards=pts("barrier", "bollard"), added=dict(trees=quay_trees, lamps=quay_lamps, posts=quay_posts))
     print(f"[prepare] added along {focus_name}: {len(quay_trees)} trees, {len(quay_lamps)} lamps, {len(quay_posts)} posts")
     (d / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
+
+    # niveau 7: tiles of TILE m (local coordinates). Polygons are clipped to the tile, points and buildings go to the
+    # tile that holds them (building: centroid of its roof), so every object exists in exactly one tile.
+    def key(x, y):
+        return f"{math.floor(x / TILE)}_{math.floor(y / TILE)}"
+    local = lambda g: g  # noqa: E731
+    from shapely.affinity import translate
+    land_l, side_l, fw_l = (translate(g, -ox, -oy) for g in (land, side, fwater))
+    tiles = {}
+
+    def tile(k):
+        return tiles.setdefault(k, dict(buildings=[], trees=[], lamps=[], bollards=[], added_trees=[], added_lamps=[],
+                                        bridges=[]))
+    for i, bld in enumerate(out_b):
+        xy = [p[:2] for r in bld["roof"] for p in r] or [p[:2] for r in bld["walls"] for p in r]
+        if xy:
+            tile(key(sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))["buildings"].append(i)
+    for name, lst in (("trees", scene["trees"]), ("lamps", scene["lamps"]), ("bollards", scene["bollards"]),
+                      ("added_trees", quay_trees), ("added_lamps", quay_lamps)):
+        for x, y in lst:
+            tile(key(x, y))[name].append((x, y))
+    for i, r in enumerate(roads):
+        if r["bridge"] and len(r["line"]) >= 2:
+            mx, my = (r["line"][0][0] + r["line"][-1][0]) / 2, (r["line"][0][1] + r["line"][-1][1]) / 2
+            tile(key(mx, my))["bridges"].append(i)
+    for k, t in tiles.items():
+        ix, iy = (int(v) for v in k.split("_"))
+        tb = box(ix * TILE, iy * TILE, (ix + 1) * TILE, (iy + 1) * TILE)
+        t["land"], t["sidewalks"], t["water"] = (rings0(g.intersection(tb)) for g in (land_l, side_l, fw_l))
+        t["bounds"] = (ix * TILE, iy * TILE, (ix + 1) * TILE, (iy + 1) * TILE)
+    tiles = {k: t for k, t in tiles.items() if t["buildings"] or t["land"] or t["water"]}
+    (d / "tiles.json").write_text(json.dumps(tiles), encoding="utf-8")
+    assert sum(len(t["buildings"]) for t in tiles.values()) == len([b for b in out_b if b["roof"] or b["walls"]])
+    print(f"[prepare] {len(tiles)} tiles of {TILE:.0f} m")
     nf = sum(1 for b in out_b for f in b["fronts"] if f["focus"])
     assert out_b and scene["water"] and nf > 10, (len(out_b), nf)
     print(f"[prepare] {len(out_b)} building parts, {n_front} fronts ({nf} on {focus_name}), "

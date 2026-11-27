@@ -1,0 +1,177 @@
+"""Niveau 7: the district in Unreal Engine 5.8 - World Partition level (streaming), tiles as Nanite meshes, trees as
+instances, physical light, walkable (fly-through) start position, cameras, then screenshots + fps (shoot.py).
+
+Stage 1 (headless):  UnrealEditor-Cmd.exe <uproject> -run=pythonscript -script=tools/unreal/build_district.py -unattended
+                     -> masters + material instances for every tile material, imports every tile FBX (Nanite)
+Stage 2 (editor):    write 'district' to Saved/lab_task.txt and start UnrealEditor.exe <uproject>
+                     -> /Game/Maps/Wijk as a World Partition map: tile actors, trees, water, light, PlayerStart, cameras;
+                        saved, then shoot.py measures fps and takes screenshots per camera and quits
+HLOD (stage 3, headless): UnrealEditor-Cmd.exe <uproject> /Game/Maps/Wijk -run=WorldPartitionBuilderCommandlet
+                     -Builder=WorldPartitionHLODsBuilder -AllowCommandletRendering
+Reuses tools/unreal/build_level.py (niveau 6) for materials, import and light.
+"""
+import json
+import os
+import pathlib
+import sys
+
+import unreal
+
+os.environ["LAB_NO_AUTORUN"] = "1"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+import build_level as bl  # noqa: E402
+
+NAME = "grachtengordel_oost"
+EXP = ROOT / "unreal" / "export" / NAME
+G = "/Game/Wijk"
+MAP = "/Game/Maps/Wijk"
+eal = unreal.EditorAssetLibrary
+# cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district
+CAMS = {
+    "regulier_brug": ((-2.5, 110.0, 2.55), (2.0, 0.0, 0.6), 35.0),
+    "regulier_kade": ((-11.2, 82.0, 1.65), (-6.5, 30.0, 4.0), 24.0),
+    "herengracht": ((-60.0, 125.0, 1.7), (-160.0, 150.0, 4.0), 24.0),
+    "keizersgracht": ((40.0, 10.0, 1.7), (140.0, 40.0, 4.0), 24.0),
+    "prinsengracht": ((10.0, -120.0, 1.7), (-90.0, -100.0, 4.0), 24.0),
+    "overzicht": ((-150.0, -250.0, 90.0), (50.0, 100.0, 0.0), 24.0),
+}
+
+
+def tiles():
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(EXP.glob("tile_*.json"))]
+
+
+def stage_assets():
+    unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
+    bl.G = G                       # tile meshes and instances go to /Game/Wijk (niveau 6 stays in /Game/Lab)
+    infos = [json.loads(p.read_text(encoding="utf-8")) for p in EXP.glob("tile_*.json")]
+    mats = {}
+    for t in infos:
+        mats.update(t["materials"])
+    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
+                   M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
+                   M_Bark=bl.master_bark())
+    for k in range(6):             # the niveau 6 tree prototypes get the world-projected bark (Rafi 27-11: stretched bark)
+        tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{k}")
+        if tm:
+            for i, smat in enumerate(tm.get_editor_property("static_materials")):
+                if str(smat.material_slot_name).startswith("Prop_bark"):
+                    tm.set_material(i, masters["M_Bark"])
+            eal.save_loaded_asset(tm)
+    wood = bl.scan_textures("weathered_planks")
+    mi, first = {}, {}
+    for bname, info in mats.items():
+        p = info.get("params", {})
+        m = info["master"]
+        same = json.dumps(info, sort_keys=True)     # 6905 names but only ~2000 different materials: share instances
+        if same in first:
+            mi[bname] = mi[first[same]]
+            continue
+        first[same] = bname
+        safe = "".join(ch if ch.isalnum() else "_" for ch in bname)
+        if m == "M_Scan":
+            tx = bl.scan_textures(p["tex"])
+            mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
+                                                            Tint=p.get("tint", (1, 1, 1)), ScaleU=p["size_u"], ScaleV=p["size_v"]))
+        elif m == "M_Paint":
+            mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
+        elif m == "M_Leaf":
+            mi[bname] = bl.instance(safe, masters[m], dict(Diff=bl.texture(bl.DEC / (p.get("image") or "leaves_elm.png"))))
+        elif m == "M_Simple":
+            mi[bname] = bl.instance(safe, masters[m], dict(Color=p["color"], Roughness=p["roughness"], Metallic=p["metallic"]))
+        else:
+            mi[bname] = masters[m]
+    unreal.log_warning(f"[ue] {len(mi)} material instances")
+    safe = {"".join(ch if ch.isalnum() else "_" for ch in k): k for k in mi}
+    n = 0
+    for f in sorted(EXP.glob("tile_*.fbx")):
+        path = f"{G}/Meshes/SM_{f.stem}"
+        sm = unreal.load_asset(path) if eal.does_asset_exist(path) else bl.import_fbx(f)
+        if sm is None:
+            unreal.log_warning(f"[ue] import failed {f.name}")
+            continue
+        # all slots in one go: every set_material rebuilds the whole Nanite mesh (~1 min for a tile, 107 slots)
+        slots = list(sm.get_editor_property("static_materials"))   # a list: items of an unreal.Array are copies
+        for smat in slots:
+            nm = str(smat.material_slot_name)
+            base = nm[:-4] if nm[-4:-3] == "_" and nm[-3:].isdigit() else nm
+            key = safe.get(nm) or safe.get(base)
+            if key:
+                smat.set_editor_property("material_interface", mi[key])
+        sm.set_editor_property("static_materials", slots)
+        # walkable: the player collides with the real triangles (streets, quays, fronts, bridges)
+        bsu = sm.get_editor_property("body_setup")
+        if bsu:
+            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        eal.save_loaded_asset(sm)
+        n += 1
+    unreal.log_warning(f"[ue] {n} tile meshes imported (Nanite)")
+
+
+def stage_level():
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if eal.does_asset_exist(MAP):
+        les.load_level(MAP)
+        for actor in eas.get_all_level_actors():
+            if not isinstance(actor, unreal.WorldSettings):
+                eas.destroy_actor(actor)
+    else:
+        les.new_level(MAP, True)                # True = World Partition: tiles stream in and out around the player
+    n_t, n_tree = 0, 0
+    for t in tiles():
+        sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{t['tile']}")
+        if sm:
+            a = eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+            a.set_actor_label(f"Tile_{t['tile']}")
+            n_t += 1
+        for tr in t["trees"]:                    # the 6 elm prototypes of niveau 6 (/Game/Lab/Meshes/SM_tree_<k>)
+            tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
+            if tm:
+                eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"]))
+                n_tree += 1
+    wz = -1.07
+    plane = unreal.load_asset("/Engine/BasicShapes/Plane")
+    for ix in range(-6, 6):                      # water: 100 m planes under the whole district (hidden under the land)
+        for iy in range(-6, 6):
+            w = eas.spawn_actor_from_object(plane, unreal.Vector(ix * 10000 + 5000, -(iy * 10000 + 5000), wz * 100), unreal.Rotator())
+            w.set_actor_scale3d(unreal.Vector(100, 100, 1))
+            w.static_mesh_component.set_material(0, unreal.load_asset("/Game/Wijk/Materials/M_Water"))
+    bl.setup_light(eas, 38.0, -125.0)
+    ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue((-11.0, 70.0, 1.0)))   # on the Reguliersgracht quay
+    ps.set_actor_rotation(unreal.Rotator(0, 0, 90), False)
+    for name, (loc, tgt, focal) in CAMS.items():
+        cam = eas.spawn_actor_from_class(unreal.CineCameraActor, bl.ue(loc))
+        d = unreal.Vector(tgt[0] - loc[0], -(tgt[1] - loc[1]), tgt[2] - loc[2])
+        cam.set_actor_rotation(d.rotator(), False)
+        cam.set_actor_label(f"Cam_{name}")
+        cc = cam.get_cine_camera_component()
+        cc.set_editor_property("current_focal_length", focal)
+        fb = cc.filmback
+        fb.sensor_width, fb.sensor_height = 36.0, 20.25
+        cc.set_editor_property("filmback", fb)
+    unreal.log(f"[ue] district level built: {n_t} tiles, {n_tree} trees")
+
+
+_frames = [0]
+
+
+def _save_then_shoot(dt):
+    """Saving a World Partition map while the editor is still starting up asserts (CanResolveDataLayers, N7):
+    save a few frames later, from the editor tick, then start the screenshots/fps (shoot.py)."""
+    _frames[0] += 1
+    if _frames[0] < 30:
+        return
+    unreal.unregister_slate_post_tick_callback(_handle)
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+    unreal.log("[ue] district level saved")
+    import shoot  # noqa: F401  (screenshots, fps, quit)
+    unreal.log(f"[ue] shoot registered, {len(shoot.cams)} cameras")
+
+
+if "district" in sys.argv:
+    stage_level()
+    _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
+else:
+    stage_assets()

@@ -51,6 +51,13 @@ def deck_z(x, L):
     return HUMP * t ** 1.3
 
 
+def top_z(x, L):
+    """Deck surface: 0.35 m over the canal (room for the arch) and the hump, sloping down over the last 1.5 m to the
+    street (z = 0.02) at both ends (niveau 7, Rafi: "the bridge does not reach the ground")."""
+    t = min(1.0, max(0.0, (L / 2 + 1.5 - abs(x)) / 1.5))
+    return 0.02 + 0.33 * t * t * (3 - 2 * t) + deck_z(x, L)
+
+
 def box(bm, a, b, w, h, up=Vector((0, 0, 1))):
     """A rectangular bar from point a to b, w wide (sideways) and h high (along 'up')."""
     a, b = Vector(a), Vector(b)
@@ -83,7 +90,7 @@ def build(name, line, width, water_z, coll, rng):
     rise = crown - spring
     seg = 40
     ends = L / 2 + 1.5
-    top = [(x, 0.35 + deck_z(x, L)) for x in [ends - 2 * ends * i / 24 for i in range(25)]]
+    top = [(x, top_z(x, L)) for x in [ends - 2 * ends * i / 32 for i in range(33)]]
     prof = [(-ends, water_z - 0.8), (ends, water_z - 0.8)] + top
     bm = bmesh.new()
     rings = []
@@ -133,7 +140,7 @@ def build(name, line, width, water_z, coll, rng):
     for p in body.data.polygons:
         p.material_index = 0
     for p in body.data.polygons:
-        if p.normal.z > 0.8 and p.center.z > 0.3:
+        if p.normal.z > 0.8:        # the deck (also where it slopes down to the street)
             p.material_index = 1
     out = [body]
 
@@ -177,6 +184,8 @@ def build(name, line, width, water_z, coll, rng):
             box(st, P(x, s, spring - 0.05), P(x, s, spring + 0.35), 0.5, abs(proud) * 2 + 0.06, up=d)
             for q in range(3):
                 z = water_z + 0.1 + q * 0.42
+                if z + 0.3 > -0.05:      # quoins stay under the street where the deck meets it
+                    break
                 box(st, P(sx * ends, s, z), P(sx * ends, s, z + 0.3), 0.6 if q % 2 else 0.4, 0.12, up=d)
     bmesh.ops.recalc_face_normals(st, faces=st.faces)
     bs.uv_world(st)
@@ -187,7 +196,7 @@ def build(name, line, width, water_z, coll, rng):
     for s in (-width / 2 + 0.12, width / 2 - 0.12):
         xs = [-ends + 2 * ends * i / int(2 * ends / 2.0) for i in range(int(2 * ends / 2.0) + 1)]
         for x in xs:                                            # posts with a ball on top, a few mm out of plumb
-            zb = 0.35 + deck_z(x, L)
+            zb = top_z(x, L)
             lean = Vector((rng.uniform(-0.01, 0.01), rng.uniform(-0.01, 0.01), 0))
             box(rl, P(x, s, zb), P(x, s, zb + 1.05) + lean, 0.075, 0.075, up=d)
             ball = bmesh.ops.create_uvsphere(rl, u_segments=10, v_segments=6, radius=0.055)
@@ -196,11 +205,11 @@ def build(name, line, width, water_z, coll, rng):
         for z_off, w_, h_ in ((1.0, 0.06, 0.045), (0.15, 0.04, 0.03)):
             for i in range(steps):
                 x0, x1 = -ends + 2 * ends * i / steps, -ends + 2 * ends * (i + 1) / steps
-                box(rl, P(x0, s, 0.35 + deck_z(x0, L) + z_off), P(x1, s, 0.35 + deck_z(x1, L) + z_off), w_, h_)
+                box(rl, P(x0, s, top_z(x0, L) + z_off), P(x1, s, top_z(x1, L) + z_off), w_, h_)
         nbal = int(2 * ends / 0.12)
         for i in range(nbal):                                   # balusters, 2 cm, every 12 cm
             x = -ends + 2 * ends * (i + 0.5) / nbal
-            zb = 0.35 + deck_z(x, L)
+            zb = top_z(x, L)
             box(rl, P(x, s, zb + 0.15), P(x, s, zb + 1.0), 0.02, 0.02, up=d)
     bs.uv_world(rl)
     out.append(bs.mesh_obj(name + "_railing", rl, m["rail"], coll))

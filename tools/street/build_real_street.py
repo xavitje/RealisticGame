@@ -142,6 +142,110 @@ def seg_dist(p, a, b):
     return math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy)
 
 
+def ring_list(polys):
+    """All rings of [[outer, holes...], ...] with their bounding boxes (for in_rings / keep_off_water)."""
+    out = []
+    for poly in polys:
+        for r in poly:
+            r = [tuple(p[:2]) for p in r]
+            if r[0] == r[-1]:
+                r = r[:-1]
+            if len(r) >= 3:
+                out.append((r, min(p[0] for p in r), max(p[0] for p in r), min(p[1] for p in r), max(p[1] for p in r)))
+    return out
+
+
+def in_rings(x, y, rings):
+    """Even-odd point-in-polygon over rings from ring_list (holes count as outside)."""
+    c = False
+    for r, x0, x1, y0, y1 in rings:
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            continue
+        j = len(r) - 1
+        for i in range(len(r)):
+            (xi, yi), (xj, yj) = r[i], r[j]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi + 1e-12) + xi:
+                c = not c
+            j = i
+    return c
+
+
+def keep_off_water(pts, rings, min_d=1.6):
+    """Niveau 7 (Rafi: "a tree sticks out of the quay edge"): move every point at least min_d m away from the water's
+    edge, onto the land; drop it when that is impossible."""
+    out = []
+    for x, y in pts:
+        best = None
+        for r, x0, x1, y0, y1 in rings:
+            if not (x0 - min_d <= x <= x1 + min_d and y0 - min_d <= y <= y1 + min_d):
+                continue
+            for i in range(len(r)):
+                (ax, ay), (bx, by) = r[i], r[(i + 1) % len(r)]
+                dx, dy = bx - ax, by - ay
+                t = max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-9)))
+                qx, qy = ax + t * dx, ay + t * dy
+                d = math.hypot(x - qx, y - qy)
+                if best is None or d < best[0]:
+                    best = (d, qx, qy)
+        wet = in_rings(x, y, rings)
+        if best is None or (best[0] >= min_d and not wet):
+            out.append((x, y))
+            continue
+        d, qx, qy = best
+        if d < 1e-3:
+            continue
+        sg = -1.0 if wet else 1.0
+        nx, ny = qx + sg * (x - qx) / d * min_d, qy + sg * (y - qy) / d * min_d
+        if not in_rings(nx, ny, rings):
+            out.append((nx, ny))
+    return out
+
+
+def roof_z(b, x, y):
+    """Height of the 3DBAG roof of building b above (x, y): the highest roof face over that point, or None."""
+    best = None
+    for ring in b["roof"]:
+        r = ring[:-1] if ring[0] == ring[-1] else ring
+        if len(r) < 3:
+            continue
+        rr = [tuple(p[:2]) for p in r]
+        if not in_rings(x, y, [(rr, min(p[0] for p in rr), max(p[0] for p in rr), min(p[1] for p in rr),
+                                max(p[1] for p in rr))]):
+            continue
+        nx = sum((r[i][1] - r[i - 1][1]) * (r[i][2] + r[i - 1][2]) for i in range(len(r)))    # Newell normal
+        ny = sum((r[i][2] - r[i - 1][2]) * (r[i][0] + r[i - 1][0]) for i in range(len(r)))
+        nz = sum((r[i][0] - r[i - 1][0]) * (r[i][1] + r[i - 1][1]) for i in range(len(r)))
+        if abs(nz) < 0.05 * math.sqrt(nx * nx + ny * ny + nz * nz + 1e-12):
+            continue                                     # (near) vertical face: not a roof over this point
+        cx, cy, cz = (sum(p[k] for p in r) / len(r) for k in range(3))
+        z = cz - (nx * (x - cx) + ny * (y - cy)) / nz
+        best = z if best is None else max(best, z)
+    return best
+
+
+def front_profile(b, f, inset=0.45, n=9):
+    """The real roof just behind a front, sampled at n points along it (absolute local z, street = 0): tells whether
+    the roof has its ridge across the front (a gable house) or along it (a cornice house) and how high it is."""
+    (ax, ay), (bx, by) = f["a"], f["b"]
+    L = math.hypot(bx - ax, by - ay)
+    ix, iy = -(by - ay) / L, (bx - ax) / L          # outside is on the right of a -> b: inside is the left
+    return [roof_z(b, ax + (bx - ax) * t + ix * inset, ay + (by - ay) * t + iy * inset)
+            for t in (0.06 + 0.88 * k / (n - 1) for k in range(n))]
+
+
+def clip_above(ring, zc):
+    """The part of a planar polygon at or above height zc (Sutherland-Hodgman against one plane)."""
+    out = []
+    for i in range(len(ring)):
+        p, q = ring[i], ring[(i + 1) % len(ring)]
+        if p[2] >= zc:
+            out.append(tuple(p))
+        if (p[2] >= zc) != (q[2] >= zc):
+            t = (zc - p[2]) / (q[2] - p[2])
+            out.append(tuple(p[k] + t * (q[k] - p[k]) for k in range(3)))
+    return out
+
+
 def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts):
     """3DBAG LoD2.2 building part: roofs (sloped -> tiles, flat -> bitumen) and walls, minus the walls that a
     generated front replaces (every wall within 0.7 m of a front's base line and parallel to it)."""
@@ -149,10 +253,25 @@ def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts):
     mats = {"wall": 0, "roof": 1, "flat": 2}
     for kind, rings in (("roof", b["roof"]), ("wall", b["walls"])):
         for ring in rings:
+            ring = ring[:-1] if ring[0] == ring[-1] else ring
             if kind == "wall" and skip_fronts:
-                if all(any(seg_dist(p[:2], f["a"], f["b"]) < 0.7 for f in skip_fronts) for p in ring):
-                    continue
-            vs = [bm.verts.new(p) for p in ring[:-1]] if ring[0] == ring[-1] else [bm.verts.new(p) for p in ring]
+                near = [f for f in skip_fronts if any(seg_dist(p[:2], f["a"], f["b"]) < 0.7 for p in ring)]
+                if near and all(any(seg_dist(p[:2], f["a"], f["b"]) < 0.7 for f in near) for p in ring):
+                    if "top" not in near[0]:
+                        continue
+                    # niveau 7: keep what rises above the generated front (no hole between front and roof),
+                    # moved back behind the front's thickness
+                    (ax, ay), (bx, by) = near[0]["a"], near[0]["b"]
+                    L = math.hypot(bx - ax, by - ay)
+                    ix, iy = -(by - ay) / L * 0.36, (bx - ax) / L * 0.36
+                    ring = [(p[0] + ix, p[1] + iy, p[2]) for p in clip_above(ring, max(f["top"] for f in near) - 0.05)]
+                    if len(ring) < 3:
+                        continue
+            if kind == "wall" and skip_fronts is not None and -0.4 < b["ground"] < 2.0 and \
+                    any("top" in f for f in skip_fronts):
+                # niveau 7: walls start 0.4 m under the street (3DBAG ground heights differ from our flat street)
+                ring = [(p[0], p[1], -0.4) if p[2] <= b["ground"] + 0.05 else p for p in ring]
+            vs = [bm.verts.new(p) for p in ring]
             if len(vs) < 3:
                 continue
             try:
@@ -176,11 +295,30 @@ def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts):
     return o
 
 
-def fit_front(f, rng):
-    """A niveau 5 spec fitted to a real front: width, storeys that add up to the eave, gable height from the roof."""
+def fit_front(f, rng, prof=None):
+    """A niveau 5 spec fitted to a real front: width, storeys that add up to the eave, gable height from the roof.
+    Niveau 7 (Rafi: "the roofs don't match the fronts"): with prof (front_profile, absolute z, the front standing on
+    the street at z = 0) the front follows the real roof: a gable only where the roof's ridge runs back from the
+    street (high in the middle, low at the ends), eave and gable height from that profile, and f["top"] = the front's
+    highest point. Returns None where no plausible front fits (lower than 2 or higher than 6 storeys): the 3DBAG wall
+    stays there."""
     W = f["width"]
-    eave = min(max(f["eave"], 9.5), 19.5)          # 3-6 storeys (check_spec)
-    n = max(3, min(6, round((eave - 3.7) / 3.05) + 1))
+    if prof is not None:
+        vals = [v for v in prof if v is not None]
+        if len(vals) < 0.6 * len(prof):
+            return None
+        k = len(prof)
+        ev = [v for v in (prof[0], prof[1], prof[-2], prof[-1]) if v is not None] or vals
+        ends = min(ev)
+        mid = max([v for v in prof[k // 2 - 1:k // 2 + 2] if v is not None] or [min(vals)])
+        gabled = mid - ends > 2.2 and mid >= max(vals) - 0.4
+        f = dict(f, eave=ends if gabled else min(vals), peak=mid if gabled else min(vals), slanted=gabled)
+        if not 6.2 <= f["eave"] <= 20.5:
+            return None
+        eave = f["eave"]
+    else:
+        eave = min(max(f["eave"], 9.5), 19.5)          # 3-6 storeys (check_spec)
+    n = max(2 if prof is not None else 3, min(6, round((eave - 3.7) / 3.05) + 1))
     wts = [1.0 - 0.04 * i for i in range(n - 1)]     # upper storeys slightly lower towards the top, summing to the eave
     floors = [3.7] + [round((eave - 3.7) * w / sum(wts), 2) for w in wts]
     gh = f["peak"] - eave
@@ -193,8 +331,11 @@ def fit_front(f, rng):
     s.update(width=round(W, 2), floors=floors, bays=bays, body=False,
              win_w=math.floor(min(rng.uniform(1.05, 1.25), (W - (bays + 1) * gevel.PIER_MIN) / bays) * 100) / 100)
     if g != "lijst":
-        s["gable_h"] = min(gh, 7.5)
+        s["gable_h"] = min(gh, 9.0 if prof is not None else 7.5)
+        if prof is not None:
+            s["plug"] = 3.0          # a short roof behind the gable, into the 3DBAG volume (gevel.build)
     s["chimney"] = False
+    s["top"] = sum(floors) + s.get("gable_h", 0.42)
     return s
 
 
@@ -394,7 +535,7 @@ def curled_leaf(bm, uvl, x, y, z, s, a, curl, mat):
     """One leaf as a 4x3 grid: the sides curl up (dry leaves roll along the midrib), the tip and stalk lift a little,
     so leaves catch light and cast tiny shadows instead of being flat stickers."""
     c, sn = math.cos(a), math.sin(a)
-    nu, nv = 4, 3
+    nu, nv = 6, 4          # niveau 7: finer and smooth-shaded (Rafi: "fold lines" on the 4x3 flat-shaded leaves)
     grid = []
     for i in range(nu + 1):
         row = []
@@ -407,11 +548,12 @@ def curled_leaf(bm, uvl, x, y, z, s, a, curl, mat):
         for j in range(nv):
             f = bm.faces.new((grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]))
             f.material_index = mat
+            f.smooth = True
             for lp, (di, dj) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
                 lp[uvl].uv = ((i + di) / nu, (j + dj) / nv)
 
 
-def street_leaves(land_rings, trees, coll, rng, per_tree=60):
+def street_leaves(land_rings, trees, coll, rng, per_tree=60, water=None):
     """Fallen leaves on the street: dense under every tree (6 m around it), thinning out, drifted against kerbs and
     walls; brown and yellow (late autumn/winter), lying flat with a little curl."""
     mats = [bpy.data.materials[f"Leaf_fallen_{k}"] for k in range(8)]
@@ -423,12 +565,14 @@ def street_leaves(land_rings, trees, coll, rng, per_tree=60):
             r = abs(rng.gauss(0, 2.5))
             a = rng.uniform(0, 2 * math.pi)
             x, y = tx + r * math.cos(a), ty + r * math.sin(a)
+            if water is not None and in_rings(x, y, water):
+                continue           # niveau 7: no leaves hanging at street level over the canal (Rafi's screenshot)
             s = rng.uniform(0.09, 0.15)
             t = rng.uniform(0, 2 * math.pi)
             c, sn = math.cos(t), math.sin(t)
             z = 0.004 + rng.uniform(0, 0.004)
             # dry leaves on the ground curl up more than wet ones on the water; mostly yellow and brown
-            curled_leaf(bm, uvl, x, y, z, s, t, rng.uniform(0.1, 0.6), rng.choice((1, 2, 3, 3, 4, 5, 5, 7)))
+            curled_leaf(bm, uvl, x, y, z, s, t, rng.uniform(0.05, 0.3), rng.choice((1, 2, 3, 3, 4, 5, 5, 7)))
             n += 1
     me = bpy.data.meshes.new("Leaves_street")
     bm.to_mesh(me)

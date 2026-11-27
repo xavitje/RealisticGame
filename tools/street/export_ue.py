@@ -53,7 +53,7 @@ def material_info(m):
         img = next((nd.image.name for nd in nodes if nd.type == "TEX_IMAGE"), None)
         return dict(master="M_Leaf", params=dict(image=img))
     if n.startswith("Prop_bark"):
-        return dict(master="M_Scan", params=dict(tex="bark_willow_02", size_u=2.15, size_v=2.15, tint=(0.8, 0.78, 0.74)))
+        return dict(master="M_Bark")        # niveau 7: world-projected (curve UVs stretch the scan along a branch)
     if n == "Canal_water" or n.startswith("Scum"):     # scum is a noise-masked film: no UE equivalent yet, render as water
         return dict(master="M_Water")
     b = next((nd for nd in nodes if nd.type == "BSDF_PRINCIPLED"), None)

@@ -194,6 +194,40 @@ def master_leaf():
     return m
 
 
+def master_bark():
+    """Niveau 7 (Rafi: "the bark is stretched and you see a line where the texture starts and ends"): curve-made
+    branches have UVs running 0..1 along each whole branch. Project the bark scan in world space instead (the engine's
+    WorldAlignedTexture / WorldAlignedNormal, 2.15 m per tile, as the box projection in Blender): no stretching, no
+    seam, the same scale on trunk and twig."""
+    m = new_material("M_Bark")
+    m.set_editor_property("tangent_space_normal", False)       # WorldAlignedNormal gives a world-space normal
+    tx = scan_textures("bark_willow_02")
+    size = expr(m, unreal.MaterialExpressionConstant3Vector, -900, 0, constant=unreal.LinearColor(215, 215, 215, 0))
+    lib = "/Engine/Functions/Engine_MaterialFunctions01/Texturing/"
+    outs = {}
+    for i, (key, fn) in enumerate((("diff", "WorldAlignedTexture"), ("nor", "WorldAlignedNormal"),
+                                   ("rough", "WorldAlignedTexture"))):
+        to = expr(m, unreal.MaterialExpressionTextureObject, -700, i * 260, texture=tx[key])
+        fc = expr(m, unreal.MaterialExpressionMaterialFunctionCall, -400, i * 260)
+        fc.set_material_function(unreal.load_asset(lib + fn))
+        ok = mel.connect_material_expressions(to, "", fc, "TextureObject") and             mel.connect_material_expressions(size, "", fc, "TextureSize")
+        log("M_Bark", fn, "connected" if ok else "NOT CONNECTED")
+        outs[key] = fc
+    tint = expr(m, unreal.MaterialExpressionConstant3Vector, -400, -200, constant=unreal.LinearColor(0.8, 0.78, 0.74, 1))
+    mul = expr(m, unreal.MaterialExpressionMultiply, -100, -100)
+    mel.connect_material_expressions(outs["diff"], "XYZ Texture", mul, "A")
+    mel.connect_material_expressions(tint, "", mul, "B")
+    ok = [mel.connect_material_property(mul, "", unreal.MaterialProperty.MP_BASE_COLOR),
+          mel.connect_material_property(outs["nor"], "XYZ Texture", unreal.MaterialProperty.MP_NORMAL)]
+    mask = expr(m, unreal.MaterialExpressionComponentMask, -100, 400, r=True, g=False, b=False, a=False)
+    mel.connect_material_expressions(outs["rough"], "XYZ Texture", mask, "")
+    ok.append(mel.connect_material_property(mask, "", unreal.MaterialProperty.MP_ROUGHNESS))
+    log("M_Bark outputs", ok)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
 def master_water(normal_tex):
     """Canal water: very dark, smooth, two panning layers of a tiling ripple normal (wind ripples of 10-30 cm)."""
     m = new_material("M_Water")
@@ -350,6 +384,38 @@ def main_assets():
     log(f"{len(meshes)} meshes imported (Nanite)")
 
 
+def setup_light(eas, el, az):
+    """Physical sun + sky atmosphere + sky light + fog, manual camera exposure (shared by niveau 6 and 7)."""
+    # light: physical sun + atmosphere + sky light + fog; exposure manual (EV100 for a sunny afternoon street)
+    sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1000))
+    # Blender: sun at azimuth az (deg from +x, ccw); UE light points FROM the sun: pitch = -el, yaw = 180 + (-az)
+    sun.set_actor_rotation(unreal.Rotator(0.0, -el, 180.0 - az), False)
+    lc = sun.light_component
+    lc.set_editor_property("intensity", 75000.0)          # lux, like the measured Blender sky sun at ~38 deg
+    lc.set_editor_property("atmosphere_sun_light", True)
+    eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
+    sky = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 500))
+    sky.light_component.set_editor_property("real_time_capture", True)
+    eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0))
+    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
+    ppv.set_editor_property("unbound", True)
+    s = ppv.settings
+    s.set_editor_property("override_auto_exposure_method", True)
+    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
+    # manual exposure like a real camera: f/8, 1/160 s, ISO 100 = EV100 13.3 (a sunny street with tree shade)
+    s.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
+    s.set_editor_property("auto_exposure_apply_physical_camera_exposure", True)
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 0.0)
+    s.set_editor_property("override_camera_shutter_speed", True)
+    s.set_editor_property("camera_shutter_speed", 160.0)
+    s.set_editor_property("override_camera_iso", True)
+    s.set_editor_property("camera_iso", 100.0)
+    s.set_editor_property("override_depth_of_field_fstop", True)
+    s.set_editor_property("depth_of_field_fstop", 8.0)
+    ppv.set_editor_property("settings", s)
+
+
 def main_level():
     """Stage 2 (editor with a world, -ExecutePythonScript): the level, then the screenshots/fps (shoot.py)."""
     place = json.loads((EXP / "placements.json").read_text(encoding="utf-8"))
@@ -379,35 +445,7 @@ def main_level():
     w.set_actor_scale3d(unreal.Vector(1200, 1200, 1))
     w.static_mesh_component.set_material(0, masters["M_Water"])
 
-    # light: physical sun + atmosphere + sky light + fog; exposure manual (EV100 for a sunny afternoon street)
-    el, az = place["sun"]["elevation"], place["sun"]["azimuth"]
-    sun = eas.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1000))
-    # Blender: sun at azimuth az (deg from +x, ccw); UE light points FROM the sun: pitch = -el, yaw = 180 + (-az)
-    sun.set_actor_rotation(unreal.Rotator(0.0, -el, 180.0 - az), False)
-    lc = sun.light_component
-    lc.set_editor_property("intensity", 75000.0)          # lux, like the measured Blender sky sun at ~38 deg
-    lc.set_editor_property("atmosphere_sun_light", True)
-    eas.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
-    sky = eas.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 500))
-    sky.light_component.set_editor_property("real_time_capture", True)
-    eas.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 0))
-    ppv = eas.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
-    ppv.set_editor_property("unbound", True)
-    s = ppv.settings
-    s.set_editor_property("override_auto_exposure_method", True)
-    s.set_editor_property("auto_exposure_method", unreal.AutoExposureMethod.AEM_MANUAL)
-    # manual exposure like a real camera: f/8, 1/160 s, ISO 100 = EV100 13.3 (a sunny street with tree shade)
-    s.set_editor_property("override_auto_exposure_apply_physical_camera_exposure", True)
-    s.set_editor_property("auto_exposure_apply_physical_camera_exposure", True)
-    s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 0.0)
-    s.set_editor_property("override_camera_shutter_speed", True)
-    s.set_editor_property("camera_shutter_speed", 160.0)
-    s.set_editor_property("override_camera_iso", True)
-    s.set_editor_property("camera_iso", 100.0)
-    s.set_editor_property("override_depth_of_field_fstop", True)
-    s.set_editor_property("depth_of_field_fstop", 8.0)
-    ppv.set_editor_property("settings", s)
+    setup_light(eas, place["sun"]["elevation"], place["sun"]["azimuth"])
     for name, c in place["cams"].items():
         cam = eas.spawn_actor_from_class(unreal.CineCameraActor, ue(c["loc"]))
         d = unreal.Vector(c["target"][0] - c["loc"][0], -(c["target"][1] - c["loc"][1]), c["target"][2] - c["loc"][2])
@@ -423,9 +461,12 @@ def main_level():
     log("level saved: /Game/Maps/Reguliersgracht")
 
 
+import os  # noqa: E402
 import sys  # noqa: E402
 
-if "level" in sys.argv:
+if os.environ.get("LAB_NO_AUTORUN"):     # imported as a library (niveau 7: build_district.py)
+    pass
+elif "level" in sys.argv:
     main_level()
     sys.path.insert(0, str(ROOT / "tools" / "unreal"))
     log("starting shoot.py")

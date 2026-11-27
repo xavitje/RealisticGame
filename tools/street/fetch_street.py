@@ -24,6 +24,8 @@ UA = {"User-Agent": "realism-lab-fetch/1.0"}
 STREETS = {
     # Reguliersgracht between Herengracht and Keizersgracht (Amsterdam), plus a margin for the corners
     "reguliersgracht": (52.36060, 4.89105, 52.36700, 4.89870),   # south margin to the Prinsengracht: the view down the canal
+    # niveau 7: Grachtengordel-Oost, Vijzelstraat - Amstel, Herengracht - Prinsengracht (+ the far banks)
+    "grachtengordel_oost": (52.36000, 4.88950, 52.36720, 4.90100),
 }
 OVERPASS = "https://overpass-api.de/api/interpreter"
 BAG = "https://api.3dbag.nl/collections/pand/items"

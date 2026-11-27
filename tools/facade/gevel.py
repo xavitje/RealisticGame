@@ -83,7 +83,7 @@ def check_spec(s):
         raise ValueError(f"piers {pier:.2f} m < {PIER_MIN}")
     if not 4.4 <= w <= 9.0:
         raise ValueError(f"width {w}")
-    if not (3 <= len(s["floors"]) <= 6):
+    if not (2 <= len(s["floors"]) <= 6):     # niveau 7: 2 storeys too (lower houses in the district)
         raise ValueError("storeys")
     if any(b > a + 0.05 for a, b in zip(s["floors"][1:], s["floors"][2:])):
         raise ValueError("upper storeys must not grow upwards")
@@ -416,10 +416,11 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
     n = s["steps"]
     rise = z0 / n
     for k in range(n):    # old stoop: every tread a little sunken/tilted and shifted, edges chipped (bevel), worn
+        # (niveau 7: the lowest tread reaches 0.25 m into the ground, so it never floats over a sloping street)
         tilt = Matrix.Rotation(math.radians(rng.uniform(-0.8, 0.8)), 3, "X") @ Matrix.Rotation(
             math.radians(rng.uniform(-0.6, 0.6)), 3, "Y")
         dx = rng.uniform(-0.02, 0.02)
-        out.append(bs.slab(f"{name}_step{k}", (ox + x0 - 0.15 + dx, -0.30 * (n - k) + rng.uniform(-0.015, 0.015), k * rise),
+        out.append(bs.slab(f"{name}_step{k}", (ox + x0 - 0.15 + dx, -0.30 * (n - k) + rng.uniform(-0.015, 0.015), k * rise if k else -0.25),
                            (ox + x1 + 0.15 + dx, 0.10, (k + 1) * rise - rng.uniform(0.0, 0.012)), mats["blue"],
                            bevel=rng.uniform(0.008, 0.02), coll=coll, rot=tilt))
     return out
@@ -478,7 +479,7 @@ def klauwstuk(name, ox, x0, x1, z, h, mirror, mat, coll):
     return outline_wall(name, [(x, z + zz) for x, zz in pts], mat, coll, ox, y0=-0.02, depth=WALL - 0.05)
 
 
-def saddle_roof(name, ox, W, z, ridge, mat, coll, along="y", y0=WALL - 0.02):
+def saddle_roof(name, ox, W, z, ridge, mat, coll, along="y", y0=WALL - 0.02, depth=DEPTH):
     """Pitched roof. along='y': ridge runs back from the facade (gable houses); 'x': ridge parallel to the street."""
     bm = bmesh.new()
     uvl = bm.loops.layers.uv.new("UVMap")
@@ -486,10 +487,10 @@ def saddle_roof(name, ox, W, z, ridge, mat, coll, along="y", y0=WALL - 0.02):
         quads = [((0, z), (W / 2, z + ridge)), ((W, z), (W / 2, z + ridge))]
         for (xa, za), (xb, zb) in quads:
             v = [bm.verts.new((ox + xa, y0, za)), bm.verts.new((ox + xb, y0, zb)),
-                 bm.verts.new((ox + xb, DEPTH, zb)), bm.verts.new((ox + xa, DEPTH, za))]
+                 bm.verts.new((ox + xb, depth, zb)), bm.verts.new((ox + xa, depth, za))]
             f = bm.faces.new(v)
             slope = math.hypot(xb - xa, zb - za)
-            for lp, uv in zip(f.loops, ((0, 0), (0, slope), (DEPTH, slope), (DEPTH, 0))):
+            for lp, uv in zip(f.loops, ((0, 0), (0, slope), (depth, slope), (depth, 0))):
                 lp[uvl].uv = (uv[0], uv[1])
     else:
         yr = DEPTH / 2
@@ -656,6 +657,12 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
     elif has_body:
         out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll))
+    elif s.get("plug"):
+        # niveau 7 (Rafi: "gap between the front and the roof"): without a body, a short roof runs back from the gable
+        # into the 3DBAG volume and a brick back wall closes it, so there is never sky between gable and roof
+        out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll, depth=s["plug"]))
+        out.append(outline_wall(f"Back_{tag}", [(0, Hb), (W, Hb), (W / 2, Hb + ridge)], wall_m, coll, ox,
+                                y0=s["plug"] - WALL))
 
     # windows, door, hatch (LOD2: painted quads)
     for kind, a, z0_, c, z1_ in all_open:

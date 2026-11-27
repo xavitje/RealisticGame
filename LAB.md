@@ -177,6 +177,20 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 45. **Fps meten met de editor vooraan** (N6, ronde 4): Unreal remt de editor tot ±8 fps als zijn venster niet vooraan staat;
     dat gaf een ongeldige meting. `bThrottleCPUWhenNotForeground=False` in de projectinstellingen.
 46. **Een boolean voegt een lege materiaalslot toe** (N6, ronde 4): het brugdek bleef wit; na een boolean de slots opnieuw zetten.
+47. **Wat je zelf rondloopt ziet meer dan vaste camera's** (N7, Rafi's screenshots uit Unreal): zwevende trappen, een gat
+    tussen gevel en dak, een boom op de kaderand en blaadjes boven het water waren in geen enkele render te zien. Na elk
+    niveau zelf vrij door de scène vliegen (of controle-renders van boven en van dichtbij) vóór het "klaar" heet.
+48. **Gegenereerd en gemeten moeten op hetzelfde nulpunt staan** (N7): de gevels stonden op de 3DBAG-maaiveldhoogte (tot
+    +1,4 m), de straat lag vlak op 0, dus de stoepen zweefden. Eén referentie kiezen (de straat) en alles daarop zetten.
+49. **Een gegenereerde vorm moet passen bij de echte vorm erachter** (N7): een trapgevel past alleen voor een dak met de nok
+    naar achteren. Meet het echte dak achter de gevel (dakprofiel uit 3DBAG) en kies de gevel daarna, niet andersom.
+50. **Curve-UV's zijn niet in meters** (N7): een tak uit een curve heeft UV 0..1 over de hele lengte; de schors rekte uit
+    met een naad. In Unreal wereld-geprojecteerd (zoals de box-projectie in Blender) of eigen UV's in meters maken.
+51. **Plaats nooit iets zonder te weten waar het water is** (N7): bomen en straatblaadjes kregen alleen een positie, geen
+    controle op land/water. Elke plaatsing op straat controleert afstand tot de waterkant.
+52. **Eerst controleren of alle engine-content er is** (N8, mensen): MetaHuman Creator start zonder de launcher-optie
+    "MetaHuman Creator Core Data" met alleen een waarschuwing, en crasht dan pas bij de huid-stap. Scripts testen nu vooraf
+    of de map `MetaHumanCharacter/Content/Optional` bestaat.
 
 ---
 
@@ -1249,3 +1263,36 @@ realistischer, en sommige fietsen staan in bomen.
 Unreal na ronde 4: ±120 fps op alle vijf camera's (1%-laagste 112–115 fps), 3,5 miljoen driehoeken.
 
 **Goedgekeurd door Rafi op 27-11-2026 na ronde 4.** Open voor later: brugdek hoger dan de kade (aanloop), lichtere zandsteen, fietsen in rijen.
+
+---
+
+## Niveau 7 – De hele wijk: Grachtengordel-Oost (Blender → Unreal Engine 5.8), versie 1
+
+Plan: `docs/niveau7_plan.md`. Logboek met begin- en eindtijd van elke activiteit: `docs/niveau7_logboek.md`
+(automatisch bijgehouden met `tools/lablog.py`).
+
+### Draaien
+1. `python tools/street/fetch_street.py --name grachtengordel_oost` en `python tools/street/prepare_street.py --name grachtengordel_oost`
+   (3DBAG + OSM, 85 tegels van 100 m).
+2. `python tools/district/build_all.py --jobs 4` (elke tegel in Blender bouwen en als FBX exporteren; ±2 uur).
+   Controle van één tegel: `build_tile.py --tile=KEY --save` en `check_tile.py` (Eevee-renders).
+3. Unreal stap 1 (headless): `UnrealEditor-Cmd.exe RealismLab.uproject -run=pythonscript -script=tools/unreal/build_district.py`
+   (materialen, 85 Nanite-tegels; ±25 min).
+4. Unreal stap 2: `district` in `Saved/lab_task.txt`, dan `UnrealEditor.exe RealismLab.uproject` (World Partition-map
+   `/Game/Maps/Wijk`, bomen, water, licht, PlayerStart, camera's, fps + screenshots). Editor vooraan houden.
+
+### Wat we deden
+- Wijk tussen Vijzelstraat en Amstel, Herengracht en Prinsengracht: 1843 3DBAG-panden, 2007 gegenereerde gevels,
+  890 bomen, 394 fietsen, 54 miljoen driehoeken in 85 tegels.
+- Rafi's screenshots van niveau 6 in Unreal (27-11) leverden zeven fouten op, eerst in de gedeelde code opgelost
+  (lessen 47-51): gevels volgen het echte dakprofiel met een kort dak achter elke topgevel; gevels op straatniveau en
+  de onderste trede de grond in; brugdek loopt af naar de straat; bomen ≥ 1,6 m van de waterkant; geen straatblaadjes
+  boven water; blaadjes glad en met 1024 px-texturen; schors in Unreal wereld-geprojecteerd (`M_Bark`).
+- Unreal-import versneld van ±8 min naar ±20 s per tegel (alle materiaalslots in één keer, identieke materialen
+  delen een instance: 2067 in plaats van 6905).
+
+### Wat nog nep oogt / nog niet af (eerlijk)
+- Fps: ±24 in de eerste geldige meting (met een tweede editor open); doel 60. Bomen zijn 890 losse actors
+  (moeten instances worden) en er is nog geen HLOD voor verre tegels.
+- Screenshots en fps-meting van versie 1 nog niet compleet (editor draaide achter een ander venster: 8 fps).
+- Water is één vlak per 100 m onder de hele wijk; de Amstel en brede grachten zijn even vlak als de smalle.

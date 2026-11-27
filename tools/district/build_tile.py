@@ -1,0 +1,167 @@
+"""Niveau 7: build ONE 100 m tile of the district in Blender and export it for Unreal straight away.
+
+Run: blender -b --factory-startup -P tools/district/build_tile.py -- --name grachtengordel_oost --tile 0_1
+         [--out unreal/export/grachtengordel_oost] [--save]
+Reads assets/street/<name>/scene.json + tiles.json (tools/street/prepare_street.py). Writes OUT/tile_<key>.fbx (all static
+geometry of the tile in one mesh per material group), OUT/tile_<key>.json (tree/bike/lamp instances, materials, stats).
+Everything is the niveau 6 pipeline (tools/street/build_real_street.py), unchanged, applied per tile:
+  3DBAG volumes, a generated LOD 0 front on every street-facing wall, land + quay walls, sidewalks, bridges (bridge.py),
+  trees (prototype instances in Unreal), lamps, bikes with the collision check, leaves on the street and the water,
+  floating debris. Seeds come from the tile key, so a tile is the same every time it is rebuilt.
+Tiles can be built in parallel (CPU work, lesson 2): tools/district/build_all.py.
+"""
+import argparse
+import json
+import math
+import pathlib
+import random
+import sys
+import time
+
+import bpy
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+for sub in ("street", "facade", "room", "lookdev", "materials", "aging"):
+    sys.path.insert(0, str(ROOT / "tools" / sub))
+import build_real_street as brs  # noqa: E402
+import bridge  # noqa: E402
+import export_ue  # noqa: E402
+import gevel  # noqa: E402
+import street_props as sp  # noqa: E402
+import build_shed as bs  # noqa: E402
+
+
+def parse():
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--name", default="grachtengordel_oost")
+    ap.add_argument("--tile", required=True)
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--save", action="store_true", help="also save the tile as .blend (for control renders)")
+    return ap.parse_args(argv)
+
+
+def main():
+    t0 = time.time()
+    a = parse()
+    d = ROOT / "assets" / "street" / a.name
+    scene = json.loads((d / "scene.json").read_text(encoding="utf-8"))
+    tile = json.loads((d / "tiles.json").read_text(encoding="utf-8"))[a.tile]
+    out = pathlib.Path(a.out or ROOT / "unreal" / "export" / a.name)
+    out.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    coll = bpy.context.scene.collection
+    ix, iy = (int(v) for v in a.tile.split("_"))
+    rng = random.Random(1000 * ix + iy + 7)
+    gmats = gevel.materials()
+    pmats = sp.materials()
+    wz = scene["water_z"]
+
+    # buildings: 3DBAG volume + a LOD 0 front on every street-facing wall
+    wall_m, roof_m = brs.background_wall(), gmats["roof"]
+    flat_m = bs.simple("Roof_bitumen", (0.05, 0.05, 0.05), 0.85, noise=0.2, scale=4.0)
+    n_front = 0
+    for bi in tile["buildings"]:
+        b = scene["buildings"][bi]
+        fronts = []
+        for f in b["fronts"]:
+            k = math.ceil(f["width"] / 8.4)
+            ax, ay = f["a"]
+            bx, by = f["b"]
+            for i in range(k):
+                sub = dict(f, a=(ax + (bx - ax) * i / k, ay + (by - ay) * i / k),
+                           b=(ax + (bx - ax) * (i + 1) / k, ay + (by - ay) * (i + 1) / k), width=f["width"] / k)
+                if sub["width"] < 4.4:
+                    continue
+                s = brs.fit_front(sub, rng, brs.front_profile(b, sub))   # follows the real roof (Rafi 27-11)
+                if s is None:
+                    continue
+                s.update(age=rng.uniform(0.6, 1.0), dirt=rng.uniform(0.5, 0.9), wear=rng.uniform(0.3, 0.6))
+                try:
+                    gevel.check_spec(s)
+                except ValueError:
+                    continue
+                objs = gevel.build(s, x0=0.0, lod=0, mats=gmats, coll=coll)
+                brs.place(objs, sub, 0.0)       # on the street (3DBAG ground heights made stoops float)
+                sub["top"] = s["top"]
+                fronts.append(sub)
+                n_front += 1
+        brs.bag_building(b, wall_m, roof_m, flat_m, coll, fronts)
+
+    # ground, leaves, debris (the water surface itself is a plane in Unreal)
+    klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
+    tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
+    if tile["land"]:
+        brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=brs.quay_wall())
+    if tile["sidewalks"]:
+        brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
+    # water of this tile and its 8 neighbours: trees keep 1.6 m from the quay edge, no street leaves over the water
+    alltiles = json.loads((d / "tiles.json").read_text(encoding="utf-8"))
+    wet = brs.ring_list([poly for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                         for poly in alltiles.get(f"{ix + dx}_{iy + dy}", {}).get("water", [])])
+    trees = list(tile["trees"])
+    for x, y in tile["added_trees"]:
+        if rng.random() < 0.22:
+            continue
+        trees.append((x + rng.uniform(-1.2, 1.2), y + rng.uniform(-1.2, 1.2)))
+    trees = brs.keep_off_water(trees, wet)
+    if tile["water"]:
+        area = sum(abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(r[0], r[0][1:] + r[0][:1]))) / 2 for r in tile["water"])
+        brs.floating_leaves(tile["water"], wz, coll, rng, n=int(area * 0.9))     # same density as niveau 6
+        brs.debris(tile["water"], wz, coll, rng, n=int(area * 0.016))
+    if "Leaf_fallen_0" not in bpy.data.materials:   # a tile without water still needs the fallen-leaf materials
+        brs.floating_leaves([[[(0, 0), (1, 0), (1, 1)]]], wz, coll, rng, n=0)
+    if trees and tile["land"]:
+        brs.street_leaves(tile["land"], trees, coll, rng, per_tree=150, water=wet)
+    for k in tile["bridges"]:
+        r = scene["roads"][k]
+        bridge.build(f"Bridge_{k}", r["line"], r["width"] + 2.0, wz, coll, rng)
+    for k, (x, y) in enumerate(tile["lamps"] + tile["added_lamps"]):
+        sp.lamp_post(f"Lamp_{k}", (x, y, 0.0), pmats, coll)
+    for k, (x, y) in enumerate(tile["bollards"]):
+        sp.bollard(f"Post_{k}", (x, y, 0.0), pmats, coll)
+
+    # bikes against trees: the collision check of niveau 6 round 4 (lesson 44)
+    obstacles = [(tx, ty, 0.45) for tx, ty in trees] + [(lx, ly, 0.25) for lx, ly in tile["lamps"] + tile["added_lamps"]]
+    bikes = []
+    for k, (tx, ty) in enumerate(trees):
+        if rng.random() > 0.45:
+            continue
+        for _ in range(12):
+            ang = rng.uniform(0, 2 * math.pi)
+            bx, by = tx + 0.55 * math.cos(ang), ty + 0.55 * math.sin(ang)
+            yaw = ang + math.pi / 2
+            pts = [(bx + dd * math.cos(yaw), by + dd * math.sin(yaw)) for dd in (-0.95, -0.5, 0.0, 0.5, 0.95)]
+            if all(math.hypot(px - ox, py - oy) > orad + 0.12 for px, py in pts for ox, oy, orad in obstacles
+                   if (ox, oy) != (tx, ty)) and all(math.hypot(px - tx, py - ty) > 0.42 for px, py in pts):
+                break
+        else:
+            continue
+        col = rng.choice(((0.02, 0.02, 0.02),) * 4 + ((0.25, 0.03, 0.02), (0.05, 0.10, 0.20), (0.55, 0.50, 0.40)))
+        sp.bike(f"Bike_{a.tile}_{k}", (bx, by, 0.0), yaw, rng.uniform(6, 10), col, pmats, coll, rng)
+        obstacles += [(px, py, 0.3) for px, py in pts]
+        bikes.append(dict(pos=(bx, by, 0.0)))
+    t_build = time.time() - t0
+
+    if a.save:
+        bpy.ops.wm.save_as_mainfile(filepath=str(out / f"tile_{a.tile}.blend"))
+    # export: every static object of the tile joined into one mesh (materials kept as slots), one FBX (lesson 38)
+    for o in bpy.data.objects:
+        if "Dice" in o.modifiers:
+            o.modifiers["Dice"].show_viewport = False
+    statics = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and o.users_collection
+               and not o.name.startswith(("LeafCard", "Water"))]
+    realized = export_ue.realize_all({f"tile_{a.tile}": statics})
+    tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out)
+    rng2 = random.Random(ix * 31 + iy)
+    info = dict(tile=a.tile, bounds=tile["bounds"], fronts=n_front, buildings=len(tile["buildings"]), triangles=tris,
+                trees=[dict(pos=(x, y, 0.0), proto=rng2.randrange(6), yaw=rng2.uniform(0, 360)) for x, y in trees],
+                bikes=len(bikes), build_s=round(t_build, 1), total_s=round(time.time() - t0, 1),
+                materials={m.name: export_ue.material_info(m) for m in bpy.data.materials if m.users})
+    (out / f"tile_{a.tile}.json").write_text(json.dumps(info), encoding="utf-8")
+    print(f"[tile] {a.tile}: {len(tile['buildings'])} buildings, {n_front} fronts, {len(trees)} trees, {len(bikes)} bikes, "
+          f"{tris:,} tris, build {t_build:.0f} s, total {time.time() - t0:.0f} s", flush=True)
+
+
+if __name__ == "__main__":
+    main()

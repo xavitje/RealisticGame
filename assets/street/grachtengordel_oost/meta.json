@@ -1,0 +1,30 @@
+{
+  "name": "grachtengordel_oost",
+  "bbox_wgs84": [
+    52.36,
+    4.8895,
+    52.3672,
+    4.901
+  ],
+  "bbox_rd": [
+    121096.6,
+    485906.0,
+    121885.4,
+    486701.8
+  ],
+  "downloaded": "2026-11-27",
+  "sources": [
+    {
+      "what": "OpenStreetMap (Overpass API)",
+      "licence": "ODbL 1.0",
+      "credit": "(c) OpenStreetMap contributors",
+      "url": "https://www.openstreetmap.org/copyright"
+    },
+    {
+      "what": "3DBAG (api.3dbag.nl)",
+      "licence": "CC BY 4.0",
+      "credit": "(c) 3DBAG by 3DGI and the 3D geoinformation group, TU Delft",
+      "url": "https://3dbag.nl"
+    }
+  ]
+}
