@@ -13,7 +13,15 @@ if task.exists():
     root = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())).parents[1]
     sys.path.insert(0, str(root / "tools" / "unreal"))
     unreal.log(f"[ue] lab task: {what}")
-    if what == "district_shoot":                # niveau 7 v2: only screenshots + fps of the saved district
+    if what == "district_nostream":             # N7 v2: keep the whole district loaded (no HLOD stand-ins)
+        import wijk_nostream  # noqa: F401
+    elif what == "district_pie":                  # diagnosis: Play-In-Editor screenshot from the player
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
+        import pie_check  # noqa: F401
+    elif what == "district_hlodview":             # diagnosis: what the HLODs alone look like (nothing loaded)
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
+        import shoot  # noqa: F401
+    elif what == "district_shoot":              # niveau 7 v2: only screenshots + fps of the saved district
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
         # World Partition loads nothing in the editor by default (then only the HLODs show): load every actor
         wpl = unreal.WorldPartitionBlueprintLibrary

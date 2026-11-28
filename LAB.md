@@ -205,6 +205,12 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 58. **Animatie renderen via Sequencer + Movie Render Queue, niet in de editorwereld** (N8, ronde 2): frame voor frame poseren
     in de editor liet de loopanimatie op één pose hangen (Anne gleed met één been omhoog) en haar haar verdween bij bewegen.
     Een LevelSequence die MRQ in een PIE-wereld afspeelt geeft echte stappen, meebewegend haar en motion blur (`film.py`).
+59. **Cine-camera's eerst op 36 mm zetten** (N8, ronde 3): de standaard-filmback van Unreal is kleiner dan full frame, dus
+    elke "50 mm" was een uitsnede en hoofden vielen buiten beeld. `cine()` zet nu 36 × 20,25 mm (regel 4 van het lab).
+60. **Fab-pakketten zijn zips en soms projectgebonden** (N8, ronde 3): een `.mhpkg` is een zip met uassets en een
+    Manifest.json (map = pad van het hoofdasset, soms meerdere outfits per pakket); "Add to project"-pakketten komen uit een
+    ander UE-project en gaan met hetzelfde /Game-pad mee. De MetaHuman-kleurknoppen per kledingstuk zijn in 5.8 niet via
+    Python te lezen; kleuren gaan via de material instances van de outfit.
 52. **Nanite heeft maximaal 64 materialen per mesh** (N7 v2): tegels met 107-305 materialen werden stil ZONDER Nanite
     getekend (alleen een waarschuwing in de log): de grootste oorzaak van ±24 fps. Gelijkende materialen per tegel
     samenvoegen (max 60) en de log automatisch op zulke waarschuwingen laten stoppen.
@@ -215,6 +221,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 55. **World Partition laadt in de editor niets** (N7 v2): zonder alles te laden meet je de HLODs, niet de wijk. En een
     'Merged' HLOD bakt materialen met UV's in meters tot een lappendeken: 'Instancing' houdt de echte materialen.
 56. **Git Bash verandert /Game/... in een Windows-pad**: `MSYS_NO_PATHCONV=1` bij Unreal-argumenten.
+57. **Test in Play, niet alleen in de editor** (N7 v2, Rafi: "geen huis klopt"): in Play laadt World Partition alleen
+    tegels rond de speler en toont de rest als HLOD; de Instancing-HLOD gebruikte Nanite's grove reservemesh (gaten in
+    gevels, bomen zonder blad). De wijk staat nu helemaal geladen; voor een grotere stad eerst goede HLOD's bouwen en
+    elke ronde een Play-screenshot (`tools/unreal/pie_check.py`) in de controle opnemen.
 
 ---
 
@@ -1333,7 +1343,8 @@ Gevraagd door Rafi op 27-11-2026: eerst realistische mensen, dan animaties, zoda
   Eenmalig nodig: launcher-optie "MetaHuman Creator Core Data" en één keer inloggen met het Epic-account in MetaHuman Creator.
 - `UnrealEditor-Cmd.exe unreal/MensenLab/MensenLab.uproject -run=pythonscript -script=tools/people/retarget.py` – loop/jog van
   de UE5-mannequin naar elke MetaHuman (IK Retargeting, alles automatisch gemapt).
-- `python tools/people/run_ue.py stage` – testscène, portretten en loopframes naar `renders/niveau8/`; filmpje met ffmpeg.
+- `python tools/people/run_ue.py film` – testscène via Sequencer + Movie Render Queue naar `renders/niveau8/film/`; filmpje met ffmpeg
+  (ronde 1 gebruikte viewport-screenshots via een inmiddels verwijderd `stage.py`, zie les 55 en 58).
 
 ### Wat we deden
 - Twee MetaHumans uit de 28 presets van MetaHuman Creator: Pieter (preset Dominic, 183 cm = gemiddelde Nederlandse man) en Anne
@@ -1383,5 +1394,21 @@ Gevraagd door Rafi op 27-11-2026: eerst realistische mensen, dan animaties, zoda
    Editor-fps met alle 1296 actors geladen: 82-107 (1%-laagste 76-99), versie 1: ±24.
 4. Beelden: `media/niveau7/ue_*_v2.jpg`, `media/niveau7/v2_overzicht.jpg`, `media/niveau7/unreal_fps_v2.json`.
 
+Na Rafi's Play-test (28-11): streaming liet de helft als grove HLOD-vervangers zien; nu is alles altijd geladen
+(`tools/unreal/wijk_nostream.py`), gecontroleerd met een Play-screenshot (`media/niveau7/play_voor_na.jpg`).
+
 Nog niet gelukt: fps meten in een losse game (`tools/unreal/measure_game.py`): het -game-proces start maar schrijft
 geen log of CSV. Nog nep: verre daken zien er vlak en licht uit; tuinmuurtjes < 2,8 m blijven kaal.
+
+### Ronde 3 (gevraagd door Rafi op 28-11-2026: nieuwe animaties zoals zwaaien en dansjes, custom kleding)
+- Animaties: het gratis MC Sample Pack (MoCap Central, door Rafi aan het Game Animation Sample-project toegevoegd; zwaaien,
+  dansjes, emoties) en het Fab-dancepakket (11 FBX-dansen, `import_anims.py`), allemaal omgezet naar Pieter en Anne
+  (`retarget.py`, 48 animaties per persoon). "Take the L" is niet nagemaakt (Fortnite-emote); de plagerige dans is de
+  handen-in-de-zij-dans uit het MC-pakket.
+- Kledingsets (`make_people.py`, SETS): **heist** = techwear helemaal zwart, **missie** = Tactical Soldier Outfit + helm,
+  **undercover** = navy T-shirt met een verzonnen logo "Gracht Schoonmaak" (`make_logo.py`) + jeans + hardloopschoenen.
+  Elke set is een kopie van de al gerigde persoon (geen nieuwe cloudstappen), dus zes personages in ±15 minuten.
+- Film `film3.py` (MRQ): lineup, elke set als paar, Pieter zwaait, Anne plaagt, Pieter danst. Beelden `m8r3_*` in `media/niveau8/`.
+- Nog open: bij de dans loopt Pieter tegen Anne aan (de dans verplaatst zijn heupen, de personages staan 1,1 m uit elkaar);
+  de zwarte techwear glanst als leer; een echte conciërge-outfit (Cleaner Uniform) is nog niet binnen.
+

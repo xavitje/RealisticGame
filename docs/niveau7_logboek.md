@@ -319,8 +319,15 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 313 | Unreal: HLOD opnieuw bouwen (Instancing) | 28-11 14:15:40 | 28-11 14:15:55 | 0:00:15 | Eerst oude HLODs weg, dan opnieuw | ok |  |
 | 314 | Unreal: HLOD bouwen (Instancing) | 28-11 14:15:55 | 28-11 14:16:15 | 0:00:20 | WorldPartitionHLODsBuilder | ok |  |
 | 315 | Unreal: screenshots + fps (alles geladen) | 28-11 14:16:15 | 28-11 14:17:20 | 0:01:05 | Alle actors geladen, 6 camera's | ok | [ue] lab task: district_shoot / [ue] loaded 1296 actors of the district / [ue] fps -> D:/RealisticGame/unreal/RealismLab/Saved/lab_fps.json: {'herengracht': {'avg_fps': 91.1, 'low1_fps': 78.5, 'avg_ms': 10.98}, 'keizersgracht': {'avg_fps': 86.3, 'low1_fps': 80.2, 'avg_ms': 11.59}, 'overzicht': {'avg |
+| 316 | Diagnose: alleen HLODs | 28-11 16:15:25 | 28-11 16:30:31 | 0:15:06 | Rafi ziet kapotte huizen in Play: kijken of dat de HLOD-versie is | MISLUKT: time limit 900 s | [ue] lab task: district_hlodview |
+| 317 | Diagnose: Play-In-Editor | 28-11 16:31:40 | 28-11 16:45:55 | 0:14:15 | Zelfde als Rafi: Play starten, screenshot vanuit de speler, tellen wat geladen is | ok | [ue] lab task: district_pie / Warning: [ue] PIE: 809 actors, tiles loaded 44, HLOD actors 116 |
+| 318 | Wijk: streaming uit | 28-11 16:46:44 | 28-11 16:47:04 | 0:00:20 | Hele wijk altijd geladen (zoals gemeten); HLOD-vervangers weg | MISLUKT: [2026.11.28-15.47.03:935][ 22]LogPython: Error: Traceback (most recent call last): | [ue] lab task: district_nostream |
+| 319 | Wijk: streaming uit (2e) | 28-11 16:47:20 | 28-11 16:47:50 | 0:00:30 | Eigenschap zoeken | ok | [ue] lab task: district_nostream / Warning: [ue] WorldPartition attrs: [] / Warning: [ue] could not switch streaming off |
+| 320 | Wijk: alles altijd geladen | 28-11 16:48:07 | 28-11 16:48:47 | 0:00:40 | Elke actor 'niet ruimtelijk geladen' (de streaming-schakelaar is niet bereikbaar vanuit Python) | ok | [ue] lab task: district_nostream / Warning: [ue] 1138 actors set to always loaded / Warning: [ue] Wijk saved: everything always loaded |
+| 321 | Wijk: HLOD-vervangers verwijderen | 28-11 16:48:47 | 28-11 16:49:23 | 0:00:35 | WorldPartitionHLODsBuilder -DeleteHLODs | ok |  |
+| 322 | Controle: Play-In-Editor | 28-11 16:49:23 | 28-11 16:50:23 | 0:01:00 | Zelfde test als de diagnose: screenshot vanuit de speler | ok | [ue] lab task: district_pie / Warning: [ue] PIE: 1170 actors, tiles loaded 85, HLOD actors 0 |
 
-Totaal gelogde activiteitstijd: 1 day, 6:51:27
+Totaal gelogde activiteitstijd: 1 day, 7:23:54
 
 ## Notities (vondsten, fouten, beslissingen)
 
@@ -353,3 +360,5 @@ Totaal gelogde activiteitstijd: 1 day, 6:51:27
 - **28-11 14:13:33** Fps in -game lukte niet: het proces start maar schrijft geen log en geen CSV (na 5 min gestopt); waarschijnlijk wacht het op een dialoogvenster. Voor nu geldt de editor-meting (77-95 fps). Later uitzoeken met een gecookte build.
 - **28-11 14:15:00** Screenshots + editor-fps v2 (shaders klaar, HLOD gebouwd): herengracht 120, keizersgracht 119, overzicht 107, prinsengracht 114, regulier_brug 108, regulier_kade 109 fps (1%-laagste 94-115). Versie 1: ±24.
 - **28-11 14:15:29** Screenshots 14:14 ongeldig: de editor had geen tegels geladen (World Partition laadt standaard niets), dus alleen de HLODs stonden in beeld, en die waren een lappendeken van kleurvlakken (Merged-HLOD bakt de materialen verkeerd). De 107-120 fps hoort dus bij de HLODs, niet bij de wijk. Fix: HLOD-lagen naar 'Instancing' (echte meshes en materialen) en bij de meting alle actors laden.
+- **28-11 16:46:24** Diagnose 'geen huis klopt' (Rafi in Play): nagespeeld met Play-In-Editor vanaf de PlayerStart: maar 44 van de 85 tegels geladen en 116 HLOD-actors in beeld, ook aan de overkant van de gracht (30 m). De Instancing-HLOD tekent de sterk vereenvoudigde reservemesh (gevels met driehoekige gaten, bomen zonder bladkaarten). Mijn screenshots/fps waren met alles geladen, dus zonder HLOD: daarom zag ik het niet.
+- **28-11 16:50:43** Fix: alle 1138 actors 'altijd geladen' (de streaming-schakelaar van de map is niet bereikbaar vanuit Python), HLOD-vervangers verwijderd. Play-test vanaf het startpunt: 85/85 tegels geladen, 0 HLOD, huizen en bomen compleet (media/niveau7/play_voor_na.jpg). build_district.py doet dit voortaan zelf.

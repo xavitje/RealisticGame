@@ -171,6 +171,13 @@ def stage_level():
         fb = cc.filmback
         fb.sensor_width, fb.sensor_height = 36.0, 20.25
         cc.set_editor_property("filmback", fb)
+    # N7 v2: the district stays fully loaded (streaming swapped half of it for coarse HLOD stand-ins, Rafi 28-11)
+    for actor in eas.get_all_level_actors():
+        if not isinstance(actor, unreal.WorldSettings):
+            try:
+                actor.set_editor_property("is_spatially_loaded", False)
+            except Exception:
+                pass
     unreal.log(f"[ue] district level built: {n_t} tiles, {n_tree} trees")
 
 
