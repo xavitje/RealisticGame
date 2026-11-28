@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--task")
     ap.add_argument("--args", default="")
     ap.add_argument("--timeout", type=float, default=3600)
+    ap.add_argument("--front", action="store_true", help="keep the editor window in front (fps, screenshots)")
     a = ap.parse_args()
     logname = f"lab_{a.id}"
     logfile = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / f"{logname}.log"
@@ -50,8 +51,13 @@ def main():
     t0 = time.time()
     p = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     pos, why = 0, None
+    if a.front:
+        sys.path.insert(0, str(ROOT / "tools" / "people"))
+        from run_ue import front   # tools/people/run_ue.py: viewport/fps only honest with the window in front
     while p.poll() is None:
         time.sleep(5)
+        if a.front:
+            front(p.pid)
         if logfile.exists():
             with logfile.open("rb") as f:
                 f.seek(pos)

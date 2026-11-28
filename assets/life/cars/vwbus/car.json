@@ -1,0 +1,15 @@
+{
+ "car": "vwbus",
+ "source": "assets\\fab\\CARS\\kombifbx.fbx",
+ "size": [
+  4.116,
+  1.85,
+  1.811
+ ],
+ "parked_only": true,
+ "paint": "carroceria",
+ "scale_applied": 0.93361,
+ "lean_tris": {
+  "full": 150000
+ }
+}

@@ -29,6 +29,17 @@ if task.exists():
         wpl.load_actors([d.guid for d in descs])
         unreal.log(f"[ue] loaded {len(descs)} actors of the district")
         import shoot  # noqa: F401
+    elif what == "life":                        # niveau 8: people, cars and birds in the district
+        sys.path.insert(0, str(root / "tools" / "life"))
+        import build_life  # noqa: F401  (runs on import)
+    elif what == "life_pie":                    # niveau 8: Play test of the living district (fps + screenshots)
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
+        sys.path.insert(0, str(root / "tools" / "life"))
+        import life_pie  # noqa: F401
+    elif what == "life_probe":                  # niveau 8 diagnosis
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
+        sys.path.insert(0, str(root / "tools" / "life"))
+        import probe_trace  # noqa: F401
     elif what == "district":                    # niveau 7
         sys.argv = ["build_district.py", what]
         import build_district  # noqa: F401  (runs the task on import)

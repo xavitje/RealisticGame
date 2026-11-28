@@ -1,0 +1,42 @@
+{
+ "roeiboot": {
+  "file": "assets\\fab\\Boats\\Boat (1).fbx",
+  "size": [
+   5.22,
+   1.69,
+   1.19
+  ]
+ },
+ "boot_groep": {
+  "file": "assets\\fab\\Boats\\Boat.fbx",
+  "size": [
+   6.37,
+   7.06,
+   1.72
+  ]
+ },
+ "iddqd_a": {
+  "file": "assets\\boats_src\\iddqd\\fbx\\iddqd_studio_boats.FBX",
+  "size": [
+   4.47,
+   1.55,
+   0.93
+  ]
+ },
+ "iddqd_b": {
+  "file": "assets\\boats_src\\iddqd\\fbx\\iddqd_studio_boats.FBX",
+  "size": [
+   4.38,
+   1.25,
+   0.78
+  ]
+ },
+ "iddqd_c": {
+  "file": "assets\\boats_src\\iddqd\\fbx\\iddqd_studio_boats.FBX",
+  "size": [
+   3.92,
+   3.39,
+   0.89
+  ]
+ }
+}

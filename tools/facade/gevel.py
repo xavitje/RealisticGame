@@ -186,7 +186,7 @@ def materials():
                                                        ("glass", "Gevel_glass"), ("room", "Gevel_room"),
                                                        ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
                                                        ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
-                                                       ("roof_dark", "Gevel_roof_dark"))}
+                                                       ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"))}
     glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.3, wear=0.35))
     wavy_glass(glass)
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
@@ -197,6 +197,7 @@ def materials():
              room=bs.simple("Gevel_room", (0.035, 0.03, 0.025), 0.9, noise=0.5, scale=1.5),
              curtain=bs.simple("Gevel_curtain", (0.75, 0.72, 0.65), 0.95, noise=0.2, scale=30.0),
              iron=bs.simple("Gevel_iron", (0.03, 0.03, 0.03), 0.5, metallic=0.6),
+             brass=bs.simple("Gevel_brass", (0.62, 0.46, 0.20), 0.3, metallic=1.0, noise=0.2, scale=40.0),
              far=window_far_material())
     return m
 
@@ -391,27 +392,107 @@ def hatch(name, ox, x0, z0, x1, z1, frame_m, door_m, mats, coll, lod):
     return out
 
 
+def field_panel(name, ox, x0, z0, x1, z1, mat, coll):
+    """Raised and fielded door panel: a moulding frame standing proud of the leaf and a bevelled field inside it."""
+    w, y0, y1 = 0.028, 0.118, 0.141
+    out = frame_ring(f"{name}_mould", ox, x0, z0, x1, z1, y0, y1, w, mat, coll, bevel=0.008)
+    out.append(bs.slab(f"{name}_field", (ox + x0 + w + 0.025, 0.126, z0 + w + 0.025), (ox + x1 - w - 0.025, y1, z1 - w - 0.025),
+                       mat, grain=2, bevel=0.014, coll=coll))
+    return out
+
+
+def glazed(name, ox, x0, z0, x1, z1, cols, rows, mat, mats, coll):
+    """Glass in a door: room behind, glass pane, wooden bars (roeden) in front."""
+    out = [pane(f"{name}_room", ox, x0, z0, x1, z1, 0.45, mats["room"], coll),
+           pane(f"{name}_glas", ox, x0, z0, x1, z1, 0.165, mats["glass"], coll)]
+    for c in range(1, cols):
+        x = x0 + (x1 - x0) * c / cols
+        out.append(bs.slab(f"{name}_v{c}", (ox + x - 0.012, 0.15, z0), (ox + x + 0.012, 0.175, z1), mat, bevel=0.003, coll=coll))
+    for r in range(1, rows):
+        z = z0 + (z1 - z0) * r / rows
+        out.append(bs.slab(f"{name}_h{r}", (ox + x0, 0.15, z - 0.012), (ox + x1, 0.175, z + 0.012), mat, bevel=0.003, coll=coll))
+    return out
+
+
+def leaf_with_glass(name, ox, x0, z0, x1, z1, zg, mat, mats, coll, cols, rows):
+    """A door leaf whose upper part (above zg) is glazed: stiles and rails around the glass, panels below."""
+    st = 0.12
+    out = [bs.slab(f"{name}_onder", (ox + x0, 0.14, z0), (ox + x1, 0.19, zg), mat, grain=2, bevel=0.003, coll=coll),
+           bs.slab(f"{name}_boven", (ox + x0, 0.14, z1 - st), (ox + x1, 0.19, z1), mat, grain=0, bevel=0.003, coll=coll),
+           bs.slab(f"{name}_stijlL", (ox + x0, 0.14, zg), (ox + x0 + st, 0.19, z1 - st), mat, grain=2, bevel=0.003, coll=coll),
+           bs.slab(f"{name}_stijlR", (ox + x1 - st, 0.14, zg), (ox + x1, 0.19, z1 - st), mat, grain=2, bevel=0.003, coll=coll)]
+    out += glazed(f"{name}_ruit", ox, x0 + st, zg, x1 - st, z1 - st, cols, rows, mat, mats, coll)
+    return out
+
+
+DOOR_STYLES = ("vier", "zes", "glas", "dubbel", "vier", "zes")   # four and six panels are the most common
+TRANSOMS = ("glad", "roeden", "waaier")
+
+
 def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod):
-    """Panel door with a transom light (bovenlicht) above; stone stoop of s['steps'] steps in front."""
+    """Amsterdam front door (Rafi 28-11: "all the same door in another colour, fake"). Styles: four or six raised and
+    fielded panels, glazed upper half with bars, or a double door (wide openings); transom light plain, with vertical
+    bars or a fan (waaier); brass or black knob in the middle, brass letterbox, bell plate on the frame.
+    Panels are real relief (2-2.5 cm proud) and stay on every LOD that has a door at all."""
     out = frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, 0.10, 0.20, 0.09, frame_m, coll)
-    zt = z1 - 0.62                                     # transom
-    out.append(bs.slab(f"{name}_dorpel", (ox + x0 + 0.09, 0.10, zt - 0.04), (ox + x1 - 0.09, 0.20, zt + 0.04), frame_m,
-                       grain=0, bevel=0.003, coll=coll))
-    out.append(pane(f"{name}_transom", ox, x0 + 0.09, zt + 0.04, x1 - 0.09, z1 - 0.09, 0.15, mats["glass"], coll))
-    out.append(bs.slab(f"{name}_leaf", (ox + x0 + 0.095, 0.14, z0 + 0.01), (ox + x1 - 0.095, 0.19, zt - 0.045), door_m,
-                       grain=2, bevel=0.003, coll=coll))
+    style = rng.choice(DOOR_STYLES)
+    if style == "dubbel" and x1 - x0 < 1.35:
+        style = "vier"
+    tr = rng.choice(TRANSOMS)
+    zt = z1 - rng.uniform(0.55, 0.70)                  # transom
+    out.append(bs.slab(f"{name}_dorpel", (ox + x0 + 0.09, 0.10, zt - 0.05), (ox + x1 - 0.09, 0.20, zt + 0.05), frame_m,
+                       grain=0, bevel=0.004, coll=coll))
+    tx0, tx1, tz0, tz1 = x0 + 0.09, x1 - 0.09, zt + 0.05, z1 - 0.09
+    out.append(pane(f"{name}_transom", ox, tx0, tz0, tx1, tz1, 0.15, mats["glass"], coll))
+    if tr == "roeden":
+        out += glazed(f"{name}_tr", ox, tx0, tz0, tx1, tz1, rng.choice((3, 4, 5)), 1, frame_m, mats, coll)[2:]
+    elif tr == "waaier" and lod < 2:                   # fan light: bars radiating from the middle of the sill
+        cx, n = (tx0 + tx1) / 2, 7
+        for k in range(1, n):
+            ang = math.pi * k / n
+            L = min((tx1 - tx0) / 2 / max(abs(math.cos(ang)), 1e-3), (tz1 - tz0) / max(math.sin(ang), 1e-3))
+            out.append(bs.slab(f"{name}_waaier{k}", (ox + cx - 0.01, 0.13, tz0), (ox + cx + 0.01, 0.145, tz0 + L), frame_m,
+                               bevel=0.002, coll=coll, rot=Matrix.Rotation(-(math.pi / 2 - ang), 3, "Y"),
+                               pivot=(ox + cx, 0.1375, tz0)))
+    lx0, lx1, lz0, lz1 = x0 + 0.095, x1 - 0.095, z0 + 0.01, zt - 0.055
+    leaves = [(lx0, (lx0 + lx1) / 2 - 0.003), ((lx0 + lx1) / 2 + 0.003, lx1)] if style == "dubbel" else [(lx0, lx1)]
+    for k, (a, b) in enumerate(leaves):
+        nm = f"{name}_leaf{k}"
+        if style == "glas":
+            zg = lz0 + (lz1 - lz0) * 0.48
+            out += leaf_with_glass(nm, ox, a, lz0, b, lz1, zg, door_m, mats, coll, 2, 3)
+            out += field_panel(f"{nm}_p", ox, a + 0.1, lz0 + 0.16, b - 0.1, zg - 0.08, door_m, coll)
+            continue
+        out.append(bs.slab(nm, (ox + a, 0.14, lz0), (ox + b, 0.19, lz1), door_m, grain=2, bevel=0.003, coll=coll))
+        if lod >= 2:
+            continue
+        rows = 3 if style == "zes" else 2
+        cols = 1 if style == "dubbel" else 2
+        m, gap = 0.09, 0.07
+        hgt = lz1 - lz0 - 2 * m
+        # the classic rhythm: a short panel at the top, taller ones below (rails at 1/3 and 2/3 for six panels)
+        fr = (0.0, 0.34, 0.66, 1.0) if rows == 3 else (0.0, 0.42, 1.0)
+        pw = (b - a - 2 * m - (cols - 1) * gap) / cols
+        for r in range(rows):
+            pz0 = lz0 + m + hgt * fr[r] + (gap / 2 if r else 0)
+            pz1 = lz0 + m + hgt * fr[r + 1] - (gap / 2 if r < rows - 1 else 0)
+            for c in range(cols):
+                px0 = a + m + c * (pw + gap)
+                out += field_panel(f"{nm}_p{r}{c}", ox, px0, pz0, px0 + pw, pz1, door_m, coll)
     if lod == 0:
-        lw = (x1 - x0 - 0.19)
-        for r, (pz0, pz1) in enumerate(((z0 + 0.12, z0 + 0.95), (z0 + 1.08, zt - 0.16))):
-            for c in range(2):
-                px0 = x0 + 0.095 + 0.08 + c * lw / 2
-                out.append(bs.slab(f"{name}_panel{r}{c}", (ox + px0, 0.13, pz0), (ox + px0 + lw / 2 - 0.16, 0.14, pz1),
-                                   door_m, bevel=0.006, coll=coll))
-        out.append(bs.lathe(f"{name}_knob", [(0, 0), (0.025, 0.0), (0.025, 0.01), (0, 0.035)], mats["iron"],
-                            (0, 0, 0), segs=16, coll=coll))
-        out[-1].location = (ox + (x0 + x1) / 2, 0.13, z0 + 1.05)
-        out[-1].rotation_euler.x = math.radians(90)
-        out += room_box(f"{name}_room", ox, x0 + 0.09, zt + 0.04, x1 - 0.09, z1 - 0.09, mats, coll, rng, 1)
+        brass = rng.random() < 0.6
+        knob = bs.lathe(f"{name}_knob", [(0, 0), (0.03, 0.0), (0.032, 0.012), (0.012, 0.03), (0, 0.045)],
+                        mats["brass"] if brass else mats["iron"], (0, 0, 0), segs=20, coll=coll)
+        knob.location = (ox + (x0 + x1) / 2, 0.118, z0 + 1.05)
+        knob.rotation_euler.x = math.radians(90)
+        out.append(knob)
+        lb_z = z0 + rng.uniform(0.75, 0.9)                 # letterbox (brievenbus), brass flap
+        out.append(bs.slab(f"{name}_brievenbus", (ox + (x0 + x1) / 2 - 0.15, 0.112, lb_z), (ox + (x0 + x1) / 2 + 0.15, 0.12, lb_z + 0.06),
+                           mats["brass"], bevel=0.003, coll=coll))
+        bx = x1 + 0.03 if s.get("door_side", 0) else x0 - 0.11   # bell plate on the wall beside the frame
+        out.append(bs.slab(f"{name}_bel", (ox + bx, -0.012, z0 + 1.2), (ox + bx + 0.08, 0.0, z0 + 1.36),
+                           mats["brass"], bevel=0.004, coll=coll))
+        out += room_box(f"{name}_room", ox, tx0, tz0, tx1, tz1, mats, coll, rng, 1)
     # stoop: steps up to the door sill
     n = s["steps"]
     rise = z0 / n

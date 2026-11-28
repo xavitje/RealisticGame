@@ -77,6 +77,14 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Straat niveau 6 (`tools/street/`), Unreal-project en -scripts (`unreal/RealismLab`, `tools/unreal/`), gevallen bladeren `assets/decals/leaf_fallen_<n>.png`, rimpel-normal map | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van bovenstaande open data) |
 | Textuur "Brick Wall 10" (4k; 1.90 m, gebruikt ×0,72) – `assets/textures/brick_wall_10/` | https://polyhaven.com/a/brick_wall_10 | Dimitrios Savva | CC0 |
 | Textuur "Floor Klinkers 01" (4k; 1.20 m) – `assets/textures/floor_klinkers_01/` | https://polyhaven.com/a/floor_klinkers_01 | Rob Tuytel | CC0 |
+| Niveau 8: MetaHumans Pieter, Anne en 10 voorbijgangers (Daan, Bram, Henk, Youssef, Sem, Sanne, Lotte, Fatima, Ineke, Mila) uit MetaHuman Creator-presets | MetaHuman Creator (Unreal Engine 5.8) | Epic Games | MetaHuman-licentie (gebruik in Unreal Engine-projecten) |
+| Niveau 8: kleding (Techwear, Survivor, Tactical Soldier, MetaOutfits Casual, T-shirt, jeans, sneakers) en animaties (MC Sample Pack, dance-pakket, Game Animation Sample) – `assets/fab/` | Fab.com (listings in `assets/fab/<map>`) | per listing | Fab Standard License |
+| Niveau 8: auto's Volkswagen Kever (`Beetle1.fbx`) en Volvo S90 – merklogo's verwijderd, verzonnen kenteken (`tools/life/prep_cars.py`) | CGTrader (gedownload door Rafi, 28-11-2026) | auteur per CGTrader-listing | CGTrader Royalty Free |
+| Niveau 8: duif "Pigeon" | https://sketchfab.com/3d-models/ddd5ef4a94eb4159937a9de25c45697c | kenchoo | CC BY 4.0 |
+| Niveau 8: wilde eend "Mallard Duck (Male)" | https://sketchfab.com/3d-models/16c14682b3414f34b26bf4d558d40a0f | ucdavisterc | CC BY 4.0 |
+| Niveau 8: meeuw "Seagull" | https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174 | Dayvable | CC BY 4.0 |
+| Niveau 8: meerkoet "Animated Coot for Game Enviornment (Water Bird)" | https://sketchfab.com/3d-models/379ec153fe2a427881ddf8be093253b5 | saltoc | CC BY 4.0 |
+| Niveau 8: looproutes, hoogtekaart, plan van mensen/auto's/vogels, kentekenplaat (`tools/life/`) | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van 3DBAG/OSM hierboven) |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

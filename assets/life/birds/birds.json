@@ -1,0 +1,109 @@
+{
+ "pigeon": {
+  "heading": -90.0,
+  "bones": [
+   "Chicken_ROOTSHJnt",
+   "Chicken_l_Leg_HipSHJnt",
+   "Chicken_l_Leg_KneeSHJnt",
+   "Chicken_l_Leg_AnkleSHJnt",
+   "Chicken_l_Toe_01_01SHJnt",
+   "Chicken_l_Toe_01_02SHJnt",
+   "Chicken_l_Toe_01_03SHJnt",
+   "Chicken_l_Toe_01_03SHJnt_end",
+   "Chicken_l_Toe_01_03SHJnt_end_end",
+   "Chicken_l_Toe_02_01SHJnt",
+   "Chicken_l_Toe_02_02SHJnt",
+   "Chicken_l_Toe_02_03SHJnt"
+  ],
+  "size": [
+   0.23,
+   0.871,
+   0.63
+  ],
+  "ue_scale": 0.36724,
+  "fps": 24,
+  "frames": [
+   1,
+   179
+  ],
+  "action": "Animation"
+ },
+ "mallard": {
+  "heading": -90.0,
+  "bones": [
+   "duck_Pelvis_bone",
+   "duck_Tail_bone",
+   "duck_Tail_nub_bone",
+   "duck_r_Femur_bone",
+   "duck_r_Tibia_bone",
+   "duck_r_Metatarsus_bone",
+   "duck_r_Ankle_bone",
+   "duck_r_Toe_bone",
+   "duck_r_Toe_nub_bone",
+   "duck_l_Femur_bone",
+   "duck_l_Tibia_bone",
+   "duck_l_Metatarsus_bone"
+  ],
+  "size": [
+   0.279,
+   0.605,
+   0.601
+  ],
+  "ue_scale": 0.9586,
+  "fps": 30,
+  "frames": [
+   48,
+   201
+  ],
+  "action": "Armature|CINEMA_4D_Main|Layer0"
+ },
+ "coot": {
+  "heading": null,
+  "bones": [
+   "joint1",
+   "joint2",
+   "joint3"
+  ],
+  "size": [
+   0.161,
+   0.358,
+   0.19
+  ],
+  "ue_scale": 1.06123,
+  "fps": 24,
+  "frames": [
+   1,
+   201
+  ],
+  "action": "Armature|Take 001|BaseLayer"
+ },
+ "gull": {
+  "heading": -178.3,
+  "bones": [
+   "Bn-Back-1",
+   "Bn-Back-2",
+   "Bn-Back-3",
+   "Bn-Neck",
+   "Bn-Head",
+   "Bn-L-Wing-1",
+   "Bn-L-Wing-2",
+   "Bn-L-Wing-3",
+   "Bn-L-Wing-4",
+   "Bn-R-Wing-1",
+   "Bn-R-Wing-2",
+   "Bn-R-Wing-3"
+  ],
+  "size": [
+   7.267,
+   9.022,
+   7.179
+  ],
+  "ue_scale": 0.15517,
+  "fps": 24,
+  "frames": [
+   2,
+   227
+  ],
+  "action": "ArmatureAction.006"
+ }
+}

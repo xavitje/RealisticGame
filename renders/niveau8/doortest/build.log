@@ -1,0 +1,13 @@
+[real] 1104 floating leaves
+[real] 19 pieces of floating debris
+[real] 1701 leaves on the street
+Info: Saved as "tile_-1_0.blend"
+
+FBX export starting... 'renders\\niveau8\\doortest\\tile_-1_0.fbx'
+export finished in 0.6719 sec.
+[export] tile_-1_0: 9260 parts, merge 3.4 s (read 0.3 s), fbx 1.1 s
+[tile] -1_0: 141 materials merged into 59 (colour step 0.05)
+[tile] -1_0: 33 buildings, 33 fronts (0 m bare wall), 13 trees, 5 bikes, 830,489 tris, build 15 s, total 24 s
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit

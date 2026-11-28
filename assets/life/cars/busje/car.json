@@ -1,0 +1,39 @@
+{
+ "car": "busje",
+ "source": "assets\\cars_src\\Van_Car_1\\Van_Car_1\\Van Car 1\\Van Car 1.FBX",
+ "size": [
+  3.554,
+  1.438,
+  1.542
+ ],
+ "hubs": {
+  "FL": [
+   1.1714,
+   0.4988,
+   0.2155
+  ],
+  "FR": [
+   1.1714,
+   -0.5176,
+   0.2155
+  ],
+  "RL": [
+   -1.1833,
+   0.4988,
+   0.2155
+  ],
+  "RR": [
+   -1.1833,
+   -0.5176,
+   0.2155
+  ]
+ },
+ "wheel_radius": 0.2155,
+ "paint": "Textures Body 1",
+ "scale_applied": 1.0,
+ "lean_tris": {
+  "body": 12913,
+  "full": 15601
+ },
+ "tris": 15601
+}

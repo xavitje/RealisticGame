@@ -225,6 +225,19 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     tegels rond de speler en toont de rest als HLOD; de Instancing-HLOD gebruikte Nanite's grove reservemesh (gaten in
     gevels, bomen zonder blad). De wijk staat nu helemaal geladen; voor een grotere stad eerst goede HLOD's bouwen en
     elke ronde een Play-screenshot (`tools/unreal/pie_check.py`) in de controle opnemen.
+58. **Een herbouw moet eerst echt opruimen** (N8): in een World Partition-kaart ziet `get_all_level_actors` alleen wat
+    geladen is. Vier keer bouwen liet 9889 oude kopieën staan (14 GB haar, 8 fps). Eerst alles laden, dan op tag weghalen.
+59. **Meet het videogeheugen voordat je gaat raden** (N8): `memreport -full` in Play liet zien dat haarstrengen 58 %
+    van het geheugen namen. Voorbijgangers krijgen haar als kaarten (`GroomComponent.use_cards`).
+60. **Unreal-botsing is niet altijd wat je denkt** (N8): line traces raakten alleen de watervlakken, niet de Nanite-tegels.
+    Hoogtes komen nu uit een eigen hoogtekaart (Blender-raycast op de geëxporteerde tegels, `tools/life/heights.py`).
+61. **Een MetaHuman kijkt naar +Y van zijn actor** (N8): zonder -90 graden liepen alle voorbijgangers zijwaarts. Elke
+    Play-test controleert nu of de tenen in de looprichting wijzen (`life_pie.py`, facing).
+62. **Belichting automatisch keuren** (N8): eerst te donker, toen overbelicht. `tools/life/check_exposure.py` keurt elke
+    screenshot (gemiddeld 70-150 van 255, hooguit 3 % uitgebrand). De grenzen van auto-exposure zijn in dit project
+    luminantie (cd/m2), geen EV100: L = 0,125 x 2^EV.
+63. **Gedownloade modellen eerst afslanken** (N8): 1341 auto's van 3 miljoen driehoeken en 33 materialen, met doorzichtig
+    glas op Nanite, haalden de wijk van 94 naar 15 fps. Interieur weg, 6 materialen, 150 duizend driehoeken, ondoorzichtig glas.
 
 ---
 
@@ -1406,9 +1419,70 @@ geen log of CSV. Nog nep: verre daken zien er vlak en licht uit; tuinmuurtjes < 
   (`retarget.py`, 48 animaties per persoon). "Take the L" is niet nagemaakt (Fortnite-emote); de plagerige dans is de
   handen-in-de-zij-dans uit het MC-pakket.
 - Kledingsets (`make_people.py`, SETS): **heist** = techwear helemaal zwart, **missie** = Tactical Soldier Outfit + helm,
-  **undercover** = navy T-shirt met een verzonnen logo "Gracht Schoonmaak" (`make_logo.py`) + jeans + hardloopschoenen.
+  **undercover** = de MetaOutfits Casual-outfit als navy werkshirt + donkergrijze broek (eerst een los T-shirt met verzonnen
+  logo + losse jeans: het shirt prikte in de taille door de broek, in welke volgorde ook; één complete outfit botst niet).
   Elke set is een kopie van de al gerigde persoon (geen nieuwe cloudstappen), dus zes personages in ±15 minuten.
 - Film `film3.py` (MRQ): lineup, elke set als paar, Pieter zwaait, Anne plaagt, Pieter danst. Beelden `m8r3_*` in `media/niveau8/`.
+- Rafi (28-11): "voor nu goed genoeg", na de shirt-fix.
 - Nog open: bij de dans loopt Pieter tegen Anne aan (de dans verplaatst zijn heupen, de personages staan 1,1 m uit elkaar);
   de zwarte techwear glanst als leer; een echte conciërge-outfit (Cleaner Uniform) is nog niet binnen.
 
+
+### Ronde 4: leven in de wijk (gevraagd door Rafi op 28-11-2026: "niveau 8, het laatste niveau na de wijk")
+Opdracht uit het oorspronkelijke plan: *mensen (MetaHuman), auto's met nepmerken, vogels en verkeer; klaar als de wijk
+levend aanvoelt en niets je meteen uit de illusie haalt.* Niveau 9 slaan we over; hierna begint de echte game.
+Plan: `docs/niveau8_plan.md`.
+
+**Draaien** (alles in deze volgorde, de pc moet vrij zijn tijdens de Unreal-stappen):
+- `python tools/people/run_ue.py "make_people Daan Bram ..."` – tien voorbijgangers (presets, Nederlandse lengtes), daarna
+  `MetaHumans`, `Mensen`, `Outfits`, `MetaOutfits`, `Anim`, ... van `unreal/MensenLab/Content` naar `unreal/RealismLab/Content`.
+- `python tools/life/paths.py` – looproutes: rondes om elk bouwblok, 0,9 m de straat in vanaf de stoeprand.
+- `blender -b -P tools/life/heights.py` – hoogtekaart (0,5 m) van alles waar je op staat, uit de geëxporteerde tegels.
+- `blender -b -P tools/life/prep_cars.py -- kever volvo_s90`, `python tools/life/make_plate.py` – auto's: logo's en
+  interieur weg, verzonnen geel kenteken, 6 materialen, 150 duizend driehoeken.
+- `blender -b -P tools/life/prep_birds.py`, `blender -b -P tools/life/make_boat.py` – vogels op echte maat, eigen sloep.
+- `python tools/life/plan_life.py` – wie loopt waar, welke auto staat/rijdt waar, vogels, boten (`assets/life/<wijk>/life.json`).
+- `python tools/unreal/run_ue.py n8_life ... --task life` – alles in `/Game/Maps/Wijk`, aangedreven door één Level Sequence
+  (`/Game/Life/SEQ_Leven`) die in Play vanzelf speelt en herhaalt.
+- `python tools/unreal/run_ue.py n8_pie ... --task life_pie --front` + `python tools/life/check_exposure.py` – de Play-test:
+  fps per plek, kijkrichting van alles wat beweegt, geheugenrapport, tijden per thread, belichting.
+
+**Wat er nu in de wijk is:** 120 lopers en 20 stilstaande mensen (18 verschillende MetaHumans, drukker rond de
+Reguliersgracht waar je begint), ±1350 geparkeerde en 4 rijdende auto's (Kever en Volvo, 8 lakkleuren), 546 aangemeerde en
+6 varende sloepen, duiven op straat, eenden en meerkoeten langs de kades, meeuwen boven het water.
+Regels die de illusie bewaken (in `plan_life.py`): lopers op één ronde lopen even snel en dezelfde kant op (niemand loopt
+door een ander), dezelfde persoon nooit twee keer binnen 60 m, auto's rijden over lussen zonder gedeelde straten en
+een tijdsimulatie houdt ze 4 m uit elkaar, geparkeerde auto's vrij van bomen, palen en lopers.
+
+**Beelden:** `media/niveau8/n8_leven_*.jpg` (Play-screenshots, 1920x1080), `n8_leven_overzicht.jpg`.
+
+**Metingen (Play in de editor, RTX 4060 Ti):** 32-54 fps met alles, 89 zonder de mensen, 94-104 zonder leven.
+Videogeheugen 6,6 GB (was 17 GB). Kijkrichting 78 van 80 bewegende mensen goed (de 2 andere staan net in een bocht).
+Belichting: alle screenshots binnen de grenzen; door Rafi goedgekeurd.
+
+**Wat nog nep oogt of nog niet af is (eerlijk):**
+- Nog geen fietsers: er is geen fietsanimatie (gratis niets goeds gevonden).
+- Onder de 60 fps: de mensen kosten ±12 ms animatie per beeld. Voor de game is een crowd-systeem (Mass) met lichtere
+  personages op afstand nodig in plaats van 140 volle MetaHumans.
+- Alleen twee automodellen, dus herhaling in lange rijen; het busje heeft nog een Mercedes-ster in de textuur.
+- Mensen lopen alleen rondjes langs de stoeprand; geen groepjes die praten, niemand steekt over of gaat een deur in.
+- Vogels: Rafi vindt ze minder echt dan de rest; materialen nog niet verbeterd.
+- De vaste belichting gaf eerst een te donkere schaduwkant, toen overbelichting; nu automatisch (EV100 12,2-17, -1 stop).
+
+**Handwerk:** Rafi downloadde de auto's (CGTrader, Royalty Free), vogels (Sketchfab, CC-BY) en fietsen (Fab).
+- Na Rafi's Play-test (28-11, avond): **merken blijven** voorlopig (lokaal, niet gedeeld); erbij: Mercedes-busje (rijdt ook),
+  VW-bus en Audi Q8 (alleen geparkeerd, wielen niet los). Ioniq (geen materialen) en S60 (losse rig-onderdelen) vallen af.
+- **Scheve mensen op afstand:** iedereen liep met de animatie van Pieter of Anne, op een lichaam met andere botlengtes.
+  Nu per lichaam omgezet (`LAB_PEOPLE=... retarget.py`, 40 animaties); loopsnelheid per persoon uit de root motion
+  (1,44-1,78 m/s), met een controle dat die menselijk is.
+- **Boten:** Rafi's roeiboten (`tools/life/prep_boats.py`, 5 modellen) in plaats van de eigen sloep; elk model drijft op
+  zijn eigen laagste punt (diepgang 0,23-0,30 m). Geen varende boten meer: een roeiboot zonder roeier.
+- Fietsers: niet nodig (Rafi). Play nu 34-60 fps, kijkrichting 79 van 80 goed.
+- **Deuren** (Rafi: "nep, allemaal dezelfde deur in een andere kleur"): `front_door` in `tools/facade/gevel.py` kiest nu per
+  huis vier of zes panelen met echt reliëf (lijstwerk 2,3 cm, afgeschuind veld), glas boven met roeden, of een dubbele
+  deur; bovenlicht glad, met roeden of een waaier; koperen of zwarte knop, koperen brievenbus en belplaat. Getest op
+  tegel -1_0 (`tools/life/check_doors.py`, `media/niveau8/n8_deuren_nieuw.jpg`). **Gaat pas in de wijk bij de volgende
+  herbouw** (Rafi: nu niet de hele wijk herbouwen).
+- **Boten**: de textures van de downloads kwamen niet mee (wit). Nu geverfd/gelakt hout per onderdeel op basis van de
+  materiaalnamen (iroko, zwart essen, antiekwit, leer) en een rompkleur per boot. `Boat.fbx` eruit: de textures komen uit
+  de game Black Desert (niet te gebruiken, ook niet lokaal).

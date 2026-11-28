@@ -1,0 +1,15 @@
+{
+ "car": "audi_q8",
+ "source": "assets\\fab\\CARS\\Audi+RS+Q8+2019.fbx",
+ "size": [
+  5.0,
+  2.227,
+  1.703
+ ],
+ "parked_only": true,
+ "paint": "Car Paint",
+ "scale_applied": 0.99978,
+ "lean_tris": {
+  "full": 149999
+ }
+}

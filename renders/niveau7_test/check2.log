@@ -1,0 +1,75 @@
+::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::
+
+ Starting the Poliigon Addon for Blender... 
+
+C:/Users/rafie\Poliigon\Blender\Poliigon_Blender_Settings.ini
+Toggle verbose logging in addon prefrences
+--------------------------------------------------
+f_GetSettings
+--------------------------------------------------
+f_SaveSettings
+Sentry error rate: 0.0
+Sentry transaction rate: 0.005
+--------------------------------------------------
+f_GetCredits
+--------------------------------------------------
+f_APIGetCredits
+f_APIGetCredits ERROR Not authorized
+--------------------------------------------------
+f_GetUserInfo
+--------------------------------------------------
+f_APIGetUserInfo
+f_APIGetUserInfo ERROR Not authorized
+--------------------------------------------------
+f_GetSubscriptionDetails
+--------------------------------------------------
+f_APIGetSubscriptionDetails
+f_APIGetSubscriptionDetails ERROR Not authorized
+--------------------------------------------------
+f_GetAssets
+f_GetAssets my_assets None 1000 0
+--------------------------------------------------
+f_GetPageAssets
+f_GetPageAssets poliigon/All Assets
+f_GetAssets my_assets/All Assets
+--------------------------------------------------
+f_APIGetAssets
+f_APIGetAssets my_assets 1 1000 my_assets/All Assets 0 36099.2393841 True
+f_APIGetAssets {"query": "", "page": 1, "perPage": 1000, "algoliaParams": {"facetFilters": [], "numericFilters": ["Credit>=0"]}}
+f_APIGetAssets ERROR Not authorized
+f_GetAssets None None None 0
+f_GetAssets poliigon/All Assets
+f_APIGetAssets poliigon 1 10 poliigon/All Assets 0 36099.2397202 False
+f_APIGetAssets {"query": "", "page": 1, "perPage": 10, "algoliaParams": {"facetFilters": [], "numericFilters": ["Credit>=0"]}}
+--------------------------------------------------
+f_GetCategories
+--------------------------------------------------
+f_APIGetCategories
+--------------------------------------------------
+f_CheckAssets
+--------------------------------------------------
+f_GetLocalAssets
+--------------------------------------------------
+f_GetLocalAssetsThread
+00:02.953  blend            | Read blend: "D:\RealisticGame\renders\niveau7_test\tile_-1_1.blend"
+D:\RealisticGame\tools\district\check_tile.py:22: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  w.use_nodes = True
+00:12.359  render           | Saved: 'D:\RealisticGame\renders\niveau7_test\chk_gables_s.jpg'
+🔄 blenderkit: Verbose is enabled
+🔄 blenderkit: Read in JSON settings from file
+BlenderMCP addon registered
+[INFO ] services.locationservice ...............: Not adding link to MakeHuman user data, since neither explicit path nor auto-discovery is set in preferences.
+[INFO ] mpfb.init ..............................: Build info 20261010
+[INFO ] mpfb.init ..............................: MPFB initialization has finished.
+--------------------------------------------------
+f_GetSceneAssets
+[check] gables_s -> D:\RealisticGame\renders\niveau7_test\chk_gables_s.jpg
+00:15.453  render           | Saved: 'D:\RealisticGame\renders\niveau7_test\chk_gables_n.jpg'
+[check] gables_n -> D:\RealisticGame\renders\niveau7_test\chk_gables_n.jpg
+00:18.500  render           | Saved: 'D:\RealisticGame\renders\niveau7_test\chk_stoops.jpg'
+[check] stoops -> D:\RealisticGame\renders\niveau7_test\chk_stoops.jpg
+ℹ️  blenderkit: Unregistering BlenderKit add-on [17:32:14.888, __init__.py:2547]
+BlenderMCP addon unregistered
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit
