@@ -1486,3 +1486,30 @@ Belichting: alle screenshots binnen de grenzen; door Rafi goedgekeurd.
 - **Boten**: de textures van de downloads kwamen niet mee (wit). Nu geverfd/gelakt hout per onderdeel op basis van de
   materiaalnamen (iroko, zwart essen, antiekwit, leer) en een rompkleur per boot. `Boat.fbx` eruit: de textures komen uit
   de game Black Desert (niet te gebruiken, ook niet lokaal).
+
+## Game M0 – Fundament (gestart 28-11-2026, plan: "The Long Way Out – gameplan")
+Doelen: (1) /Game/Maps/Wijk stabiel 60 fps op 1440p met DLSS Quality (RTX 4060 Ti 8 GB, VRAM is het risico);
+(2) herbouw met de nieuwe deuren en getextureerde boten; (3) projectstructuur + besturing (first/third-person wissel,
+gear zonder inventaris).
+
+**Stand 29-11, 00:45:**
+- Herbouw: `python tools/district/build_all.py --jobs 4` – 85/85 tegels met de nieuwe `front_door`, 66 min
+  (`renders/m0_build.log`). Oude export bewaard in `unreal/export/grachtengordel_oost_v2_backup`.
+- Unreal stap 1 opnieuw: `python tools/unreal/run_ue.py m0_tiles ... --cmd tools/unreal/build_district.py` – 85 tegels
+  geïmporteerd, 0 lege materiaalslots, 46 min (de deuren maken de Nanite-bouw zwaarder). Stap 2 (`district`) bewust
+  NIET gedraaid: die leegt de map en zou het leven en de 'altijd geladen'-fix weghalen; de map-actors wijzen naar
+  dezelfde asset-paden en krijgen zo de nieuwe tegels.
+- Boten: de geverfde boten (`MI_Boat_*` in `build_life.py`) stonden al sinds 28-11 21:43 in de wijk.
+- Play-controle na de herbouw: `run_ue.py m0_pie ... --task life_pie --front` + `check_exposure.py` (`renders/m0_pie.log`).
+
+**Morgen verder:**
+1. Play-controle nakijken (deuren zichtbaar in Play, boten getextureerd, fps/VRAM als nulmeting).
+2. Performance: verre mensen lichter (Mass Crowd of eenvoudige LOD-personages, geen groom op afstand),
+   animatie-kosten (±12 ms) omlaag; meten op 1440p + DLSS Quality.
+3. Projectstructuur en besturing: first/third-person wissel, GTA-achtige gear zonder inventarisrooster.
+
+**Play-controle 29-11 00:35** (`renders/m0_pie.log`, `Saved/life_fps.json`, collage `media/niveau8/m0_play_na_herbouw.jpg`):
+106-120 fps gemiddeld, 1%-laagste 55-102, belichting 6/6 binnen de grenzen. **Verdacht:** kijkrichting controleerde
+0 bewegende mensen (was 80) en er is vrijwel niemand in beeld, terwijl er 880 leven-actors zijn. De hoge fps komt dus
+waarschijnlijk doordat de mensen niet lopen/niet in beeld zijn: morgen als eerste uitzoeken (speelt SEQ_Leven in Play?
+raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed te beoordelen: dichtbij-shot maken.
