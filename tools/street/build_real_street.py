@@ -246,7 +246,7 @@ def clip_above(ring, zc):
     return out
 
 
-def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts):
+def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts, street0=False):
     """3DBAG LoD2.2 building part: roofs (sloped -> tiles, flat -> bitumen) and walls, minus the walls that a
     generated front replaces (every wall within 0.7 m of a front's base line and parallel to it)."""
     bm = bmesh.new()
@@ -267,8 +267,7 @@ def bag_building(b, wall_m, roof_m, flat_m, coll, skip_fronts):
                     ring = [(p[0] + ix, p[1] + iy, p[2]) for p in clip_above(ring, max(f["top"] for f in near) - 0.05)]
                     if len(ring) < 3:
                         continue
-            if kind == "wall" and skip_fronts is not None and -0.4 < b["ground"] < 2.0 and \
-                    any("top" in f for f in skip_fronts):
+            if kind == "wall" and street0 and -0.4 < b["ground"] < 2.0:
                 # niveau 7: walls start 0.4 m under the street (3DBAG ground heights differ from our flat street)
                 ring = [(p[0], p[1], -0.4) if p[2] <= b["ground"] + 0.05 else p for p in ring]
             vs = [bm.verts.new(p) for p in ring]
@@ -313,21 +312,23 @@ def fit_front(f, rng, prof=None):
         mid = max([v for v in prof[k // 2 - 1:k // 2 + 2] if v is not None] or [min(vals)])
         gabled = mid - ends > 2.2 and mid >= max(vals) - 0.4
         f = dict(f, eave=ends if gabled else min(vals), peak=mid if gabled else min(vals), slanted=gabled)
-        if not 6.2 <= f["eave"] <= 20.5:
+        if not 2.8 <= f["eave"] <= 34.0:        # v2: 1 storey (shed, shop) up to 10 storeys (19th-century blocks)
             return None
-        eave = f["eave"]
+        # a flat-roofed annex or shop extension lower than a storey gets a 3.9 m front: its top is a parapet
+        eave = max(f["eave"], 3.9)
+        f["eave"] = eave
     else:
         eave = min(max(f["eave"], 9.5), 19.5)          # 3-6 storeys (check_spec)
-    n = max(2 if prof is not None else 3, min(6, round((eave - 3.7) / 3.05) + 1))
+    n = max(1 if prof is not None else 3, min(10 if prof is not None else 6, round((eave - 3.7) / 3.05) + 1))
     wts = [1.0 - 0.04 * i for i in range(n - 1)]     # upper storeys slightly lower towards the top, summing to the eave
-    floors = [3.7] + [round((eave - 3.7) * w / sum(wts), 2) for w in wts]
+    floors = [round(eave, 2)] if n == 1 else [3.7] + [round((eave - 3.7) * w / sum(wts), 2) for w in wts]
     gh = f["peak"] - eave
     if f.get("slanted") and gh > 2.2:
         g = rng.choice(("trap", "hals", "klok", "tuit") if W < 6.0 else ("trap", "hals", "klok"))
     else:
         g = "lijst"
     s = gevel.random_spec(rng, gable=g)
-    bays = 2 if W < 5.4 else (3 if W < 7.4 else 4)
+    bays = 1 if W < 3.6 else (2 if W < 5.4 else (3 if W < 7.4 else 4))
     s.update(width=round(W, 2), floors=floors, bays=bays, body=False,
              win_w=math.floor(min(rng.uniform(1.05, 1.25), (W - (bays + 1) * gevel.PIER_MIN) / bays) * 100) / 100)
     if g != "lijst":

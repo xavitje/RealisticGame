@@ -4,7 +4,7 @@ Usage: python tools/unreal/make_project.py
 Writes unreal/RealismLab/RealismLab.uproject and Config/*.ini (idempotent: existing files are overwritten with the
 same content). Everything else in the project is made by Python editor scripts in tools/unreal/ (lab rule: no clicking).
 Renderer choices (UE 5.8 defaults for a realistic look, written out so they are explicit and versioned):
-  Lumen GI + reflections, Nanite, virtual shadow maps, hardware ray tracing for Lumen where available,
+  Lumen GI + reflections, Nanite, virtual shadow maps, software Lumen (niveau 7 v2: hardware ray tracing kept 1.4 GB of geometry in video memory for the district),
   no auto exposure (we set exposure in EV100 ourselves, like the manual metering in Blender), AgX-like filmic tone curve
   is UE's ACES-based default: kept, the difference is documented in LAB.md.
 """
@@ -36,8 +36,8 @@ r.DynamicGlobalIlluminationMethod=1
 r.ReflectionMethod=1
 r.Shadow.Virtual.Enable=1
 r.Nanite.ProjectEnabled=True
-r.Lumen.HardwareRayTracing=True
-r.RayTracing=True
+r.Lumen.HardwareRayTracing=False
+r.RayTracing=False
 r.SkinCache.CompileShaders=True
 r.DefaultFeature.AutoExposure=False
 r.DefaultFeature.MotionBlur=False

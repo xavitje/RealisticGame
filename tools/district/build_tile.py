@@ -60,7 +60,7 @@ def main():
     # buildings: 3DBAG volume + a LOD 0 front on every street-facing wall
     wall_m, roof_m = brs.background_wall(), gmats["roof"]
     flat_m = bs.simple("Roof_bitumen", (0.05, 0.05, 0.05), 0.85, noise=0.2, scale=4.0)
-    n_front = 0
+    n_front, bare = 0, 0.0         # bare = metres of street wall without a generated front (keuring)
     for bi in tile["buildings"]:
         b = scene["buildings"][bi]
         fronts = []
@@ -71,22 +71,25 @@ def main():
             for i in range(k):
                 sub = dict(f, a=(ax + (bx - ax) * i / k, ay + (by - ay) * i / k),
                            b=(ax + (bx - ax) * (i + 1) / k, ay + (by - ay) * (i + 1) / k), width=f["width"] / k)
-                if sub["width"] < 4.4:
+                if sub["width"] < 2.4:
+                    bare += sub["width"]
                     continue
                 s = brs.fit_front(sub, rng, brs.front_profile(b, sub))   # follows the real roof (Rafi 27-11)
                 if s is None:
+                    bare += sub["width"]
                     continue
                 s.update(age=rng.uniform(0.6, 1.0), dirt=rng.uniform(0.5, 0.9), wear=rng.uniform(0.3, 0.6))
                 try:
                     gevel.check_spec(s)
                 except ValueError:
+                    bare += sub["width"]
                     continue
                 objs = gevel.build(s, x0=0.0, lod=0, mats=gmats, coll=coll)
                 brs.place(objs, sub, 0.0)       # on the street (3DBAG ground heights made stoops float)
                 sub["top"] = s["top"]
                 fronts.append(sub)
                 n_front += 1
-        brs.bag_building(b, wall_m, roof_m, flat_m, coll, fronts)
+        brs.bag_building(b, wall_m, roof_m, flat_m, coll, fronts, street0=True)   # every wall down to the street
 
     # ground, leaves, debris (the water surface itself is a plane in Unreal)
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
@@ -152,14 +155,33 @@ def main():
     statics = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and o.users_collection
                and not o.name.startswith(("LeafCard", "Water"))]
     realized = export_ue.realize_all({f"tile_{a.tile}": statics})
-    tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out)
+    # v2: Nanite takes at most 64 material sections per mesh; v1 tiles had ~107 (one per house) and silently rendered
+    # WITHOUT Nanite. Merge materials that look alike (same scan/master, colours rounded), coarser until <= 60.
+    used = sorted({m.name for me, _ in realized[f"tile_{a.tile}"] for m in me.materials if m})
+    infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
+    q = 0.02
+    while True:
+        def sig(i):
+            return json.dumps(i, sort_keys=True, default=str) if q == 0 else json.dumps(
+                json.loads(json.dumps(i, default=str), parse_float=lambda v: round(float(v) / q) * q), sort_keys=True)
+        canon = {}
+        rename = {n: canon.setdefault(sig(infos[n]), n) for n in used}
+        if len(canon) <= 60:
+            break
+        q *= 1.6
+    tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out, rename)
+    print(f"[tile] {a.tile}: {len(used)} materials merged into {len(canon)} (colour step {q:.2f})", flush=True)
     rng2 = random.Random(ix * 31 + iy)
     info = dict(tile=a.tile, bounds=tile["bounds"], fronts=n_front, buildings=len(tile["buildings"]), triangles=tris,
                 trees=[dict(pos=(x, y, 0.0), proto=rng2.randrange(6), yaw=rng2.uniform(0, 360)) for x, y in trees],
-                bikes=len(bikes), build_s=round(t_build, 1), total_s=round(time.time() - t0, 1),
-                materials={m.name: export_ue.material_info(m) for m in bpy.data.materials if m.users})
+                bikes=len(bikes), build_s=round(t_build, 1), total_s=round(time.time() - t0, 1), bare_m=round(bare, 1),
+                materials={n: infos[n] for n in set(rename.values())}, merged=len(used))
+    # keuring (v2): every material slot filled, no street leaf over the water, trees off the quay edge
+    empty = [k for k, v in info["materials"].items() if not v]
+    assert not empty, f"empty material info: {empty[:5]}"
+    assert all(not brs.in_rings(t["pos"][0], t["pos"][1], wet) for t in info["trees"]), "tree in the water"
     (out / f"tile_{a.tile}.json").write_text(json.dumps(info), encoding="utf-8")
-    print(f"[tile] {a.tile}: {len(tile['buildings'])} buildings, {n_front} fronts, {len(trees)} trees, {len(bikes)} bikes, "
+    print(f"[tile] {a.tile}: {len(tile['buildings'])} buildings, {n_front} fronts ({bare:.0f} m bare wall), {len(trees)} trees, {len(bikes)} bikes, "
           f"{tris:,} tris, build {t_build:.0f} s, total {time.time() - t0:.0f} s", flush=True)
 
 

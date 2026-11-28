@@ -191,6 +191,30 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 52. **Eerst controleren of alle engine-content er is** (N8, mensen): MetaHuman Creator start zonder de launcher-optie
     "MetaHuman Creator Core Data" met alleen een waarschuwing, en crasht dan pas bij de huid-stap. Scripts testen nu vooraf
     of de map `MetaHumanCharacter/Content/Optional` bestaat.
+53. **MetaHumans bouwen kan niet headless** (N8): een commandlet heeft geen Epic-login en geen TextureGraph-engine (de bouw
+    mislukt op de gebakken textures). Eén keer inloggen in de editor bewaart de login; daarna draaien cloudrig, textures en
+    bouwen als editortaak (`run_ue.py make_people`).
+54. **Een editortaak moet altijd stoppen** (N8): een fout of een opslag-dialoog liet de editor twee keer een uur leeg draaien.
+    Elke taak vangt fouten af en sluit de editor; `run_ue.py` heeft een harde time-out.
+55. **Viewport-screenshots alleen met het venster vooraan** (N8, zelfde oorzaak als les 45): drie runs gaven nul bestanden
+    zonder logregel. Een SceneCapture2D werkt wel op de achtergrond, maar tekent geen haarstrengen (gele helm, zwevende baard).
+56. **Elke run een vers level** (N8): `new_level()` op een bestaand map-pad laadde stil het oude level, met alles dubbel (twee
+    zonnen, een witte vloer over de nieuwe, elke MetaHuman twee keer). Testlevels krijgen een eigen naam en worden niet opgeslagen.
+57. **Meet de snelheid uit de animatie zelf** (N8): de UE5-loopanimatie heeft wortelbeweging van 2,54 m/s (stevig doorstappen,
+    wandelen is 1,2-1,5 m/s). Het personage beweegt met precies die snelheid, dan glijden de voeten niet.
+58. **Animatie renderen via Sequencer + Movie Render Queue, niet in de editorwereld** (N8, ronde 2): frame voor frame poseren
+    in de editor liet de loopanimatie op één pose hangen (Anne gleed met één been omhoog) en haar haar verdween bij bewegen.
+    Een LevelSequence die MRQ in een PIE-wereld afspeelt geeft echte stappen, meebewegend haar en motion blur (`film.py`).
+52. **Nanite heeft maximaal 64 materialen per mesh** (N7 v2): tegels met 107-305 materialen werden stil ZONDER Nanite
+    getekend (alleen een waarschuwing in de log): de grootste oorzaak van ±24 fps. Gelijkende materialen per tegel
+    samenvoegen (max 60) en de log automatisch op zulke waarschuwingen laten stoppen.
+53. **Meet eerst waar de tijd zit** (N7 v2): ik dacht dat de raamopeningen de export traag maakten; het was het
+    samenvoegen van 8000 onderdelen en ze één voor één weggooien (99 van 113 s). Met numpy en batch_remove: 3 s.
+54. **Unreal-Python: elementen van een unreal.Array zijn kopieën** (N7): eerst `list(...)`, dan aanpassen, dan het hele
+    lijstje terugzetten. Herimporteren over een bestaande mesh houdt de oude materiaalslots: eerst verwijderen.
+55. **World Partition laadt in de editor niets** (N7 v2): zonder alles te laden meet je de HLODs, niet de wijk. En een
+    'Merged' HLOD bakt materialen met UV's in meters tot een lappendeken: 'Instancing' houdt de echte materialen.
+56. **Git Bash verandert /Game/... in een Windows-pad**: `MSYS_NO_PATHCONV=1` bij Unreal-argumenten.
 
 ---
 
@@ -1296,3 +1320,68 @@ Plan: `docs/niveau7_plan.md`. Logboek met begin- en eindtijd van elke activiteit
   (moeten instances worden) en er is nog geen HLOD voor verre tegels.
 - Screenshots en fps-meting van versie 1 nog niet compleet (editor draaide achter een ander venster: 8 fps).
 - Water is één vlak per 100 m onder de hele wijk; de Amstel en brede grachten zijn even vlak als de smalle.
+
+---
+
+## Niveau 8 – Mensen: realistische personages en animatie (Unreal Engine 5.8, MetaHuman)
+
+Gevraagd door Rafi op 27-11-2026: eerst realistische mensen, dan animaties, zodat ze later de wijk kunnen bevolken.
+
+### Draaien
+- `python tools/people/make_project.py` – apart project `unreal/MensenLab` (los van RealismLab, zodat de wijk niet geraakt wordt).
+- `python tools/people/run_ue.py make_people` – MetaHumans maken (preset als start, lengte, cloudrig, textures, bouwen).
+  Eenmalig nodig: launcher-optie "MetaHuman Creator Core Data" en één keer inloggen met het Epic-account in MetaHuman Creator.
+- `UnrealEditor-Cmd.exe unreal/MensenLab/MensenLab.uproject -run=pythonscript -script=tools/people/retarget.py` – loop/jog van
+  de UE5-mannequin naar elke MetaHuman (IK Retargeting, alles automatisch gemapt).
+- `python tools/people/run_ue.py stage` – testscène, portretten en loopframes naar `renders/niveau8/`; filmpje met ffmpeg.
+
+### Wat we deden
+- Twee MetaHumans uit de 28 presets van MetaHuman Creator: Pieter (preset Dominic, 183 cm = gemiddelde Nederlandse man) en Anne
+  (preset Grace, 169 cm = gemiddelde Nederlandse vrouw), met volledige gezichtsrig en scherpe huidtextures uit de cloud.
+- Animatie: stilstaan met de MetaHuman-mocap-idle (al op het MetaHuman-skelet), lopen en joggen omgezet van de UE5-mannequin.
+- Testscène: lage novemberzon 80 klux, camera ISO 100 1/500 f/8 (EV 15), asfalt-albedo 0,08, portretten op 85 mm.
+
+### Beelden (`media/niveau8/`)
+`m8_pieter_heel.png`, `m8_pieter_portret.png`, `m8_anne_portret.png`, `m8_lopen.mp4` (3,5 s, 30 fps).
+
+### Wat werkte
+- Gezichten, huid (poriën, rimpels, ouderdomsvlekken) en haarstrengen zien er op de portretten echt uit.
+- Alles via scripts, behalve de eenmalige login en het aanvinken van de Core Data in de launcher.
+
+### Wat nog nep oogt / nog niet af (eerlijk)
+- Kleding: MetaHuman levert maar één kledingset (wit shirt en boxer). Echte straatkleding moet van Fab komen (licentie per item checken).
+- Anne verliest in de loopbeelden haar haar zodra haar actor beweegt (editorwereld); stilstaand is het goed. Waarschijnlijk
+  op te lossen door via Sequencer/Movie Render Queue te renderen in plaats van frame voor frame in de editor.
+- De loopanimatie is stevig doorstappen (2,54 m/s) en mannequin-achtig; voor een wandelend publiek zijn echte mocap-loops
+  nodig (Game Animation Sample van Epic, motion matching).
+- Het shirt sluit bij Pieter niet aan in de nek (kraag staat open).
+
+### Ronde 2 (gevraagd door Rafi op 28-11-2026: kleding, Anne fixen, animatie verbeteren)
+- Renderen via Sequencer + Movie Render Queue (`python tools/people/run_ue.py film`): de loopanimatie speelt nu echt af,
+  Anne houdt haar haar en hoofd, de shirtkraag sluit. Beelden `m8r2_*` in `media/niveau8/`.
+- Loopanimatie: echte mocap uit Epic's Game Animation Sample (`install_gasp.py`, `retarget.py`): `M_Relaxed_Walk_Loop_F`,
+  gemeten 1,44 m/s (echte wandelsnelheid; ronde 1 was 2,54 m/s).
+- Kleding uit Fab (`install_outfits.py` pakt de .mhpkg uit, `make_people.py` kiest de outfit met `set_single_slot_selection`):
+  Pieter Techwear Outfit, Anne Survivor Outfit, met schoenen/laarzen. Het witte standaardshirt prikte eerst door de nieuwe
+  kleding heen omdat een extra selectie de oude liet staan.
+- Nog open: Pieters techwear is fel geel/wit; voor heist-kleding donker maken (kleurparameters van de outfit).
+
+### Handwerk
+- Rafi vinkte "MetaHuman Creator Core Data" aan in de launcher en logde één keer in (cloudrig voor Pieter via de knop).
+
+
+### Versie 2 (gevraagd door Rafi op 28-11-2026, na de analyse in `docs/niveau7_analyse.md`)
+1. **Alles compleet**: voorgevel = elke muur die uitkijkt op de open ruimte die met straat of water verbonden is
+   (1916 -> 3221 voorgevels); gevels ook smal (vanaf 2,4 m, 1 raam), 1 laag (aanbouw met borstwering) en tot 10 lagen.
+   Gevelstukken 2007 -> 4371, kale straatmuur 3,2 km -> 0,76 km (alleen tuinmuurtjes en kiosken < 2,8 m).
+   Muren altijd tot 0,4 m onder de straat (het zwarte gat).
+2. **Sneller**: tegel samenvoegen 99 s -> 3 s; alle 85 tegels 2 u -> 50 min met twee keer zoveel gevels.
+   Unreal-stappen via `tools/unreal/run_ue.py` (bewaker: stopt bij Python-fout, crash, Nanite-waarschuwing of tijdslimiet);
+   keuring per tegel in `build_tile.py` (kale muur in meters, lege materialen, boom in water).
+3. **Fps**: max 60 materialen per tegel (Nanite werkt weer), bomen Nanite, Lumen in software (hardware-raytracing hield
+   1,4 GB geometrie vast), HLOD 'Instancing' voor verre cellen (144), streaming via World Partition.
+   Editor-fps met alle 1296 actors geladen: 82-107 (1%-laagste 76-99), versie 1: ±24.
+4. Beelden: `media/niveau7/ue_*_v2.jpg`, `media/niveau7/v2_overzicht.jpg`, `media/niveau7/unreal_fps_v2.json`.
+
+Nog niet gelukt: fps meten in een losse game (`tools/unreal/measure_game.py`): het -game-proces start maar schrijft
+geen log of CSV. Nog nep: verre daken zien er vlak en licht uit; tuinmuurtjes < 2,8 m blijven kaal.

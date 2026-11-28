@@ -55,9 +55,15 @@ def stage_assets():
     for k in range(6):             # the niveau 6 tree prototypes get the world-projected bark (Rafi 27-11: stretched bark)
         tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{k}")
         if tm:
-            for i, smat in enumerate(tm.get_editor_property("static_materials")):
+            slots = list(tm.get_editor_property("static_materials"))
+            for smat in slots:
                 if str(smat.material_slot_name).startswith("Prop_bark"):
-                    tm.set_material(i, masters["M_Bark"])
+                    smat.set_editor_property("material_interface", masters["M_Bark"])
+            tm.set_editor_property("static_materials", slots)
+            # v2: Nanite trees (890 non-Nanite trees with masked leaf cards overflowed the virtual shadow maps)
+            ns = tm.get_editor_property("nanite_settings")
+            ns.set_editor_property("enabled", True)
+            tm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(tm)
     wood = bl.scan_textures("weathered_planks")
     mi, first = {}, {}
@@ -85,9 +91,15 @@ def stage_assets():
     unreal.log_warning(f"[ue] {len(mi)} material instances")
     safe = {"".join(ch if ch.isalnum() else "_" for ch in k): k for k in mi}
     n = 0
+    content = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
+    empty = 0
     for f in sorted(EXP.glob("tile_*.fbx")):
         path = f"{G}/Meshes/SM_{f.stem}"
-        sm = unreal.load_asset(path) if eal.does_asset_exist(path) else bl.import_fbx(f)
+        ua = content / G[len("/Game/"):] / "Meshes" / f"SM_{f.stem}.uasset"
+        fresh = ua.exists() and ua.stat().st_mtime > f.stat().st_mtime    # v2: only tiles whose FBX changed
+        if not fresh and eal.does_asset_exist(path):
+            eal.delete_asset(path)      # a reimport keeps the old material slots (index 96 > Nanite's 64)
+        sm = unreal.load_asset(path) if fresh else bl.import_fbx(f)
         if sm is None:
             unreal.log_warning(f"[ue] import failed {f.name}")
             continue
@@ -96,7 +108,8 @@ def stage_assets():
         for smat in slots:
             nm = str(smat.material_slot_name)
             base = nm[:-4] if nm[-4:-3] == "_" and nm[-3:].isdigit() else nm
-            key = safe.get(nm) or safe.get(base)
+            san = lambda t: "".join(ch if ch.isalnum() else "_" for ch in t)  # noqa: E731  (slot names keep the "-")
+            key = safe.get(san(nm)) or safe.get(san(base))
             if key:
                 smat.set_editor_property("material_interface", mi[key])
         sm.set_editor_property("static_materials", slots)
@@ -105,8 +118,15 @@ def stage_assets():
         if bsu:
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         eal.save_loaded_asset(sm)
+        bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
+               if x.material_interface is None or x.material_interface.get_name() == "WorldGridMaterial"]
+        if bad:
+            unreal.log_warning(f"[ue] {f.stem}: no material for {bad[:8]}")
+        empty += len(bad)
         n += 1
-    unreal.log_warning(f"[ue] {n} tile meshes imported (Nanite)")
+    unreal.log_warning(f"[ue] {n} tile meshes imported (Nanite), empty material slots: {empty}")
+    if empty:
+        raise RuntimeError(f"{empty} material slots without a material")      # the watchdog stops on this
 
 
 def stage_level():

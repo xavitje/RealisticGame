@@ -81,9 +81,9 @@ def check_spec(s):
     pier = (w - b * ww) / (b + 1)
     if pier < PIER_MIN - 1e-6:   # float tolerance: 0.449999 is 0.45
         raise ValueError(f"piers {pier:.2f} m < {PIER_MIN}")
-    if not 4.4 <= w <= 9.0:
+    if not 2.4 <= w <= 9.0:                      # niveau 7 v2: one-bay houses from 2.4 m
         raise ValueError(f"width {w}")
-    if not (2 <= len(s["floors"]) <= 6):     # niveau 7: 2 storeys too (lower houses in the district)
+    if not (1 <= len(s["floors"]) <= 10):    # niveau 7 v2: from a 1-storey shed to a 10-storey block
         raise ValueError("storeys")
     if any(b > a + 0.05 for a, b in zip(s["floors"][1:], s["floors"][2:])):
         raise ValueError("upper storeys must not grow upwards")

@@ -1,0 +1,32 @@
+{
+ "herengracht": {
+  "avg_fps": 91.1,
+  "low1_fps": 78.5,
+  "avg_ms": 10.98
+ },
+ "keizersgracht": {
+  "avg_fps": 86.3,
+  "low1_fps": 80.2,
+  "avg_ms": 11.59
+ },
+ "overzicht": {
+  "avg_fps": 106.7,
+  "low1_fps": 98.6,
+  "avg_ms": 9.37
+ },
+ "prinsengracht": {
+  "avg_fps": 98.1,
+  "low1_fps": 92.1,
+  "avg_ms": 10.2
+ },
+ "regulier_brug": {
+  "avg_fps": 83.6,
+  "low1_fps": 77.3,
+  "avg_ms": 11.96
+ },
+ "regulier_kade": {
+  "avg_fps": 81.7,
+  "low1_fps": 76.1,
+  "avg_ms": 12.24
+ }
+}

@@ -17,8 +17,10 @@ import math
 import pathlib
 import random
 import sys
+import time
 
 import bmesh
+import numpy as np
 import bpy
 from mathutils import Matrix
 
@@ -85,24 +87,64 @@ def realize_all(groups):
     return out
 
 
-def export_group(name, items, out):
+def export_group(name, items, out, rename=None):
     """items: [(mesh, matrix)] -> one joined object -> OUT/name.fbx"""
     if not items:
         return 0
-    coll = bpy.data.collections.new("EXP_" + name)
-    bpy.context.scene.collection.children.link(coll)
-    reals = []
+    # one mesh from numpy arrays (niveau 7 v2: bpy.ops.object.join took 99 of 113 s for the 8000 parts of a tile,
+    # bmesh.from_mesh still 65 s)
+    t0 = time.time()
+    mats, slot = [], {}
+    co, lv, ls, lt, mi, sm, uv = [], [], [], [], [], [], []
+    nv = nl = 0
     for me, mw in items:
-        r = bpy.data.objects.new(name + "_part", me)
-        r.matrix_world = mw
-        coll.objects.link(r)
-        reals.append(r)
-    if not reals:
-        return 0
-    with bpy.context.temp_override(active_object=reals[0], selected_editable_objects=reals, selected_objects=reals):
-        bpy.ops.object.join()
-    j = reals[0]
-    j.name = name
+        me.transform(mw)
+        remap = []
+        for m in me.materials:
+            key = (rename or {}).get(m.name, m.name) if m else ""      # rename: merge look-alike materials
+            if key not in slot:
+                slot[key] = len(mats)
+                mats.append(bpy.data.materials[key] if key else None)
+            remap.append(slot[key])
+        remap = np.array(remap or [0])
+        v = np.empty(len(me.vertices) * 3, np.float32)
+        me.vertices.foreach_get("co", v)
+        lvi = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", lvi)
+        st = np.empty(len(me.polygons), np.int32)
+        tt = np.empty(len(me.polygons), np.int32)
+        mm = np.empty(len(me.polygons), np.int32)
+        ss = np.empty(len(me.polygons), bool)
+        me.polygons.foreach_get("loop_start", st)
+        me.polygons.foreach_get("loop_total", tt)
+        me.polygons.foreach_get("material_index", mm)
+        me.polygons.foreach_get("use_smooth", ss)
+        u = np.zeros(len(me.loops) * 2, np.float32)
+        if me.uv_layers:
+            (me.uv_layers.get("UVMap") or me.uv_layers[0]).data.foreach_get("uv", u)
+        co.append(v); lv.append(lvi + nv); ls.append(st + nl); lt.append(tt); mi.append(remap[np.minimum(mm, len(remap) - 1)])
+        sm.append(ss); uv.append(u)
+        nv += len(me.vertices)
+        nl += len(me.loops)
+    t_read = time.time() - t0
+    bpy.data.batch_remove([me for me, _ in items])      # one by one is O(n) each: minutes for 8000 meshes
+    jm = bpy.data.meshes.new(name)
+    jm.vertices.add(nv)
+    jm.vertices.foreach_set("co", np.concatenate(co))
+    jm.loops.add(nl)
+    jm.loops.foreach_set("vertex_index", np.concatenate(lv))
+    np_ = sum(len(x) for x in lt)
+    jm.polygons.add(np_)
+    jm.polygons.foreach_set("loop_start", np.concatenate(ls))
+    jm.polygons.foreach_set("material_index", np.concatenate(mi).astype(np.int32))
+    jm.polygons.foreach_set("use_smooth", np.concatenate(sm))
+    jm.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(uv))
+    jm.update(calc_edges=True)
+    for m in mats or [None]:
+        jm.materials.append(m)
+    j = bpy.data.objects.new(name, jm)
+    bpy.context.scene.collection.objects.link(j)
+    t1 = time.time()
     for o in bpy.context.scene.objects:
         o.select_set(False)
     j.select_set(True)
@@ -110,9 +152,9 @@ def export_group(name, items, out):
     bpy.ops.export_scene.fbx(filepath=str(out / f"{name}.fbx"), use_selection=True, apply_unit_scale=True,
                              mesh_smooth_type="FACE", use_mesh_modifiers=False, add_leaf_bones=False,
                              object_types={"MESH"}, axis_forward="-Y", axis_up="Z")
+    print(f"[export] {name}: {len(items)} parts, merge {t1 - t0:.1f} s (read {t_read:.1f} s), fbx {time.time() - t1:.1f} s", flush=True)
     tris = sum(len(p.vertices) - 2 for p in j.data.polygons)
     bpy.data.objects.remove(j)
-    bpy.data.collections.remove(coll)
     return tris
 
 

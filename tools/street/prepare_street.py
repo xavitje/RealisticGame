@@ -133,6 +133,14 @@ def main():
 
     out_b = []
     n_front = 0
+    # niveau 7 v2: a front is any wall that looks out onto the street space - the open ground (not under a building)
+    # that is connected to a street or the water, so squares and wide quays count and closed courtyards do not
+    allb = unary_union([fp for fp in footprints if not fp.is_empty])
+    xs_ = [c[0] for fp in footprints if not fp.is_empty for c in fp.envelope.exterior.coords]
+    ys_ = [c[1] for fp in footprints if not fp.is_empty for c in fp.envelope.exterior.coords]
+    space = box(min(xs_) - 60, min(ys_) - 60, max(xs_) + 60, max(ys_) + 60).difference(allb.buffer(0.05))
+    space = [g for g in (space.geoms if hasattr(space, "geoms") else [space]) if g.intersects(streets) or g.intersects(water)]
+    street_space = unary_union(space)
     for b in buildings:
         fronts, walls_out = [], []
         for ring, _ in b["walls"]:
@@ -146,7 +154,7 @@ def main():
             ring = list(poly.exterior.coords)
             for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
                 w = math.dist((x0, y0), (x1, y1))
-                if w < 3.0:
+                if w < 2.4:                                  # niveau 7 v2: narrow houses (1 bay) too
                     continue
                 p0, p1 = (x0, y0), (x1, y1)
                 dx, dy = (x1 - x0) / w, (y1 - y0) / w
@@ -154,13 +162,8 @@ def main():
                 mx, my = (x0 + x1) / 2, (y0 + y1) / 2
                 if poly.contains(Point(mx + nx * 0.3, my + ny * 0.3)):
                     nx, ny, p0, p1 = -nx, -ny, p1, p0        # keep the outside on the right of a -> b
-                near = streets.interpolate(streets.project(Point(mx, my)))
-                dist = near.distance(Point(mx, my))
-                to_st = ((near.x - mx) / max(dist, 1e-6), (near.y - my) / max(dist, 1e-6))
-                if dist > 14.0 or nx * to_st[0] + ny * to_st[1] < 0.6:
-                    continue
-                probe = Point(mx + nx * 0.8, my + ny * 0.8)   # a wall against another building is not a front
-                if any(fp.contains(probe) for fp in footprints if fp is not b["foot"]):
+                # Rafi 27-11: "the house is just a wall" - 14 m from a street centre line missed squares and quays
+                if not street_space.contains(Point(mx + nx * 0.8, my + ny * 0.8)):
                     continue
                 g0 = at.get("b3_h_maaiveld") or b["ground"]
                 slanted = at.get("b3_dak_type") == "slanted"

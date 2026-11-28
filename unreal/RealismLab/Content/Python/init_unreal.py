@@ -13,7 +13,15 @@ if task.exists():
     root = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())).parents[1]
     sys.path.insert(0, str(root / "tools" / "unreal"))
     unreal.log(f"[ue] lab task: {what}")
-    if what == "district":                      # niveau 7
+    if what == "district_shoot":                # niveau 7 v2: only screenshots + fps of the saved district
+        unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
+        # World Partition loads nothing in the editor by default (then only the HLODs show): load every actor
+        wpl = unreal.WorldPartitionBlueprintLibrary
+        descs = wpl.get_actor_descs()
+        wpl.load_actors([d.guid for d in descs])
+        unreal.log(f"[ue] loaded {len(descs)} actors of the district")
+        import shoot  # noqa: F401
+    elif what == "district":                    # niveau 7
         sys.argv = ["build_district.py", what]
         import build_district  # noqa: F401  (runs the task on import)
     else:                                       # niveau 6
