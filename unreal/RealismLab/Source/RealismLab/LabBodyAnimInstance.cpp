@@ -14,13 +14,13 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 	{
 		// base: the whole body from the driver; layer 0: from spine_01 up, the hold pose
 		Blend.BasePose.SetLinkNode(&Copy);
+		Copy.bCopyCurves = true;
 		Blend.BlendPoses.SetNum(1);
 		Blend.BlendPoses[0].SetLinkNode(&Hold);
 		Blend.BlendWeights = {0.f};
 		Blend.LayerSetup.SetNum(1);
 		Blend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
 		Blend.bMeshSpaceRotationBlend = true;     // the arms keep aiming where the chest points
-		Copy.bCopyCurves = true;
 		Hold.SetLoopAnimation(true);
 		bLinked = true;
 	}
@@ -55,6 +55,18 @@ void FLabBodyProxy::CacheBones()
 bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 {
 	Blend.Evaluate_AnyThread(Output);
+	// Rafi 29-11: with the mannequin's bone lengths Pieter's torso collapsed ("kleiner, middenlijf in elkaar"): keep
+	// the copied rotations but give every bone below the pelvis-root pair Pieter's own length (his reference pose).
+	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.
+	// (An IK Retargeter node did this properly but crashed when built in code, 29-11; shortcut until it runs.)
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	for (FCompactPoseBoneIndex I : Output.Pose.ForEachBoneIndex())
+	{
+		if (I.GetInt() > 1)
+		{
+			Output.Pose[I].SetTranslation(Bones.GetRefPoseTransform(I).GetTranslation());
+		}
+	}
 	return true;
 }
 

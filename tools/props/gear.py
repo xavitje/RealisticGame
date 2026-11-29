@@ -88,6 +88,12 @@ def upright(ob):
     bottom = span([v.co.x for v in ob.data.vertices if v.co.z < lo + band])
     if top < bottom:
         ob.data.transform(Matrix.Rotation(3.14159, 4, "X"))
+    # muzzle to +X: the grip hangs under the back half (Rafi 29-11: "het pistool is omgedraaid")
+    zs = [v.co.z for v in ob.data.vertices]
+    lo = min(zs)
+    grip = [v.co.x for v in ob.data.vertices if v.co.z < lo + (max(zs) - lo) * 0.2]
+    if grip and sum(grip) / len(grip) > 0:
+        ob.data.transform(Matrix.Rotation(3.14159, 4, "Z"))
     ob.data.update()
 
 

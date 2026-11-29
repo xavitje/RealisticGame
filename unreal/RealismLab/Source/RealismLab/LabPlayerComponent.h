@@ -69,7 +69,9 @@ private:
 	UFUNCTION(Server, Reliable) void ServerInteract();
 	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
 	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
-	void TestArgs();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
+	void TestArgs();
+	void SetSampleFlag(const TCHAR* Prefix, bool bOn);   // CharacterInputState.<Prefix>... of the sample
+	void UpdateStrafe();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
 
 	UPROPERTY() TArray<FLabGear> Gear;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Belt;

@@ -35,14 +35,14 @@ namespace
 	// pinned to the bone at BeginPlay (Rafi 29-11: offsets from the capsule centre left them floating).
 	const FGearSpec GearSpecs[] = {
 		// rifle slung across the back, muzzle up over the right shoulder
-		{TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
-		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(18.f, 0.f, 3.f))},
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Idle_ADS_Pieter.MF_Rifle_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
+		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(-10.f, 0.f, -6.f))},
 		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
-		{TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
-		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(4.f, 0.f, 4.f))},
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
+		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(-6.f, 0.f, -4.f))},
 		// flashlight in a loop on the left of the belt, beam down
-		{TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
-		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(5.f, 0.f, 0.f))},
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
+		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
@@ -159,9 +159,12 @@ void ULabPlayerComponent::SpawnBody()
 			{
 				A->SetDriver(Driver);
 			}
+			S->AddTickPrerequisiteComponent(Driver);
 			continue;
 		}
 		S->SetLeaderPoseComponent(BodyMesh ? BodyMesh : Driver, true);
+		// Rafi 29-11: "a see-through second head while running": the face was drawn with last frame's body pose
+		S->AddTickPrerequisiteComponent(BodyMesh ? BodyMesh : Driver);
 		if (S->GetName() == TEXT("Face"))
 		{
 			HeadParts.Add(S);
@@ -242,16 +245,30 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* C = Owner();
+	if (C && C->IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
+	{
+		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
+	}
 	if (!C || !Gear.IsValidIndex(InHand) || !Visible)
 	{
 		return;
 	}
-	// the item in the hand: at the right hand, pointing where the player aims (yaw of the body, pitch of the view;
-	// GetBaseAimRotation is replicated, so others see the same). Shortcut: no per-weapon grip socket yet (M2).
+	// the item in the hand, placed by the hands of the aim pose (Rafi 29-11: it floated beside open hands): the grip in
+	// the right palm, the barrel along right hand -> left hand when the left hand is ahead (rifle), else along the
+	// view (pistol, lamp). HandOffset = grip position in the item's own axes (cm, X forward, Z up).
+	// Shortcut: hand positions instead of a grip socket per weapon; per-weapon sockets come with shooting (M2).
 	FLabGear& G = Gear[InHand];
-	const FRotator Aim(C->GetBaseAimRotation().Pitch, C->GetActorRotation().Yaw, 0.f);
-	const FQuat Q = Aim.Quaternion();
-	G.Mesh->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("hand_r")) + Q.RotateVector(G.HandOffset.GetLocation()), Q * G.HandOffset.GetRotation());
+	const FVector R = Visible->GetSocketLocation(TEXT("hand_r"));
+	const FVector L = Visible->GetSocketLocation(TEXT("hand_l"));
+	const FVector Palm = (R + Visible->GetSocketLocation(TEXT("middle_metacarpal_r"))) * 0.5f;
+	const FRotator View(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f);
+	FVector Fwd = View.Vector();
+	if (FVector::DotProduct(L - R, Fwd) > 15.f)
+	{
+		Fwd = (L - R).GetSafeNormal();
+	}
+	const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
+	G.Mesh->SetWorldLocationAndRotation(Palm - Q.RotateVector(G.HandOffset.GetLocation()), Q);
 }
 
 void ULabPlayerComponent::ToggleGear(int32 Index)
@@ -263,12 +280,14 @@ void ULabPlayerComponent::ToggleGear(int32 Index)
 	}
 	InHand = Want;      // locally at once; the server replicates it to the others
 	PlaceGear();
+	UpdateStrafe();
 }
 
 void ULabPlayerComponent::ServerSetInHand_Implementation(int32 Index)
 {
 	InHand = Gear.IsValidIndex(Index) ? Index : INDEX_NONE;
 	PlaceGear();
+	UpdateStrafe();
 }
 
 void ULabPlayerComponent::Interact()
@@ -320,6 +339,35 @@ void ULabPlayerComponent::ToggleView()
 {
 	bFirstPerson = !bFirstPerson;
 	ApplyView();
+	UpdateStrafe();
+}
+
+void ULabPlayerComponent::SetSampleFlag(const TCHAR* Prefix, bool bOn)
+{
+	// the sample keeps its wishes in a blueprint struct "CharacterInputState" (Wants to Strafe/Aim/...); blueprint
+	// member names carry a suffix, so match the start
+	ACharacter* C = Owner();
+	FStructProperty* State = C ? CastField<FStructProperty>(C->GetClass()->FindPropertyByName(TEXT("CharacterInputState"))) : nullptr;
+	if (!State)
+	{
+		return;
+	}
+	void* Data = State->ContainerPtrToValuePtr<void>(C);
+	for (TFieldIterator<FBoolProperty> It(State->Struct); It; ++It)
+	{
+		if (It->GetName().StartsWith(Prefix))
+		{
+			It->SetPropertyValue_InContainer(Data, bOn);
+		}
+	}
+}
+
+void ULabPlayerComponent::UpdateStrafe()
+{
+	// Rafi 29-11: after first person the third-person camera looked at his side: in first person the body turns with
+	// the view (the sample's strafe mode), so back in third person the camera is behind him
+	// (only in first person: the sample's strafe camera in third person zooms in to an aim view over the shoulder)
+	SetSampleFlag(TEXT("WantsToStrafe"), bFirstPerson);
 }
 
 void ULabPlayerComponent::ApplyView()

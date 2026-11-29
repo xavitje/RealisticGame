@@ -7,7 +7,8 @@
 #include "AnimNodes/AnimNode_LayeredBoneBlend.h"
 #include "LabBodyAnimInstance.generated.h"
 
-/** The anim graph of LabBodyAnimInstance, built in code: copy the driver's pose, upper body from the hold pose. */
+/** The anim graph of LabBodyAnimInstance, built in code: the driver's bone rotations on Pieter's own bone lengths,
+ *  upper body from the hold pose. */
 USTRUCT()
 struct FLabBodyProxy : public FAnimInstanceProxy
 {
