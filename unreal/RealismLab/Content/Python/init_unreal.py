@@ -44,6 +44,8 @@ if task.exists():
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
         sys.path.insert(0, str(root / "tools" / "life"))
         import probe_trace  # noqa: F401
+    elif what == "heist_shots":                 # museumkraak: product screenshots of the heist props
+        import shoot_heist_props  # noqa: F401
     elif what == "district":                    # niveau 7
         sys.argv = ["build_district.py", what]
         import build_district  # noqa: F401  (runs the task on import)
