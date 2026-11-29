@@ -43,6 +43,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lab") void ToggleGear(int32 Index);
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
 	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
+	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
+	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
 	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
 	UPROPERTY(EditAnywhere, Category = "Lab") TSubclassOf<AActor> BodyClass;
@@ -62,6 +64,7 @@ private:
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
+	UFUNCTION(Server, Reliable) void ServerInteract();
 	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
 	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
 	void TestArgs();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
@@ -76,9 +79,12 @@ private:
 	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<UInputAction> ViewAction;
 	UPROPERTY() TObjectPtr<UInputAction> HolsterAction;
+	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
+	/** The item on the back (server sets it; the item actor replicates its own attachment). */
+	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
 };

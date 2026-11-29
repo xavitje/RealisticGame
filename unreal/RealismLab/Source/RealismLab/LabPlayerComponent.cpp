@@ -7,6 +7,7 @@
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -55,6 +56,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
+	DOREPLIFETIME(ULabPlayerComponent, Carried);
 }
 
 ACharacter* ULabPlayerComponent::Owner() const
@@ -221,6 +223,51 @@ void ULabPlayerComponent::ServerSetInHand_Implementation(int32 Index)
 	PlaceGear();
 }
 
+void ULabPlayerComponent::Interact()
+{
+	ServerInteract();     // the server decides, so two players cannot take the same bag
+}
+
+void ULabPlayerComponent::ServerInteract_Implementation()
+{
+	ACharacter* C = Owner();
+	if (!C)
+	{
+		return;
+	}
+	constexpr float Reach = 250.f;      // cm from the capsule centre: an item on the street ±2 m ahead
+	if (Carried)
+	{
+		// put it down in front of the feet
+		Carried->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		const FVector Feet = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight());
+		Carried->SetActorLocationAndRotation(Feet + C->GetActorForwardVector() * 70.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f));
+		Carried = nullptr;
+		return;
+	}
+	AActor* Best = nullptr;
+	float BestD = Reach;
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		const float D = FVector::Dist(It->GetActorLocation(), C->GetActorLocation());
+		if (It->Tags.Contains(FName("lab_pickup")) && D < BestD && !It->GetAttachParentActor())
+		{
+			Best = *It;
+			BestD = D;
+		}
+	}
+	if (Best)
+	{
+		// carried on the back, like the rifle: the bag hangs from the upper back
+		USkeletalMeshComponent* M = C->GetMesh();
+		const FQuat Q = C->GetActorQuat();
+		Best->SetActorLocationAndRotation(M->GetSocketLocation(TEXT("spine_03")) + Q.RotateVector(FVector(-28.f, 0.f, -5.f)), Q);
+		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
+		Carried = Best;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] interact: carrying %s"), Carried ? *Carried->GetName() : TEXT("nothing"));
+}
+
 void ULabPlayerComponent::ToggleView()
 {
 	bFirstPerson = !bFirstPerson;
@@ -270,6 +317,8 @@ void ULabPlayerComponent::BindInput()
 	Context = NewObject<UInputMappingContext>(this, TEXT("IMC_Lab"));
 	ViewAction = NewAction(TEXT("IA_LabView"));
 	HolsterAction = NewAction(TEXT("IA_LabHolster"));
+	InteractAction = NewAction(TEXT("IA_LabInteract"));
+	Context->MapKey(InteractAction, EKeys::E);
 	Context->MapKey(ViewAction, EKeys::V);
 	Context->MapKey(HolsterAction, EKeys::X);
 	const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three};
@@ -282,6 +331,7 @@ void ULabPlayerComponent::BindInput()
 	}
 	In->BindAction(ViewAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleView);
 	In->BindAction(HolsterAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Holster);
+	In->BindAction(InteractAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Interact);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
@@ -293,6 +343,16 @@ void ULabPlayerComponent::TestArgs()
 	int32 GearNo = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) ToggleGear(GearNo - 1);
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
+	float InteractAfter = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid()) Self->Interact();
+			return false;
+		}), InteractAfter);
+	}
 	// -LabShot=30: a screenshot from inside the game after that many seconds (a screen grab caught other windows)
 	float ShotAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabShot="), ShotAfter))

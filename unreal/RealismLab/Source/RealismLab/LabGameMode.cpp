@@ -1,6 +1,11 @@
 #include "LabGameMode.h"
 
+#include "Animation/SkeletalMeshActor.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerStart.h"
 
 void ALabGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
@@ -20,4 +25,30 @@ APawn* ALabGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 	const int32 Index = FMath::Max(0, GetNumPlayers() - 1);
 	T.AddToTranslation(T.GetRotation().GetRightVector() * 150.f * Index);
 	return SpawnDefaultPawnAtTransform(NewPlayer, T);
+}
+
+void ALabGameMode::StartPlay()
+{
+	Super::StartPlay();
+	// M1 interaction test: a loot bag (museum heist props) 2 m in front of the start, to pick up with E; the server
+	// owns it and it replicates (position and attachment), so every player sees who carries it
+	TActorIterator<APlayerStart> Start(GetWorld());
+	USkeletalMesh* Bag = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Heist/Props/loot_bag/loot_bag/SkeletalMeshes/loot_bag.loot_bag"));
+	UE_LOG(LogTemp, Warning, TEXT("[lab] loot bag: start %d mesh %d"), Start ? 1 : 0, Bag ? 1 : 0);
+	if (!Start || !Bag)
+	{
+		return;
+	}
+	const FTransform S = Start->GetActorTransform();
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	FVector At = S.GetLocation() + S.GetRotation().GetForwardVector() * 200.f;
+	At.Z -= 90.f;       // on the street at the start's feet (a downward trace passed through the street's collision)
+	ASkeletalMeshActor* A = GetWorld()->SpawnActor<ASkeletalMeshActor>(At, FRotator::ZeroRotator, P);
+	A->GetSkeletalMeshComponent()->SetSkeletalMeshAsset(Bag);
+	A->GetSkeletalMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	A->SetReplicates(true);
+	A->SetReplicateMovement(true);
+	A->Tags.Add(FName("lab_pickup"));
+	UE_LOG(LogTemp, Warning, TEXT("[lab] loot bag at %s (start %s)"), *At.ToString(), *S.GetLocation().ToString());
 }
