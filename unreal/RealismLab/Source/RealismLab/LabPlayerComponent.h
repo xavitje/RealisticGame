@@ -10,6 +10,7 @@ class UStaticMeshComponent;
 class UInputAction;
 class UInputMappingContext;
 class UMaterialInterface;
+class UAnimSequenceBase;
 
 /** One piece of gear the player carries visibly on the body (plan: GTA-style, no inventory grid). */
 USTRUCT()
@@ -53,6 +54,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
@@ -75,6 +77,10 @@ private:
 	UPROPERTY() TObjectPtr<AActor> Body;
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;
 	UPROPERTY() TObjectPtr<UCameraComponent> FirstCam;
+	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
+	/** Upper-body pose per gear item while it is in the hand (null: none). */
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> HoldPoses;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<UInputAction> ViewAction;

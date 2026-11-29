@@ -1,5 +1,7 @@
 #include "LabPlayerComponent.h"
 
+#include "LabBodyAnimInstance.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -23,6 +25,7 @@ namespace
 {
 	struct FGearSpec
 	{
+		const TCHAR* Hold;     // upper-body pose while in the hand (UE5 mannequin anim; compatible skeletons)
 		const TCHAR* Mesh;
 		const TCHAR* Bone;
 		FTransform Holster;
@@ -32,13 +35,13 @@ namespace
 	// pinned to the bone at BeginPlay (Rafi 29-11: offsets from the capsule centre left them floating).
 	const FGearSpec GearSpecs[] = {
 		// rifle slung across the back, muzzle up over the right shoulder
-		{TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
+		{TEXT("/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS.MF_Rifle_Idle_ADS"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
 		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(18.f, 0.f, 3.f))},
 		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
-		{TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
+		{TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(4.f, 0.f, 4.f))},
 		// flashlight in a loop on the left of the belt, beam down
-		{TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
+		{TEXT("/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS.MF_Pistol_Idle_ADS"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(5.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
@@ -47,6 +50,8 @@ namespace
 
 ULabPlayerComponent::ULabPlayerComponent()
 {
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickGroup = TG_PostUpdateWork;    // after the bones of this frame
 	SetIsReplicatedByDefault(true);
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Leather(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	LeatherBase = Leather.Object;
@@ -91,7 +96,7 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 	{
 		bLocalSetup = true;
 		FirstCam = NewObject<UCameraComponent>(C, TEXT("LabFirstCam"));
-		FirstCam->SetupAttachment(C->GetMesh(), TEXT("head"));
+		FirstCam->SetupAttachment(Visible ? Visible.Get() : C->GetMesh(), TEXT("head"));
 		FirstCam->SetRelativeLocationAndRotation(FVector(0.f, 12.f, 0.f), FRotator(0.f, 90.f, -90.f));   // eyes, looking forward
 		FirstCam->bUsePawnControlRotation = true;
 		FirstCam->SetAutoActivate(false);
@@ -113,6 +118,7 @@ void ULabPlayerComponent::EndPlay(const EEndPlayReason::Type Reason)
 void ULabPlayerComponent::SpawnBody()
 {
 	ACharacter* C = Owner();
+	Visible = C->GetMesh();
 	if (!BodyClass)
 	{
 		return;        // keep the mannequin visible
@@ -130,17 +136,38 @@ void ULabPlayerComponent::SpawnBody()
 	// the sample's mannequin keeps animating (motion matching) but is not drawn; every MetaHuman part follows its bones
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Driver->SetHiddenInGame(true);
+	USkeletalMeshComponent* BodyMesh = nullptr;
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Body))
+	{
+		if (S->GetName() == TEXT("Body"))
+		{
+			BodyMesh = S;
+		}
+	}
 	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Body))
 	{
 		// leader pose copies bone transforms in component space: a follower must sit exactly where the driver sits,
 		// or the body is drawn turned (Rafi 29-11: running sideways)
 		S->SetWorldLocationAndRotation(Driver->GetComponentLocation(), Driver->GetComponentQuat());
-		S->SetLeaderPoseComponent(Driver, true);
+		if (S == BodyMesh)
+		{
+			// the body copies the driver and raises the arms with a hold pose (ULabBodyAnimInstance)
+			S->SetLeaderPoseComponent(nullptr);
+			S->SetAnimInstanceClass(ULabBodyAnimInstance::StaticClass());
+			S->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(S->GetAnimInstance()))
+			{
+				A->SetDriver(Driver);
+			}
+			continue;
+		}
+		S->SetLeaderPoseComponent(BodyMesh ? BodyMesh : Driver, true);
 		if (S->GetName() == TEXT("Face"))
 		{
 			HeadParts.Add(S);
 		}
 	}
+	Visible = BodyMesh ? BodyMesh : Driver;
 	for (UPrimitiveComponent* P2 : TInlineComponentArray<UPrimitiveComponent*>(Body))
 	{
 		if (!P2->IsA<USkeletalMeshComponent>() && P2->GetClass()->GetName().Contains(TEXT("Groom")))
@@ -159,23 +186,24 @@ void ULabPlayerComponent::BuildGear()
 		G.Mesh = NewObject<UStaticMeshComponent>(C);
 		G.Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, S.Mesh));
 		G.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		G.Mesh->SetupAttachment(C->GetMesh(), S.Bone);
+		G.Mesh->SetupAttachment(Visible, S.Bone);
 		G.Mesh->RegisterComponent();
 		G.HolsterBone = S.Bone;
 		G.HolsterOffset = S.Holster;
 		G.HandOffset = S.Hand;
 		Gear.Add(G);
+		HoldPoses.Add(LoadObject<UAnimSequenceBase>(nullptr, S.Hold));
 	}
 	// the black duty belt of the museum heist props; its glTF materials came in white: black leather in code
 	// (shortcut: flat colour, until the belt textures are fixed)
 	Belt = NewObject<UStaticMeshComponent>(C);
 	Belt->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Heist/Props/duty_belt/duty_belt/StaticMeshes/duty_belt.duty_belt")));
 	Belt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	Belt->SetupAttachment(C->GetMesh(), TEXT("pelvis"));
+	Belt->SetupAttachment(Visible, TEXT("pelvis"));
 	Belt->RegisterComponent();
-	Belt->SetWorldLocationAndRotation(C->GetMesh()->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(BeltOffset), C->GetActorQuat());
+	Belt->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(BeltOffset), C->GetActorQuat());
 	Belt->SetWorldScale3D(FVector(BeltScale));
-	Belt->AttachToComponent(C->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, TEXT("pelvis"));
+	Belt->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, TEXT("pelvis"));
 	for (int32 i = 0; i < Belt->GetNumMaterials(); ++i)
 	{
 		if (UMaterialInstanceDynamic* M = Belt->CreateDynamicMaterialInstance(i, LeatherBase))
@@ -192,8 +220,12 @@ void ULabPlayerComponent::PlaceGear()
 	{
 		return;
 	}
-	USkeletalMeshComponent* M = C->GetMesh();
+	USkeletalMeshComponent* M = Visible ? Visible.Get() : C->GetMesh();
 	const FQuat Q = C->GetActorQuat();
+	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(M->GetAnimInstance()))
+	{
+		A->SetHoldPose(HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+	}
 	for (int32 i = 0; i < Gear.Num(); ++i)
 	{
 		FLabGear& G = Gear[i];
@@ -204,6 +236,22 @@ void ULabPlayerComponent::PlaceGear()
 		G.Mesh->SetWorldLocationAndRotation(M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation()), Q * O.GetRotation());
 		G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
 	}
+}
+
+void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	ACharacter* C = Owner();
+	if (!C || !Gear.IsValidIndex(InHand) || !Visible)
+	{
+		return;
+	}
+	// the item in the hand: at the right hand, pointing where the player aims (yaw of the body, pitch of the view;
+	// GetBaseAimRotation is replicated, so others see the same). Shortcut: no per-weapon grip socket yet (M2).
+	FLabGear& G = Gear[InHand];
+	const FRotator Aim(C->GetBaseAimRotation().Pitch, C->GetActorRotation().Yaw, 0.f);
+	const FQuat Q = Aim.Quaternion();
+	G.Mesh->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("hand_r")) + Q.RotateVector(G.HandOffset.GetLocation()), Q * G.HandOffset.GetRotation());
 }
 
 void ULabPlayerComponent::ToggleGear(int32 Index)
