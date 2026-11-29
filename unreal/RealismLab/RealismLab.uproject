@@ -85,7 +85,7 @@
   },
   {
    "Name": "MovieSceneAnimMixer",
-   "Enabled": true
+   "Enabled": false
   },
   {
    "Name": "DrawDebugLibrary",

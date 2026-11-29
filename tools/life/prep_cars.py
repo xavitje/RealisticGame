@@ -33,7 +33,7 @@ SPEC = {
                       r"Knob|Shifter|Glovebox|Ceiling|RearShelf|Stalks|Rearview|FrontCamera|Null|Floor|Exhaust|Caliper|Brake", plate=r"[Pp]late",
                       wheels=dict(FL=r" FL$", FR=r" FR$", RL=r" RL$", RR=r" RR$"), paint="Car Paint"),
     # busje = Mercedes Sprinter L2H2 (5.93 m); was length=None, i.e. the file's own 3.55 m (Rafi 29-11: van smaller than a person)
-    "busje": dict(length=5.93, rot=(0, 0, 90), drop=r"^$", plate=r"^$",
+    "busje": dict(length=5.93, rot=(0, 0, 90), drop=r"^$", plate=r"^$", smooth=True,
                   wheels=dict(FL=r"Wheel_FL", FR=r"Wheel_FR", RL=r"Wheel_BL", RR=r"Wheel_BR"), paint="Textures Body 1"),
     "rangerover": dict(length=4.88, rot=(90, 0, 90), drop=r"^Text|Writings", plate=r"License_plate",
                        wheels=dict(FL=r"_fl\.", FR=r"_fr\.", RL=r"_rl\.", RR=r"_rr\."), paint="Car_Body_Paint.000"),
@@ -69,6 +69,20 @@ def bbox(objs):
     return Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)])
 
 
+def smooth(meshes, sharp_deg=35.0):
+    """A low-poly download (the Sprinter, 15k triangles: "het busje is niet echt high res", Rafi 29-11): its faceted
+    shading is what reads as low-res. Smooth shading split at edges sharper than sharp_deg, with weighted normals so the
+    flat panels stay flat. (One level of subdivision was tried: black streaks over the triangulated panels.)"""
+    for o in meshes:
+        bpy.context.view_layer.objects.active = o
+        o.select_set(True)
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(sharp_deg), keep_sharp_edges=True)
+        m = o.modifiers.new("wn", "WEIGHTED_NORMAL")
+        m.keep_sharp = True
+        bpy.ops.object.modifier_apply(modifier="wn")
+        o.select_set(False)
+
+
 def prep(name):
     sp = SPEC[name]
     load(CARS[name])
@@ -101,6 +115,8 @@ def prep(name):
     bpy.ops.object.select_all(action="SELECT")
     bpy.context.view_layer.objects.active = meshes[0]
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if sp.get("smooth"):
+        smooth(meshes)
     lo, hi = bbox(meshes)
     # plates
     pm = plate_material() if sp["plate"] != r"^$" else None

@@ -1,5 +1,7 @@
 #include "PasserbySubsystem.h"
 
+#include "Misc/CommandLine.h"
+
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -64,6 +66,39 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 		return;
 	}
 	const FVector Eye = Cam->GetCameraLocation();
+	// tests (-LabTrackWalker): where is the nearest walker every 0.25 s; a walk that jumps back shows up as a step back
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabTrackWalker")) && People.Num())
+	{
+		static TWeakObjectPtr<AActor> Track;
+		static FVector Last = FVector::ZeroVector;
+		if (!Track.IsValid())
+		{
+			float Best = 1e9f;
+			for (FPerson& P : People)
+			{
+				if (P.Actor.IsValid() && FVector::Dist(P.Actor->GetActorLocation(), Eye) < Best)
+				{
+					Best = FVector::Dist(P.Actor->GetActorLocation(), Eye);
+					Track = P.Actor;
+				}
+			}
+			Last = Track.IsValid() ? Track->GetActorLocation() : FVector::ZeroVector;
+		}
+		if (Track.IsValid())
+		{
+			const FVector Now = Track->GetActorLocation();
+			float Off = -1.f;
+			for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Track.Get()))
+			{
+				if (S->GetName() == TEXT("Body"))
+				{
+					Off = FVector::Dist2D(S->GetSocketLocation(TEXT("pelvis")), Now);   // body drifting off the actor = rubber band
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[walker] %s step %.0f cm, pelvis off %.0f cm"), *Track->GetName(), FVector::Dist2D(Now, Last), Off);
+			Last = Now;
+		}
+	}
 	auto Show = [](TArray<TWeakObjectPtr<UGroomComponent>>& List, bool bOn)
 	{
 		for (TWeakObjectPtr<UGroomComponent>& G : List)
