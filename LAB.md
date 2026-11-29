@@ -1533,3 +1533,24 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
   zwart in code). Testen: `speel_wijk.bat`; screenshots uit de game: `sh tools/unreal/game_shots.sh naam -LabBoom=170`.
 - Nog open: echte bewegingsanimaties (Game Animation Sample motion matching) in M1; LabTurn-parameter draait de
   camera niet betrouwbaar; benchmarkroute over meerdere plekken in de losse game.
+
+## Game M1 – Samen lopen in de Wijk (29-11-2026)
+- **Speler** = `/Game/Lab/Player/BP_LabPlayer` (kind van de Game Animation Sample `SandboxCharacter_CMC`: motion matching,
+  sprint/wandel/hurk met overgangen, klimmen, replicatie) + C++ `ULabPlayerComponent` (Pieter_Heist als lichaam, gear,
+  first-person op V, gear in de hand en gedragen voorwerp gerepliceerd). Maken: `tools/unreal/make_player.py`.
+  Sample-content met `robocopy` uit `D:\GameAnimationSample` (Blueprints, Characters, Audio, Input, Widgets, Misc,
+  Levels/LevelPrototyping), plugins + ini-secties (collision, ConsoleVariables, PoseSearch, DataDrivenConsoleVariables,
+  GameplayTags, NetworkPrediction). Debugtoetsen weg: `tools/unreal/clean_input.py`.
+- **Richtpose**: `ULabBodyAnimInstance` op Pieters Body (anim graph in C++: CopyPoseFromMesh van de mannequin + vanaf
+  spine_01 de UE5-mannequin ADS-pose; `tools/unreal/setup_hold.py` maakt de skeletten compatibel).
+- **Interactie** (E): buittas bij de start (ALabGameMode::StartPlay), oppakken op de rug / neerzetten, server beslist.
+- **Online**: `host_wijk.bat` (listen) / `join_wijk.bat <IP>`; eigen startplek per speler. Test op één pc:
+  `python tools/unreal/net_test.py 2` (server zonder beeld + 2 clients; 2 joins, zien elkaar). Vier spelers past niet
+  op één pc (RAM/VRAM).
+- **GPU-crash bij de start** (DXGI_ERROR_DEVICE_HUNG, page fault in Nanite VSM-culling): `r.Nanite.Streaming.ReservedResources=0`
+  en `r.Nanite.PersistentThreadsCulling=0`; daarna 3/3 starts goed (eerder ±1 op 3 mis).
+- Pistool: "9mm Pistol" (TORI106, Sketchfab, CC BY 4.0) via `tools/props/gear.py` + `import_gear.py`.
+- Fps losse game 2560x1440 DLSS Q: 63 (game thread 15,8 ms; de sample-speler kost ±2 ms meer dan de oude).
+- Screenshots uit de game: `sh tools/unreal/game_shots.sh naam [-LabGear=1] [-LabInteract=40]` (de eerste ±90 s na het
+  laden hapert de game: shaders/motion-matching-database).
+- Open: iedereen is Pieter; wapen niet in een echte grip (M2); voorbijgangers niet gesynchroniseerd tussen spelers.
