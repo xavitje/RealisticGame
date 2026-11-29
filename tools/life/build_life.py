@@ -77,7 +77,13 @@ def ground(x, y):
 # ------------------------------------------------------------------------------------------------------------ assets
 def import_fbx(src, dest, name, skeletal=False, skeleton=None):
     path = f"{dest}/{name}"
-    if eal.does_asset_exist(path):
+    # reuse only while the source file is the one imported last time (29-11: the rescaled Sprinter was skipped and
+    # stayed 3.55 m long; the asset's own date is no guide, lean() re-saves it): sources recorded in Saved/life_imports.json
+    rec_file = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())) / "life_imports.json"
+    rec = json.loads(rec_file.read_text()) if rec_file.exists() else {}
+    st = pathlib.Path(src).stat()
+    stamp = f"{st.st_size}:{int(st.st_mtime)}"
+    if eal.does_asset_exist(path) and rec.get(path) == stamp:
         return unreal.load_asset(path)
     if skeletal and eal.does_directory_exist(dest):
         eal.delete_directory(dest)        # a previous (failed) import left differently named assets
@@ -104,6 +110,8 @@ def import_fbx(src, dest, name, skeletal=False, skeleton=None):
         sk = [x for x in reg.get_assets_by_path(dest, recursive=False) if str(x.asset_class_path.asset_name) == "SkeletalMesh"]
         a = sk[0].get_asset() if sk else None
     assert a, f"import failed: {src}"
+    rec[path] = stamp
+    rec_file.write_text(json.dumps(rec, indent=1))
     return a
 
 

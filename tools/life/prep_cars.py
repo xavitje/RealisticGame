@@ -32,7 +32,8 @@ SPEC = {
     "volvo_s90": dict(length=4.96, rot=(0, 0, 90), drop=r"Emblem|Logo|Badge|Lettering|Text|Seat|Dashboard|Console|Carpet|Speedo|Steering|Pedal|Belt|InfoTainment|"
                       r"Knob|Shifter|Glovebox|Ceiling|RearShelf|Stalks|Rearview|FrontCamera|Null|Floor|Exhaust|Caliper|Brake", plate=r"[Pp]late",
                       wheels=dict(FL=r" FL$", FR=r" FR$", RL=r" RL$", RR=r" RR$"), paint="Car Paint"),
-    "busje": dict(length=None, rot=(0, 0, 90), drop=r"^$", plate=r"^$",
+    # busje = Mercedes Sprinter L2H2 (5.93 m); was length=None, i.e. the file's own 3.55 m (Rafi 29-11: van smaller than a person)
+    "busje": dict(length=5.93, rot=(0, 0, 90), drop=r"^$", plate=r"^$",
                   wheels=dict(FL=r"Wheel_FL", FR=r"Wheel_FR", RL=r"Wheel_BL", RR=r"Wheel_BR"), paint="Textures Body 1"),
     "rangerover": dict(length=4.88, rot=(90, 0, 90), drop=r"^Text|Writings", plate=r"License_plate",
                        wheels=dict(FL=r"_fl\.", FR=r"_fr\.", RL=r"_rl\.", RR=r"_rr\."), paint="Car_Body_Paint.000"),
@@ -91,7 +92,9 @@ def prep(name):
     for o in meshes:
         o.matrix_world = R @ o.matrix_world
     lo, hi = bbox(meshes)
-    s = sp["length"] / (hi.x - lo.x) if sp["length"] else 1.0
+    # every car needs its real length: "no length" kept the file's own scale (the 3.55 m Sprinter, 29-11)
+    assert sp["length"], f"{name}: give the real length in SPEC"
+    s = sp["length"] / (hi.x - lo.x)
     T = Matrix.Scale(s, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))
     for o in meshes:
         o.matrix_world = T @ o.matrix_world
