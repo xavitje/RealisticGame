@@ -22,10 +22,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="/Game/Maps/Wijk")
     ap.add_argument("--frames", type=int, default=2400)
+    ap.add_argument("--res", default="2560x1440")
+    # M0 target: 1440p with DLSS Quality (2/3 of the resolution, upscaled by DLSS)
+    ap.add_argument("--cmds", default="t.MaxFPS 0,r.NGX.DLSS.Enable 1,r.ScreenPercentage 66.7")
     a = ap.parse_args()
     t0 = time.time()
-    p = subprocess.Popen([UE, str(PROJ), a.map, "-game", "-windowed", "-ResX=1920", "-ResY=1080", "-nosplash",
-                          f"-csvCaptureFrames={a.frames}", "-csvExitOnCompletion", "-ExecCmds=t.MaxFPS 0", "-log=lab_game.log"])
+    p = subprocess.Popen([UE, str(PROJ), a.map, "-game", "-windowed", f"-ResX={a.res.split('x')[0]}", f"-ResY={a.res.split('x')[1]}", "-nosplash",
+                          f"-csvCaptureFrames={a.frames}", "-csvExitOnCompletion", f"-ExecCmds={a.cmds}", "-log=lab_game.log"])
     f = None
     while time.time() - t0 < 900:
         time.sleep(5)
@@ -44,7 +47,7 @@ def main():
     ft = ft[len(ft) // 2:]
     avg = 1000.0 / (sum(ft) / len(ft))
     low = 1000.0 / sorted(ft)[int(len(ft) * 0.99)]
-    out = dict(map=a.map, frames=len(ft), avg_fps=round(avg, 1), low1_fps=round(low, 1), csv=f.name)
+    out = dict(map=a.map, res=a.res, cmds=a.cmds, frames=len(ft), avg_fps=round(avg, 1), low1_fps=round(low, 1), csv=f.name)
     (ROOT / "media" / "niveau7").mkdir(parents=True, exist_ok=True)
     (ROOT / "media" / "niveau7" / "game_fps.json").write_text(json.dumps(out, indent=1))
     print(out)

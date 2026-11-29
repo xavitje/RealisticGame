@@ -55,16 +55,20 @@ def nanite_usage():
     recompiles it at load and meanwhile draws the meshes wrongly (Rafi 29-11: a car close by in a coarse broken
     version, trees without leaves; the tile re-import of M0 recreated the district masters without the flag)."""
     mel = unreal.MaterialEditingLibrary
-    n = 0
+    n, bad = 0, []
     for folder in ("/Game/Wijk/Materials", "/Game/Life/Materials", "/Game/Lab/Materials"):
         for p in unreal.EditorAssetLibrary.list_assets(folder, recursive=True):
             m = unreal.load_asset(p)
-            if isinstance(m, unreal.Material) and not m.get_editor_property("used_with_nanite"):
-                m.set_editor_property("used_with_nanite", True)
-                mel.recompile_material(m)
-                unreal.EditorAssetLibrary.save_loaded_asset(m)
-                n += 1
-    unreal.log_warning(f"[ue] budget: Nanite usage flag set on {n} materials")
+            if not isinstance(m, unreal.Material):
+                continue
+            # the editor sets a missing flag in memory when the map loads ("needed to set usage flag Nanite") but never
+            # saves it, and set_editor_property("used_with_nanite") was not kept either: set it and always save
+            mel.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+            if not unreal.EditorAssetLibrary.save_loaded_asset(m, False):
+                bad.append(m.get_name())
+            n += 1
+    assert not bad, f"could not save {bad}"
+    unreal.log_warning(f"[ue] budget: Nanite usage flag set and saved on {n} master materials")
 
 
 def task():
