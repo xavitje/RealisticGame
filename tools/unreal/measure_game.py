@@ -28,7 +28,7 @@ def main():
     a = ap.parse_args()
     t0 = time.time()
     p = subprocess.Popen([UE, str(PROJ), a.map, "-game", "-windowed", f"-ResX={a.res.split('x')[0]}", f"-ResY={a.res.split('x')[1]}", "-nosplash",
-                          f"-csvCaptureFrames={a.frames}", "-csvExitOnCompletion", f"-ExecCmds={a.cmds}", "-log=lab_game.log"])
+                          "-csvExitOnCompletion", f"-ExecCmds={a.cmds},csvprofile frames={a.frames}", f"-abslog={CSV.parents[1] / 'Logs' / 'lab_game.log'}"])
     f = None
     while time.time() - t0 < 900:
         time.sleep(5)

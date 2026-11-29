@@ -1,0 +1,147 @@
+"""Game M0: the player's carried gear (rifle, pistol, flashlight) from Rafi's Fab downloads, as glb with PBR materials at
+real size, longest axis along +X (barrel / beam forward), origin in the middle. Rafi 29-11: the placeholder blocks
+"do not fit"; Unreal then hangs them on the body (ALabCharacter).
+
+  blender -b --factory-startup -P tools/props/gear.py      -> assets/props/gear/<name>.glb
+Then: python tools/unreal/run_ue.py gear "Gear" "importeren" --cmd tools/unreal/import_gear.py
+"""
+import pathlib
+
+import bpy
+from mathutils import Vector
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+FAB = ROOT / "assets" / "fab"
+OUT = ROOT / "assets" / "props" / "gear"
+# name: (source, texture folder or None, real length in m along the longest axis)
+GEAR = {
+    "rifle": (FAB / "AR-15_style_rifle-9d67f325/fbx/source/ar style gun.fbx", FAB / "AR-15_style_rifle-9d67f325/fbx/textures", 0.84),
+    "pistol": (FAB / "Pistol_001-a0354287/blender/Pistol_001.blend", None, 0.19),
+    "flashlight": (FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Models/SM_Attach_Flashlight_01.fbx",
+                   FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Textures_2k", 0.14),
+}
+# texture file name part -> Principled BSDF input
+SLOTS = [("base_color", "Base Color"), ("basecolor", "Base Color"), ("albedo", "Base Color"), ("roughness", "Roughness"),
+         ("metallic", "Metallic"), ("normal_opengl", "Normal"), ("normal_ogl", "Normal"), ("_normal", "Normal")]
+# material name -> texture prefix where the download names them differently ("optic.001" uses the acog_* set)
+ALIAS = {"optic": "acog"}
+
+
+def textures_for(mat_name, folder, single):
+    """Texture files that belong to a material: its name as prefix, or every texture when the model has one material."""
+    key = mat_name.lower().split(".")[0].replace(" ", "_")
+    key = ALIAS.get(key, key)
+    files = [p for p in folder.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
+    mine = [p for p in files if p.stem.lower().startswith(key + "_")]
+    return mine or (files if single else [])
+
+
+def wire(mat, files):
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    for p in files:
+        stem = p.stem.lower()
+        inp = next((i for k, i in SLOTS if k in stem), None)
+        if not inp or bsdf.inputs[inp].is_linked:
+            continue
+        img = nt.nodes.new("ShaderNodeTexImage")
+        img.image = bpy.data.images.load(str(p))
+        if inp == "Normal":
+            img.image.colorspace_settings.name = "Non-Color"
+            nm = nt.nodes.new("ShaderNodeNormalMap")
+            nt.links.new(img.outputs["Color"], nm.inputs["Color"])
+            nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+        else:
+            if inp != "Base Color":
+                img.image.colorspace_settings.name = "Non-Color"
+            nt.links.new(img.outputs["Color"], bsdf.inputs[inp])
+
+
+def rewire_own(mat):
+    """Models that bring their own image nodes (the pistol): connect ALBEDO/METAL/ROUGH/NORMAL straight to the BSDF.
+    glTF only exports an image wired directly; the pistol's colour went through a Mix node and came out white."""
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    imgs = {n.image.name.upper(): n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image}
+    for key, inp in (("ALBEDO", "Base Color"), ("METAL", "Metallic"), ("ROUGH", "Roughness")):
+        node = next((n for k, n in imgs.items() if key in k), None)
+        if node:
+            for link in list(bsdf.inputs[inp].links):
+                nt.links.remove(link)
+            nt.links.new(node.outputs["Color"], bsdf.inputs[inp])
+
+
+def build(name, src, tex, length):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if src.suffix == ".blend":
+        with bpy.data.libraries.load(str(src)) as (data_from, data_to):
+            data_to.objects = data_from.objects
+        for o in data_to.objects:
+            if o and o.type == "MESH":
+                bpy.context.scene.collection.objects.link(o)
+    else:
+        bpy.ops.import_scene.fbx(filepath=str(src))
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    assert meshes, f"{name}: no meshes in {src.name}"
+    for o in list(bpy.context.scene.objects):
+        if o.type != "MESH":
+            bpy.data.objects.remove(o)
+    mats = {m for o in meshes for m in o.data.materials if m}
+    gone = lambda i: not i.packed_file and not pathlib.Path(bpy.path.abspath(i.filepath)).exists()   # noqa: E731
+    if tex:   # the fbx names files that are not in the download ("gps diffuze.png"): drop them, wire() uses ours
+        for m in mats:
+            for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and gone(n.image)]:
+                m.node_tree.nodes.remove(n)
+    else:
+        for m in mats:
+            rewire_own(m)
+            # the pistol download is only a .blend whose textures were never packed: make it plain black polymer and
+            # dark steel instead of white (shortcut: no texture detail; replace when a textured pistol is downloaded)
+            if any(gone(n.image) for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image):
+                for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE"]:
+                    m.node_tree.nodes.remove(n)
+                b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+                for inp in ("Base Color", "Metallic", "Roughness", "Normal"):
+                    for link in list(b.inputs[inp].links):
+                        m.node_tree.links.remove(link)
+                b.inputs["Base Color"].default_value = (0.025, 0.025, 0.027, 1.0)
+                b.inputs["Metallic"].default_value = 0.35
+                b.inputs["Roughness"].default_value = 0.45
+    if tex:
+        for m in mats:
+            wire(m, textures_for(m.name, tex, len(mats) == 1))
+    bsdf_of = lambda m: next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")   # noqa: E731
+    bare = [m.name for m in mats if not bsdf_of(m).inputs["Base Color"].is_linked
+            and tuple(bsdf_of(m).inputs["Base Color"].default_value)[:3] == (0.8, 0.8, 0.8)]
+    assert not bare, f"{name}: no colour texture for {bare}"   # white gear in Unreal (29-11)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.context.view_layer.objects.active = meshes[0]
+    for o in meshes:
+        o.data = o.data.copy()          # linked library data cannot be changed
+    bpy.ops.object.make_single_user(object=True, obdata=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    lo = Vector([min(v.co[i] for v in ob.data.vertices) for i in range(3)])
+    hi = Vector([max(v.co[i] for v in ob.data.vertices) for i in range(3)])
+    size = hi - lo
+    axis = max(range(3), key=lambda i: size[i])
+    # longest axis -> +X; the barrel direction (sign) is checked by eye in Unreal and fixed there per item
+    rot = {0: (0, 0, 0), 1: (0, 0, -1.5708), 2: (0, 1.5708, 0)}[axis]
+    ob.data.transform(__import__("mathutils").Matrix.Translation(-(lo + hi) / 2))
+    ob.rotation_euler = rot
+    s = length / size[axis]
+    ob.scale = (s, s, s)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    dims = ob.dimensions
+    assert abs(dims.x - length) < 0.01, f"{name}: length {dims.x:.3f} m, expected {length}"
+    OUT.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=False)
+    print(f"[gear] {name}: {len(ob.data.polygons)} faces, {dims.x:.2f} x {dims.y:.2f} x {dims.z:.2f} m, "
+          f"{len(ob.data.materials)} materials")
+
+
+for n, (src, tex, length) in GEAR.items():
+    build(n, src, tex, length)

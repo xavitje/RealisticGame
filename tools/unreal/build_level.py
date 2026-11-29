@@ -327,7 +327,26 @@ def import_fbx(path):
     sd.set_editor_property("auto_generate_collision", False)
     sd.set_editor_property("import_uniform_scale", 1.0)
     res = import_file(path, f"{G}/Meshes", opts, name="SM_" + path.stem)
-    return next((r for r in res if isinstance(r, unreal.StaticMesh)), None)
+    sm = next((r for r in res if isinstance(r, unreal.StaticMesh)), None)
+    if sm:
+        fallback(sm)
+    return sm
+
+
+FALLBACK_ERROR = 0.1   # Rafi 29-11: the default (1.0) left holes in the fronts; the coarse version must be the same house
+
+
+def fallback(sm):
+    """The non-Nanite stand-in of a mesh (used where Nanite cannot draw): reduce only to a small error, so a 100 m tile
+    keeps its windows, doors and roof edges instead of the default's holes."""
+    ns = sm.get_editor_property("nanite_settings")
+    if ns.get_editor_property("fallback_target") == unreal.NaniteFallbackTarget.RELATIVE_ERROR and             abs(ns.get_editor_property("fallback_relative_error") - FALLBACK_ERROR) < 1e-6:
+        return False
+    ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+    ns.set_editor_property("fallback_relative_error", FALLBACK_ERROR)
+    sm.set_editor_property("nanite_settings", ns)
+    unreal.EditorAssetLibrary.save_loaded_asset(sm)
+    return True
 
 
 def main_assets():
