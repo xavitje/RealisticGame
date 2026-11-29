@@ -32,6 +32,18 @@ def set_mode(world, mode):
             a.set_actor_tick_enabled(False)
             for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
                 c.set_component_tick_enabled(False)
+        elif person and os.environ.get("LAB_PIE_EXP"):   # M0 experiments: which part of a person costs the frame time
+            exp = os.environ["LAB_PIE_EXP"]
+            body = next((c for c in a.get_components_by_class(unreal.SkeletalMeshComponent) if c.get_name() == "Body"), None)
+            for c in a.get_components_by_class(unreal.SkeletalMeshComponent):
+                if c.get_name() == "Face" and exp == "face_leader":
+                    c.set_leader_pose_component(body)
+                if c.get_name() == "Face" and exp == "face_off":
+                    c.set_component_tick_enabled(False)
+            if exp == "groom_off":
+                for g in a.get_components_by_class(unreal.GroomComponent):
+                    g.set_component_tick_enabled(False)
+                    g.set_visibility(False)
 
 
 def ue(p):

@@ -1,0 +1,39 @@
+#pragma once
+
+#include "Subsystems/WorldSubsystem.h"
+#include "PasserbySubsystem.generated.h"
+
+class USkeletalMeshComponent;
+class UGroomComponent;
+
+/**
+ * Game M0: makes the MetaHuman passers-by (actors tagged "leven") cheap enough for 60 fps on an 8 GB card.
+ * - The face follows the body's bones (leader pose) instead of running its own face rig. Leader pose is runtime-only,
+ *   so setting it in the editor was lost with the saved map (Play 29-11: 12.6 ms animation on the game thread).
+ * - Grooms (hair, brows, beard) only near the camera: with all grooms the frame took 23 ms, without 16.7 ms.
+ */
+UCLASS()
+class REALISMLAB_API UPasserbySubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+	/** Hair is shown up to this distance (m), brows/beard/lashes up to SmallGroomM. */
+	static constexpr float HairM = 35.f;
+	static constexpr float SmallGroomM = 12.f;
+
+private:
+	struct FPerson
+	{
+		TWeakObjectPtr<AActor> Actor;
+		TArray<TWeakObjectPtr<UGroomComponent>> Hair;
+		TArray<TWeakObjectPtr<UGroomComponent>> Small;
+	};
+	TArray<FPerson> People;
+	float Accum = 0.f;
+};

@@ -22,6 +22,24 @@
   {
    "Name": "MetaHumanCharacter",
    "Enabled": true
+  },
+  {
+   "Name": "DLSS",
+   "Enabled": true
+  },
+  {
+   "Name": "HairStrands",
+   "Enabled": true
+  }
+ ],
+ "Modules": [
+  {
+   "Name": "RealismLab",
+   "Type": "Runtime",
+   "LoadingPhase": "Default",
+   "AdditionalDependencies": [
+    "Engine"
+   ]
   }
  ]
 }
