@@ -6,6 +6,7 @@ Writes Saved/life_fps.json; screenshots in Saved/Screenshots/. Run: tools/unreal
 """
 import json
 import math
+import os
 
 import unreal
 
@@ -113,6 +114,12 @@ def tick(dt):
     if not w:
         return
     if state["i"] == -1 or state["t"] >= 330:
+        if state["i"] == -1:   # M0 experiments: LAB_PIE_CMDS="r.SkeletalMeshLODBias 2;r.ScreenPercentage 66.7"
+            for cmd in filter(None, os.environ.get("LAB_PIE_CMDS", "").split(";")):
+                unreal.SystemLibrary.execute_console_command(w, cmd)
+                unreal.log(f"[ue] leven play cmd: {cmd}")
+            state["out"]["viewport"] = list(unreal.WidgetLayoutLibrary.get_viewport_size(w).to_tuple())
+            state["out"]["cmds"] = os.environ.get("LAB_PIE_CMDS", "")
         if state["i"] >= 0:
             dts = sorted(state["dts"][60:])           # skip the frames right after the jump
             spot, mode = RUNS[state["i"]]

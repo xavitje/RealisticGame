@@ -210,21 +210,6 @@ def lean(sm):
         log(f"no build settings for {sm.get_name()}: {e}")
 
 
-def nanite_flags():
-    """Rafi's map check (28-11): district materials on Nanite meshes without the Nanite usage flag."""
-    for path in ("/Game/Wijk/Materials/M_Bark", "/Game/Wijk/Materials/M_Water", "/Game/Wijk/Materials/M_Glass"):
-        m = unreal.load_asset(path)
-        if not m:
-            continue
-        try:
-            m.set_editor_property("used_with_nanite", True)
-            mel.recompile_material(m)
-            eal.save_loaded_asset(m)
-            log(f"Nanite usage on {path}")
-        except Exception as e:
-            log(f"Nanite usage {path}: {e}")
-
-
 def exposure():
     """Rafi (28-11): the shadow side was very dark, then (auto exposure, limits 11.5-14) far too bright: this project
     reads the auto-exposure limits as luminance in cd/m2, not as EV100. A fixed EV100 13.3 (+0.7) left views into the
@@ -743,7 +728,8 @@ def main():
     global world
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
     clear()
-    nanite_flags()
+    import budget
+    budget.nanite_usage()
     exposure()
     materials()
     cars()
@@ -766,6 +752,12 @@ def main():
     sa.set_editor_property("playback_settings", ps)
     sa.tags = [TAG]
     sa.set_actor_label("Leven_Sequence")
+    # M0: new actors default to World Partition streaming; unloaded people never joined the sequence in Play
+    for a in eas.get_all_level_actors():
+        if TAG in [str(t) for t in a.tags]:
+            a.set_editor_property("is_spatially_loaded", False)
+    import budget
+    budget.apply(eas.get_all_level_actors())
     eal.save_loaded_asset(seq)
     les.save_current_level()
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)

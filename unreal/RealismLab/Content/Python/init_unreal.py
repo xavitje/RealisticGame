@@ -32,6 +32,10 @@ if task.exists():
     elif what == "life":                        # niveau 8: people, cars and birds in the district
         sys.path.insert(0, str(root / "tools" / "life"))
         import build_life  # noqa: F401  (runs on import)
+    elif what == "life_budget":                 # game M0: max draw distance for the life (fps)
+        sys.path.insert(0, str(root / "tools" / "life"))
+        import budget
+        budget.task()
     elif what == "life_pie":                    # niveau 8: Play test of the living district (fps + screenshots)
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
         sys.path.insert(0, str(root / "tools" / "life"))
