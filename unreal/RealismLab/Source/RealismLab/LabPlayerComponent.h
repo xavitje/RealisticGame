@@ -1,0 +1,84 @@
+#pragma once
+
+#include "Components/ActorComponent.h"
+#include "InputActionValue.h"
+#include "LabPlayerComponent.generated.h"
+
+class ACharacter;
+class UCameraComponent;
+class UStaticMeshComponent;
+class UInputAction;
+class UInputMappingContext;
+class UMaterialInterface;
+
+/** One piece of gear the player carries visibly on the body (plan: GTA-style, no inventory grid). */
+USTRUCT()
+struct FLabGear
+{
+	GENERATED_BODY()
+
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mesh;
+	FName HolsterBone;
+	FTransform HolsterOffset;   // from the bone's position, in actor axes (X forward, Y right, Z up; cm)
+	FTransform HandOffset;      // from the right hand, in actor axes
+};
+
+/**
+ * Game M1: everything that makes a Game Animation Sample character (motion matching, crouch, sprint, traversal,
+ * replication) into our player, added to BP_LabPlayer (child of SandboxCharacter_CMC):
+ * - Pieter (MetaHuman) as the visible body, following the sample's mannequin skeleton (leader pose);
+ * - first person on V (third person stays the sample's own camera);
+ * - gear on the body (rifle, pistol, flashlight, belt); 1-3 takes an item in the right hand, again or X puts it back.
+ *   Which item is in the hand is replicated, so other players see it.
+ */
+UCLASS(ClassGroup = (Lab), meta = (BlueprintSpawnableComponent))
+class REALISMLAB_API ULabPlayerComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	ULabPlayerComponent();
+
+	UFUNCTION(BlueprintCallable, Category = "Lab") void ToggleView();
+	UFUNCTION(BlueprintCallable, Category = "Lab") void ToggleGear(int32 Index);
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
+	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
+
+	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
+	UPROPERTY(EditAnywhere, Category = "Lab") TSubclassOf<AActor> BodyClass;
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+private:
+	ACharacter* Owner() const;
+	void BuildGear();
+	void SpawnBody();
+	void BindInput();
+	void ApplyView();
+	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
+	void Holster() { ToggleGear(INDEX_NONE); }
+	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
+	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
+	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
+	void TestArgs();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
+
+	UPROPERTY() TArray<FLabGear> Gear;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Belt;
+	UPROPERTY() TObjectPtr<UMaterialInterface> LeatherBase;
+	UPROPERTY() TObjectPtr<AActor> Body;
+	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;
+	UPROPERTY() TObjectPtr<UCameraComponent> FirstCam;
+
+	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
+	UPROPERTY() TObjectPtr<UInputAction> ViewAction;
+	UPROPERTY() TObjectPtr<UInputAction> HolsterAction;
+	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
+
+	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
+	bool bFirstPerson = false;
+	bool bLocalSetup = false;
+};

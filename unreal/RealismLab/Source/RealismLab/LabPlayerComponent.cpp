@@ -1,0 +1,311 @@
+#include "LabPlayerComponent.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Net/UnrealNetwork.h"
+#include "Containers/Ticker.h"
+#include "UObject/ConstructorHelpers.h"
+#include "UnrealClient.h"
+
+namespace
+{
+	struct FGearSpec
+	{
+		const TCHAR* Mesh;
+		const TCHAR* Bone;
+		FTransform Holster;
+		FTransform Hand;
+	};
+	// Rafi's props (tools/props/gear.py: X = barrel/beam forward). Offsets from the bone's position in actor axes,
+	// pinned to the bone at BeginPlay (Rafi 29-11: offsets from the capsule centre left them floating).
+	const FGearSpec GearSpecs[] = {
+		// rifle slung across the back, muzzle up over the right shoulder
+		{TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
+		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(18.f, 0.f, 3.f))},
+		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
+		{TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
+		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(4.f, 0.f, 4.f))},
+		// flashlight in a loop on the left of the belt, beam down
+		{TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
+		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(5.f, 0.f, 0.f))},
+	};
+	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
+	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
+}
+
+ULabPlayerComponent::ULabPlayerComponent()
+{
+	SetIsReplicatedByDefault(true);
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Leather(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	LeatherBase = Leather.Object;
+}
+
+void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ULabPlayerComponent, InHand);
+}
+
+ACharacter* ULabPlayerComponent::Owner() const
+{
+	return Cast<ACharacter>(GetOwner());
+}
+
+void ULabPlayerComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	ACharacter* C = Owner();
+	if (!C)
+	{
+		return;
+	}
+	if (!BodyClass)
+	{
+		BodyClass = LoadClass<AActor>(nullptr, TEXT("/Game/MetaHumans/Pieter_Heist/BP_Pieter_Heist.BP_Pieter_Heist_C"));
+	}
+	SpawnBody();
+	BuildGear();
+	PlaceGear();
+	// a spawned pawn begins play before its player possesses it: the local setup waits for the restart
+	C->ReceiveRestartedDelegate.AddDynamic(this, &ULabPlayerComponent::OnRestarted);
+	OnRestarted(C);
+}
+
+void ULabPlayerComponent::OnRestarted(APawn* Pawn)
+{
+	ACharacter* C = Owner();
+	if (!bLocalSetup && C && C->IsLocallyControlled() && C->InputComponent)
+	{
+		bLocalSetup = true;
+		FirstCam = NewObject<UCameraComponent>(C, TEXT("LabFirstCam"));
+		FirstCam->SetupAttachment(C->GetMesh(), TEXT("head"));
+		FirstCam->SetRelativeLocationAndRotation(FVector(0.f, 12.f, 0.f), FRotator(0.f, 90.f, -90.f));   // eyes, looking forward
+		FirstCam->bUsePawnControlRotation = true;
+		FirstCam->SetAutoActivate(false);
+		FirstCam->RegisterComponent();
+		BindInput();
+		TestArgs();
+	}
+}
+
+void ULabPlayerComponent::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Body)
+	{
+		Body->Destroy();
+	}
+	Super::EndPlay(Reason);
+}
+
+void ULabPlayerComponent::SpawnBody()
+{
+	ACharacter* C = Owner();
+	if (!BodyClass)
+	{
+		return;        // keep the mannequin visible
+	}
+	FActorSpawnParameters P;
+	P.Owner = C;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	USkeletalMeshComponent* Driver = C->GetMesh();
+	Body = GetWorld()->SpawnActor<AActor>(BodyClass, FTransform(C->GetActorRotation(), Driver->GetComponentLocation()), P);
+	if (!Body)
+	{
+		return;
+	}
+	Body->AttachToComponent(Driver, FAttachmentTransformRules::KeepWorldTransform);
+	// the sample's mannequin keeps animating (motion matching) but is not drawn; every MetaHuman part follows its bones
+	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	Driver->SetHiddenInGame(true);
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Body))
+	{
+		// leader pose copies bone transforms in component space: a follower must sit exactly where the driver sits,
+		// or the body is drawn turned (Rafi 29-11: running sideways)
+		S->SetWorldLocationAndRotation(Driver->GetComponentLocation(), Driver->GetComponentQuat());
+		S->SetLeaderPoseComponent(Driver, true);
+		if (S->GetName() == TEXT("Face"))
+		{
+			HeadParts.Add(S);
+		}
+	}
+	for (UPrimitiveComponent* P2 : TInlineComponentArray<UPrimitiveComponent*>(Body))
+	{
+		if (!P2->IsA<USkeletalMeshComponent>() && P2->GetClass()->GetName().Contains(TEXT("Groom")))
+		{
+			HeadParts.Add(P2);       // hair, brows, lashes: not in front of the first-person eyes
+		}
+	}
+}
+
+void ULabPlayerComponent::BuildGear()
+{
+	ACharacter* C = Owner();
+	for (const FGearSpec& S : GearSpecs)
+	{
+		FLabGear G;
+		G.Mesh = NewObject<UStaticMeshComponent>(C);
+		G.Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, S.Mesh));
+		G.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		G.Mesh->SetupAttachment(C->GetMesh(), S.Bone);
+		G.Mesh->RegisterComponent();
+		G.HolsterBone = S.Bone;
+		G.HolsterOffset = S.Holster;
+		G.HandOffset = S.Hand;
+		Gear.Add(G);
+	}
+	// the black duty belt of the museum heist props; its glTF materials came in white: black leather in code
+	// (shortcut: flat colour, until the belt textures are fixed)
+	Belt = NewObject<UStaticMeshComponent>(C);
+	Belt->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Heist/Props/duty_belt/duty_belt/StaticMeshes/duty_belt.duty_belt")));
+	Belt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Belt->SetupAttachment(C->GetMesh(), TEXT("pelvis"));
+	Belt->RegisterComponent();
+	Belt->SetWorldLocationAndRotation(C->GetMesh()->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(BeltOffset), C->GetActorQuat());
+	Belt->SetWorldScale3D(FVector(BeltScale));
+	Belt->AttachToComponent(C->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, TEXT("pelvis"));
+	for (int32 i = 0; i < Belt->GetNumMaterials(); ++i)
+	{
+		if (UMaterialInstanceDynamic* M = Belt->CreateDynamicMaterialInstance(i, LeatherBase))
+		{
+			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.012f, 0.013f));
+		}
+	}
+}
+
+void ULabPlayerComponent::PlaceGear()
+{
+	ACharacter* C = Owner();
+	if (!C)
+	{
+		return;
+	}
+	USkeletalMeshComponent* M = C->GetMesh();
+	const FQuat Q = C->GetActorQuat();
+	for (int32 i = 0; i < Gear.Num(); ++i)
+	{
+		FLabGear& G = Gear[i];
+		const bool bHand = i == InHand;
+		const FName Bone = bHand ? FName(TEXT("hand_r")) : G.HolsterBone;
+		const FTransform& O = bHand ? G.HandOffset : G.HolsterOffset;
+		G.Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+		G.Mesh->SetWorldLocationAndRotation(M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation()), Q * O.GetRotation());
+		G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
+	}
+}
+
+void ULabPlayerComponent::ToggleGear(int32 Index)
+{
+	const int32 Want = (Index == InHand || !Gear.IsValidIndex(Index)) ? INDEX_NONE : Index;
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		ServerSetInHand(Want);
+	}
+	InHand = Want;      // locally at once; the server replicates it to the others
+	PlaceGear();
+}
+
+void ULabPlayerComponent::ServerSetInHand_Implementation(int32 Index)
+{
+	InHand = Gear.IsValidIndex(Index) ? Index : INDEX_NONE;
+	PlaceGear();
+}
+
+void ULabPlayerComponent::ToggleView()
+{
+	bFirstPerson = !bFirstPerson;
+	ApplyView();
+}
+
+void ULabPlayerComponent::ApplyView()
+{
+	ACharacter* C = Owner();
+	// third person is the sample's own camera rig; first person is our camera at the eyes
+	for (UActorComponent* K : C->GetComponents())
+	{
+		if (K != FirstCam && (K->IsA<UCameraComponent>() || K->GetClass()->GetName().Contains(TEXT("GameplayCamera"))))
+		{
+			K->SetActive(!bFirstPerson && !K->GetName().Contains(TEXT("NotUsed")));
+		}
+	}
+	if (FirstCam)
+	{
+		FirstCam->SetActive(bFirstPerson);
+	}
+	if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
+	{
+		PC->SetViewTarget(C);       // re-pick the active camera
+	}
+	for (UPrimitiveComponent* P : HeadParts)
+	{
+		P->SetVisibility(!bFirstPerson);
+	}
+}
+
+void ULabPlayerComponent::BindInput()
+{
+	ACharacter* C = Owner();
+	APlayerController* PC = Cast<APlayerController>(C->GetController());
+	UEnhancedInputComponent* In = Cast<UEnhancedInputComponent>(C->InputComponent);
+	if (!PC || !In)
+	{
+		return;
+	}
+	auto NewAction = [this](const TCHAR* Name)
+	{
+		UInputAction* A = NewObject<UInputAction>(this, Name);
+		A->ValueType = EInputActionValueType::Boolean;
+		return A;
+	};
+	Context = NewObject<UInputMappingContext>(this, TEXT("IMC_Lab"));
+	ViewAction = NewAction(TEXT("IA_LabView"));
+	HolsterAction = NewAction(TEXT("IA_LabHolster"));
+	Context->MapKey(ViewAction, EKeys::V);
+	Context->MapKey(HolsterAction, EKeys::X);
+	const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three};
+	for (int32 i = 0; i < Gear.Num() && i < 3; ++i)
+	{
+		UInputAction* A = NewAction(*FString::Printf(TEXT("IA_LabGear%d"), i + 1));
+		Context->MapKey(A, Keys[i]);
+		GearActions.Add(A);
+		In->BindAction(A, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleGear, i);
+	}
+	In->BindAction(ViewAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleView);
+	In->BindAction(HolsterAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Holster);
+	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
+	}
+}
+
+void ULabPlayerComponent::TestArgs()
+{
+	int32 GearNo = 0;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) ToggleGear(GearNo - 1);
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
+	// -LabShot=30: a screenshot from inside the game after that many seconds (a screen grab caught other windows)
+	float ShotAfter = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabShot="), ShotAfter))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] screenshot in %.0f s"), ShotAfter);
+		FString ShotFile = TEXT("LabShot.png");
+		FParse::Value(FCommandLine::Get(), TEXT("LabShotFile="), ShotFile);
+		// real time (a world timer set while the map was still loading never fired)
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([ShotFile](float)
+		{
+			FScreenshotRequest::RequestScreenshot(ShotFile, false, false);
+			UE_LOG(LogTemp, Warning, TEXT("[lab] screenshot %s"), *ShotFile);
+			return false;
+		}), ShotAfter);
+	}
+}

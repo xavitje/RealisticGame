@@ -16,6 +16,37 @@ log = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / "lab_game_peek.log"
 p = subprocess.Popen([UE, str(PROJ), "/Game/Maps/Wijk", "-game", "-windowed", "-ResX=1920", "-ResY=1080", "-nosplash",
                       f"-abslog={log}", *sys.argv[3:]])
 time.sleep(wait)
-ImageGrab.grab().save(out)
+
+
+def grab_window(prefix="RealismLab"):
+    """The game window itself, also when another window is in front (PrintWindow, full DirectX content)."""
+    import ctypes
+    import win32gui
+    import win32ui
+    from PIL import Image
+    hits = []
+    win32gui.EnumWindows(lambda h, _: hits.append(h) if win32gui.GetWindowText(h).startswith(prefix) else None, None)
+    if not hits:
+        return None
+    h = hits[0]
+    l, t, r, b = win32gui.GetClientRect(h)
+    w, ht = r - l, b - t
+    hdc = win32gui.GetWindowDC(h)
+    src = win32ui.CreateDCFromHandle(hdc)
+    mem = src.CreateCompatibleDC()
+    bmp = win32ui.CreateBitmap()
+    bmp.CreateCompatibleBitmap(src, w, ht)
+    mem.SelectObject(bmp)
+    ctypes.windll.user32.PrintWindow(h, mem.GetSafeHdc(), 3)     # 1 client area + 2 render full content
+    img = Image.frombuffer("RGB", (w, ht), bmp.GetBitmapBits(True), "raw", "BGRX", 0, 1)
+    win32gui.DeleteObject(bmp.GetHandle())
+    mem.DeleteDC()
+    src.DeleteDC()
+    win32gui.ReleaseDC(h, hdc)
+    return img
+
+
+img = grab_window()
+(img or ImageGrab.grab()).save(out)
 p.kill()
 print(out, log, log.exists())

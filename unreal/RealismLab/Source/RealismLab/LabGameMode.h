@@ -3,12 +3,12 @@
 #include "GameFramework/GameModeBase.h"
 #include "LabGameMode.generated.h"
 
-/** Game M0: the default game mode of every map (DefaultEngine.ini GlobalDefaultGameMode) - spawns ALabCharacter. */
+/** Game M1: the default game mode of every map (DefaultEngine.ini GlobalDefaultGameMode): our player on the Game Animation Sample. */
 UCLASS()
 class REALISMLAB_API ALabGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
-	ALabGameMode();
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 };
