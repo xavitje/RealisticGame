@@ -16,7 +16,8 @@ OUT = ROOT / "assets" / "props" / "gear"
 # name: (source, texture folder or None, real length in m along the longest axis)
 GEAR = {
     "rifle": (FAB / "AR-15_style_rifle-9d67f325/fbx/source/ar style gun.fbx", FAB / "AR-15_style_rifle-9d67f325/fbx/textures", 0.84),
-    "pistol": (FAB / "Pistol_001-a0354287/blender/Pistol_001.blend", None, 0.19),
+    # 9mm Pistol by TORI106 (Sketchfab, CC BY 4.0, see ATTRIBUTION.md); textures inside the glb
+    "pistol": (FAB / "9mm_Pistol_TORI106/9mm_pistol.glb", None, 0.19),
     "flashlight": (FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Models/SM_Attach_Flashlight_01.fbx",
                    FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Textures_2k", 0.14),
 }
@@ -72,6 +73,24 @@ def rewire_own(mat):
             nt.links.new(node.outputs["Color"], bsdf.inputs[inp])
 
 
+def upright(ob):
+    """A handgun lies flat in some downloads (its height along Y): stand it up, slide on top. The slide is the full
+    length of the gun, the grip only part of it: the band of vertices that spans more of X is the top."""
+    from mathutils import Matrix
+    d = ob.dimensions
+    if d.y > d.z:
+        ob.data.transform(Matrix.Rotation(1.5708, 4, "X"))
+    zs = [v.co.z for v in ob.data.vertices]
+    lo, hi = min(zs), max(zs)
+    band = (hi - lo) * 0.2
+    span = lambda sel: max(sel) - min(sel) if sel else 0.0   # noqa: E731
+    top = span([v.co.x for v in ob.data.vertices if v.co.z > hi - band])
+    bottom = span([v.co.x for v in ob.data.vertices if v.co.z < lo + band])
+    if top < bottom:
+        ob.data.transform(Matrix.Rotation(3.14159, 4, "X"))
+    ob.data.update()
+
+
 def build(name, src, tex, length):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if src.suffix == ".blend":
@@ -80,6 +99,8 @@ def build(name, src, tex, length):
         for o in data_to.objects:
             if o and o.type == "MESH":
                 bpy.context.scene.collection.objects.link(o)
+    elif src.suffix == ".glb":
+        bpy.ops.import_scene.gltf(filepath=str(src))
     else:
         bpy.ops.import_scene.fbx(filepath=str(src))
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -137,6 +158,9 @@ def build(name, src, tex, length):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     dims = ob.dimensions
     assert abs(dims.x - length) < 0.01, f"{name}: length {dims.x:.3f} m, expected {length}"
+    if name == "pistol":
+        upright(ob)
+        dims = ob.dimensions
     OUT.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), export_format="GLB", use_selection=False)
     print(f"[gear] {name}: {len(ob.data.polygons)} faces, {dims.x:.2f} x {dims.y:.2f} x {dims.z:.2f} m, "

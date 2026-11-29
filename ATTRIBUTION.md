@@ -81,6 +81,7 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Niveau 8: kleding (Techwear, Survivor, Tactical Soldier, MetaOutfits Casual, T-shirt, jeans, sneakers) en animaties (MC Sample Pack, dance-pakket, Game Animation Sample) – `assets/fab/` | Fab.com (listings in `assets/fab/<map>`) | per listing | Fab Standard License |
 | Niveau 8: auto's Volkswagen Kever (`Beetle1.fbx`) en Volvo S90 – merklogo's verwijderd, verzonnen kenteken (`tools/life/prep_cars.py`) | CGTrader (gedownload door Rafi, 28-11-2026) | auteur per CGTrader-listing | CGTrader Royalty Free |
 | Niveau 8: duif "Pigeon" | https://sketchfab.com/3d-models/ddd5ef4a94eb4159937a9de25c45697c | kenchoo | CC BY 4.0 |
+| Game M1: pistool "9mm Pistol" | https://sketchfab.com/3d-models/9mm-pistol-43bc09f5aace4346a8a2b6e1580fc03f | TORI106 | CC BY 4.0 |
 | Niveau 8: wilde eend "Mallard Duck (Male)" | https://sketchfab.com/3d-models/16c14682b3414f34b26bf4d558d40a0f | ucdavisterc | CC BY 4.0 |
 | Niveau 8: meeuw "Seagull" | https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174 | Dayvable | CC BY 4.0 |
 | Niveau 8: meerkoet "Animated Coot for Game Enviornment (Water Bird)" | https://sketchfab.com/3d-models/379ec153fe2a427881ddf8be093253b5 | saltoc | CC BY 4.0 |
