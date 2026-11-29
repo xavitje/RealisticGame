@@ -1567,3 +1567,14 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
   aangereden/neergeschoten worden met physics (ragdoll).
 - Testargumenten van ULabPlayerComponent: -LabGear=N -LabFirst -LabLook=90 -LabRun -LabInteract=S -LabShot=S
   -LabShotFile=pad -LabDebugHands -LabOutfitHands; screenshots: `sh tools/unreal/game_shots.sh naam ...`.
+
+**29-11 ±00:15, stand voor morgen:**
+- Gefixt vanavond: voorbijgangers verspringen niet meer (de GASP-plugin MovieSceneAnimMixer liet de loopanimaties het
+  lichaam tot 7 m verplaatsen; uitgezet in RealismLab.uproject; gemeten met -LabTrackWalker: < 8 cm), busje glad
+  gearceerd (`prep_cars.smooth`: shade by angle + weighted normals; subdivisie gaf strepen), kleding van voorbijgangers
+  in hun LODSync (`budget.py`), GPU-crash (VSM uit).
+- NIET opgelost: camera na first-person staat bij grote draaiingen (120°) nog naast Pieter. Het lichaam draait in
+  first-person niet mee: SetActorRotation wordt door de sample overschreven, en of `SetSampleFlag("WantsToStrafe")`
+  het veld in CharacterInputState echt vindt is nog niet gecontroleerd (eerst loggen). Test: `LABSHOT=135 sh
+  tools/unreal/game_shots.sh cam120 -LabFirst -LabLook=120` (draait na 100 s, terug na 115 s).
+- Ook open: knikje in het middel bij draaien (vermoedelijk de root-offset van de sample bij turn-in-place).

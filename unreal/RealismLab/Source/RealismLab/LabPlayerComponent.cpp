@@ -484,7 +484,7 @@ void ULabPlayerComponent::TestArgs()
 	int32 GearNo = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) ToggleGear(GearNo - 1);
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
-	// -LabFirst -LabLook=90: in first person turn the view 90 degrees after 20 s, back to third person after 40 s
+	// -LabFirst -LabLook=90: in first person turn the view after 100 s, back to third person after 115 s (after the start-up stall)
 	float Look = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabLook="), Look))
 	{
@@ -497,12 +497,12 @@ void ULabPlayerComponent::TestArgs()
 				K->SetControlRotation(K->GetControlRotation() + FRotator(0.f, Look, 0.f));
 			}
 			return false;
-		}), 20.f);
+		}), 100.f);
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
 		{
 			if (Self.IsValid()) Self->ToggleView();
 			return false;
-		}), 40.f);
+		}), 115.f);
 	}
 	float InteractAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))

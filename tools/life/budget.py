@@ -42,6 +42,14 @@ def apply(actors):
             # r.SkeletalMeshLODBias 2 39-41 fps (GPU 79 -> 22 ms). Passers-by never use the two finest LODs.
             for c in a.get_components_by_class(unreal.LODSyncComponent):
                 c.set_editor_property("min_lod", MIN_LOD)
+                # the outfit was not in the LOD sync: at LOD 0 it used bones the body drops at LOD 2, and those
+                # parts stretched to the origin (Rafi 29-11: "voorbijganger met uitgerekte zwarte kleding")
+                sync = list(c.get_editor_property("components_to_sync"))
+                have = {str(x.get_editor_property("name")) for x in sync}
+                for part in a.get_components_by_class(unreal.SkeletalMeshComponent):
+                    if part.get_name() not in have:
+                        sync.append(unreal.ComponentSync(name=part.get_name(), sync_option=unreal.SyncOption.PASSIVE))
+                c.set_editor_property("components_to_sync", sync)
         for c in a.get_components_by_class(unreal.PrimitiveComponent):
             c.set_editor_property("ld_max_draw_distance", DIST[k] * 100.0)
         n[k] += 1
