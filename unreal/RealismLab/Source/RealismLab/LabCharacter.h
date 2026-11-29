@@ -48,6 +48,9 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 
 private:
 	void Move(const FInputActionValue& V);
@@ -67,7 +70,13 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Belt;
 	FVector BeltOffset = FVector(0.f, 0.f, -9.f);  // from the pelvis bone, actor axes (cm): on the trousers, below the jumper
 	float BeltScale = 1.12f;
-	UPROPERTY() TObjectPtr<UMaterialInterface> LeatherBase;                        // made for the guard (Jan); Pieter is wider
+	UPROPERTY() TObjectPtr<UMaterialInterface> LeatherBase;
+
+	/** Crouch loops of the Game Animation Sample, played directly (the template anim graph has no crouch); M1 replaces
+	 *  this with the sample's motion matching. Index: 0 idle, 1 forward, 2 back, 3 left, 4 right. */
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> CrouchAnims;
+	UPROPERTY() TSubclassOf<UAnimInstance> StandAnim;
+	int32 CrouchPlaying = INDEX_NONE;                        // made for the guard (Jan); Pieter is wider
 	FRotator BeltTurn = FRotator::ZeroRotator;
 
 	/** The visible body: a MetaHuman actor whose parts follow this character's (hidden) mannequin skeleton. */

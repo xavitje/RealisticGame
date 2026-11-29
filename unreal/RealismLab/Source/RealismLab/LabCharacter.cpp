@@ -1,5 +1,6 @@
 #include "LabCharacter.h"
 
+#include "Animation/AnimSequenceBase.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -50,6 +51,18 @@ ALabCharacter::ALabCharacter()
 	if (Anim.Succeeded())
 	{
 		GetMesh()->SetAnimInstanceClass(Anim.Class);
+		StandAnim = Anim.Class;
+	}
+	const TCHAR* CrouchPaths[] = {
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Idle/M_Neutral_Crouch_Idle_Loop.M_Neutral_Crouch_Idle_Loop"),
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Crouch/M_Neutral_Crouch_Loop_F.M_Neutral_Crouch_Loop_F"),
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Crouch/M_Neutral_Crouch_Loop_B.M_Neutral_Crouch_Loop_B"),
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Crouch/M_Neutral_Crouch_Loop_LL.M_Neutral_Crouch_Loop_LL"),
+		TEXT("/Game/Characters/UEFN_Mannequin/Animations/Crouch/M_Neutral_Crouch_Loop_RR.M_Neutral_Crouch_Loop_RR")};
+	for (const TCHAR* P : CrouchPaths)
+	{
+		ConstructorHelpers::FObjectFinder<UAnimSequenceBase> A(P);
+		CrouchAnims.Add(A.Object);       // null if missing: then crouching keeps the standing animation
 	}
 
 	Boom = CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
@@ -147,6 +160,7 @@ void ALabCharacter::BeginPlay()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabTurn="), Turn)) LabTurn(Turn);
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) LabGear(GearNo);
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabCrouch"))) Crouch();
 	float BoomCm = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabBoom="), BoomCm)) { Boom->TargetArmLength = BoomCm; Boom->SocketOffset = FVector(0.f, 0.f, 20.f); }
 	// -LabShot=60: a screenshot from inside the game after that many seconds (a screen grab caught other windows)
@@ -363,6 +377,43 @@ void ALabCharacter::Holster()
 	G.Mesh->SetWorldLocationAndRotation(At, GetActorQuat() * G.HolsterOffset.GetRotation());
 	G.Mesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::KeepWorldTransform, G.HolsterBone);
 	InHand = INDEX_NONE;
+}
+
+void ALabCharacter::OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnStartCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	CrouchPlaying = INDEX_NONE;        // Tick picks the loop
+}
+
+void ALabCharacter::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust)
+{
+	Super::OnEndCrouch(HalfHeightAdjust, ScaledHalfHeightAdjust);
+	if (CrouchPlaying != INDEX_NONE && StandAnim)
+	{
+		GetMesh()->SetAnimInstanceClass(StandAnim);
+	}
+	CrouchPlaying = INDEX_NONE;
+}
+
+void ALabCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bIsCrouched || CrouchAnims.Num() < 5)
+	{
+		return;
+	}
+	// which loop: idle when (nearly) still, else the direction of travel relative to where the body faces
+	const FVector V = GetActorQuat().UnrotateVector(GetVelocity());
+	int32 Want = 0;
+	if (V.Size2D() > 20.f)
+	{
+		Want = FMath::Abs(V.X) >= FMath::Abs(V.Y) ? (V.X > 0.f ? 1 : 2) : (V.Y > 0.f ? 4 : 3);
+	}
+	if (Want != CrouchPlaying && CrouchAnims[Want])
+	{
+		GetMesh()->PlayAnimation(CrouchAnims[Want], true);
+		CrouchPlaying = Want;
+	}
 }
 
 void ALabCharacter::SprintOn()

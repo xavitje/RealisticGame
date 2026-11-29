@@ -1513,3 +1513,23 @@ gear zonder inventaris).
 0 bewegende mensen (was 80) en er is vrijwel niemand in beeld, terwijl er 880 leven-actors zijn. De hoge fps komt dus
 waarschijnlijk doordat de mensen niet lopen/niet in beeld zijn: morgen als eerste uitzoeken (speelt SEQ_Leven in Play?
 raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed te beoordelen: dichtbij-shot maken.
+
+**Stand 29-11, ±18:15 (M0 bijna af):**
+- Oorzaken en fixes: leven stond op World Partition-streaming (in Play niet geladen; nu altijd geladen, ook in
+  `build_life.py`); Nanite-streamingpool te klein met alles geladen (grove auto's, kale bomen; nu 1 GB in
+  `DefaultEngine.ini`); glas/water/schors misten de Nanite-vlag, waardoor huizen en bomen in de losse game zonder Nanite
+  (grove noodversie) werden getekend (`tools/life/budget.py nanite_usage`, slaat nu echt op); noodversie (fallback) van
+  alle tegels opnieuw met kleine fout (`tools/unreal/fix_fallback.py`, `build_level.fallback`).
+- Fps: voorbijgangers nooit in de twee fijnste LOD's (`budget.py`, LODSync min_lod 2), tekenafstand leven, C++
+  `UPasserbySubsystem` (gezicht volgt lichaam, haar alleen dichtbij). **Losse game 2560x1440 DLSS Quality: 76 fps
+  gemiddeld, 1%-laagste 67** (`tools/unreal/measure_game.py`, startpunt). Play in de editor: 56-61 fps (editor kost tijd).
+- Project is C++ (`unreal/RealismLab/Source`, bouwen: `Build.bat RealismLabEditor Win64 Development -Project=...`).
+  DLSS-plugin in `Plugins/` (niet in git); Streamline frame generation gaf een GPU-crash bij opstarten en staat in
+  `unreal/NvidiaUnused`.
+- Speler `ALabCharacter` (game mode `ALabGameMode`): Pieter_Heist (MetaHuman) volgt een onzichtbare UE5-mannequin;
+  V first/third-person, Q schouder, Shift sprint, C hurken (crouch-loops uit de Game Animation Sample via
+  `tools/unreal/setup_crouch.py`), 1-3 gear pakken, X wegstoppen. Gear: `tools/props/gear.py` + `import_gear.py`
+  (AR-15, pistool zonder textures in de download → mat zwart, zaklamp), riem uit /Game/Heist (wit geïmporteerd →
+  zwart in code). Testen: `speel_wijk.bat`; screenshots uit de game: `sh tools/unreal/game_shots.sh naam -LabBoom=170`.
+- Nog open: echte bewegingsanimaties (Game Animation Sample motion matching) in M1; LabTurn-parameter draait de
+  camera niet betrouwbaar; benchmarkroute over meerdere plekken in de losse game.
