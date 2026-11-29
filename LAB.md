@@ -1554,3 +1554,16 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
 - Screenshots uit de game: `sh tools/unreal/game_shots.sh naam [-LabGear=1] [-LabInteract=40]` (de eerste ±90 s na het
   laden hapert de game: shaders/motion-matching-database).
 - Open: iedereen is Pieter; wapen niet in een echte grip (M2); voorbijgangers niet gesynchroniseerd tussen spelers.
+
+**M1 testronde 1 (Rafi kijkt mee met de testruns, 29-11 avond):**
+- Gefixt: crash in ULabBodyAnimInstance (IK-retargetnode in C++ crashte → CopyPose + Pieters eigen botlengtes), tweede hoofd
+  bij rennen (tick-volgorde), camera na first-person achter Pieter (first-person via een camera-actor; het lichaam draait
+  mee met het zicht), pistool omgedraaid (`gear.py upright`), outfit-handen verborgen (Pieters vingers grijpen),
+  GPU-crash: `r.Shadow.Virtual.Enable=0` (bleef page faults geven in VSM-culling).
+- Open M1: knikje in het middel bij draaien, terugverspringen tijdens lopen, voorbijganger met uitgerekte kleding,
+  busje/verre auto's grof.
+- Naar M2 (Rafi akkoord): richten alleen met rechtermuis + richtkruis, echte grip/richtanimaties (Rafi's
+  `assets/fab/Modern_Gun_Shooting_Mocap_Pack-*`, en "60 Finger Poses" in zijn Fab-library), botsen met rijdende auto's,
+  aangereden/neergeschoten worden met physics (ragdoll).
+- Testargumenten van ULabPlayerComponent: -LabGear=N -LabFirst -LabLook=90 -LabRun -LabInteract=S -LabShot=S
+  -LabShotFile=pad -LabDebugHands -LabOutfitHands; screenshots: `sh tools/unreal/game_shots.sh naam ...`.
