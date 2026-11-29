@@ -2,6 +2,7 @@
 
 #include "LabBodyAnimInstance.h"
 
+#include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -95,12 +96,14 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 	if (!bLocalSetup && C && C->IsLocallyControlled() && C->InputComponent)
 	{
 		bLocalSetup = true;
-		FirstCam = NewObject<UCameraComponent>(C, TEXT("LabFirstCam"));
-		FirstCam->SetupAttachment(Visible ? Visible.Get() : C->GetMesh(), TEXT("head"));
-		FirstCam->SetRelativeLocationAndRotation(FVector(0.f, 12.f, 0.f), FRotator(0.f, 90.f, -90.f));   // eyes, looking forward
-		FirstCam->bUsePawnControlRotation = true;
-		FirstCam->SetAutoActivate(false);
-		FirstCam->RegisterComponent();
+		// Rafi 29-11: switching the sample's camera off and on for first person left it at his side afterwards; it
+		// now stays on, and first person views through a camera actor at the eyes (aimed by the view, every tick)
+		FActorSpawnParameters P;
+		P.Owner = C;
+		FirstCam = GetWorld()->SpawnActor<ACameraActor>(P);
+		FirstCam->GetCameraComponent()->SetConstraintAspectRatio(false);
+		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
+		FirstCam->AttachToComponent(Visible ? Visible.Get() : C->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
 		BindInput();
 		TestArgs();
 	}
@@ -111,6 +114,10 @@ void ULabPlayerComponent::EndPlay(const EEndPlayReason::Type Reason)
 	if (Body)
 	{
 		Body->Destroy();
+	}
+	if (FirstCam)
+	{
+		FirstCam->Destroy();
 	}
 	Super::EndPlay(Reason);
 }
@@ -160,9 +167,20 @@ void ULabPlayerComponent::SpawnBody()
 				A->SetDriver(Driver);
 			}
 			S->AddTickPrerequisiteComponent(Driver);
+			if (FParse::Param(FCommandLine::Get(), TEXT("LabNoBodyPost")))
+			{
+				S->SetDisablePostProcessBlueprint(true);
+			}
 			continue;
 		}
 		S->SetLeaderPoseComponent(BodyMesh ? BodyMesh : Driver, true);
+		if (S->GetName() == TEXT("SkeletalMesh") && !FParse::Param(FCommandLine::Get(), TEXT("LabOutfitHands")))
+		{
+			// the heist outfit carries its own hands, skinned to the wrist only: they stayed open over Pieter's
+			// bending fingers (Rafi 29-11: "houdt het wapen niet echt vast"); draw the body's hands instead
+			S->HideBoneByName(TEXT("hand_r"), PBO_None);
+			S->HideBoneByName(TEXT("hand_l"), PBO_None);
+		}
 		// Rafi 29-11: "a see-through second head while running": the face was drawn with last frame's body pose
 		S->AddTickPrerequisiteComponent(BodyMesh ? BodyMesh : Driver);
 		if (S->GetName() == TEXT("Face"))
@@ -171,6 +189,12 @@ void ULabPlayerComponent::SpawnBody()
 		}
 	}
 	Visible = BodyMesh ? BodyMesh : Driver;
+	for (USkinnedMeshComponent* K : TInlineComponentArray<USkinnedMeshComponent*>(Body))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] body part %s (%s) mesh %s leader %s visible %d"), *K->GetName(), *K->GetClass()->GetName(),
+		       K->GetSkinnedAsset() ? *K->GetSkinnedAsset()->GetName() : TEXT("-"),
+		       K->LeaderPoseComponent.IsValid() ? *K->LeaderPoseComponent->GetName() : TEXT("-"), K->IsVisible());
+	}
 	for (UPrimitiveComponent* P2 : TInlineComponentArray<UPrimitiveComponent*>(Body))
 	{
 		if (!P2->IsA<USkeletalMeshComponent>() && P2->GetClass()->GetName().Contains(TEXT("Groom")))
@@ -245,6 +269,13 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* C = Owner();
+	if (FirstCam && bFirstPerson && C)
+	{
+		C->SetActorRotation(FRotator(0.f, C->GetControlRotation().Yaw, 0.f));   // first person: the body turns with the view
+		// eyes: a little in front of the head bone, looking where the player looks
+		const FRotator V = C->GetControlRotation();
+		FirstCam->SetActorLocationAndRotation(Visible->GetSocketLocation(TEXT("head")) + FRotator(0.f, V.Yaw, 0.f).RotateVector(FVector(12.f, 0.f, 6.f)), V);
+	}
 	if (C && C->IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
 	{
 		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
@@ -258,10 +289,21 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	// view (pistol, lamp). HandOffset = grip position in the item's own axes (cm, X forward, Z up).
 	// Shortcut: hand positions instead of a grip socket per weapon; per-weapon sockets come with shooting (M2).
 	FLabGear& G = Gear[InHand];
+	static double LastLog = 0.0;
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugHands")) && FPlatformTime::Seconds() - LastLog > 5.0)
+	{
+		LastLog = FPlatformTime::Seconds();
+		UE_LOG(LogTemp, Warning, TEXT("[lab] hands: LOD %d, post %s, index_02_r %s, anim %s"), Visible->GetPredictedLODLevel(),
+		       Visible->GetPostProcessInstance() ? *Visible->GetPostProcessInstance()->GetClass()->GetName() : TEXT("none"),
+		       *(Visible->GetBoneSpaceTransforms().IsValidIndex(Visible->GetBoneIndex(TEXT("index_02_r"))) ? Visible->GetBoneSpaceTransforms()[Visible->GetBoneIndex(TEXT("index_02_r"))].Rotator().ToString() : FString(TEXT("?"))),
+		       Visible->GetAnimInstance() ? *Visible->GetAnimInstance()->GetClass()->GetName() : TEXT("none"));
+	}
 	const FVector R = Visible->GetSocketLocation(TEXT("hand_r"));
 	const FVector L = Visible->GetSocketLocation(TEXT("hand_l"));
 	const FVector Palm = (R + Visible->GetSocketLocation(TEXT("middle_metacarpal_r"))) * 0.5f;
-	const FRotator View(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f);
+	// third person: along the body (Rafi 29-11: "het wapen draait mee" with the camera); first person: along the view
+	const FRotator View = bFirstPerson ? FRotator(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f)
+	                                   : FRotator(0.f, C->GetActorRotation().Yaw, 0.f);
 	FVector Fwd = View.Vector();
 	if (FVector::DotProduct(L - R, Fwd) > 15.f)
 	{
@@ -340,6 +382,13 @@ void ULabPlayerComponent::ToggleView()
 	bFirstPerson = !bFirstPerson;
 	ApplyView();
 	UpdateStrafe();
+	ACharacter* C = Owner();
+	if (C)
+	{
+		// the body faces where the player looks, so back in third person the camera (which follows the view) is
+		// behind him (Rafi 29-11: it ended up at his side; turning the camera instead was overruled by the sample's rig)
+		C->SetActorRotation(FRotator(0.f, C->GetControlRotation().Yaw, 0.f));
+	}
 }
 
 void ULabPlayerComponent::SetSampleFlag(const TCHAR* Prefix, bool bOn)
@@ -373,21 +422,17 @@ void ULabPlayerComponent::UpdateStrafe()
 void ULabPlayerComponent::ApplyView()
 {
 	ACharacter* C = Owner();
-	// third person is the sample's own camera rig; first person is our camera at the eyes
-	for (UActorComponent* K : C->GetComponents())
-	{
-		if (K != FirstCam && (K->IsA<UCameraComponent>() || K->GetClass()->GetName().Contains(TEXT("GameplayCamera"))))
-		{
-			K->SetActive(!bFirstPerson && !K->GetName().Contains(TEXT("NotUsed")));
-		}
-	}
-	if (FirstCam)
-	{
-		FirstCam->SetActive(bFirstPerson);
-	}
+	// third person is the sample's own camera rig (never switched off); first person views through FirstCam
 	if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
 	{
-		PC->SetViewTarget(C);       // re-pick the active camera
+		if (bFirstPerson && FirstCam)
+		{
+			PC->SetViewTarget(FirstCam);
+		}
+		else
+		{
+			PC->SetViewTarget(C);
+		}
 	}
 	for (UPrimitiveComponent* P : HeadParts)
 	{
@@ -439,6 +484,26 @@ void ULabPlayerComponent::TestArgs()
 	int32 GearNo = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) ToggleGear(GearNo - 1);
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
+	// -LabFirst -LabLook=90: in first person turn the view 90 degrees after 20 s, back to third person after 40 s
+	float Look = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabLook="), Look))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Look](float)
+		{
+			if (Self.IsValid() && Self->Owner() && Self->Owner()->GetController())
+			{
+				AController* K = Self->Owner()->GetController();
+				K->SetControlRotation(K->GetControlRotation() + FRotator(0.f, Look, 0.f));
+			}
+			return false;
+		}), 20.f);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid()) Self->ToggleView();
+			return false;
+		}), 40.f);
+	}
 	float InteractAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))
 	{

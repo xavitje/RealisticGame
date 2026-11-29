@@ -78,7 +78,8 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> LeatherBase;
 	UPROPERTY() TObjectPtr<AActor> Body;
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;
-	UPROPERTY() TObjectPtr<UCameraComponent> FirstCam;
+	/** First person: a camera actor at Pieter's eyes, made the view target (the sample's own camera stays on). */
+	UPROPERTY() TObjectPtr<class ACameraActor> FirstCam;
 	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
 	/** Upper-body pose per gear item while it is in the hand (null: none). */
