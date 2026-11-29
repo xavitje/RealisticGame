@@ -272,9 +272,22 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (FirstCam && bFirstPerson && C)
 	{
 		C->SetActorRotation(FRotator(0.f, C->GetControlRotation().Yaw, 0.f));   // first person: the body turns with the view
-		// eyes: a little in front of the head bone, looking where the player looks
+		// eyes: a steady point above the capsule plus a tenth of the head's own movement (Rafi 29-11: glued to the head
+		// bone the view shook with every step, even standing); looking where the player looks
 		const FRotator V = C->GetControlRotation();
-		FirstCam->SetActorLocationAndRotation(Visible->GetSocketLocation(TEXT("head")) + FRotator(0.f, V.Yaw, 0.f).RotateVector(FVector(12.f, 0.f, 6.f)), V);
+		const FQuat Yaw = FRotator(0.f, V.Yaw, 0.f).Quaternion();
+		const FVector Head = Visible->GetSocketLocation(TEXT("head")) + Yaw.RotateVector(FVector(12.f, 0.f, 6.f));
+		const FVector Steady(C->GetActorLocation().X, C->GetActorLocation().Y, Head.Z);
+		const FVector Target = FMath::Lerp(Steady + Yaw.RotateVector(FVector(12.f, 0.f, 0.f)), Head, 0.1f);
+		EyeZ = EyeZ == 0.f ? Target.Z : FMath::FInterpTo(EyeZ, Target.Z, DeltaTime, 4.f);    // smooth the bob
+		FirstCam->SetActorLocationAndRotation(FVector(Target.X, Target.Y, EyeZ), V);
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugCam")))
+		{
+			// shake test: how far the eye moves up/down and sideways (relative to the capsule) per frame
+			const FVector Rel = Yaw.UnrotateVector(FirstCam->GetActorLocation() - C->GetActorLocation());
+			UE_LOG(LogTemp, Warning, TEXT("[cam] side %.1f up %.1f head side %.1f up %.1f"), Rel.Y, Rel.Z,
+			       Yaw.UnrotateVector(Head - C->GetActorLocation()).Y, Yaw.UnrotateVector(Head - C->GetActorLocation()).Z);
+		}
 	}
 	if (C && C->IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
 	{

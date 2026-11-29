@@ -96,4 +96,5 @@ private:
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
+	float EyeZ = 0.f;           // first-person eye height, smoothed
 };

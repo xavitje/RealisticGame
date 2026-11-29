@@ -20,7 +20,9 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		Blend.BlendWeights = {0.f};
 		Blend.LayerSetup.SetNum(1);
 		Blend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
-		Blend.bMeshSpaceRotationBlend = true;     // the arms keep aiming where the chest points
+		// local-space blend: the upper body turns with the pelvis at once (Rafi 29-11: in mesh space the spine stayed
+		// behind for a moment when he turned, "knikje in het middel")
+		Blend.bMeshSpaceRotationBlend = false;
 		Hold.SetLoopAnimation(true);
 		bLinked = true;
 	}
