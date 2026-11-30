@@ -44,6 +44,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lab") void ToggleGear(int32 Index);
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
 	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsAiming() const { return bAiming; }
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
@@ -67,6 +68,9 @@ private:
 	void Holster() { ToggleGear(INDEX_NONE); }
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
 	UFUNCTION(Server, Reliable) void ServerInteract();
+	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
+	UFUNCTION() void OnRep_Aiming();
+	bool GetSampleFlag(const TCHAR* Prefix) const;
 	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
 	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
 	void TestArgs();
@@ -83,7 +87,8 @@ private:
 	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
 	/** Upper-body pose per gear item while it is in the hand (null: none). */
-	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> HoldPoses;
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> HoldPoses;     // aim pose per item
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> LowPoses;      // low-ready pose per item
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<UInputAction> ViewAction;
@@ -92,6 +97,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
+	/** Right mouse with an item in the hand: aim pose and the small crosshair (replicated for the other players). */
+	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	bool bFirstPerson = false;

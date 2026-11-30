@@ -8,7 +8,7 @@
 #include "LabBodyAnimInstance.generated.h"
 
 /** The anim graph of LabBodyAnimInstance, built in code: the driver's bone rotations on Pieter's own bone lengths,
- *  upper body from the hold pose. */
+ *  upper body from a held-weapon pose (low ready) and an aim pose on top. */
 USTRUCT()
 struct FLabBodyProxy : public FAnimInstanceProxy
 {
@@ -24,18 +24,20 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	virtual bool Evaluate(FPoseContext& Output) override;
 
 	FAnimNode_CopyPoseFromMesh Copy;
-	FAnimNode_SequencePlayer_Standalone Hold;
+	FAnimNode_SequencePlayer_Standalone Low;     // layer 0: weapon held forward at the hip (frozen frame)
+	FAnimNode_SequencePlayer_Standalone Aim;     // layer 1: raised to the eye (right mouse)
 	FAnimNode_LayeredBoneBlend Blend;
-	UAnimSequenceBase* WantHold = nullptr;
-	float Weight = 0.f;            // 0 nothing in the hands .. 1 holding/aiming
-	float TargetWeight = 0.f;
+	UAnimSequenceBase* WantLow = nullptr;
+	UAnimSequenceBase* WantAim = nullptr;
+	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding
+	float Aiming = 0.f, TargetAim = 0.f;         // 0 low ready .. 1 aiming
 	bool bLinked = false;
 };
 
 /**
- * Game M1 (Rafi: "gepakte gear zonder richtpose"): Pieter's body follows the Game Animation Sample's mannequin (all
- * locomotion), but from the spine up it blends to a weapon pose while an item is in the hand. Set on the MetaHuman's
- * Body component by ULabPlayerComponent; the face and clothes follow the Body (leader pose).
+ * Game M1/M2 (Rafi: "richten pas als je op rechtermuisknop klikt"): Pieter's body follows the Game Animation Sample's
+ * mannequin (all locomotion); from the spine up it blends to a low-ready pose while an item is in the hand, and to the
+ * aim pose while aiming. Set on the MetaHuman's Body component by ULabPlayerComponent; face and clothes follow the Body.
  */
 UCLASS(Transient, NotBlueprintable)
 class REALISMLAB_API ULabBodyAnimInstance : public UAnimInstance
@@ -45,8 +47,9 @@ class REALISMLAB_API ULabBodyAnimInstance : public UAnimInstance
 public:
 	/** The mannequin that runs the sample's animation graph. */
 	void SetDriver(USkeletalMeshComponent* Driver);
-	/** nullptr: no hold pose (blends back to the driver's arms). */
-	void SetHoldPose(UAnimSequenceBase* Pose);
+	/** Low = held pose, Aim = raised pose; nullptr Low: nothing in the hands (blends back to the driver's arms). */
+	void SetHoldPoses(UAnimSequenceBase* Low, UAnimSequenceBase* AimPose);
+	void SetAiming(bool bAiming);
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FLabBodyProxy(this); }

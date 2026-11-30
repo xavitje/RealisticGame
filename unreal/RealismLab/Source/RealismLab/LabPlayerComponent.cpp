@@ -26,7 +26,8 @@ namespace
 {
 	struct FGearSpec
 	{
-		const TCHAR* Hold;     // upper-body pose while in the hand (UE5 mannequin anim; compatible skeletons)
+		const TCHAR* Low;      // upper body while in the hand: held forward at the hip (retargeted to Pieter)
+		const TCHAR* Hold;     // ... while aiming (right mouse)
 		const TCHAR* Mesh;
 		const TCHAR* Bone;
 		FTransform Holster;
@@ -36,13 +37,16 @@ namespace
 	// pinned to the bone at BeginPlay (Rafi 29-11: offsets from the capsule centre left them floating).
 	const FGearSpec GearSpecs[] = {
 		// rifle slung across the back, muzzle up over the right shoulder
-		{TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Idle_ADS_Pieter.MF_Rifle_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Walk_Fwd_Pieter.MF_Rifle_Walk_Fwd_Pieter"),
+		 TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Idle_ADS_Pieter.MF_Rifle_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
 		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(-20.f, 0.f, -6.f))},
 		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
-		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
+		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(-6.f, 0.f, -4.f))},
 		// flashlight in a loop on the left of the belt, beam down
-		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
+		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
@@ -63,6 +67,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
+	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 }
 
 ACharacter* ULabPlayerComponent::Owner() const
@@ -220,6 +225,7 @@ void ULabPlayerComponent::BuildGear()
 		G.HandOffset = S.Hand;
 		Gear.Add(G);
 		HoldPoses.Add(LoadObject<UAnimSequenceBase>(nullptr, S.Hold));
+		LowPoses.Add(LoadObject<UAnimSequenceBase>(nullptr, S.Low));
 	}
 	// the black duty belt of the museum heist props; its glTF materials came in white: black leather in code
 	// (shortcut: flat colour, until the belt textures are fixed)
@@ -251,7 +257,8 @@ void ULabPlayerComponent::PlaceGear()
 	const FQuat Q = C->GetActorQuat();
 	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(M->GetAnimInstance()))
 	{
-		A->SetHoldPose(HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+		A->SetHoldPoses(LowPoses.IsValidIndex(InHand) ? LowPoses[InHand].Get() : nullptr, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+		A->SetAiming(bAiming);
 	}
 	for (int32 i = 0; i < Gear.Num(); ++i)
 	{
@@ -269,6 +276,24 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* C = Owner();
+	if (C && C->IsLocallyControlled())
+	{
+		// Rafi 29-11: "pas richten als je op rechtermuisknop klikt": right mouse is the sample's aim; only with an item
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabAim")) && Gear.IsValidIndex(InHand) && !GetSampleFlag(TEXT("WantsToAim")))
+		{
+			SetSampleFlag(TEXT("WantsToAim"), true);    // test: as if right mouse is held (the sample's aim camera too)
+		}
+		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim"));
+		if (bWant != bAiming)
+		{
+			bAiming = bWant;
+			OnRep_Aiming();
+			if (GetOwnerRole() < ROLE_Authority)
+			{
+				ServerSetAiming(bAiming);
+			}
+		}
+	}
 	if (FirstCam && bFirstPerson && C)
 	{
 		// eyes: a steady point above the capsule plus a tenth of the head's own movement (Rafi 29-11: glued to the head
@@ -443,6 +468,39 @@ void ULabPlayerComponent::SetSampleFlag(const TCHAR* Prefix, bool bOn)
 	UE_LOG(LogTemp, Warning, TEXT("[lab] sample flag %s=%d: %d fields set (fields: %s)"), Prefix, bOn, Hits, *Names);
 }
 
+bool ULabPlayerComponent::GetSampleFlag(const TCHAR* Prefix) const
+{
+	ACharacter* C = Owner();
+	FStructProperty* State = C ? CastField<FStructProperty>(C->GetClass()->FindPropertyByName(TEXT("CharacterInputState"))) : nullptr;
+	if (!State)
+	{
+		return false;
+	}
+	const void* Data = State->ContainerPtrToValuePtr<void>(C);
+	for (TFieldIterator<FBoolProperty> It(State->Struct); It; ++It)
+	{
+		if (It->GetName().StartsWith(Prefix))
+		{
+			return It->GetPropertyValue_InContainer(Data);
+		}
+	}
+	return false;
+}
+
+void ULabPlayerComponent::ServerSetAiming_Implementation(bool bOn)
+{
+	bAiming = bOn && Gear.IsValidIndex(InHand);
+	OnRep_Aiming();
+}
+
+void ULabPlayerComponent::OnRep_Aiming()
+{
+	if (ULabBodyAnimInstance* A = Visible ? Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()) : nullptr)
+	{
+		A->SetAiming(bAiming);
+	}
+}
+
 void ULabPlayerComponent::UpdateStrafe()
 {
 	// Rafi 29-11: after first person the third-person camera looked at his side: in first person the body turns with
@@ -556,7 +614,7 @@ void ULabPlayerComponent::TestArgs()
 		// real time (a world timer set while the map was still loading never fired)
 		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([ShotFile](float)
 		{
-			FScreenshotRequest::RequestScreenshot(ShotFile, false, false);
+			FScreenshotRequest::RequestScreenshot(ShotFile, true, false);   // with the HUD (crosshair)
 			UE_LOG(LogTemp, Warning, TEXT("[lab] screenshot %s"), *ShotFile);
 			return false;
 		}), ShotAfter);

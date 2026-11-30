@@ -6,7 +6,9 @@ import unreal
 
 eal = unreal.EditorAssetLibrary
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
-SRC = ["/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS", "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS"]
+# aim (right mouse) and low ready (weapon held forward at the hip while walking about)
+SRC = ["/Game/Characters/Mannequins/Anims/Rifle/MF_Rifle_Idle_ADS", "/Game/Characters/Mannequins/Anims/Pistol/MF_Pistol_Idle_ADS",
+       "/Game/Characters/Mannequins/Anims/Rifle/Walk/MF_Rifle_Walk_Fwd", "/Game/Characters/Mannequins/Anims/Pistol/Walk/MF_Pistol_Walk_Fwd"]
 OUT = "/Game/Anim/Pieter/Hold"
 for p in SRC:
     out = f"{OUT}/{p.rsplit('/', 1)[1]}_Pieter"
