@@ -1,6 +1,7 @@
 #include "LabPlayerComponent.h"
 
 #include "LabBodyAnimInstance.h"
+#include "LabCombatComponent.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -69,6 +70,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, BodyClass, COND_InitialOnly);
 }
 
 ACharacter* ULabPlayerComponent::Owner() const
@@ -99,7 +101,7 @@ void ULabPlayerComponent::BeginPlay()
 void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 {
 	ACharacter* C = Owner();
-	if (!bLocalSetup && C && C->IsLocallyControlled() && C->InputComponent)
+	if (!bLocalSetup && C && C->IsLocallyControlled() && C->IsPlayerControlled() && C->InputComponent)
 	{
 		bLocalSetup = true;
 		// Rafi 29-11: switching the sample's camera off and on for first person left it at his side afterwards; it
@@ -286,7 +288,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* C = Owner();
-	if (C && C->IsLocallyControlled())
+	if (C && C->IsLocallyControlled() && C->IsPlayerControlled())     // enemies aim via SetAimingAI
 	{
 		// Rafi 29-11: "pas richten als je op rechtermuisknop klikt": right mouse is the sample's aim; only with an item
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabAim")) && Gear.IsValidIndex(InHand) && !GetSampleFlag(TEXT("WantsToAim")))
@@ -345,7 +347,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			       C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw, Visible ? Visible->GetSocketRotation(TEXT("pelvis")).Yaw : 0.f);
 		}
 	}
-	if (C && C->IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
+	if (C && C->IsLocallyControlled() && C->IsPlayerControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
 	{
 		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
 	}
@@ -414,6 +416,21 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		return;
 	}
 	constexpr float Reach = 250.f;      // cm from the capsule centre: an item on the street ±2 m ahead
+	ULabCombatComponent* Mine = C->FindComponentByClass<ULabCombatComponent>();
+	if (Mine && Mine->IsDown())
+	{
+		return;
+	}
+	// M2: a team mate who is down nearby comes first: help him up (takes a few seconds, ULabCombatComponent)
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			K->StartRevive(C);
+			return;
+		}
+	}
 	if (Carried)
 	{
 		// put it down in front of the feet
@@ -506,6 +523,17 @@ bool ULabPlayerComponent::GetSampleFlag(const TCHAR* Prefix) const
 		}
 	}
 	return false;
+}
+
+void ULabPlayerComponent::SetAimingAI(bool bOn)
+{
+	const bool bWant = bOn && Gear.IsValidIndex(InHand);
+	if (bWant != bAiming)
+	{
+		bAiming = bWant;
+		OnRep_Aiming();
+		UpdateStrafe();
+	}
 }
 
 void ULabPlayerComponent::ServerSetAiming_Implementation(bool bOn)

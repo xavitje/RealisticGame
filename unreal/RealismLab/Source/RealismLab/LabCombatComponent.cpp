@@ -65,6 +65,7 @@ void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabCombatComponent, Health);
 	DOREPLIFETIME(ULabCombatComponent, bDown);
 	DOREPLIFETIME(ULabCombatComponent, bReloading);
+	DOREPLIFETIME(ULabCombatComponent, bReviving);
 	DOREPLIFETIME(ULabCombatComponent, Mag);
 	DOREPLIFETIME(ULabCombatComponent, Reserve);
 }
@@ -274,18 +275,25 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 		Q.AddIgnoredActor(L->GetBody());
 	}
 	// what the view points at, then the bullet's real path from the muzzle to that point
+	// by object type: the visibility channel passed straight through the players' capsules (30-11)
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Obj.AddObjectTypesToQuery(ECC_Pawn);
+	Obj.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Obj.AddObjectTypesToQuery(ECC_Vehicle);
 	FHitResult H;
 	FVector Target = Start + Dir * Range;
-	if (GetWorld()->LineTraceSingleByChannel(H, Start, Target, ECC_Visibility, Q))
+	if (GetWorld()->LineTraceSingleByObjectType(H, Start, Target, Obj, Q))
 	{
 		Target = H.ImpactPoint;
 	}
 	const FVector From = Muzzle(Weapon);
 	const FVector Path = (Target - From).GetSafeNormal();
-	const bool bHit = GetWorld()->LineTraceSingleByChannel(H, From, Target + Path * 10.f, ECC_Visibility, Q);
+	const bool bHit = GetWorld()->LineTraceSingleByObjectType(H, From, Target + Path * 10.f, Obj, Q);
 	uint8 Surface = 0;
 	static int32 Logged = 0;
-	if (Logged++ < 4)
+	if (Logged++ < 12)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[lab] shot %d: hit %s (%s) at %.0f m"), Weapon, bHit && H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"),
 			bHit && H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("-"), bHit ? H.Distance / 100.f : 0.f);
@@ -449,6 +457,12 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 		bDown = true;
 		bTrigger = false;
 		OnRep_Down();
+		float After = 0.f;
+		if (FParse::Value(FCommandLine::Get(), TEXT("LabReviveAfter="), After) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+		{
+			FTimerHandle T;     // test: as if a team mate helps him up
+			GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]() { StartRevive(nullptr); }), After, false);
+		}
 	}
 }
 
@@ -457,17 +471,76 @@ void ULabCombatComponent::ClientHurt_Implementation(FVector_NetQuantizeNormal Di
 	Hurt = 1.f;
 }
 
+FVector ULabCombatComponent::GetDownLocation() const
+{
+	const ACharacter* C = Cast<ACharacter>(GetOwner());
+	return C && bDown ? C->GetMesh()->GetSocketLocation(TEXT("pelvis")) : GetOwner()->GetActorLocation();
+}
+
+void ULabCombatComponent::StartRevive(AActor* By)
+{
+	if (!bDown || bReviving || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	bReviving = true;
+	Reviver = By;
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s is helping %s up"), By ? *By->GetName() : TEXT("-"), *GetOwner()->GetName());
+	GetWorld()->GetTimerManager().SetTimer(ReviveTimer, this, &ULabCombatComponent::FinishRevive, 4.f, false);
+}
+
+void ULabCombatComponent::FinishRevive()
+{
+	bReviving = false;
+	const AActor* By = Reviver.Get();
+	const ULabCombatComponent* K = By ? By->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	// the helper must still be there and standing (shot while helping: no luck)
+	if (!bDown || (By && (FVector::Dist(By->GetActorLocation(), GetDownLocation()) > 300.f || (K && K->IsDown()))))
+	{
+		return;
+	}
+	Health = 30.f;
+	bDown = false;
+	OnRep_Down();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s is back up (health %.0f)"), *GetOwner()->GetName(), Health);
+}
+
 void ULabCombatComponent::OnRep_Down()
 {
 	ACharacter* C = Cast<ACharacter>(GetOwner());
-	if (!C || !bDown)
+	if (!C)
+	{
+		return;
+	}
+	USkeletalMeshComponent* M = C->GetMesh();
+	if (!bDown)
+	{
+		if (!M->IsSimulatingPhysics())
+		{
+			return;
+		}
+		// back up: the capsule goes to where the body lies, the mannequin back into it, animation takes over again
+		const FVector Pelvis = M->GetSocketLocation(TEXT("pelvis"));
+		M->SetAllBodiesSimulatePhysics(false);
+		M->SetSimulatePhysics(false);
+		M->SetCollisionProfileName(MeshProfile.IsNone() ? FName(TEXT("CharacterMesh")) : MeshProfile);
+		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		C->SetActorLocation(Pelvis + FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.5f), false, nullptr, ETeleportType::TeleportPhysics);
+		M->AttachToComponent(C->GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
+		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		return;
+	}
+	if (M->IsSimulatingPhysics())
 	{
 		return;
 	}
 	// down: the (hidden) mannequin goes limp and Pieter, who copies its bones, falls with it
+	MeshRelLoc = M->GetRelativeLocation();
+	MeshRelRot = M->GetRelativeRotation();
+	MeshProfile = M->GetCollisionProfileName();
 	C->GetCharacterMovement()->DisableMovement();
 	C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	USkeletalMeshComponent* M = C->GetMesh();
 	M->SetCollisionProfileName(TEXT("Ragdoll"));
 	M->SetAllBodiesSimulatePhysics(true);
 	M->SetSimulatePhysics(true);

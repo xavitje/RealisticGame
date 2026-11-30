@@ -37,7 +37,7 @@ void ALabHUD::DrawHUD()
 	{
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		float W, H;
-		const FString T = TEXT("NEERGESCHOTEN");
+		const FString T = K->IsBeingRevived() ? TEXT("je wordt geholpen...") : TEXT("NEERGESCHOTEN - wacht op hulp (E)");
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;

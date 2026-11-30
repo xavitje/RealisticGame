@@ -48,11 +48,13 @@ public:
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
+	/** Server, enemies: raise the gun (aim pose, faces its focus). */
+	void SetAimingAI(bool bOn);
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
 	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
-	UPROPERTY(EditAnywhere, Category = "Lab") TSubclassOf<AActor> BodyClass;
+	UPROPERTY(EditAnywhere, Replicated, Category = "Lab") TSubclassOf<AActor> BodyClass;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

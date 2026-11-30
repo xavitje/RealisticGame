@@ -37,6 +37,13 @@ public:
 	void ApplyHit(float Damage, bool bHead, const FVector& Dir, AActor* By);
 	/** Server: fire weapon 0 (rifle) or 1 (pistol) from Start along Dir (players: the view; enemies: their eyes). */
 	void Fire(int32 Weapon, const FVector& Start, const FVector& Dir);
+	/** R (players) or an empty magazine (enemies). */
+	void Reload();
+	/** Server: someone (By) starts helping this downed player up; done after ReviveTime if he stays close. */
+	void StartRevive(AActor* By);
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsBeingRevived() const { return bReviving; }
+	/** Where the downed body lies (the ragdoll's pelvis). */
+	FVector GetDownLocation() const;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -50,7 +57,6 @@ private:
 	void BindInput();
 	void TriggerDown();
 	void TriggerUp() { bTrigger = false; }
-	void Reload();
 	void FireLocal();
 	void PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle);
 	void FinishReload();
@@ -64,6 +70,7 @@ private:
 	UPROPERTY(Replicated) float Health = 100.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Down) bool bDown = false;
 	UPROPERTY(Replicated) bool bReloading = false;
+	UPROPERTY(Replicated) bool bReviving = false;
 	UPROPERTY(Replicated) TArray<int32> Mag;        // per weapon (0 rifle, 1 pistol)
 	UPROPERTY(Replicated) TArray<int32> Reserve;
 
@@ -87,4 +94,10 @@ private:
 	float ServerNextShot = 0.f;
 	float Hurt = 0.f;
 	FTimerHandle ReloadTimer;
+	FTimerHandle ReviveTimer;
+	TWeakObjectPtr<AActor> Reviver;
+	FVector MeshRelLoc = FVector::ZeroVector;      // the mannequin's place in the capsule, back after getting up
+	FRotator MeshRelRot = FRotator::ZeroRotator;
+	FName MeshProfile;
+	void FinishRevive();
 };
