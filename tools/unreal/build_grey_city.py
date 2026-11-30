@@ -48,6 +48,8 @@ CAMS = {
     "museum_galerij": ((-673.3, 135.4, 9.3), (-647.8, 171.9, 3.6), 18.0),       # from the first-floor gallery
     "museum_cafe": ((-645.8, 156.5, 3.3), (-652.4, 167.5, 4.1), 20.0),
     "museum_dienstdeur": ((-643.1, 223.7, 1.7), (-655.3, 218.3, 1.6), 24.0),    # staff door with keypad
+    "museum_winkel": ((-627.3, 124.2, 3.3), (-645.5, 120.2, 2.5), 16.0),       # shop (as winkel2 in museum.py)
+    "museum_winkel2": ((-650.2, 118.0, 3.3), (-632.0, 123.0, 2.5), 16.0),      # shop (as winkel3): jewellery, till
 }
 START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
 
