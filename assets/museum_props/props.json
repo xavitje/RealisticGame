@@ -462,5 +462,69 @@
   "license": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/4b88c4c4e94c497ca39f831f374e89fc",
   "faces": 2188
+ },
+ "boeken_modern": {
+  "title": "Book Pack",
+  "uid": "658cf47227a141e8abc607e455b1be7b",
+  "author": "Aditya Voxel",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/658cf47227a141e8abc607e455b1be7b",
+  "faces": 4428
+ },
+ "open_kast": {
+  "title": "Open back bookcase",
+  "uid": "368eb8336aa74795805178f3b0062357",
+  "author": "3D_for_everyone",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/368eb8336aa74795805178f3b0062357",
+  "faces": 16942
+ },
+ "ketting": {
+  "title": "Egyptian necklace",
+  "uid": "86de7a19e6c04a6c9f4d0c77dfdc16fc",
+  "author": "C.J..Goldman",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/86de7a19e6c04a6c9f4d0c77dfdc16fc",
+  "faces": 17178
+ },
+ "sieradenbuste": {
+  "title": "Jewellery Display",
+  "uid": "31564fee21444c76a67179e35a8cdff5",
+  "author": "MeroJ",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/31564fee21444c76a67179e35a8cdff5",
+  "faces": 5378
+ },
+ "kaartenrek": {
+  "title": "Magazine Rack Full of Geo Articles",
+  "uid": "53f55fbd5c0b4c1cbc219bb717b6819e",
+  "author": "B._.render",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/53f55fbd5c0b4c1cbc219bb717b6819e",
+  "faces": 1244
+ },
+ "tshirt": {
+  "title": "CC0 - Shirt On Hanger",
+  "uid": "846d8f285fcb426498033ae67aee2d10",
+  "author": "plaggy",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/846d8f285fcb426498033ae67aee2d10",
+  "faces": 2329
+ },
+ "boekenstapel_modern": {
+  "title": "Simple bookstack",
+  "uid": "39f022bceff044c486f2d15498ec441b",
+  "author": "¡Jacques",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/39f022bceff044c486f2d15498ec441b",
+  "faces": 2408
+ },
+ "sneeuwbol": {
+  "title": "Snow Globe",
+  "uid": "090bfce9ce394b11bcef261636827b94",
+  "author": "celestial fox",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/090bfce9ce394b11bcef261636827b94",
+  "faces": 71050
  }
 }

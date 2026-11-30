@@ -87,6 +87,9 @@ class M:
         self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
         # the rooms (redesign): floors, painted walls, canvases, furniture
         self.parquet = bs.lib("hout_kaal", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
+        self.oak = bs.lib("hout_kaal", "Mus_oak", color=(0.80, 0.64, 0.45), dirt=0.05, wear=0.1)     # shop: light oak
+        self.shopwhite = bs.simple("Mus_shopwhite", (0.92, 0.92, 0.90), 0.35)                       # shop millwork
+        self.accent = bs.simple("Mus_accent", (0.13, 0.25, 0.30), 0.8)                              # shop back panels
         self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
         self.tile = bs.simple("Mus_tile", (0.80, 0.84, 0.84), 0.2)
         self.sand = bs.simple("Mus_sandwall", (0.62, 0.50, 0.34), 0.9)
@@ -1160,38 +1163,202 @@ def toilets_cloak(b, m, rng):
     return props
 
 
+def have(name):
+    """Is this prop's model there (the newest downloads may still be missing on a machine)?"""
+    return (ROOT / "assets" / "museum_props" / f"{name.partition(':')[0]}.glb").exists()
+
+
+def yaw_of(nx, ny):
+    """Prop yaw that turns its front (-y at yaw 0) to face (nx, ny)."""
+    return math.degrees(math.atan2(nx, -ny))
+
+
+def covers(m):
+    return list(m.canvas) + [m.white, m.red, m.blue_steel, m.yellow, m.accent, m.orange, m.green_wall]
+
+
+def books_row(b, m, f, u0, u1, w0, z, rng, hmax=0.3, d=0.2):
+    """A shelf's worth of books in frame f between u0 and u1, backs at w0 (sticking out towards w < w0):
+    spines in runs, now and then one turned face-out or a small pile lying flat."""
+    cv, u = covers(m), u0 + 0.02
+    while u < u1 - 0.06:
+        r = rng.random()
+        if r < 0.15 and u1 - u > 0.28:                                  # face-out
+            wd, ht = rng.uniform(0.17, 0.24), rng.uniform(0.22, min(0.3, hmax))
+            b.fbox("Book_face", f, u, u + wd, w0 - 0.06, w0 - 0.035, z, z + ht, rng.choice(cv))
+            u += wd + 0.03
+        elif r < 0.25 and u1 - u > 0.3:                                 # pile lying flat
+            zz, wd = z, rng.uniform(0.17, 0.25)
+            for _ in range(rng.randint(2, 5)):
+                t = rng.uniform(0.02, 0.045)
+                b.fbox("Book_flat", f, u, u + wd, w0 - d, w0 - 0.02, zz, zz + t, rng.choice(cv))
+                zz += t
+            u += wd + 0.03
+        else:                                                           # a run of spines
+            col = rng.choice(cv)
+            for _ in range(rng.randint(3, 9)):
+                t = rng.uniform(0.018, 0.05)
+                if u + t > u1 - 0.02:
+                    break
+                if rng.random() < 0.35:
+                    col = rng.choice(cv)
+                b.fbox("Book", f, u, u + t, w0 - rng.uniform(0.14, d), w0, z, z + rng.uniform(0.17, hmax), col)
+                u += t + 0.002
+            u += rng.uniform(0.0, 0.08)
+
+
+def wall_unit(b, m, x, y, nx, ny, ln, z, rng, h=2.5, dp=0.42):
+    """Built-in white shelving on a wall facing (nx, ny), centred on (x, y): dark accent back, bays of ~0.9 m,
+    five boards full of books. Returns world spots (x, y, z, yaw) on the boards for small props."""
+    f, sw = facing(x, y, nx, ny), m.shopwhite
+    a, c = -ln / 2, ln / 2
+    b.fbox("Unit_back", f, a, c, -0.02, 0.0, z, z + h, m.accent)
+    b.fbox("Unit_plinth", f, a, c, -dp, -0.02, z, z + 0.1, sw)
+    b.fbox("Unit_top", f, a - 0.02, c + 0.02, -dp - 0.02, 0.0, z + h - 0.05, z + h, sw)
+    n = max(1, round(ln / 0.9))
+    bw = ln / n
+    for k in range(n + 1):
+        u = a + k * bw
+        b.fbox("Unit_side", f, u - 0.015, u + 0.015, -dp, -0.02, z, z + h, sw)
+    spots, zs = [], [z + 0.1 + j * (h - 0.15) / 5 for j in range(5)]
+    for j, zz in enumerate(zs):
+        b.fbox("Unit_board", f, a, c, -dp, -0.02, zz, zz + 0.025, sw)
+        for k in range(n):
+            u0, u1 = a + k * bw + 0.02, a + (k + 1) * bw - 0.02
+            if rng.random() < 0.22 and j > 0:                         # leave room for a prop (mug, replica, globe)
+                p = f.p((u0 + u1) / 2, -dp / 2, zz + 0.025)
+                spots.append((p.x, p.y, p.z, yaw_of(nx, ny)))
+                books_row(b, m, f, u0, u0 + 0.25, -0.02, zz + 0.025, rng, d=0.3)
+                continue
+            books_row(b, m, f, u0, u1, -0.02, zz + 0.025, rng, hmax=min(0.32, (h - 0.15) / 5 - 0.06), d=0.3)
+    return spots
+
+
+def island(b, m, x, y, w, d, z, rng, h=0.85, along_x=True):
+    """White island display table, oak top, covered in books lying face up in neat piles and a few on stands.
+    Returns a spot on its centre line for a prop."""
+    b.box("Island_kick", (x - w / 2 + 0.06, y - d / 2 + 0.06, z), (x + w / 2 - 0.06, y + d / 2 - 0.06, z + 0.08), m.iron)
+    b.box("Island", (x - w / 2, y - d / 2, z + 0.08), (x + w / 2, y + d / 2, z + h - 0.03), m.shopwhite, bevel=0.01)
+    b.box("Island_top", (x - w / 2 - 0.02, y - d / 2 - 0.02, z + h - 0.03), (x + w / 2 + 0.02, y + d / 2 + 0.02, z + h),
+          m.oak, bevel=0.005)
+    cv, zt = covers(m), z + h
+    nu, nv = int(w / 0.27), int(d / 0.3)
+    for i in range(nu):
+        for j in range(nv):
+            cx, cy = x - w / 2 + (i + 0.5) * w / nu, y - d / 2 + (j + 0.5) * d / nv
+            if abs(cx - x) < 0.2 and abs(cy - y) < 0.2:
+                continue                                                # the middle stays free for the prop
+            bw_, bd = (0.17, 0.24) if rng.random() < 0.6 else (0.21, 0.27)
+            col, zz = rng.choice(cv), zt
+            for _ in range(rng.randint(1, 5)):                          # a pile of the same title
+                t = rng.uniform(0.02, 0.04)
+                b.box("Book_flat", (cx - bw_ / 2, cy - bd / 2, zz), (cx + bw_ / 2, cy + bd / 2, zz + t), col)
+                zz += t
+    for k in range(2):                                                  # two books standing up on small stands
+        cx = x + (k - 0.5) * w * 0.5
+        b.box("Book_stand", (cx - 0.1, y - 0.02, zt), (cx + 0.1, y + 0.02, zt + 0.15), m.glass)
+        b.box("Book_up", (cx - 0.11, y - 0.035, zt + 0.02), (cx + 0.11, y - 0.015, zt + 0.32), rng.choice(cv))
+        b.box("Book_up", (cx - 0.11, y + 0.015, zt + 0.02), (cx + 0.11, y + 0.035, zt + 0.32), rng.choice(cv))
+    return x, y, zt
+
+
+def track(b, m, x0, x1, y, zr, n=6):
+    """Ceiling track with spotlights hanging from cables at height zr (and their Unreal lights)."""
+    for x in (x0 + 0.3, x1 - 0.3):
+        b.box("Track_cable", (x - 0.004, y - 0.004, zr), (x + 0.004, y + 0.004, ZC0), m.iron)
+    b.box("Track", (x0, y - 0.025, zr - 0.05), (x1, y + 0.025, zr), m.iron)
+    for k in range(n):
+        x = x0 + (k + 0.5) * (x1 - x0) / n
+        b.box("Spot", (x - 0.05, y - 0.05, zr - 0.25), (x + 0.05, y + 0.05, zr - 0.07), m.iron, bevel=0.01)
+    for x in np.linspace(x0, x1, 4)[1:-1]:
+        LAMPS.append((x, y, zr - 0.4))
+
+
 def shop(b, m, rng):
-    """Museum shop in the north-east: wall shelves, book tables, the till, the street exit (east pavilion door)."""
+    """Museum shop in the north-east, laid out like a modern museum shop (High Museum, The Broad, Rijksmuseum):
+    light oak floor, white built-in shelving with dark backs full of books, white islands with piles of books,
+    a clothes rail, a jewellery case, card racks, a long white till counter, spotlights on tracks."""
     z = PL
     props = []
-    for x in list(np.arange(40.7, 50.0, 1.0)) + list(np.arange(51.2, 62.5, 1.0)):   # bookcases along the walls
-        props.append(("boekenkasten:1", x, T + 0.25, z, 180.0, 2.0))
-    for y in np.arange(7.5, 13.0, 1.0):
-        props.append(("boekenkasten:1", L - T - 0.25, y, z, -90.0, 2.0))
-    # three-tier display tables with what a museum shop sells: books, replicas of the pieces, mugs, bears, bags
-    goods = {"boeken": [("boekenstapel", 0.14), ("boekenstapel", 0.1)], "mokken": [("mok", 0.1), ("kantoor90:45", None), ("kantoor90:47", None)],
-             "knuffels": [("knuffels:2", 0.3)], "tassen": [("tas:1-3", 0.2), ("boekenstapel", 0.14), ("mok", 0.1)],
-             "replica": [("kat_beeld", 0.28), ("griekse_kruik:1", 0.22), ("ramses", 0.3), ("alexander", 0.26),
-                         ("kat_gayer_anderson", 0.2), ("jupiter", 0.26)]}
-    tables = [((42.5, 4.5), "boeken", "replica"), ((42.5, 8.0), "knuffels", "mokken"), ((46.5, 4.5), "replica", "boeken"),
-              ((46.5, 8.0), "tassen", "boeken"), ((53.0, 5.0), "mokken", "replica"), ((59.5, 4.0), "boeken", "knuffels"),
-              ((59.5, 7.2), "replica", "tassen")]
-    for (x, y), low, high in tables:
-        props.append(("uitstaltafel", x, y, z, rng.choice((0.0, 45.0)), 1.0))
-        for k, (r, zt, kind) in enumerate([(0.45, 0.23, low)] * 8 + [(0.3, 0.615, high)] * 4 + [(0.0, 1.0, high)]):
-            a = math.radians(22.5 + 45 * k if k < 8 else 90 * k)
-            n, h = rng.choice(goods[kind])
-            props.append((n, x + r * math.cos(a), y + r * math.sin(a), z + zt, rng.uniform(0, 360) if kind != "replica"
-                          else math.degrees(math.atan2(math.cos(a), -math.sin(a))), h))      # replicas face out
-    props += [("kassa:0", 56.75, 9.4, z, 0.0, 0.95), ("kassa:1", 56.2, 9.7, z + 0.95, 0.0, 0.4),
-              ("tas:1-3", 57.6, 9.3, z + 0.95, 20.0, 0.2), ("mok", 55.9, 9.2, z + 0.95, 0.0, 0.1),
-              ("knuffels:2", 58.0, 9.6, z + 0.95, 200.0, 0.25)]
+    b.box("Shop_floor", (RX1 - T + IW / 2, T, z), (L - T, YF, z + 0.008), m.oak)
+    # built-in shelving: east wall behind the till, west wall either side of the door, both faces of the stub wall
+    spots = wall_unit(b, m, L - T, 8.6, -1, 0, 4.6, z, rng)
+    spots += wall_unit(b, m, RX1 - T + IW / 2, 1.25, 1, 0, 1.5, z, rng)
+    spots += wall_unit(b, m, RX1 - T + IW / 2, 9.5, 1, 0, 2.9, z, rng)
+    spots += wall_unit(b, m, WI1 + IW / 2, 2.7, 1, 0, 4.2, z, rng)
+    spots += wall_unit(b, m, WI1 - IW / 2, 2.7, -1, 0, 4.2, z, rng)
+    # low white cabinets under the front windows, books face-out along the top
+    for xa, xc in ((RX1 + 0.25, WI1 - 0.6), (WI1 + 0.6, L - T - 0.1)):
+        b.box("Cabinet", (xa, T, z), (xc, T + 0.5, z + 0.9), m.shopwhite, bevel=0.01)
+        b.box("Cabinet_top", (xa - 0.01, T, z + 0.9), (xc + 0.01, T + 0.52, z + 0.93), m.oak)
+        books_row(b, m, F(xc, T + 0.12, -1, 0), 0.0, xc - xa, 0.0, z + 0.93, rng, hmax=0.3, d=0.25)   # into the room
+    # posters above the shelving
+    for x, y, nx, ny in ((L - T, 7.4, -1, 0), (L - T, 9.8, -1, 0), (RX1 - T + IW / 2, 9.5, 1, 0),
+                         (WI1 + IW / 2, 2.7, 1, 0), (WI1 - IW / 2, 2.7, -1, 0)):
+        painting(b, m, x, y, nx, ny, z + 3.6, 1.3, 1.7, rng)
+    # islands: two rows, the middle aisle (door from the hall -> exit) stays open
+    tops = [island(b, m, x, y, 1.8, 0.95, z, rng) for x, y in ((43.0, 2.7), (47.0, 2.7), (57.5, 2.6), (43.0, 7.4),
+                                                                (47.0, 7.4), (51.6, 7.6))]
+    reps = ["kat_beeld", "ramses", "griekse_kruik:1", "alexander", "kat_gayer_anderson", "jupiter"]
+    for (x, y, zt), n in zip(tops, reps):
+        props.append((n, x, y, zt, 0.0, 0.3))
+    # nesting tables (two heights) with replicas, mugs and snow globes by the till
+    for x, y, h in ((53.2, 9.9, 0.6), (53.9, 10.3, 0.9)):
+        b.box("Nest_table", (x - 0.4, y - 0.3, z + h - 0.04), (x + 0.4, y + 0.3, z + h), m.oak)
+        b.box("Nest_base", (x - 0.35, y - 0.25, z), (x + 0.35, y + 0.25, z + h - 0.04), m.shopwhite)
+    props += [("mok", 53.0, 9.8, z + 0.6, 0.0, 0.1), ("mok", 53.3, 10.0, z + 0.6, 30.0, 0.1),
+              ("kantoor90:45", 53.5, 9.75, z + 0.6, 0.0, None), ("sekhmet", 53.9, 10.3, z + 0.9, 0.0, 0.32)]
+    # clothes rails with t-shirts on hangers
+    for xa in (41.2, 44.6):
+        xc = xa + 2.4
+        for x in (xa, xc):
+            b.box("Rail_post", (x - 0.015, 10.2 - 0.015, z), (x + 0.015, 10.2 + 0.015, z + 1.65), m.steel)
+            b.box("Rail_foot", (x - 0.02, 9.9, z), (x + 0.02, 10.5, z + 0.03), m.steel)
+        b.box("Rail", (xa, 10.2 - 0.012, z + 1.6), (xc, 10.2 + 0.012, z + 1.625), m.steel)
+        if have("tshirt"):
+            for k in range(12):
+                props.append(("tshirt", xa + 0.15 + k * 0.18, 10.2, z + 0.85, 90.0 + rng.uniform(-6, 6), 0.78))
+    # jewellery: a glass counter case with busts and necklaces
+    jx, jy = 53.4, 2.2
+    b.box("Jewel_case", (jx - 0.9, jy - 0.35, z), (jx + 0.9, jy + 0.35, z + 0.85), m.shopwhite, bevel=0.01)
+    b.box("Jewel_cloth", (jx - 0.86, jy - 0.31, z + 0.85), (jx + 0.86, jy + 0.31, z + 0.87), m.accent)
+    b.box("Jewel_glass", (jx - 0.9, jy - 0.35, z + 0.85), (jx + 0.9, jy + 0.35, z + 1.25), m.glass)
+    for k in range(3):
+        x = jx - 0.6 + k * 0.6
+        if have("sieradenbuste"):
+            props.append(("sieradenbuste", x, jy + 0.1, z + 0.87, 0.0, 0.3))
+        if have("ketting"):
+            props.append(("ketting", x + 0.25, jy - 0.15, z + 0.87, 0.0, 0.05))
+    # card racks
+    if have("kaartenrek"):
+        props += [("kaartenrek", 61.9, 2.2, z, yaw_of(-1, 0), 1.6), ("kaartenrek", 49.6, 6.6, z, yaw_of(0, -1), 1.6)]
+    # the till: long white counter in front of the east shelving, an oak top, two tills
+    cx0, cx1, cy = 56.0, 60.6, 8.1
+    b.box("Counter", (cx0, cy - 0.35, z), (cx1, cy + 0.35, z + 0.95), m.shopwhite, bevel=0.02)
+    b.box("Counter", (cx1 - 0.7, cy + 0.35, z), (cx1, cy + 2.0, z + 0.95), m.shopwhite, bevel=0.02)
+    b.box("Counter_top", (cx0 - 0.03, cy - 0.38, z + 0.95), (cx1 + 0.03, cy + 0.38, z + 0.98), m.oak)
+    b.box("Counter_top", (cx1 - 0.73, cy + 0.35, z + 0.95), (cx1 + 0.03, cy + 2.03, z + 0.98), m.oak)
+    zt = z + 0.98
+    props += [("kassa:1", 57.0, cy + 0.1, zt, 180.0, 0.4), ("kassa:1", 59.2, cy + 0.1, zt, 180.0, 0.4),
+              ("tas:1-3", 58.1, cy, zt, 20.0, 0.25), ("tas:1-3", 60.2, cy + 1.2, zt, 100.0, 0.25),
+              ("knuffels:2", 56.3, cy - 0.1, zt, 200.0, 0.22), ("mok", 59.9, cy + 0.6, zt, 0.0, 0.1)]
+    if have("sneeuwbol"):
+        props += [("sneeuwbol", 56.6 + k * 0.14, cy - 0.22, zt, 0.0, 0.12) for k in range(4)]
+    # small props on the shelf spots
+    small = [("mok", 0.1), ("kat_beeld", 0.22), ("griekse_kruik:1", 0.2), ("knuffels:2", 0.22), ("mok", 0.1),
+             ("alexander", 0.2), ("tas:1-3", 0.2)] + ([("sneeuwbol", 0.12)] * 2 if have("sneeuwbol") else [])
+    for x, y, zz, yw in spots:
+        n, h = rng.choice(small)
+        props.append((n, x, y, zz, yw, h))
+    if have("boekenstapel_modern"):
+        props += [("boekenstapel_modern", x, y, zt, rng.uniform(0, 360), 0.18) for x, y, zt in tops[:3]]
     sign(b, m, RX1 - T - IW / 2, 5.45, -1, 0, z + 4.5, "MUSEUMWINKEL", size=0.24)
+    sign(b, m, RX1 - T + IW / 2, 5.0, 1, 0, z + 4.6, "MUSEUMWINKEL", size=0.3, mat=m.white, plate=m.accent)
     sign(b, m, L - T - 0.02, 4.2, -1, 0, z + 3.5, "UITGANG", size=0.2, mat=m.white, plate=m.green)
-    for x in (42.5, 46.5, 53.0, 59.5):
-        lamp(b, m, x, 6.0, ZC0)
-    return props + [("monstera", 40.4, 10.3, z, 0.0, 1.3), ("monstera", 62.8, 1.2, z, 90.0, 1.4),
-                    ("brandblusser", 62.95, 5.6, z, -90.0, 0.6)]
+    for y in (2.6, 5.0, 7.6, 10.0):
+        track(b, m, 40.6, 62.8, y, ZC0 - 1.6)
+    return props + [("monstera", 40.6, 7.6, z, 0.0, 1.3), ("monstera", 62.8, 1.2, z, 90.0, 1.4),
+                    ("monstera", 50.0, 9.8, z, 30.0, 1.2), ("brandblusser", 62.95, 5.6, z, -90.0, 0.6)]
 
 
 def by_len(name, ln):

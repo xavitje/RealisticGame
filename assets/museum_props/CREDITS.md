@@ -63,3 +63,11 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `klok.glb` | [Wall Clock](https://sketchfab.com/3d-models/2e964ac0242e4b1789adfd9549c653dc) | FelipeMSX | CC Attribution |
 | `whiteboards.glb` | [Whiteboards +](https://sketchfab.com/3d-models/7d8f4a0e7bfd4e44ad468b3a2075c4f8) | Michael V | CC Attribution |
 | `waterkoeler.glb` | [Water cooler](https://sketchfab.com/3d-models/4b88c4c4e94c497ca39f831f374e89fc) | tboiston | CC Attribution |
+| `boeken_modern.glb` | [Book Pack](https://sketchfab.com/3d-models/658cf47227a141e8abc607e455b1be7b) | Aditya Voxel | CC Attribution |
+| `open_kast.glb` | [Open back bookcase](https://sketchfab.com/3d-models/368eb8336aa74795805178f3b0062357) | 3D_for_everyone | CC Attribution |
+| `ketting.glb` | [Egyptian necklace](https://sketchfab.com/3d-models/86de7a19e6c04a6c9f4d0c77dfdc16fc) | C.J..Goldman | CC Attribution |
+| `sieradenbuste.glb` | [Jewellery Display](https://sketchfab.com/3d-models/31564fee21444c76a67179e35a8cdff5) | MeroJ | CC Attribution |
+| `kaartenrek.glb` | [Magazine Rack Full of Geo Articles](https://sketchfab.com/3d-models/53f55fbd5c0b4c1cbc219bb717b6819e) | B._.render | CC Attribution |
+| `tshirt.glb` | [CC0 - Shirt On Hanger](https://sketchfab.com/3d-models/846d8f285fcb426498033ae67aee2d10) | plaggy | CC Attribution |
+| `boekenstapel_modern.glb` | [Simple bookstack](https://sketchfab.com/3d-models/39f022bceff044c486f2d15498ec441b) | ¡Jacques | CC Attribution |
+| `sneeuwbol.glb` | [Snow Globe](https://sketchfab.com/3d-models/090bfce9ce394b11bcef261636827b94) | celestial fox | CC Attribution |
