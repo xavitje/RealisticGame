@@ -27,3 +27,25 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `straatlantaarn.glb` | [Classic Street Lamp Post](https://sketchfab.com/3d-models/classic-street-lamp-post-dea5920f66814e04a66fa87b338e0e8d) | sacapuntas | CC Attribution |
 | `keypad.glb` | [CC0 - Keypad Door Lock](https://sketchfab.com/3d-models/cc0-keypad-door-lock-b722a6496ab344d78e74bf64be6c8eb8) | plaggy | CC Attribution |
 | `cctv.glb` | [CCTV Camera](https://sketchfab.com/3d-models/cctv-camera-e69d5eb37ffb4f188e4d3c84a5d79cdc) | Smoggybeard | CC Attribution |
+| `office.glb` | [Office - Assets](https://sketchfab.com/3d-models/16c1a779bb0a4055a26367741d39e059) | Evan Petrov | CC Attribution |
+| `filing_cabinets.glb` | [Filing Cabinets](https://sketchfab.com/3d-models/7ef1ca295ff14af2abcbe0ae0168a241) | TooManyDemons | CC Attribution |
+| `kat_beeld.glb` | [Egyptian Cat Statue](https://sketchfab.com/3d-models/02b0456362f9442da46d39fb34b3ee5b) | Ankledot | CC Attribution |
+| `sfinx.glb` | [Sandstone Sphinx Statue](https://sketchfab.com/3d-models/0047be934a22442fa9ed9cc0a119acd2) | artfletch | CC Attribution |
+| `anubis.glb` | [Anubis](https://sketchfab.com/3d-models/ccdb1d12838040d49d31091d25426631) | milan.varcholak | CC Attribution |
+| `stele.glb` | [323: Stele of Se-ankhy and Ankhu](https://sketchfab.com/3d-models/b796dde3659247c38084e4ca65c54af9) | alexdelker | CC Attribution |
+| `ramses.glb` | [Colossal Bust Ramesses II - Livestream Tutorial](https://sketchfab.com/3d-models/62ffe231f1664b84ae8c263a77b83e15) | Thomas Flynn | CC Attribution |
+| `kist_ankh_khonsu.glb` | [Coffin of Ankh-Khonsu](https://sketchfab.com/3d-models/6132b52aa5904b1dbdd631235fc52c66) | Harvard Museum of the Ancient Near East | CC Attribution |
+| `sekhmet.glb` | [Goddess Sekhmet, 1320-656 BCE](https://sketchfab.com/3d-models/160b5a18fa994fcdb4bef96e5c1f1c4a) | Minneapolis Institute of Art | CC0 Public Domain |
+| `kat_gayer_anderson.glb` | [The Gayer-Anderson Cat (Polycam)](https://sketchfab.com/3d-models/2c315a3fdd3140a8a4d1f53f3d7e3d12) | Thomas Flynn | CC Attribution |
+| `thoth.glb` | [Baboon (Moon God Thoth)](https://sketchfab.com/3d-models/ae5278be3e5845a0987ddec061a1c362) | Minneapolis Institute of Art | CC0 Public Domain |
+| `aphrodite.glb` | [Aphrodite Crouching, British Museum](https://sketchfab.com/3d-models/31dcd2d0842f4153a2c45ad24e62754e) | Thomas Flynn | CC Attribution |
+| `alexander.glb` | [224: Alexander the Great](https://sketchfab.com/3d-models/25e43dacc04c4669858f9f4c865e028d) | alexdelker | CC Attribution |
+| `romeinse_buste.glb` | [Roman Bust](https://sketchfab.com/3d-models/4f183b3891b7413e852c058de6589be0) | Viktor Pecsi | CC Attribution |
+| `jupiter.glb` | [Jupiter bust](https://sketchfab.com/3d-models/2c7b7179fbdc401aa1aa34ade7365f3c) | andrea.notarstefano | CC Attribution |
+| `griekse_kruik.glb` | [GREEK JAR](https://sketchfab.com/3d-models/f8d95e9ae0324e69b257a5e50adeca0e) | Davide Specchi | CC Attribution |
+| `stelling.glb` | [Warehouse Storage Racking FBX Low Poly FREE](https://sketchfab.com/3d-models/17cf3c10ae774006a0b93b79fbfdf109) | Lady Lion Studios | CC Attribution |
+| `dozen.glb` | [Set of Cardboard Boxes](https://sketchfab.com/3d-models/8986ba512f704ac5b253286a0d1ad8bb) | NotAnotherApocalypticCo. | CC Attribution |
+| `kratten.glb` | [Crates And Barrels](https://sketchfab.com/3d-models/5ae3c72285474862a89d69c2f2ad2246) | SpatialNeglect | CC Attribution |
+| `boekenkasten.glb` | [Wooden Bookcases with Books](https://sketchfab.com/3d-models/d0618ac16b2a4a87b9b6c7d5e6765626) | Matthew Collings | CC Attribution |
+| `kassa.glb` | [Cash Register](https://sketchfab.com/3d-models/1efcbed7fd124a89a9265c693d91b655) | bretzel44 | CC Attribution |
+| `beveiligingscamera.glb` | [Security Camera (with Animations & Textures)](https://sketchfab.com/3d-models/631834aba23f43a482e4de7120d68d19) | TampaJoey | CC Attribution |

@@ -732,6 +732,7 @@ XW, XE, YF = WI0 - CW, WI1 + CW, YI0 - CW     # corridor walls: west wing, east 
 YB, YB1 = YI1 + 5.0, YI1 + CW     # back corridor wall: ground floor (wide, for crates), first floor
 LINES = []                        # (f, u0, u1, holes) of every facade: plaster lining inside
 LAMPS = []                        # room lamps (local), Unreal point lights
+CCTV = []                         # security cameras: dict(pos, tgt, screen = the monitor face object name)
 YS = (30.5, 50.0, 69.5)           # partitions in the side wings (on window piers)
 
 
@@ -1162,9 +1163,11 @@ def toilets_cloak(b, m, rng):
 def shop(b, m, rng):
     """Museum shop in the north-east: wall shelves, book tables, the till, the street exit (east pavilion door)."""
     z = PL
-    shelf(b, m, 40.2, 50.0, T + 0.05, T + 0.5, z, 2.2, rng, n=5)
-    shelf(b, m, WI1 + 0.2, 62.8, T + 0.05, T + 0.5, z, 2.2, rng, n=5)
-    shelf(b, m, L - T - 0.5, L - T - 0.05, 7.0, 13.2, z, 2.2, rng, n=5)
+    props = []
+    for x in list(np.arange(40.7, 50.0, 1.0)) + list(np.arange(51.2, 62.5, 1.0)):   # bookcases along the walls
+        props.append(("boekenkasten:1", x, T + 0.25, z, 180.0, 2.0))
+    for y in np.arange(7.5, 13.0, 1.0):
+        props.append(("boekenkasten:1", L - T - 0.25, y, z, -90.0, 2.0))
     for x in (42.5, 46.5):
         for y in (4.5, 8.0):
             b.box("Book_table", (x - 1.0, y - 0.6, z), (x + 1.0, y + 0.6, z + 0.85), m.wood)
@@ -1172,16 +1175,21 @@ def shop(b, m, rng):
                 for j in range(3):
                     b.box("Book", (x - 0.9 + i * 0.3, y - 0.5 + j * 0.35, z + 0.85),
                           (x - 0.65 + i * 0.3, y - 0.22 + j * 0.35, z + 0.85 + rng.uniform(0.03, 0.18)), rng.choice(m.goods))
-    b.box("Till_counter", (55.0, 9.0, z), (58.5, 9.8, z + 1.0), m.wood)
-    b.box("Till_top", (54.95, 8.95, z + 1.0), (58.55, 9.85, z + 1.04), m.marble)
-    b.box("Till", (56.4, 9.2, z + 1.04), (56.8, 9.6, z + 1.3), m.screen)
+    props += [("kassa:0", 56.75, 9.4, z, 0.0, 0.95), ("kassa:1", 56.2, 9.7, z + 0.95, 0.0, 0.4)]
     for x, y in ((59.0, 4.0), (59.0, 7.5)):
         shelf(b, m, x - 1.0, x + 1.0, y - 0.35, y + 0.35, z, 1.5, rng, n=3)
     sign(b, m, RX1 - T - IW / 2, 5.45, -1, 0, z + 4.5, "MUSEUMWINKEL", size=0.24)
     sign(b, m, L - T - 0.02, 4.2, -1, 0, z + 3.5, "UITGANG", size=0.2, mat=m.white, plate=m.green)
     for x in (44.5, 58.0):
         lamp(b, m, x, 5.5, ZC0)
-    return [("monstera", 40.4, 10.3, z, 0.0, 1.3)]
+    return props + [("monstera", 40.4, 10.3, z, 0.0, 1.3)]
+
+
+def by_len(name, ln):
+    """Target height for a prop that should be `ln` m long (its largest side on the floor), from inventory.json."""
+    pack, _, i = name.partition(":")
+    sx, sy, sz = json.loads((ROOT / "assets" / "museum_props" / "inventory.json").read_text())[pack][int(i or 0)]["size"]
+    return ln * sz / max(sx, sy)
 
 
 def egypt(b, m, rng):
@@ -1190,28 +1198,29 @@ def egypt(b, m, rng):
     xm = (x0 + x1) / 2
     (a1, b1), (a2, b2), (a3, b3), (a4, b4) = rooms_y()
     props = []
-    for y in (a1 + 4.0, b1 - 4.0):                                        # sarcophagi on low plinths
-        props.append(("sarcofaag", xm, y, plinth(b, m, xm, y, z, 1.3, 0.3, m.stone), 0.0, 2.0))
-    props += [("vitrine_glas", xm, (a1 + b1) / 2, z, 0.0, 1.6), ("amforen", xm, (a1 + b1) / 2, z + 0.9, 0.0, 0.4)]
+    # room 1: the coffin of Ankh-Khonsu (box and lid side by side), a sphinx, Anubis
+    for y, part in ((a1 + 4.0, "kist_ankh_khonsu:0"), (b1 - 4.0, "kist_ankh_khonsu:1")):
+        props.append((part, xm, y, plinth(b, m, xm, y, z, 2.3, 0.6, m.stone), 0.0, by_len(part, 2.0)))
+    ym = (a1 + b1) / 2
+    props.append(("sfinx:0", xm, ym, plinth(b, m, xm, ym, z, 3.4, 0.45, m.stone), 0.0, by_len("sfinx:0", 3.0)))
+    props.append(("anubis:0", x0 + 1.2, ym, plinth(b, m, x0 + 1.2, ym, z, 0.9, 0.5, m.stone), 90.0, 1.8))
     # obelisk in room 2, flanked by two seated kings
     f = F(xm - 0.5, (a2 + b2) / 2, 1, 0)
     b.fbox("Obelisk_base", f, -0.3, 1.3, -0.8, 0.8, z, z + 0.6, m.stone)
     b.prism("Obelisk", f, [(0.0, z + 0.6), (1.0, z + 0.6), (0.75, z + 5.0), (0.5, z + 5.4), (0.25, z + 5.0)], -0.5, 0.5,
             m.sand_stone)
-    for y in ((a2 + b2) / 2 - 5.0, (a2 + b2) / 2 + 5.0):
-        k = xm + 2.0
-        b.box("King_throne", (k - 0.6, y - 0.7, z), (k + 0.6, y + 0.7, z + 1.3), m.sand_stone)
-        b.box("King_back", (k + 0.4, y - 0.7, z + 1.3), (k + 0.6, y + 0.7, z + 2.9), m.sand_stone)
-        b.box("King_body", (k - 0.15, y - 0.35, z + 1.3), (k + 0.4, y + 0.35, z + 2.4), m.sand_stone)
-        b.box("King_head", (k - 0.05, y - 0.2, z + 2.4), (k + 0.35, y + 0.2, z + 2.85), m.sand_stone)
-        b.box("King_crown", (k - 0.05, y - 0.15, z + 2.85), (k + 0.35, y + 0.15, z + 3.3), m.gold)
-        b.box("King_legs", (k - 0.7, y - 0.35, z + 0.9), (k - 0.15, y + 0.35, z + 1.3), m.sand_stone)
+    ym = (a2 + b2) / 2                                                     # flanked by Ramses II and Sekhmet
+    props.append(("ramses", xm - 1.5, ym - 5.0, plinth(b, m, xm - 1.5, ym - 5.0, z, 1.6, 0.6, m.stone), 90.0, 2.4))
+    props.append(("sekhmet", xm - 1.5, ym + 5.0, plinth(b, m, xm - 1.5, ym + 5.0, z, 0.9, 0.5, m.stone), 90.0, 1.6))
     # room 3: glass cases with small finds, cabinets on the corridor wall
     for y in np.linspace(a3 + 3.5, b3 - 3.5, 3):
         for x in (xm - 2.2, xm + 2.2):
             case(b, m, x, y, z, 1.4, 0.8, 7, rng)
     for y in (a3 + 4.0, b3 - 4.0):
         props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
+    for y, n, h, ph in zip(np.linspace(a3 + 3.0, b3 - 3.0, 4), ("kat_beeld", "kat_gayer_anderson", "stele", "thoth"),
+                           (1.2, 0.45, 1.1, 0.5), (0.4, 1.1, 0.3, 1.1)):
+        props.append((n, x0 + 1.0, y, plinth(b, m, x0 + 1.0, y, z, 0.7, ph, m.stone), 90.0, h))
     # room 4: Mesopotamian reliefs on the walls, two great winged bulls at the opening
     for y in np.linspace(a4 + 2.5, b4 - 2.5, 4):
         f = facing(x1, y, -1, 0)
@@ -1239,8 +1248,9 @@ def greek(b, m, rng):
     xm = (x0 + x1) / 2
     (a1, b1), (a2, b2), (a3, b3), (a4, b4) = rooms_y()
     props = [("apollo", xm, (a1 + b1) / 2, plinth(b, m, xm, (a1 + b1) / 2, z, 1.4, 0.9), -90.0, 2.3)]
-    for y in np.linspace(a1 + 2.5, b1 - 2.5, 4):
-        props.append(("buste_cc0" if int(y) % 2 else "buste_lady", x1 - 0.8, y, plinth(b, m, x1 - 0.8, y, z, 0.5, 1.2), -90.0, 0.6))
+    for y, (n, h) in zip(np.linspace(a1 + 2.5, b1 - 2.5, 4), (("alexander", 0.75), ("griekse_kruik:1", 0.55),
+                                                              ("jupiter", 0.75), ("griekse_kruik:1", 0.55))):
+        props.append((n, x1 - 0.8, y, plinth(b, m, x1 - 0.8, y, z, 0.5, 1.15), -90.0, h))
     # room 2: mosaic floor, the torso, columns
     for i in range(10):
         for j in range(12):
@@ -1249,6 +1259,7 @@ def greek(b, m, rng):
             tx, ty = x0 + 0.5 + i * 0.95, a2 + 3.0 + j * 1.1
             b.box("Mosaic", (tx, ty, z), (tx + 0.9, ty + 1.05, z + 0.006), (m.red, m.blue, m.sand_stone)[(i * j) % 3])
     props.append(("torso", xm, (a2 + b2) / 2, plinth(b, m, xm, (a2 + b2) / 2, z, 1.0, 0.8), -90.0, 1.4))
+    props.append(("aphrodite:1", xm, a2 + 5.0, plinth(b, m, xm, a2 + 5.0, z, 1.0, 0.5), 180.0, 1.15))
     for y in (a2 + 2.0, b2 - 2.0):
         for x in (x0 + 1.2, x1 - 1.2):
             b.box("Column_frag", (x - 0.35, y - 0.35, z), (x + 0.35, y + 0.35, z + 2.6), m.marble, bevel=0.04)
@@ -1259,8 +1270,9 @@ def greek(b, m, rng):
     for y in (a3 + 4.5, b3 - 4.5):
         props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
     # room 4: Rome: busts on a long shelf, a marble relief, a sarcophagus
-    for y in np.linspace(a4 + 2.0, b4 - 2.0, 6):
-        props.append(("buste_cc0", x0 + 0.6, y, plinth(b, m, x0 + 0.6, y, z, 0.45, 1.25), 90.0, 0.55))
+    busts = ("romeinse_buste:0", "jupiter", "buste_cc0", "romeinse_buste:0", "buste_lady", "alexander")
+    for y, n in zip(np.linspace(a4 + 2.0, b4 - 2.0, 6), busts):
+        props.append((n, x0 + 0.6, y, plinth(b, m, x0 + 0.6, y, z, 0.45, 1.2), 90.0, 0.7 if n == "alexander" else 0.6))
     f = facing(x1, (a4 + b4) / 2, -1, 0)
     b.fbox("Relief", f, -2.5, 2.5, -0.15, 0.0, z + 1.0, z + 2.6, m.marble)
     props.append(("sarcofaag", xm, (a4 + b4) / 2, plinth(b, m, xm, (a4 + b4) / 2, z, 1.3, 0.3, m.stone), 0.0, 2.0))
@@ -1306,27 +1318,62 @@ def staff(b, m, rng):
         for zz in (z + 0.1, z + 1.6, z + 3.1):
             for yy in (y0, y0 + 1.1):
                 b.box("Rack_beam", (38.6, yy, zz + 0.0), (49.8, yy + 0.08, zz + 0.12), m.orange)
-            for x in np.arange(38.75, 49.4, 1.35):
-                if rng.random() < 0.8:
-                    h = rng.uniform(0.6, 1.2)
-                    b.box("Crate", (x, y0 + 0.05, zz + 0.12), (x + 1.2, y0 + 1.1, zz + 0.12 + h), m.crate, bevel=0.01)
+            for x in np.arange(38.75, 49.4, 1.35):                     # wooden crates and stacks of boxes
+                r, xc, yc, zb = rng.random(), x + 0.6, y0 + 0.58, zz + 0.12
+                if r < 0.4:
+                    props.append((f"kratten:{rng.choice((5, 6, 7))}", xc, yc, zb, rng.choice((0.0, 90.0)),
+                                  rng.uniform(0.8, 1.0)))
+                elif r < 0.85:
+                    for k in range(rng.randint(2, 4)):
+                        props.append((f"dozen:{rng.randint(0, 10)}", xc + rng.uniform(-0.3, 0.3),
+                                      yc + rng.uniform(-0.25, 0.25), zb + k * 0.3, rng.uniform(-8, 8), 0.29))
     props += [("pallets", 40.5, 92.3, z, 0.0, 0.5), ("pallets", 44.0, 92.3, z, 90.0, 0.8)]
-    for x, y, h in ((47.5, 92.2, 1.5), (49.0, 92.2, 1.0), (31.0, 97.0, 1.6), (33.5, 97.0, 1.2), (29.0, 98.0, 2.2)):
-        zz = z if x > 38 else DOOR_Z0
-        b.box("Crate", (x - 0.6, y - 0.5, zz), (x + 0.6, y + 0.5, zz + h), m.crate, bevel=0.02)
-        b.box("Crate_band", (x - 0.62, y - 0.52, zz + h * 0.3), (x + 0.62, y + 0.52, zz + h * 0.3 + 0.08), m.wood)
-    for x in (41.0, 47.0):
-        lamp(b, m, x, 95.5, ZC0, "panel")
+    # on the floor: crates, a covered piece, barrels; in the loading room crates waiting to go in
+    for n, x, y, h in (("kratten:5", 47.5, 92.2, 1.1), ("kratten:6", 49.0, 92.3, 0.9), ("kratten:3", 39.5, 95.8, 1.0),
+                       ("kratten:0", 49.3, 95.2, 1.0), ("kratten:2", 49.3, 96.0, 1.0), ("kratten:7", 31.0, 97.0, 1.2),
+                       ("kratten:5", 33.5, 97.0, 1.0), ("kratten:6", 29.0, 98.0, 1.4), ("kratten:4", 33.0, 98.6, 0.6)):
+        props.append((n, x, y, z if x > 38 else DOOR_Z0, rng.uniform(-10, 10), h))
+    for x in (40.0, 44.0, 48.0):                                                  # bright work light over both aisles
+        for y in (92.4, 95.75, 98.9):
+            lamp(b, m, x, y, ZC0, "panel")
     sign(b, m, 44.0, YB - IW / 2, 0, -1, z + 3.4, "DEPOT", size=0.16, mat=m.white)
     # security room: a desk with a wall of monitors, two chairs, a key cabinet
-    for i in range(4):
-        for r in range(3):
-            y = 93.0 + i * 1.3
-            b.box("Monitor", (L - T - 0.12, y, z + 1.0 + r * 0.75), (L - T - 0.05, y + 1.2, z + 1.7 + r * 0.75), m.screen)
+    # the cameras whose pictures the monitors show (Blender renders them first, Unreal uses scene captures)
+    zt = PL + 0.3 + 3.4
+    cams = [((38.8, -0.7, z + 3.6), (31.0, 8.0, z + 0.5)),            # entrance hall, the gates
+            ((CX0 + 0.5, CY0 + 0.5, F1 - 1.0), (32.0, 28.0, z)),         # hall, the treasury
+            ((28.15, 25.15, zt - 0.35), (33.5, 30.0, z + 1.0)),          # inside the treasury
+            ((L - T - 0.3, 30.8, ZC1 - 0.4), (58.0, 40.0, F1 + 1.2)),    # the top piece
+            ((T + 0.3, 14.0, ZC1 - 0.4), (7.0, 40.0, F1 + 1.0)),         # painting gallery
+            ((T + 0.3, 14.0, ZC0 - 0.4), (6.0, 30.0, z + 1.0)),          # Egypt
+            ((CX1 - 0.5, CY1 - 0.5, F1 - 1.0), (32.0, 50.0, z)),         # café
+            ((L - T - 0.3, T + 0.3, ZC0 - 0.4), (50.0, 8.0, z + 1.0)),   # shop
+            ((WI0 + 0.3, YI1 + 0.3, ZC0 - 0.4), (WI1, YB - 1.0, z + 1.0)),  # staff corridor
+            ((50.2, YB + 0.4, ZC0 - 0.4), (40.0, 98.0, z)),              # depot
+            ((20.0, DP + 0.4, 3.2), (24.0, DP + 5.0, 0.0)),              # staff door outside
+            ((24.0, DP + 0.4, 6.4), (32.0, DP + 9.0, 0.0))]              # loading dock outside
+    for k, (pos, tgt) in enumerate(cams):
+        i, r = k // 3, k % 3
+        y = 93.0 + i * 1.3
+        b.box("Monitor", (L - T - 0.12, y, z + 1.0 + r * 0.75), (L - T - 0.05, y + 1.2, z + 1.7 + r * 0.75), m.iron)
+        o = b.box("Screen", (L - T - 0.125, y + 0.05, z + 1.05 + r * 0.75), (L - T - 0.12, y + 1.15,
+                  z + 1.65 + r * 0.75), m.screen)
+        CCTV.append(dict(pos=pos, tgt=tgt, screen=o.name, centre=(L - T - 0.125, y + 0.6, z + 1.35 + r * 0.75),
+                         size=(1.1, 0.6)))
+        yaw = math.degrees(math.atan2(tgt[0] - pos[0], -(tgt[1] - pos[1])))      # prop fronts face -y at yaw 0
+        props.append(("beveiligingscamera:1", pos[0], pos[1], pos[2] - 0.2, yaw, 0.3))
     b.box("Sec_desk", (L - T - 1.2, 92.6, z + 0.72), (L - T - 0.15, 98.4, z + 0.76), m.wood)
     b.box("Sec_desk_base", (L - T - 1.1, 92.7, z), (L - T - 0.25, 93.2, z + 0.72), m.wood)
+    zd = z + 0.76
     for y in (94.5, 96.8):
-        chair(b, m, L - T - 1.7, y, z, (-1, 0), m.leather)
+        props += [("office:3", L - T - 1.8, y, z, 90.0, 0.98),                     # chairs facing the screens
+                  ("office:19", L - T - 0.7, y, zd, -90.0, 0.42), ("office:16", L - T - 0.95, y, zd, -90.0, 0.03),
+                  ("office:11", L - T - 0.95, y + 0.4, zd, -90.0, 0.035)]
+    props += [("office:18", L - T - 0.8, 95.7, zd, -90.0, 0.2), ("office:9", L - T - 0.9, 93.3, zd, -70.0, 0.04),
+              ("office:20", L - T - 0.9, 98.0, zd, -100.0, 0.012), ("office:17", L - T - 0.5, 92.9, zd, -120.0, 0.6)]
+    for k, y in enumerate((92.2, 93.0)):                                          # filing cabinets by the window
+        props.append((f"filing_cabinets:{k}", 56.6, y + 0.3, z, 90.0, 1.35))
+    props.append(("office:25", 56.0 + IW / 2 + 0.02, 95.5, z + 1.2, 0.0, 0.6))     # pin board: plans, rosters
     b.box("Key_cabinet", (56.15, 97.0, z + 1.2), (56.3, 98.4, z + 2.2), m.steel)
     b.box("Sec_window", (56.0 - IW / 2 - 0.01, 92.0, z + 1.0), (56.0 + IW / 2 + 0.01, 92.05, z + 1.01), m.iron)
     sign(b, m, 59.5, YB + IW / 2, 0, 1, z + 2.6, "BEVEILIGING", size=0.14, mat=m.white)
@@ -1428,12 +1475,18 @@ def offices(b, m, rng):
     z = F1
     props = []
     for x0, x1 in ((WI0, 19.8), (19.8, 26.0)):                               # offices: desks with screens
-        for k, x in enumerate(np.linspace(x0 + 1.3, x1 - 1.3, 2)):
+        for k, x in enumerate(np.linspace(x0 + 1.5, x1 - 1.5, 2)):
             for y in (92.0, 96.0):
-                table(b, m, x, y, z, 1.6, 0.8, top=m.white)
-                b.box("Screen", (x - 0.3, y + 0.15, z + 0.75), (x + 0.3, y + 0.2, z + 1.15), m.screen)
-                chair(b, m, x, y - 0.65, z, (0, -1), m.leather)
-        b.box("Cabinet", (x1 - 0.6, DP - T - 0.5, z), (x1 - 0.15, DP - T, z + 1.9), m.locker)
+                zt = z + 0.75
+                props += [("office:27", x, y, z, 90.0, 0.75), ("office:3", x + rng.uniform(-0.3, 0.3), y - 0.75, z,
+                                                                  180.0 + rng.uniform(-20, 20), 0.98),
+                          ("office:19", x - 0.2, y + 0.15, zt, 0.0, 0.42), ("office:16", x - 0.2, y - 0.2, zt, 0.0, 0.03),
+                          ("office:11", x + 0.2, y - 0.2, zt, 0.0, 0.035),
+                          (rng.choice(("office:17", "office:2", "office:12", "office:24")), x + 0.7, y + 0.1, zt,
+                           rng.uniform(-30, 30), None)]
+        for j, xx in enumerate((x1 - 0.5, x1 - 1.2)):
+            props.append((f"filing_cabinets:{j}", xx, DP - T - 0.45, z, 0.0, 1.35))
+        props.append(("office:25", (x0 + x1) / 2, YB1 + IW / 2 + 0.02, z + 1.2, 90.0, 0.6))
         lamp(b, m, (x0 + x1) / 2, 94.0, ZC1, "panel")
     # director: carpet, big desk, bookcase, a painting, the safe
     b.box("Carpet", (28.0, 91.5, z), (36.0, 97.5, z + 0.01), m.velvet)
@@ -1441,7 +1494,10 @@ def offices(b, m, rng):
     chair(b, m, 32.0, 97.1, z, (0, 1), m.leather)
     for x in (31.2, 32.8):
         chair(b, m, x, 94.6, z, (0, -1), m.leather)
-    shelf(b, m, 26.2, 26.7, 90.0, 95.0, z, 2.4, rng, n=6)
+    for y in (90.8, 91.8, 92.8):
+        props.append(("boekenkasten:1", 26.5, y, z, 90.0, 2.0))
+    props += [("office:19", 31.4, 95.9, z + 0.78, 180.0, 0.42), ("office:17", 33.4, 95.8, z + 0.78, 160.0, 0.6),
+              ("office:22", 30.6, 95.8, z + 0.78, 110.0, None), ("office:2", 36.9, 92.0, z, 0.0, 0.8)]
     painting(b, m, 37.9, 94.0, -1, 0, z + 2.2, 1.6, 1.2, rng)
     b.box("Safe", (36.8, 98.6, z), (37.8, DP - T, z + 1.3), m.steel, bevel=0.02)
     b.box("Safe_dial", (37.2, 98.56, z + 0.8), (37.4, 98.6, z + 1.0), m.gold)
@@ -1744,13 +1800,59 @@ def export(b, m, extra):
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
         info["doors"].append(dict(kind=d["kind"], mesh="museum_rolluik" if d["kind"] == "roller" else "museum_deur",
                                   pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"])))
-    info["props"] = [dict(name=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta), height=h)
+    info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
+                         screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
+    inv = json.loads((ROOT / "assets" / "museum_props" / "inventory.json").read_text())
+    nat = {n: inv[n.partition(":")[0]][int(n.partition(":")[2] or 0)]["size"][2] for n, *_ in extra["props"] if ":" in n}
+    info["props"] = [dict(name=n.replace(":", "_").replace(",", "_"), file=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta),
+                          height=h or nat[n])
                      for n, x, y, z, yaw, h in extra["props"]]
     del rot
     info["materials"].update({n: infos[n] for n in set(rename.values())})
     assert all(info["materials"].values()), "empty material info"
     (out / "museum.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[museum] export: {info['triangles']} triangles, {len(info['materials'])} materials", flush=True)
+
+
+def cctv_pictures(sc, out, rng, look, meta):
+    """Render what every security camera sees (small, few samples) and show it on its monitor (emission)."""
+    d = out / "cctv"
+    d.mkdir(parents=True, exist_ok=True)
+    keep = sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples
+    sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples = 480, 270, 16
+    for k, c in enumerate(CCTV):
+        p, t = Vector(c["pos"]), Vector(c["tgt"])
+        st.camera(sc, f"cctv_{k}", p + (t - p).normalized() * 0.35, t, 14)     # in front of the housing
+        st.render(sc, f"cctv_{k}", d, rng, look, meta)
+        mat = bpy.data.materials.new(f"Mus_cctv_{k}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = bpy.data.images.load(str(d / f"cctv_{k}.png"))
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        em = nt.nodes.new("ShaderNodeEmission")
+        em.inputs["Strength"].default_value = 1.5
+        outn = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(tc.outputs["Generated"], tex.inputs["Vector"])
+        nt.links.new(tex.outputs["Color"], em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], outn.inputs["Surface"])
+        o = bpy.data.objects.get(c["screen"])
+        if o is not None:
+            # the screen box is thin in x: Generated coords run 0..1 over y (u) and z (v); flip u to read from -x
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.inputs["Scale"].default_value = (1.0, -1.0, 1.0)
+            mp.inputs["Location"].default_value = (0.0, 1.0, 0.0)
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+            comb = nt.nodes.new("ShaderNodeCombineXYZ")
+            nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+            nt.links.new(mp.outputs["Vector"], sep.inputs["Vector"])
+            nt.links.new(sep.outputs["Y"], comb.inputs["X"])
+            nt.links.new(sep.outputs["Z"], comb.inputs["Y"])
+            nt.links.new(comb.outputs["Vector"], tex.inputs["Vector"])
+            o.data.materials.clear()
+            o.data.materials.append(mat)
+    sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples = keep
 
 
 def main():
@@ -1768,7 +1870,7 @@ def main():
     try:
         import museum_props
         for n, x, y, z, yaw, h in extra["props"]:
-            if (museum_props.DIR / f"{n}.glb").exists():
+            if (museum_props.DIR / f"{n.partition(':')[0]}.glb").exists():
                 museum_props.place(sc.collection, n, x, y, z, yaw, height=h)
     except Exception as e:                       # the building renders without them
         print(f"[museum] props skipped: {e}", flush=True)
@@ -1816,6 +1918,8 @@ def main():
         "kantoor": ((26.8, 90.0, F1 + 1.7), (35.0, 97.0, F1 + 0.9), 16),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
+    if want:
+        cctv_pictures(sc, out, nrng, a.look, meta)
     for name in want:
         loc, tgt, f = cams[name]
         st.camera(sc, name, loc, tgt, f)

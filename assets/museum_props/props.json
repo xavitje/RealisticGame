@@ -174,5 +174,181 @@
   "license": "CC Attribution",
   "url": "https://sketchfab.com/3d-models/cctv-camera-e69d5eb37ffb4f188e4d3c84a5d79cdc",
   "faces": 3166
+ },
+ "office": {
+  "title": "Office - Assets",
+  "uid": "16c1a779bb0a4055a26367741d39e059",
+  "author": "Evan Petrov",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/16c1a779bb0a4055a26367741d39e059",
+  "faces": 30368
+ },
+ "filing_cabinets": {
+  "title": "Filing Cabinets",
+  "uid": "7ef1ca295ff14af2abcbe0ae0168a241",
+  "author": "TooManyDemons",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/7ef1ca295ff14af2abcbe0ae0168a241",
+  "faces": 7351
+ },
+ "kat_beeld": {
+  "title": "Egyptian Cat Statue",
+  "uid": "02b0456362f9442da46d39fb34b3ee5b",
+  "author": "Ankledot",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/02b0456362f9442da46d39fb34b3ee5b",
+  "faces": 4622
+ },
+ "sfinx": {
+  "title": "Sandstone Sphinx Statue",
+  "uid": "0047be934a22442fa9ed9cc0a119acd2",
+  "author": "artfletch",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/0047be934a22442fa9ed9cc0a119acd2",
+  "faces": 161036
+ },
+ "anubis": {
+  "title": "Anubis",
+  "uid": "ccdb1d12838040d49d31091d25426631",
+  "author": "milan.varcholak",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/ccdb1d12838040d49d31091d25426631",
+  "faces": 149326
+ },
+ "stele": {
+  "title": "323: Stele of Se-ankhy and Ankhu",
+  "uid": "b796dde3659247c38084e4ca65c54af9",
+  "author": "alexdelker",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/b796dde3659247c38084e4ca65c54af9",
+  "faces": 35503
+ },
+ "ramses": {
+  "title": "Colossal Bust Ramesses II - Livestream Tutorial",
+  "uid": "62ffe231f1664b84ae8c263a77b83e15",
+  "author": "Thomas Flynn",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/62ffe231f1664b84ae8c263a77b83e15",
+  "faces": 25000
+ },
+ "kist_ankh_khonsu": {
+  "title": "Coffin of Ankh-Khonsu",
+  "uid": "6132b52aa5904b1dbdd631235fc52c66",
+  "author": "Harvard Museum of the Ancient Near East",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/6132b52aa5904b1dbdd631235fc52c66",
+  "faces": 121386
+ },
+ "sekhmet": {
+  "title": "Goddess Sekhmet, 1320-656 BCE",
+  "uid": "160b5a18fa994fcdb4bef96e5c1f1c4a",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0 Public Domain",
+  "url": "https://sketchfab.com/3d-models/160b5a18fa994fcdb4bef96e5c1f1c4a",
+  "faces": 62032
+ },
+ "kat_gayer_anderson": {
+  "title": "The Gayer-Anderson Cat (Polycam)",
+  "uid": "2c315a3fdd3140a8a4d1f53f3d7e3d12",
+  "author": "Thomas Flynn",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/2c315a3fdd3140a8a4d1f53f3d7e3d12",
+  "faces": 64912
+ },
+ "thoth": {
+  "title": "Baboon (Moon God Thoth)",
+  "uid": "ae5278be3e5845a0987ddec061a1c362",
+  "author": "Minneapolis Institute of Art",
+  "license": "CC0 Public Domain",
+  "url": "https://sketchfab.com/3d-models/ae5278be3e5845a0987ddec061a1c362",
+  "faces": 100000
+ },
+ "aphrodite": {
+  "title": "Aphrodite Crouching, British Museum",
+  "uid": "31dcd2d0842f4153a2c45ad24e62754e",
+  "author": "Thomas Flynn",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/31dcd2d0842f4153a2c45ad24e62754e",
+  "faces": 66692
+ },
+ "alexander": {
+  "title": "224: Alexander the Great",
+  "uid": "25e43dacc04c4669858f9f4c865e028d",
+  "author": "alexdelker",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/25e43dacc04c4669858f9f4c865e028d",
+  "faces": 36819
+ },
+ "romeinse_buste": {
+  "title": "Roman Bust",
+  "uid": "4f183b3891b7413e852c058de6589be0",
+  "author": "Viktor Pecsi",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/4f183b3891b7413e852c058de6589be0",
+  "faces": 13604
+ },
+ "jupiter": {
+  "title": "Jupiter bust",
+  "uid": "2c7b7179fbdc401aa1aa34ade7365f3c",
+  "author": "andrea.notarstefano",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/2c7b7179fbdc401aa1aa34ade7365f3c",
+  "faces": 23651
+ },
+ "griekse_kruik": {
+  "title": "GREEK JAR",
+  "uid": "f8d95e9ae0324e69b257a5e50adeca0e",
+  "author": "Davide Specchi",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/f8d95e9ae0324e69b257a5e50adeca0e",
+  "faces": 25150
+ },
+ "stelling": {
+  "title": "Warehouse Storage Racking FBX Low Poly FREE",
+  "uid": "17cf3c10ae774006a0b93b79fbfdf109",
+  "author": "Lady Lion Studios",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/17cf3c10ae774006a0b93b79fbfdf109",
+  "faces": 27384
+ },
+ "dozen": {
+  "title": "Set of Cardboard Boxes",
+  "uid": "8986ba512f704ac5b253286a0d1ad8bb",
+  "author": "NotAnotherApocalypticCo.",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/8986ba512f704ac5b253286a0d1ad8bb",
+  "faces": 1188
+ },
+ "kratten": {
+  "title": "Crates And Barrels",
+  "uid": "5ae3c72285474862a89d69c2f2ad2246",
+  "author": "SpatialNeglect",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/5ae3c72285474862a89d69c2f2ad2246",
+  "faces": 7509
+ },
+ "boekenkasten": {
+  "title": "Wooden Bookcases with Books",
+  "uid": "d0618ac16b2a4a87b9b6c7d5e6765626",
+  "author": "Matthew Collings",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/d0618ac16b2a4a87b9b6c7d5e6765626",
+  "faces": 7076
+ },
+ "kassa": {
+  "title": "Cash Register",
+  "uid": "1efcbed7fd124a89a9265c693d91b655",
+  "author": "bretzel44",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/1efcbed7fd124a89a9265c693d91b655",
+  "faces": 4594
+ },
+ "beveiligingscamera": {
+  "title": "Security Camera (with Animations & Textures)",
+  "uid": "631834aba23f43a482e4de7120d68d19",
+  "author": "TampaJoey",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/631834aba23f43a482e4de7120d68d19",
+  "faces": 6670
  }
 }
