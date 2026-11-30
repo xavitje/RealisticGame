@@ -588,8 +588,8 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	FVector Hip, Aim;
 	switch (InHand)
 	{
-		case 0: Hip = FVector(36.f, 12.f, -10.f); Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
-		case 1: Hip = FVector(34.f, 0.f, -7.f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
+		case 0: Hip = FVector(34.f, 13.f, -6.f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
+		case 1: Hip = FVector(32.f, 0.f, -4.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
 		default: Hip = FVector(34.f, 15.f, -18.f); Aim = Hip; break;                          // lamp
 	}
 	const FVector At = FMath::Lerp(Hip, Aim, A);
