@@ -71,3 +71,8 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `tshirt.glb` | [CC0 - Shirt On Hanger](https://sketchfab.com/3d-models/846d8f285fcb426498033ae67aee2d10) | plaggy | CC Attribution |
 | `boekenstapel_modern.glb` | [Simple bookstack](https://sketchfab.com/3d-models/39f022bceff044c486f2d15498ec441b) | ¡Jacques | CC Attribution |
 | `sneeuwbol.glb` | [Snow Globe](https://sketchfab.com/3d-models/090bfce9ce394b11bcef261636827b94) | celestial fox | CC Attribution |
+| `tshirt_monalisa.glb` | [OFF-WHITE Monalisa Black T-Shirt](https://sketchfab.com/3d-models/7b5fdc41b031463e99240f7d65dab70a) | ecophobic | CC Attribution |
+| `kassa_pos.glb` | [Korean POS Checkout Set (한국 계산대 포스기)](https://sketchfab.com/3d-models/8449da58e7884f07bf4e267d029c56ec) | jjj0605 | CC Attribution |
+| `pinautomaat.glb` | [POS terminal](https://sketchfab.com/3d-models/91c277a25bc34c5bbd080cd1e74161cb) | Vladyslav.Yarovyi | CC Attribution |
+| `kunstboeken.glb` | [Stack of Books 3D scan](https://sketchfab.com/3d-models/975887dad9a2474bacb9fec3850c48c5) | grafi | CC Attribution |
+| `tijdschriften.glb` | [Book Stack](https://sketchfab.com/3d-models/198d3bdc5384426b9695394a82bc3825) | Visthétique | CC Attribution |
