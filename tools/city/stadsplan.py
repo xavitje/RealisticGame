@@ -97,6 +97,85 @@ def place(blocks, district, x, y, w, d):
     return None
 
 
+def _ends(line):
+    c = list(line.coords)
+    for (x0, y0), (x1, y1) in ((c[1], c[0]), (c[-2], c[-1])):
+        n = math.hypot(x1 - x0, y1 - y0) or 1
+        yield (x1, y1), ((x1 - x0) / n, (y1 - y0) / n)
+
+
+def loose_ends(roads, wijk_roads, foot, tol=1.5, water=None, squares=()):
+    """Every street end that does not touch another street: new streets, and Wijk streets cut off at the Wijk edge."""
+    from shapely.strtree import STRtree
+    lines = [r["line"] for r in roads] + list(wijk_roads)
+    tree = STRtree(lines)
+    out = []
+    for i, l in enumerate(lines):
+        wijk_line = i >= len(roads)
+        for (x, y), d in _ends(l):
+            pt = Point(x, y)
+            if not CITY.buffer(-1).contains(pt):
+                continue                                    # exits leave the map on purpose
+            if wijk_line and foot.exterior.distance(pt) > 2:
+                continue                                    # dead ends inside the Wijk are the real Wijk
+            if any(j != i and lines[j].distance(pt) < tol for j in tree.query(pt.buffer(tol))):
+                continue
+            if water is not None and water.distance(pt) < 15:
+                continue                                    # a street that ends on the quay is a real Dutch dead end
+            if any(sq.buffer(3).contains(pt) for sq in squares):
+                continue                                    # ends on a square: open to traffic
+            out.append((i, pt, d))
+    return lines, out
+
+
+def connect(roads, wijk_roads, foot, core, water):
+    """Join loose ends: continue the street straight ahead to the first street it meets (bridges up to 50 m of water),
+    else a short link to the nearest street. Returns the extra pieces."""
+    extra = []
+    lines, ends = loose_ends(roads, wijk_roads, foot)
+    for i, pt, (dx, dy) in ends:
+        others = unary_union([l for j, l in enumerate(lines) if j != i] + [e["line"] for e in extra])
+        best = None
+        for reach in (160,):
+            ray = LineString([(pt.x + dx * 0.5, pt.y + dy * 0.5), (pt.x + dx * reach, pt.y + dy * reach)])
+            hit = ray.intersection(others)
+            if not hit.is_empty:
+                hp = min(getattr(hit, "geoms", [hit]), key=lambda g: g.distance(pt))
+                hp = hp if isinstance(hp, Point) else Point(hp.coords[0])
+                seg = LineString([pt, hp])
+                inside_wijk = seg.intersection(core).length
+                if seg.intersection(water).length <= 50 and inside_wijk <= 100:
+                    best = seg
+        if best is None:
+            from shapely.ops import nearest_points
+            q = nearest_points(pt, others)[1]
+            seg = LineString([pt, q])
+            if seg.length <= 25 and not seg.intersects(water):
+                best = seg
+        if best is not None and best.length > 0.5:
+            extra.append(dict(name="aansluiting", kind="straat", line=best))
+    return extra
+
+
+def trim_stubs(roads, wijk_roads, foot, water, max_stub=60):
+    """A street that still ends loose just past its last crossing is cut back to that crossing (no stubby dead ends)."""
+    from shapely.ops import substring
+    lines, ends = loose_ends(roads, wijk_roads, foot, water=water)
+    for i, pt, _ in ends:
+        if i >= len(roads):
+            continue
+        l = roads[i]["line"]
+        others = unary_union([x for j, x in enumerate(lines) if j != i])
+        cuts = [l.project(g) for g in getattr(l.intersection(others), "geoms", [l.intersection(others)])
+                if not g.is_empty and isinstance(g, Point)]
+        at_end = l.project(pt)
+        if not cuts:
+            continue
+        cut = max(c for c in cuts) if at_end > l.length / 2 else min(c for c in cuts)
+        if abs(at_end - cut) <= max_stub:
+            roads[i]["line"] = substring(l, 0, cut) if at_end > l.length / 2 else substring(l, cut, l.length)
+
+
 def polys(g):
     if g.is_empty:
         return []
@@ -113,11 +192,16 @@ def wijk():
     foot = foot.buffer(0.5).buffer(-0.5)
     water = unary_union([Polygon(w[0], w[1:]) for w in scene["water"]])
     roads = [LineString(r["line"]).intersection(foot) for r in scene["roads"] if r["kind"] not in ("footway", "cycleway")]
-    return foot, water, [l for r in roads for l in getattr(r, "geoms", [r]) if isinstance(l, LineString) and l.length > 1]
+    # the Wijk as it really is: its buildings and water, closed over the streets between them. The empty corners of
+    # the 100 m tiles (no buildings) belong to the new neighbourhoods, so the city grows right up to the old houses.
+    houses = unary_union([Polygon([q[:2] for q in r]).buffer(0) for b in scene["buildings"] for r in b["roof"]])
+    core = unary_union([houses.buffer(14), water.buffer(3)]).buffer(30).buffer(-36).intersection(foot)
+    core = unary_union([p for p in polys(core) if p.area > 5000])
+    return foot, core, houses, water, [l for r in roads for l in getattr(r, "geoms", [r]) if isinstance(l, LineString) and l.length > 1]
 
 
 def build():
-    foot, wijk_water, wijk_roads = wijk()
+    foot, core, houses, wijk_water, wijk_roads = wijk()
     rx0, ry0, rx1, ry1 = RING_BOX
     ring_poly = box(rx0, ry0, rx1, ry1).buffer(-60).buffer(60)       # afgeronde hoeken, straal 60 m
     inside = ring_poly.difference(foot)
@@ -146,14 +230,20 @@ def build():
 
     # ---------------- districts (everything outside the Wijk, inside 2 x 2 km)
     D = {}
-    D["haven"] = box(-1000, 650, 1000, 1000).difference(foot)
+    D["haven"] = box(-1000, 650, 1000, 1000)
     D["park"] = P((-950, -950), (-560, -950), (-560, -330), (-950, -330))
-    D["gordel"] = box(-560, -950, 430, -480).difference(foot).union(box(-560, -480, -500, -330)).difference(D["park"])
-    D["bedrijven"] = box(430, -950, 950, -300).difference(foot)
-    D["tuinstad"] = box(430, -300, 950, 650).difference(foot)
-    D["grachten_west"] = box(-760, -330, -495, 420).difference(foot)
-    D["stadshart"] = box(-950, -330, -760, 650).union(box(-760, 420, 430, 650)).difference(foot)
-    D = {k: v.intersection(ring_poly.union(box(-1000, 650, 1000, 1000))).intersection(CITY) for k, v in D.items()}
+    D["gordel"] = box(-560, -950, 430, -330).difference(D["park"])
+    D["bedrijven"] = box(430, -950, 950, -300)
+    D["tuinstad"] = box(430, -300, 950, 650)
+    D["grachten_west"] = box(-760, -330, -300, 420)
+    D["stadshart"] = box(-950, -330, -760, 650).union(box(-760, 420, 430, 650))
+    land = ring_poly.union(box(-1000, 650, 1000, 1000)).intersection(CITY)
+    D = {k: unary_union(polys(v.intersection(land).difference(core))) for k, v in D.items()}
+    # what is left between the Wijk and the boxes goes to the neighbour it shares the longest border with
+    rest = land.difference(core).difference(unary_union(list(D.values())))
+    for piece in polys(rest):
+        k = max((k for k in D if k != "park"), key=lambda k: piece.buffer(0.5).intersection(D[k]).area)
+        D[k] = unary_union([D[k], piece.buffer(0.01)])
 
     # ---------------- roads
     roads = []
@@ -171,7 +261,7 @@ def build():
     road("Havenstraat", "hoofdweg", [(-150, 480), (-150, 650)])            # winkelstraat noord, naar de kade
     road("Muntkade", "hoofdweg", [(110, 580), (120, 650)])
     road("Stadsweg", "hoofdweg", [(-497, -19), (-950, 40)])                # verlengde Kerkstraat, west
-    road("Amstelweg", "hoofdweg", [(470, -60), (950, -60)])                # oost, over de Amstel bij de Wijk
+    road("Amstelweg", "hoofdweg", [(330, -60), (950, -60)])                # oost, over de Amstel bij de Wijk
     road("Tuinlaan", "hoofdweg", [(460, 380), (950, 380)])
     road("Marktstraat", "hoofdweg", [(-560, -700), (430, -700)])           # dagmarkt, door de Gordel tot de Amstel
     road("Marktbrug", "hoofdweg", [(430, -700), (950, -700)])
@@ -188,17 +278,42 @@ def build():
     road("Oosterdokskade", "kade", [(170, 660), (170, 870)])
     road("Westerdokskade", "kade", [(-650, 660), (-650, 870)])
     # straten per wijk
-    roads += grid(D["gordel"].buffer(-6), (0, -540), 0, 165, 78, "Gordelstraat", "Dwarsstraat")
-    roads += grid(D["tuinstad"].buffer(-6), (700, 150), 8, 115, 72, "Tuinstraat", "Plantsoenstraat")
-    roads += grid(D["bedrijven"].buffer(-6), (700, -620), 0, 210, 150, "Industrieweg", "Werfweg", kind="hoofdweg")
-    roads += grid(D["stadshart"].intersection(box(-950, -330, -760, 650)).buffer(-6), (-860, 160), -12, 95, 70,
+    roads += grid(D["gordel"], (0, -540), 0, 165, 78, "Gordelstraat", "Dwarsstraat")
+    roads += grid(D["tuinstad"], (700, 150), 8, 115, 72, "Tuinstraat", "Plantsoenstraat")
+    roads += grid(D["bedrijven"], (700, -620), 0, 210, 150, "Industrieweg", "Werfweg", kind="hoofdweg")
+    roads += grid(D["stadshart"].intersection(box(-950, -330, -760, 650)), (-860, 160), -12, 95, 70,
                   "Kerkstraat-west", "Hofstraat")
-    roads += grid(D["stadshart"].intersection(box(-760, 420, 430, 650)).buffer(-6), (-150, 540), 0, 120, 90,
+    roads += grid(D["stadshart"].intersection(box(-760, 420, 430, 650)), (-150, 540), 0, 120, 90,
                   "Kalverstraat", "Nes")
-    roads += grid(D["grachten_west"].buffer(-6), (-620, 60), -7.4, 85, 400, "Museumdwarsstraat", "-", kind="straat")
-    roads += grid(D["haven"].difference(box(-1000, 860, 1000, 1000)).buffer(-6), (0, 760), 0, 260, 200,
+    roads += grid(D["grachten_west"], (-620, 60), -7.4, 85, 400, "Museumdwarsstraat", "-", kind="straat")
+    roads += grid(D["haven"].difference(box(-1000, 860, 1000, 1000)), (0, 760), 0, 260, 200,
                   "Pakhuisstraat", "Havendwarsweg")
     roads = [r for r in roads if not r["name"].startswith("- ")]
+    # streets never run through water: grid streets stop at the quay; the main roads above keep their bridges
+    wet = all_water.buffer(5)
+    dry = []
+    for r in roads:
+        if r["kind"] in ("ring", "snelweg", "hoofdweg", "kade") and not r["name"][-1].isdigit():
+            dry.append(r); continue
+        for part in getattr(r["line"].difference(wet), "geoms", [r["line"].difference(wet)]):
+            if isinstance(part, LineString) and part.length > 30:
+                dry.append(dict(r, line=part))
+    roads = dry
+    # grensstraten: waar twee nieuwe wijken elkaar raken loopt een straat, zodat beide rasters erop aansluiten
+    names = list(D)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            shared = D[a].boundary.intersection(D[b].buffer(1.0))
+            for seg in getattr(shared, "geoms", [shared]):
+                if not isinstance(seg, LineString) or seg.length < 40:
+                    continue
+                seg = seg.difference(all_water.buffer(4))
+                for part in getattr(seg, "geoms", [seg]):
+                    near = unary_union([r["line"] for r in roads]).buffer(6)
+                    if isinstance(part, LineString) and part.length > 40 and part.difference(near).length > 0.5 * part.length:
+                        roads.append(dict(name=f"Grensstraat {a}-{b}", kind="hoofdweg", line=part))
+    roads += connect(roads, wijk_roads, foot, core, all_water)
+    trim_stubs(roads, wijk_roads, foot, all_water)
     # pleinen (geen blokken, wel open ruimte)
     squares = [("Stadsplein", rect(-855, 255, 120, 85, -12)), ("Museumplein", rect(-745, 92, 80, 120, -8)),
                ("Gordelplein (markt)", rect(-60, -700, 140, 40)), ("Tuinstadplein", rect(700, 150, 90, 90, 8))]
@@ -213,7 +328,8 @@ def build():
 
     # ---------------- blocks: district minus streets (+ stoep), water, parks and squares
     open_space = unary_union([r["line"].buffer(r["width"] / 2 + SIDEWALK, cap_style=2) for r in roads] +
-                             [all_water.buffer(6)] + [p for _, p in parks] + [s for _, s in squares])
+                             [all_water.buffer(6)] + [p for _, p in parks] + [s for _, s in squares] +
+                             [l.buffer(3 + SIDEWALK) for l in wijk_roads] + [houses.buffer(1.5)])
     blocks = []
     for d, area in D.items():
         if d == "park":
@@ -274,7 +390,7 @@ def build():
             ("Lijn 2: Munt - veerpont", LineString([(60, 470), (110, 580), (120, 650), (-60, 650), (-60, 860)]))]
     exits = [("Snelweg (later de reis)", (1000, -1000), "zuidoost"), ("Polderweg", (-1000, -150), "west"),
              ("Dijkweg langs de Amstel", (575, -1000), "zuid"), ("Over het IJ", (0, 1000), "noord")]
-    return dict(foot=foot, wijk_water=wijk_water, wijk_roads=wijk_roads, water=water, all_water=all_water,
+    return dict(foot=foot, core=core, wijk_water=wijk_water, wijk_roads=wijk_roads, water=water, all_water=all_water,
                 districts=D, roads=roads, squares=squares, parks=parks, blocks=blocks, buildings=B, marks=marks,
                 tram=tram, exits=exits, ring_poly=ring_poly)
 
@@ -358,7 +474,7 @@ def check(c):
             errs.append(f"{b['id']} staat in het water")
         if p.intersection(road_buf).area > 1:
             errs.append(f"{b['id']} staat op een weg")
-        if p.intersects(c["foot"]):
+        if p.intersects(c["core"]):
             errs.append(f"{b['id']} raakt de bestaande Wijk")
     for b in c["blocks"]:
         if b["poly"].intersection(W).area > 1:
@@ -368,6 +484,10 @@ def check(c):
     for d in D:
         if d != "park" and not any(b["district"] == d for b in c["blocks"]):
             errs.append(f"wijk {d} heeft geen blokken")
+    _, ends = loose_ends(c["roads"], c["wijk_roads"], c["foot"], water=c["all_water"],
+                          squares=[q for _, q in c["squares"]])
+    for i, pt, _ in ends:
+        errs.append(f"los straateinde bij ({pt.x:.0f}, {pt.y:.0f})")
     route = drive_times(c)
     museum = c["buildings"][0]["poly"].centroid.coords[0]
     pts = {b["id"]: b["poly"].centroid.coords[0] for b in c["buildings"]}
@@ -422,7 +542,7 @@ def draw(c, times, path):
                 ax.add_patch(MPoly(list(h.coords), closed=True, fc="#efece4", ec="none"))
     for n, p in c["parks"]:
         fill(p, fc="#b7d3a0", ec="none")
-    fill(c["foot"], fc="#e9ddc8", ec="#8a6b4a", lw=1.2, ls="--")
+    fill(c["core"], fc="#e9ddc8", ec="#8a6b4a", lw=1.2, ls="--")
     scene = json.loads((WIJK / "scene.json").read_text(encoding="utf-8"))
     for b in scene["buildings"]:
         for r in b["roof"][:1]:
