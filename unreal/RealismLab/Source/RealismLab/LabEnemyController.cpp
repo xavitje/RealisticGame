@@ -1,6 +1,7 @@
 #include "LabEnemyController.h"
 
 #include "EngineUtils.h"
+#include "Engine/OverlapResult.h"
 #include "GameFramework/Character.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
@@ -215,53 +216,86 @@ bool ALabEnemyController::IsCovered(const FVector& At, const FVector& Threat) co
 	{
 		Q.AddIgnoredActor(L->GetBody());
 	}
+	// what stops bullets (ULabCombatComponent::Fire traces by object type) is what gives cover; the visibility
+	// channel went through the parked cars (30-11: no cover was ever found)
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Obj.AddObjectTypesToQuery(ECC_PhysicsBody);
+	Obj.AddObjectTypesToQuery(ECC_Vehicle);
 	FHitResult H;
-	return GetWorld()->LineTraceSingleByChannel(H, Low, Threat, ECC_Visibility, Q) && H.Distance < 250.f
-		&& !Cast<APawn>(H.GetActor());
+	return GetWorld()->LineTraceSingleByObjectType(H, Low, Threat, Obj, Q) && H.Distance < 250.f && !Cast<APawn>(H.GetActor());
 }
 
 bool ALabEnemyController::FindCover(const FVector& Threat, FVector& Out) const
 {
+	// the things near him that stop bullets and are man-sized to car-sized (cars, trees, bins, steps): the spot just
+	// behind each one, seen from the threat (30-11: sampling directions never landed exactly behind a car or a tree)
 	const APawn* Me = GetPawn();
 	const FVector Pos = Me->GetActorLocation();
-	FCollisionQueryParams Q(TEXT("LabEnemyCoverPath"), false, Me);
+	FCollisionQueryParams Q(TEXT("LabEnemyCover"), false, Me);
 	if (const ULabPlayerComponent* L = Me->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
 	{
 		Q.AddIgnoredActor(L->GetBody());
 	}
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	TArray<FOverlapResult> Near;
+	GetWorld()->OverlapMultiByObjectType(Near, Pos, FQuat::Identity, Obj, FCollisionShape::MakeSphere(900.f), Q);
 	float Best = 1e9f;
-	// 16 directions x 4 distances; the nearest spot that hides him and that he can run to in a straight line
-	for (int32 D = 0; D < 16; ++D)
+	int32 NObst = 0, NFree = 0;
+	for (const FOverlapResult& O : Near)
 	{
-		const FVector Dir = FRotator(0.f, D * 22.5f, 0.f).Vector();
-		for (const float R : {150.f, 350.f, 600.f, 900.f})
+		const UPrimitiveComponent* P = O.GetComponent();
+		if (!P || Cast<APawn>(O.GetActor()))
 		{
-			const FVector P = Pos + Dir * R;
-			if (R >= Best || FVector::Dist2D(P, Threat) < 800.f)
+			continue;
+		}
+		const FBoxSphereBounds B = P->Bounds;
+		const float Size = FMath::Max(B.BoxExtent.X, B.BoxExtent.Y);
+		if (Size < 15.f || Size > 400.f || B.BoxExtent.Z < 40.f)
+		{
+			continue;               // a kerb or a whole house: no use
+		}
+		++NObst;
+		const FVector C(B.Origin.X, B.Origin.Y, Pos.Z);
+		const FVector Away = (C - Threat).GetSafeNormal2D();
+		const float R = FMath::Abs(Away.X) * B.BoxExtent.X + FMath::Abs(Away.Y) * B.BoxExtent.Y;
+		const FVector Spot = C + Away * (R + 55.f);
+		const float D = FVector::Dist2D(Spot, Pos);
+		if (D >= Best || FVector::Dist2D(Spot, Threat) < 800.f)
+		{
+			continue;
+		}
+		// room to stand there, ground under it, and really hidden
+		if (GetWorld()->OverlapAnyTestByChannel(Spot, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 60.f), Q)
+			|| !GetWorld()->LineTraceTestByChannel(Spot, Spot - FVector(0.f, 0.f, 200.f), ECC_Visibility, Q))
+		{
+			continue;
+		}
+		++NFree;
+		{
+			static int32 Dbg = 0;
+			if (Dbg++ < 6)
 			{
-				continue;                 // not closer than 8 m to the threat
-			}
-			FHitResult H;
-			if (GetWorld()->SweepSingleByChannel(H, Pos, P, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(35.f), Q))
-			{
-				break;                    // blocked: further along this direction is out of reach too
-			}
-			// ground under the spot (no running into the canal)
-			if (!GetWorld()->LineTraceTestByChannel(P, P - FVector(0.f, 0.f, 200.f), ECC_Visibility, Q))
-			{
-				break;
-			}
-			if (IsCovered(P, Threat))
-			{
-				Best = R;
-				Out = P;
+				FHitResult H2;
+				FCollisionObjectQueryParams O2;
+				O2.AddObjectTypesToQuery(ECC_WorldStatic);
+				O2.AddObjectTypesToQuery(ECC_WorldDynamic);
+				const bool bH = GetWorld()->LineTraceSingleByObjectType(H2, Spot, Threat, O2, Q);
+				UE_LOG(LogTemp, Warning, TEXT("[lab] cover spot behind %s (size %.0f): line to threat hits %s at %.0f cm"), *O.GetActor()->GetName(), Size,
+				       bH && H2.GetActor() ? *H2.GetActor()->GetName() : TEXT("nothing"), bH ? H2.Distance : -1.f);
 			}
 		}
+		if (IsCovered(Spot, Threat))
+		{
+			Best = D;
+			Out = Spot;
+		}
 	}
-	if (Best < 1e9f)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("[lab] %s takes cover %.0f m away"), *Me->GetName(), Best / 100.f);
-	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s cover search: %d obstacles, %d free spots -> %s"), *Me->GetName(), NObst, NFree,
+	       Best < 1e9f ? *FString::Printf(TEXT("%.0f m"), Best / 100.f) : TEXT("none"));
 	return Best < 1e9f;
 }
 
