@@ -107,6 +107,15 @@ def stage_level():
         d = eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_basis_deur"), bl.ue(info["hinge"]),
                                         unreal.Rotator(0, 0, -85.0))
         d.set_actor_label("Basis_Deur")
+        for k, pos in enumerate(info.get("lamps", [])):     # the room lamps of the Blender model (warm, 800 lm)
+            li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
+            lc = li.point_light_component
+            lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
+            lc.set_editor_property("intensity", 800.0)
+            lc.set_editor_property("use_temperature", True)
+            lc.set_editor_property("temperature", 2700.0)
+            lc.set_editor_property("attenuation_radius", 900.0)
+            li.set_actor_label(f"Basis_Lamp_{k}")
         unreal.log("[ue] crew base placed")
     n_t = n_tree = 0
     for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk

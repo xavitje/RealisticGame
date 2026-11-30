@@ -338,7 +338,8 @@ def export(a, house, inside, ox):
     real = export_ue.realize_all({"basis": rest, "basis_deur": door})
     real["basis"] = [(me, to_city @ mw) for me, mw in real["basis"]]
     real["basis_deur"] = [(me, Matrix.Rotation(theta, 4, "Z") @ Matrix.Translation(-hinge) @ mw) for me, mw in real["basis_deur"]]
-    info = dict(hinge=list(to_city @ hinge), yaw_deg=math.degrees(theta), materials={}, triangles={})
+    lamps = [list(to_city @ o.location) for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("L_")]
+    info = dict(hinge=list(to_city @ hinge), yaw_deg=math.degrees(theta), lamps=lamps, materials={}, triangles={})
     for g in ("basis", "basis_deur"):
         used = sorted({mt.name for me, _ in real[g] for mt in me.materials if mt})
         infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
