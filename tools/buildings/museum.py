@@ -87,7 +87,7 @@ class M:
         self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
         # the rooms (redesign): floors, painted walls, canvases, furniture
         self.parquet = bs.lib("hout_kaal", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
-        self.oak = bs.lib("hout_kaal", "Mus_oak", color=(0.80, 0.64, 0.45), dirt=0.05, wear=0.1)     # shop: light oak
+        self.oak = bs.lib("hout_kaal", "Mus_oak", color=(1.9, 1.55, 1.15), dirt=0.0, wear=0.05)     # shop: light oak (tint > 1 lifts the dark planks)
         self.shopwhite = bs.simple("Mus_shopwhite", (0.92, 0.92, 0.90), 0.35)                       # shop millwork
         self.accent = bs.simple("Mus_accent", (0.13, 0.25, 0.30), 0.8)                              # shop back panels
         self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
@@ -1298,8 +1298,8 @@ def shop(b, m, rng):
         painting(b, m, x, y, nx, ny, z + 3.6, 1.3, 1.7, rng)
     # islands: two rows, the middle aisle (door from the hall -> exit) stays open
     tops = [island(b, m, x, y, 1.8, 0.95, z, rng) for x, y in ((43.0, 2.7), (47.0, 2.7), (57.5, 2.6), (43.0, 7.4),
-                                                                (47.0, 7.4), (51.6, 7.6))]
-    reps = ["kat_beeld", "ramses", "griekse_kruik:1", "alexander", "kat_gayer_anderson", "jupiter"]
+                                                                (47.0, 7.4), (51.6, 7.6), (55.0, 5.9))]
+    reps = ["kat_beeld", "ramses", "griekse_kruik:1", "alexander", "kat_gayer_anderson", "jupiter", "anubis:0"]
     for (x, y, zt), n in zip(tops, reps):
         props.append((n, x, y, zt, 0.0, 0.3))
     # nesting tables (two heights) with replicas, mugs and snow globes by the till
@@ -1316,8 +1316,8 @@ def shop(b, m, rng):
             b.box("Rail_foot", (x - 0.02, 9.9, z), (x + 0.02, 10.5, z + 0.03), m.steel)
         b.box("Rail", (xa, 10.2 - 0.012, z + 1.6), (xc, 10.2 + 0.012, z + 1.625), m.steel)
         if have("tshirt"):
-            for k in range(12):
-                props.append(("tshirt", xa + 0.15 + k * 0.18, 10.2, z + 0.85, 90.0 + rng.uniform(-6, 6), 0.78))
+            for k in range(9):
+                props.append(("tshirt", xa + 0.25 + k * 0.24, 10.2, z + 0.95, 90.0 + rng.uniform(-6, 6), 0.66))
     # jewellery: a glass counter case with busts and necklaces
     jx, jy = 53.4, 2.2
     b.box("Jewel_case", (jx - 0.9, jy - 0.35, z), (jx + 0.9, jy + 0.35, z + 0.85), m.shopwhite, bevel=0.01)
