@@ -39,6 +39,9 @@ CAMS = {
     "tuinstad": ((430.0, -120.0, 40.0), (700.0, 200.0, 0.0), 24.0),
     "politie_straat": ((-875.1, 446.2, 1.7), (-853.5, 451.8, 16.0), 18.0),     # police HQ from the Hofstraat
     "politie_binnenplaats": ((-837.5, 479.1, 1.7), (-852.9, 454.8, 22.0), 18.0),  # courtyard, looking at the tower
+    "politie_klok": ((-845.0, 430.0, 20.0), (-853.5, 451.8, 26.6), 50.0),        # close on the clock (material check)
+    "museum_ingang": ((-671.8, 111.5, 1.7), (-658.9, 117.9, 9.0), 20.0),         # museum front from the quay
+    "museum_laadperron": ((-634.5, 227.7, 1.7), (-646.0, 217.0, 3.5), 24.0),     # museum loading dock at the back
 }
 START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
 
@@ -119,11 +122,16 @@ def stage_level():
             lc.set_editor_property("attenuation_radius", 900.0)
             li.set_actor_label(f"Basis_Lamp_{k}")
         unreal.log("[ue] crew base placed")
-    pol = ROOT / "unreal" / "export" / "politie" / "politie.json"          # police HQ (tools/buildings/politie.py)
-    if pol.exists() and eal.does_asset_exist("/Game/Stad/Meshes/SM_politie"):
+    for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
+        pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
+        if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
+            continue
         info = json.loads(pol.read_text(encoding="utf-8"))
-        eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_politie"), unreal.Vector(0, 0, 0),
-                                    unreal.Rotator(0, 0, 0)).set_actor_label("Politie")
+        eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
+                                    unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
+        unreal.log(f"[ue] {bname} placed")
+        if not info.get("cars"):
+            continue
         car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
         if car:
             g0, bl.G = bl.G, "/Game/Stad"
@@ -136,7 +144,6 @@ def stage_level():
                         a.static_mesh_component.set_material(i, white)
                 a.set_actor_label(f"Politie_auto_{k}")
             bl.G = g0
-        unreal.log("[ue] police HQ placed")
     n_t = n_tree = 0
     for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))

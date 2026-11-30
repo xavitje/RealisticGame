@@ -25,7 +25,8 @@ COL = dict(stadshart=(0.30, 0.22, 0.18), grachten_west=(0.32, 0.26, 0.20), gorde
            speelbaar=(0.45, 0.15, 0.50), rijtjeshuis=(0.32, 0.26, 0.20))   # basis = same colour as its neighbours
 # built for real in Blender (tools/buildings/<id>.py): grow = plan depth factor (the base's model brings its 10 m garden),
 # clear = the rest of its block goes too (the police HQ stands on its own block, the leftover becomes paved square)
-REAL = dict(basis=dict(grow=22.0 / 16.0), politie_hoofd=dict(clear=True))
+# margin = a paved alley of that width round it (the museum, an old exchange, stands free in its block)
+REAL = dict(basis=dict(grow=22.0 / 16.0), politie_hoofd=dict(clear=True), museum=dict(margin=6.0))
 KEY_H = dict(hoofdgebouw=18.0, winkel=10.0, buiten=5.0, speelbaar=12.0)
 
 
@@ -107,6 +108,8 @@ def main():
         ext = lambda f, b: (f[0] + (b[0] - f[0]) * k, f[1] + (b[1] - f[1]) * k)   # noqa: E731
         real[rid] = Polygon([fr, fl, ext(fl, bl_), ext(fr, br)])
     real_union = unary_union(list(real.values())) if real else Polygon()
+    alleys = unary_union([real[r].buffer(o["margin"], join_style=2).difference(real[r]) for r, o in REAL.items()
+                          if o.get("margin")])
     cleared = [Polygon(b["poly"]) for b in c["blocks"]
                if any(Polygon(b["poly"]).intersects(real[r]) for r, o in REAL.items() if o.get("clear"))]
     stats = {}
@@ -125,10 +128,11 @@ def main():
         o.flat(Polygon(s["poly"]).difference(roads), 0.03, "plein")
     for q in cleared:                                 # pavement around a building that has its block to itself
         o.flat(q.difference(roads).difference(real_union), 0.03, "plein")
+    o.flat(alleys.difference(roads).difference(water).difference(real_union), 0.03, "plein")
     stats["open"] = o.write("open")
 
     o = Obj()
-    key_union = unary_union(list(keys.values()) + [real_union]).buffer(0.3)
+    key_union = unary_union(list(keys.values()) + [real_union, alleys]).buffer(0.3)
     for b in c["blocks"]:
         shape = Polygon(b["poly"])
         if any(shape.equals(q) for q in cleared):

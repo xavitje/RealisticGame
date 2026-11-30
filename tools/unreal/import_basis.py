@@ -67,6 +67,7 @@ def main():
             nm = str(s.material_slot_name)
             base = nm[:-4] if nm[-4:-3] == "_" and nm[-3:].isdigit() else nm
             hit = by_safe.get(safe(nm)) or by_safe.get(safe(base))
+            unreal.log_warning(f"[ue] {stem} slot {nm} -> {hit.get_name() if hit else None}")
             if hit:
                 s.set_editor_property("material_interface", hit)
             else:
