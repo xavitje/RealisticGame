@@ -26,6 +26,7 @@ SRC = ROOT / "assets" / "city" / "grijs"
 G = "/Game/StadGrijs"
 MAP = "/Game/Maps/StadGrijs"
 eal = unreal.EditorAssetLibrary
+FLAT = ("grond", "wegen", "open")      # the single-sided ground layers (z 0-0.04 m) under the whole city
 # cameras (stadsplan frame, m): location, target, focal length
 CAMS = {
     "stad_overzicht": ((900.0, -1350.0, 650.0), (-50.0, 50.0, 0.0), 24.0),
@@ -88,6 +89,10 @@ def stage_assets():
                 raise RuntimeError(f"{f.stem}: no colour for slot {nm}")
             s.set_editor_property("material_interface", mi[key])
         sm.set_editor_property("static_materials", slots)
+        if f.stem in FLAT:      # Rafi 30-11 in -game: no street, walking on the canal water; flat layers need no Nanite
+            ns = sm.get_editor_property("nanite_settings")
+            ns.set_editor_property("enabled", False)
+            sm.set_editor_property("nanite_settings", ns)
         bsu = sm.get_editor_property("body_setup")
         if bsu:                                                      # walk and drive on the real triangles
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
@@ -318,11 +323,33 @@ def stage_level():
 _frames = [0]
 
 
+def nanite_usage():
+    """Set and save the Nanite usage flag on every master material the level draws. The editor sets a missing flag
+    only in memory; -game then draws those meshes with the default material (log: "missing usage flag Nanite")."""
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    base = {}
+    for a in eas.get_all_level_actors():
+        for c in a.get_components_by_class(unreal.StaticMeshComponent):
+            for m in c.get_materials():
+                while isinstance(m, unreal.MaterialInstance):
+                    m = m.get_editor_property("parent")
+                if isinstance(m, unreal.Material) and m.get_path_name().startswith("/Game/"):
+                    base[m.get_path_name()] = m
+    bad = []
+    for p, m in base.items():
+        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        if not eal.save_loaded_asset(m, False):
+            bad.append(p)
+    assert not bad, f"could not save {bad}"
+    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(base)} master materials")
+
+
 def _save_then_shoot(dt):
     _frames[0] += 1
     if _frames[0] < 30:
         return
     unreal.unregister_slate_post_tick_callback(_handle)
+    nanite_usage()
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     unreal.log(f"[ue] grey city level saved: {MAP}")
     import shoot  # noqa: F401  (screenshots + fps per Cam_*, then quits)
