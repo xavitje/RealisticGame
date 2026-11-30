@@ -3,6 +3,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "PasserbySubsystem.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -158,6 +159,10 @@ void ULabPlayerComponent::SpawnBody()
 		return;
 	}
 	Body->AttachToComponent(Driver, FAttachmentTransformRules::KeepWorldTransform);
+	if (UPasserbySubsystem* S = GetWorld()->GetSubsystem<UPasserbySubsystem>())
+	{
+		S->AddPerson(Body);      // hair and beard only when near the camera, like the passers-by (M2: 10 enemies cost 10 fps)
+	}
 	// the sample's mannequin keeps animating (motion matching) but is not drawn; every MetaHuman part follows its bones
 	Driver->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
 	Driver->SetHiddenInGame(true);

@@ -24,6 +24,11 @@ void ALabEnemyController::OnPossess(APawn* InPawn)
 	{
 		L->ToggleGear(0);       // rifle in the hands from the start
 	}
+	if (ACharacter* C = Cast<ACharacter>(InPawn))
+	{
+		// far away the hidden mannequin (motion matching) may update less often; the body copies it
+		C->GetMesh()->bEnableUpdateRateOptimizations = true;
+	}
 }
 
 APawn* ALabEnemyController::FindTarget(FVector& OutAimPoint) const

@@ -29,6 +29,18 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		{
 			continue;
 		}
+		AddPerson(A);
+	}
+	for (const FPerson& P : People)
+	{
+		Faces += P.bFace;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[passerby] %d people, %d faces on the body's pose"), People.Num(), Faces);
+}
+
+void UPasserbySubsystem::AddPerson(AActor* A)
+{
+	{
 		FPerson P;
 		P.Actor = A;
 		USkeletalMeshComponent* Body = nullptr;
@@ -38,10 +50,10 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			if (C->GetName() == TEXT("Body")) Body = C;
 			if (C->GetName() == TEXT("Face")) Face = C;
 		}
-		if (Body && Face)
+		if (Body && Face && !Face->LeaderPoseComponent.IsValid())
 		{
 			Face->SetLeaderPoseComponent(Body, true);
-			++Faces;
+			P.bFace = true;
 		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
@@ -49,7 +61,6 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 		People.Add(MoveTemp(P));
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[passerby] %d people, %d faces on the body's pose"), People.Num(), Faces);
 }
 
 void UPasserbySubsystem::Tick(float DeltaTime)

@@ -19,6 +19,8 @@ class REALISMLAB_API UPasserbySubsystem : public UTickableWorldSubsystem
 
 public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	/** M2: a MetaHuman spawned during play (an enemy's or another player's body): its grooms by distance too. */
+	void AddPerson(AActor* Actor);
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -33,6 +35,7 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		TArray<TWeakObjectPtr<UGroomComponent>> Hair;
 		TArray<TWeakObjectPtr<UGroomComponent>> Small;
+		bool bFace = false;
 	};
 	TArray<FPerson> People;
 	float Accum = 0.f;
