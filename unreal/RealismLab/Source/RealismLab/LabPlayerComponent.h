@@ -69,6 +69,10 @@ public:
 	/** Pause menu: next sight (iron -> holo -> scope), suppressor on/off. Saved for the next game too. */
 	void CycleSight();
 	void ToggleSuppressor();
+	/** A shot: the first-person gun kicks back and up (pistol harder). */
+	void Kick(float Strength) { KickAlpha = FMath::Min(1.f, KickAlpha + Strength); }
+	/** A shot without aiming (every client): the gun comes up from rest, points ahead for a moment, then sinks back. */
+	void NoteShot();
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
@@ -157,5 +161,8 @@ private:
 	float EyeZ = 0.f;           // first-person eye height, smoothed
 	bool bDownView = false;     // first person but down: watching from third person
 	float SightAlpha = 0.f;
-	float ReloadAlpha = 0.f;    // first person: 0 .. 1 how far the gun is tipped over for a reload     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
+	float ReloadAlpha = 0.f;
+	float KickAlpha = 0.f;
+	float ReadyAlpha = 0.f;     // first person: 0 at rest .. 1 held up ahead (after a shot without aiming)
+	double ShotUntil = 0.0;     // world time: held up and ahead until then      // first person: recoil of the last shots, dies away in ~0.15 s    // first person: 0 .. 1 how far the gun is tipped over for a reload     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };

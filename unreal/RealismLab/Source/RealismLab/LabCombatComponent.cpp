@@ -311,6 +311,11 @@ void ULabCombatComponent::FireLocal()
 	PC->GetPlayerViewPoint(Eye, View);
 	const FVector From = Muzzle(W);
 	PlayShotFx(W, From, From, FVector::ZeroVector, 0, true);   // flash and bang now; the hit comes from the server
+	if (ULabPlayerComponent* LK = GetOwner()->FindComponentByClass<ULabPlayerComponent>())
+	{
+		LK->Kick(W == 1 ? 1.f : 0.6f);
+		LK->NoteShot();
+	}
 	// recoil: the view kicks up and a little sideways
 	PC->SetControlRotation(PC->GetControlRotation() + FRotator(G.Recoil * FMath::FRandRange(0.8f, 1.2f), G.Recoil * FMath::FRandRange(-0.35f, 0.35f), 0.f));
 	ServerFire(W, Eye, View.Vector());
@@ -416,6 +421,10 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 	if (bMuzzle)
 	{
 		PlayAction(FireClips[Weapon], 0.7f);
+		if (ULabPlayerComponent* LN = GetOwner()->FindComponentByClass<ULabPlayerComponent>())
+		{
+			LN->NoteShot();            // the others see him bring the gun up when he fires from the hip
+		}
 		// suppressed: a sharp, much softer crack that carries a third as far, and hardly any flash
 		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, bCan ? 0.3f : Weapon == 0 ? 1.f : 0.8f,
 			FMath::FRandRange(0.95f, 1.05f) * (bCan ? 1.35f : 1.f), 0.f, bCan ? SuppressedAttenuation.Get() : ShotAttenuation.Get());
@@ -645,7 +654,20 @@ void ULabCombatComponent::OnRep_Down()
 		M->SetCollisionProfileName(MeshProfile.IsNone() ? FName(TEXT("CharacterMesh")) : MeshProfile);
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-		C->SetActorLocation(Pelvis + FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.5f), false, nullptr, ETeleportType::TeleportPhysics);
+		// stand up ON the ground under the body: trace down from above the pelvis to the street, capsule on top of it
+		const float Half = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		FVector Stand = Pelvis + FVector(0.f, 0.f, Half);
+		FHitResult G;
+		FCollisionQueryParams GQ(TEXT("LabStandUp"), false, C);
+		if (const ULabPlayerComponent* LP = C->FindComponentByClass<ULabPlayerComponent>(); LP && LP->GetBody())
+		{
+			GQ.AddIgnoredActor(LP->GetBody());
+		}
+		if (GetWorld()->LineTraceSingleByChannel(G, Pelvis + FVector(0.f, 0.f, 100.f), Pelvis - FVector(0.f, 0.f, 300.f), ECC_Visibility, GQ))
+		{
+			Stand.Z = G.ImpactPoint.Z + Half + 2.f;
+		}
+		C->SetActorLocation(Stand, false, nullptr, ETeleportType::TeleportPhysics);
 		M->AttachToComponent(C->GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
 		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);

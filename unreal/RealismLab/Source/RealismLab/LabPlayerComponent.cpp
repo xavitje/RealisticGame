@@ -451,7 +451,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
 	{
-		// first person: always (Rafi 30-11: looking up, the pistol flew away from the hands)
+		A->SetAiming(bAiming || GetWorld()->GetTimeSeconds() < ShotUntil);
 		A->SetAimPitch(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch));
 	}
 	// the item in the hand, placed by the hands of the aim pose (Rafi 29-11: it floated beside open hands): the grip in
@@ -485,7 +485,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// third person: the grip in the right palm, the barrel along the body's facing: level while aiming (tilted
 		// with the view), pointing down-forward at low ready. (Not along right->left hand any more: the left hand is
 		// now put on the gun by IK, 30-11.)
-		Fwd = FRotator(bAiming ? FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch) : -20.f, C->GetActorRotation().Yaw, 0.f).Vector();
+		// the yaw of the body you SEE (the sample turns the mesh's root after the capsule; Rafi 30-11: pressing S the gun
+		// flipped round at once and the body after it). The mannequin's root faces +Y: +90 degrees.
+		const float SeenYaw = bAiming ? C->GetActorRotation().Yaw : C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw + 90.f;
+		Fwd = FRotator(bAiming ? FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch) : -20.f, SeenYaw, 0.f).Vector();
 		const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
 		if (G.Mesh->GetAttachParent() != Visible)
 		{
@@ -656,7 +659,8 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 		case 1: RestRot = FRotator(-25.f, -8.f, 0.f); break;      // pistol: low ready, two hands
 		default: RestRot = FRotator(-15.f, 0.f, 0.f); break;      // lamp: beam ahead and down
 	}
-	FQuat R = FQuat::Slerp(RestRot.Quaternion(), FQuat::Identity, A);
+	ReadyAlpha = FMath::FInterpTo(ReadyAlpha, GetWorld()->GetTimeSeconds() < ShotUntil ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 12.f);
+	FQuat R = FQuat::Slerp(RestRot.Quaternion(), FQuat::Identity, FMath::Max(A, ReadyAlpha));
 	// reloading (Rafi 30-11: in first person you saw nothing of it): the gun rolls onto its side and dips towards the
 	// chest, the left hand goes to the magazine well, then everything comes back
 	const ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
@@ -666,6 +670,14 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	{
 		R = R * FQuat::Slerp(FQuat::Identity, FRotator(-12.f, 8.f, 38.f).Quaternion(), ReloadAlpha);
 		Dip = FVector(-4.f, -3.f, -7.f) * ReloadAlpha;
+	}
+	// recoil: back and muzzle up, gone in ~0.15 s (Rafi 30-11: "het pistool reageert niet op schoten")
+	KickAlpha = FMath::FInterpTo(KickAlpha, 0.f, GetWorld()->GetDeltaSeconds(), 14.f);
+	if (KickAlpha > 0.01f)
+	{
+		const float Up = InHand == 1 ? 9.f : 3.5f;
+		R = R * FRotator(Up * KickAlpha, 0.f, 0.f).Quaternion();
+		Dip += FVector(-(InHand == 1 ? 3.f : 2.5f) * KickAlpha, 0.f, 0.4f * KickAlpha);
 	}
 	G.Mesh->SetRelativeLocationAndRotation(At + Dip - R.RotateVector(Sight), R);
 	// the scope picture covers everything when fully up: the rifle out of the way then
@@ -899,6 +911,16 @@ void ULabPlayerComponent::PlayAction(UAnimSequenceBase* Clip, float Weight)
 		A->PlayAction(Clip, Weight);
 	}
 	// (not on the first-person arms: there the gun tips over for a reload and both hands stay on it; Rafi 30-11)
+}
+
+void ULabPlayerComponent::NoteShot()
+{
+	// Rafi 30-11: firing from the hip the gun stayed in its rest pose
+	ShotUntil = GetWorld()->GetTimeSeconds() + 0.8;
+	if (ULabBodyAnimInstance* A = Visible ? Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()) : nullptr)
+	{
+		A->SetAiming(true);              // third person: the body brings it up (the tick lets it down again)
+	}
 }
 
 void ULabPlayerComponent::SetAimingAI(bool bOn)
