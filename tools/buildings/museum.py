@@ -319,11 +319,11 @@ def centre(b, m, rng):
         b.fbox("Pilaster_cap", f, u - 0.08, u + 0.68, -0.33, 0.0, ER - 1.0, ER - 0.7, m.stone)
     b.fbox("Name_band", f, w / 2 - 5.0, w / 2 + 5.0, -0.1, T, 13.0, 14.6, m.stone)
     cu = bpy.data.curves.new("Name_MUSEUM", "FONT")
-    cu.body, cu.size, cu.extrude, cu.align_x, cu.space_character = "MUSEUM", 1.1, 0.04, "CENTER", 1.3
+    cu.body, cu.size, cu.extrude, cu.align_x, cu.space_character = "MUSEUM", 0.8, 0.04, "CENTER", 1.15   # fits between the inner pilasters (4 m)
     o = bpy.data.objects.new("Name_MUSEUM", cu)
     b.coll.objects.link(o)
     o.data.materials.append(m.gold)
-    o.location = f.p(w / 2, -0.15, 13.4)
+    o.location = f.p(w / 2, -0.15, 13.5)
     o.rotation_euler = (math.radians(90), 0.0, 0.0)
     b.objs.append(o)
     for za, zb, pr in ((ER - 0.7, ER - 0.45, 0.12), (ER - 0.45, ER - 0.2, 0.24), (ER - 0.2, ER, 0.35)):

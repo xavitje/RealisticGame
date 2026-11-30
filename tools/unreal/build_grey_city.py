@@ -190,7 +190,9 @@ def stage_level():
         if car:
             g0, bl.G = bl.G, "/Game/Stad"
             lak = striping()
-            bar = bl.instance("Politie_zwaailicht", bl.master_simple(), dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
+            # reuse M_Simple: recreating it orphans the building MIs made from it (the checker clock and spire)
+            simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+            bar = bl.instance("Politie_zwaailicht", simple, dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
                                                                             Metallic=0.0))
             cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
             for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
