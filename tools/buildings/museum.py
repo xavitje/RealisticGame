@@ -76,6 +76,15 @@ class M:
         self.glass = mats["glass"]
         self.room = mats["room"]
         self.blind = bs.simple("Mus_blind", (0.72, 0.70, 0.64), 0.8)     # window() draws blinds with m.blind
+        self.wall = bs.simple("Mus_wall", (0.78, 0.76, 0.71), 0.85)            # painted plaster inside
+        self.wood = bs.lib("hout_geverfd", "Mus_wood", color=(0.30, 0.17, 0.09), wear=0.2, dirt=0.2, paint=0.3)
+        self.marble = bs.simple("Mus_marble", (0.86, 0.85, 0.82), 0.25, noise=0.08, scale=3.0)
+        self.red = bs.simple("Mus_banner", (0.42, 0.03, 0.05), 0.8)
+        self.rubber = bs.simple("Mus_rubber", (0.025, 0.025, 0.025), 0.8)
+        self.yellow = bs.simple("Mus_yellow", (0.85, 0.62, 0.02), 0.5)
+        self.steel = bs.simple("Mus_steel", (0.35, 0.36, 0.37), 0.4, metallic=0.9, noise=0.15, scale=8.0)
+        self.green = bs.simple("Mus_green", (0.02, 0.5, 0.05), 0.4)
+        self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
 
 
 def arc(uc, zc, r, a0=0.0, a1=math.pi, k=12):
@@ -109,7 +118,8 @@ def kelder(b, m, f, c):
     return (u0, u1, z0, z1)
 
 
-def facade(b, m, f, u0, u1, rng, top=E, ext=(True, True), court=False, bays=True, attic=False, skip=(), extra=()):
+def facade(b, m, f, u0, u1, rng, top=E, ext=(True, True), court=False, bays=True, attic=False, skip=(), extra=(),
+           open_=()):
     """One wall: stone plinth with cellar windows, brick, bel-etage arched windows, square first floor windows,
     stone bands, stepped stone cornice at `top`. skip = [(ua, ub)]: no bays there (doors, the dock)."""
     holes, low = [], []
@@ -147,9 +157,9 @@ def facade(b, m, f, u0, u1, rng, top=E, ext=(True, True), court=False, bays=True
                                       (top - 0.2, top, 0.35))):
         g = 0.35 - pr
         b.fbox("Cornice", f, u0 - e[0] + (g if ext[0] else 0), u1 + e[1] - (g if ext[1] else 0), -pr, T, za, zb, m.stone)
-    b.wall("Room", f, u0, u1, 0.0, top, [], m.room, w0=T + 0.7, w1=T + 0.75)
+    b.wall("Room", f, u0, u1, 0.0, top, list(open_), m.room, w0=T + 0.7, w1=T + 0.75)
     for z in (PL, F1, 12.6) + ((top - 0.7,) if attic else ()):
-        b.wall("Room_floor", f, u0, u1, z - 0.3, z, [], m.room, w0=T, w1=T + 0.75)
+        b.wall("Room_floor", f, u0, u1, z - 0.3, z, list(open_), m.room, w0=T, w1=T + 0.75)
     return holes
 
 
@@ -376,26 +386,97 @@ def pavilion(b, m, rng, west, front):
         plain(b, m, f, i0, i1, E - 0.7, EP)
 
 
+DOOR_W, DOOR_Z0, DOOR_Z1 = 3.6, 1.2, 5.0      # dock doors: width, sill (= platform), top
+
+
 def dock(b, m, f, u0, u1):
-    """Loading dock at the back: a raised concrete platform, two roller doors, a canopy, steps and bumpers.
-    Returns the door holes (with their lintels) for the back wall."""
-    holes = []
-    for c in (u0 + 3.0, u1 - 3.0):
-        b.fbox("Dock_door", f, c - 1.8, c + 1.8, 0.3, 0.36, 1.2, 5.0, m.dockdoor)
-        for z in np.arange(1.4, 5.0, 0.12):
-            b.fbox("Dock_slat", f, c - 1.8, c + 1.8, 0.28, 0.3, z - 0.01, z + 0.01, m.dockdoor)
-        holes.append((c - 1.8, c + 1.8, 1.2, 5.4))
-        b.fbox("Dock_lintel", f, c - 2.0, c + 2.0, -0.08, T, 5.0, 5.4, m.stone)
-    b.fbox("Dock_floor", f, u0, u1, -3.0, 0.0, 0.0, 1.2, m.floor)
-    b.fbox("Dock_edge", f, u0, u1, -3.05, -2.95, 0.0, 1.25, m.iron)
-    for c in (u0 + 1.5, u0 + 4.5, u1 - 4.5, u1 - 1.5):
-        b.fbox("Dock_bumper", f, c - 0.15, c + 0.15, -3.2, -3.05, 0.6, 1.1, m.iron)
+    """Loading dock at the back: a raised platform with dock levelers, two roller door openings with black dock
+    shelters, numbers, traffic lights and lamps, yellow bumpers and guard posts, truck lanes on the street, and a
+    loading room behind the doors with the opening buttons. The door leaves are separate (doors in museum.json, made
+    by door_leaves()), so they can roll up in the game. Returns (holes, open_, doors) for the back facade."""
+    holes, doors = [], []
+    for k, c in enumerate((u0 + 3.0, u1 - 3.0)):
+        a, d = c - DOOR_W / 2, c + DOOR_W / 2
+        holes.append((a, d, DOOR_Z0, DOOR_Z1 + 0.4))
+        b.fbox("Dock_lintel", f, a - 0.2, d + 0.2, -0.08, T, DOOR_Z1, DOOR_Z1 + 0.4, m.stone)
+        b.fbox("Dock_rail", f, a - 0.08, a, 0.2, 0.42, DOOR_Z0, DOOR_Z1, m.steel)            # guide rails
+        b.fbox("Dock_rail", f, d, d + 0.08, 0.2, 0.42, DOOR_Z0, DOOR_Z1, m.steel)
+        # dock shelter: black padded frame round the opening, 0.6 m out from the wall
+        b.fbox("Shelter", f, a - 0.6, a, -0.6, -0.02, DOOR_Z0, DOOR_Z1 + 0.6, m.rubber, bevel=0.03)
+        b.fbox("Shelter", f, d, d + 0.6, -0.6, -0.02, DOOR_Z0, DOOR_Z1 + 0.6, m.rubber, bevel=0.03)
+        b.fbox("Shelter", f, a, d, -0.6, -0.02, DOOR_Z1 + 0.05, DOOR_Z1 + 0.6, m.rubber, bevel=0.03)
+        for z in np.arange(DOOR_Z0 + 0.4, DOOR_Z1, 0.9):                                 # yellow guide stripes
+            for x in (a - 0.6, d + 0.55):
+                b.fbox("Shelter_mark", f, x, x + 0.05, -0.62, -0.6, z, z + 0.35, m.yellow)
+        b.fbox("Dock_number", f, c - 0.4, c + 0.4, -0.64, -0.6, DOOR_Z1 + 0.15, DOOR_Z1 + 0.5, m.yellow)
+        pol.letters(b, m, f, c, DOOR_Z1 + 0.2, -0.64, text=f"0{k + 1}", size=0.28, mat=m.iron, space=1.0, depth=0.01)
+        # dock leveler: a steel plate in the platform before the door, yellow/black edge
+        b.fbox("Leveler", f, a + 0.1, d - 0.1, -3.0, -0.6, DOOR_Z0 - 0.02, DOOR_Z0 + 0.01, m.steel)
+        for i in range(8):
+            u = a + 0.1 + i * (DOOR_W - 0.2) / 8
+            b.fbox("Leveler_edge", f, u, u + (DOOR_W - 0.2) / 8, -3.06, -2.98, DOOR_Z0 - 0.1, DOOR_Z0 + 0.012,
+                   m.yellow if i % 2 == 0 else m.iron)
+        for x in (a - 0.45, d + 0.15):                                                   # bumpers under it
+            b.fbox("Bumper", f, x, x + 0.3, -3.25, -3.05, 0.55, 1.05, m.rubber, bevel=0.03)
+        # traffic light and lamp beside the door
+        b.fbox("Light_box", f, d + 0.75, d + 1.0, -0.15, 0.0, 2.2, 2.75, m.iron)
+        b.disc("Light_red", f, d + 0.875, 2.6, 0.07, -0.17, -0.15, m.red, segs=12)
+        b.disc("Light_green", f, d + 0.875, 2.35, 0.07, -0.17, -0.15, m.green, segs=12)
+        b.fbox("Lamp_arm", f, c - 0.03, c + 0.03, -1.1, 0.0, DOOR_Z1 + 1.0, DOOR_Z1 + 1.06, m.iron)
+        b.fbox("Lamp_head", f, c - 0.25, c + 0.25, -1.3, -0.9, DOOR_Z1 + 0.85, DOOR_Z1 + 1.0, m.iron)
+        # inside: the button box on the wall of the loading room, right of the door
+        b.fbox("Button_box", f, d + 0.5, d + 0.75, T - 0.02, T + 0.1, 2.3, 2.75, m.yellow)
+        b.disc("Button_up", f, d + 0.625, 2.62, 0.04, T + 0.1, T + 0.13, m.green, segs=12)
+        b.disc("Button_down", f, d + 0.625, 2.45, 0.04, T + 0.1, T + 0.13, m.red, segs=12)
+        doors.append(dict(kind="roller", u=c, w=0.33, z=DOOR_Z0, width=DOOR_W, height=DOOR_Z1 - DOOR_Z0,
+                          use=(d + 0.625, T + 0.6, 2.0)))
+    # the platform, its edge, guard posts and steps
+    b.fbox("Dock_floor", f, u0, u1, -3.0, 0.0, 0.0, DOOR_Z0, m.floor)
+    b.fbox("Dock_edge", f, u0, u1, -3.05, -2.95, 0.0, DOOR_Z0 + 0.05, m.iron)
+    for x in (u0 + 0.15, u1 - 0.45):
+        b.fbox("Guard_post", f, x, x + 0.3, -2.9, -2.6, DOOR_Z0, DOOR_Z0 + 1.1, m.yellow, bevel=0.05)
     for k in range(5):                                    # steps down beside the platform
         b.fbox("Dock_step", f, u1 + k * 0.3, u1 + (k + 1) * 0.3, -3.0, -1.6, 0.0, 1.0 - 0.2 * k, m.floor)
-    b.fbox("Dock_canopy", f, u0 - 0.5, u1 + 0.5, -4.0, 0.0, 6.0, 6.25, m.zinc)
+    b.fbox("Dock_canopy", f, u0 - 0.5, u1 + 0.5, -4.0, 0.0, 6.6, 6.85, m.zinc)
     for c in (u0, u1):
-        b.fbox("Dock_post", f, c - 0.1, c + 0.1, -3.9, -3.7, 1.2, 6.0, m.iron)
-    return holes
+        b.fbox("Dock_post", f, c - 0.1, c + 0.1, -3.9, -3.7, DOOR_Z0, 6.6, m.iron)
+    for c in (u0 + 3.0, u1 - 3.0):                         # truck lanes on the street, 16 m long
+        for x in (c - 1.6, c + 1.5):
+            b.fbox("Lane", f, x, x + 0.1, -19.0, -3.3, 0.035, 0.045, m.white)
+    # the loading room behind the doors: 8 m deep, floor at platform height, plain walls
+    r0, r1 = T, T + 8.0
+    b.fbox("Load_floor", f, u0, u1, r0, r1, PL - 0.6, DOOR_Z0, m.floor)
+    b.fbox("Load_ceiling", f, u0 - 0.1, u1 + 0.1, r0, r1 + 0.1, 6.0, 6.2, m.wall)
+    b.fbox("Load_back", f, u0 - 0.1, u1 + 0.1, r1, r1 + 0.1, DOOR_Z0, 6.0, m.wall)
+    for u in (u0 - 0.1, u1):
+        b.fbox("Load_side", f, u, u + 0.1, r0, r1, DOOR_Z0, 6.0, m.wall)
+    b.fbox("Load_door", f, (u0 + u1) / 2 - 0.9, (u0 + u1) / 2 + 0.9, r1 - 0.02, r1, DOOR_Z0, DOOR_Z0 + 2.4, m.dockdoor)
+    for k in range(3):
+        u = u0 + (u1 - u0) * (k + 0.5) / 3
+        b.fbox("Load_light", f, u - 0.6, u + 0.6, r0 + 3.8, r0 + 4.2, 5.95, 6.0, m.white)
+    open_ = [(u0, u1, 0.0, 6.2)]
+    return holes, open_, doors
+
+
+def staff_door(b, m, f, uc):
+    """Staff entrance beside the dock: a steel door with a keypad, a small porch light and a hall behind it.
+    The leaf is separate (doors in museum.json). Returns (hole, open_, door)."""
+    a, d, zt = uc - 0.55, uc + 0.55, 2.4
+    b.fbox("Staff_frame", f, a - 0.08, a, -0.04, T, 0.0, zt + 0.08, m.steel)
+    b.fbox("Staff_frame", f, d, d + 0.08, -0.04, T, 0.0, zt + 0.08, m.steel)
+    b.fbox("Staff_frame", f, a - 0.08, d + 0.08, -0.04, T, zt, zt + 0.08, m.steel)
+    b.fbox("Staff_step", f, a - 0.4, d + 0.4, -0.8, 0.0, 0.0, 0.08, m.blue)
+    b.fbox("Staff_canopy", f, a - 0.5, d + 0.5, -1.0, 0.0, zt + 0.45, zt + 0.55, m.zinc)
+    b.fbox("Staff_sign", f, d + 0.25, d + 0.65, -0.02, 0.0, 1.9, 2.2, m.white)
+    # the hall behind: 3 m deep, stairs up to the bel-etage come later
+    b.fbox("Staff_floor", f, a - 0.6, d + 0.6, T, T + 3.0, -0.1, 0.02, m.floor)
+    b.fbox("Staff_ceiling", f, a - 0.7, d + 0.7, T, T + 3.1, 2.9, 3.0, m.wall)
+    b.fbox("Staff_back", f, a - 0.7, d + 0.7, T + 3.0, T + 3.1, 0.0, 2.9, m.wall)
+    for u in (a - 0.7, d + 0.6):
+        b.fbox("Staff_side", f, u, u + 0.1, T, T + 3.0, 0.0, 2.9, m.wall)
+    door = dict(kind="keypad", u=a, w=0.2, z=0.0, width=d - a, height=zt, use=(d + 0.35, -0.6, 0.0),
+                keypad=(d + 0.35, 0.0, 1.45))
+    return (a - 0.08, d + 0.08, 0.0, zt + 0.08), [(a - 0.7, d + 0.7, 0.0, 3.0)], door
 
 
 def build(coll, mats, rng):
@@ -410,7 +491,16 @@ def build(coll, mats, rng):
     # back with the loading dock (the back facade runs from x = L - PAV to PAV)
     fb = F(L - PAV, DP, -1, 0)
     u0, u1 = L - PAV - DOCK[1], L - PAV - DOCK[0]
-    facade(b, m, fb, 0.0, L - 2 * PAV, rng, ext=(False, False), skip=[(u0, u1)], extra=dock(b, m, fb, u0, u1))
+    dh, dopen, doors = dock(b, m, fb, u0, u1)
+    sh, sopen, sdoor = staff_door(b, m, fb, u1 + 3.4)
+    doors.append(sdoor)
+    facade(b, m, fb, 0.0, L - 2 * PAV, rng, ext=(False, False), skip=[(u0, u1), (sh[0], sh[1])], extra=dh + [sh],
+           open_=dopen + sopen)
+    for dr in doors:                                    # door frames in building coordinates (the leaves move)
+        dr["pos"], dr["dir"] = list(fb.p(dr["u"], dr["w"], dr["z"])), list(fb.d)
+        dr["use_pos"] = list(fb.p(*dr["use"]))
+        if "keypad" in dr:
+            dr["keypad_pos"] = list(fb.p(*dr["keypad"]))
     for west in (True, False):
         for front in (True, False):
             pavilion(b, m, rng, west, front)
@@ -423,7 +513,168 @@ def build(coll, mats, rng):
     facade(b, m, F(CX1, CY1, 0, -1), 0.0, CY1 - CY0, rng, **inner)
     b.box("Hall_floor", (CX0, CY0, PL - 0.3), (CX1, CY1, PL), m.floor)
     roofs(b, m)
-    return b, m
+    props = interior(b, m, rng) + exterior(b, m)
+    kp = doors[-1]["keypad_pos"]
+    props.append(("keypad", kp[0], kp[1] + 0.05, kp[2] - 0.12, math.degrees(math.atan2(fb.d.y, fb.d.x)) + 180.0, 0.25))
+    props.append(("pallets", 32.0, DP + 1.6, DOOR_Z0, 0.0, 0.6))      # on the platform between the doors
+    return b, m, dict(doors=doors, props=props)
+
+
+GD = 3.5                 # depth of the galleries round the hall
+STAIR = ((18.2, 20.6), (43.4, 45.8))    # the two stairs up to the back gallery (x ranges)
+PYR = (32.0, 50.0, 12.0, PL + 3.2, 6.5)  # café pyramid: centre x, y, base side, base z, height
+
+
+def interior(b, m, rng):
+    """The old trading hall as museum hall (Louvre / British Museum): galleries on stone columns all round at the
+    first floor, two stairs up at the back, in the middle the café under a glass pyramid, the exhibition in the
+    front half. Returns the free props to place [(name, x, y, z, yaw, height)]."""
+    x0, x1, y0, y1 = CX0 + GD, CX1 - GD, CY0 + GD, CY1 - GD          # inner edge of the galleries
+    zg = F1
+    for lo, hi in (((CX0, CY0), (CX1, y0)), ((CX0, y1), (CX1, CY1)), ((CX0, y0), (x0, y1)), ((x1, y0), (CX1, y1))):
+        b.box("Gallery", (*lo, zg - 0.4), (*hi, zg), m.floor)
+        b.box("Gallery_soffit", (lo[0] + 0.01, lo[1] + 0.01, zg - 0.42), (hi[0] - 0.01, hi[1] - 0.01, zg - 0.4), m.wall)
+    b.box("Gallery_beam", (x0 - 0.3, y0 - 0.3, zg - 0.75), (x1 + 0.3, y0 + 0.3, zg - 0.4), m.stone)
+    b.box("Gallery_beam", (x0 - 0.3, y1 - 0.3, zg - 0.75), (x1 + 0.3, y1 + 0.3, zg - 0.4), m.stone)
+    b.box("Gallery_beam", (x0 - 0.3, y0 + 0.3, zg - 0.75), (x0 + 0.3, y1 - 0.3, zg - 0.4), m.stone)
+    b.box("Gallery_beam", (x1 - 0.3, y0 + 0.3, zg - 0.75), (x1 + 0.3, y1 - 0.3, zg - 0.4), m.stone)
+
+    def stair_gap(x):
+        return any(a - 0.3 < x < c + 0.3 for a, c in STAIR)
+    cols = [(x, y0) for x in np.linspace(x0, x1, 8)] + [(x, y1) for x in np.linspace(x0, x1, 8)]
+    cols += [(x, y) for x in (x0, x1) for y in np.linspace(y0, y1, 17)[1:-1]]
+    for x, y in cols:                                  # Doric columns: base, square shaft, capital
+        b.box("Column_base", (x - 0.4, y - 0.4, PL), (x + 0.4, y + 0.4, PL + 0.3), m.stone, bevel=0.02)
+        b.box("Column", (x - 0.26, y - 0.26, PL + 0.3), (x + 0.26, y + 0.26, zg - 1.05), m.marble, bevel=0.05)
+        b.box("Column_cap", (x - 0.4, y - 0.4, zg - 1.05), (x + 0.4, y + 0.4, zg - 0.75), m.stone, bevel=0.02)
+    # balustrade on the gallery edges: stone plinth and rail, iron bars
+    rails = [((x0, y0), (x1, y0)), ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1))]
+    gaps = [x0] + [v for a, c in STAIR for v in (a, c)] + [x1]
+    rails += [((gaps[i], y1), (gaps[i + 1], y1)) for i in (0, 2, 4)]
+    for (ax, ay), (cx, cy) in rails:
+        dx, dy = (0.08 if ax == cx else 0.0), (0.08 if ay == cy else 0.0)
+        b.box("Balustrade_base", (ax - dx, ay - dy, zg), (cx + dx, cy + dy, zg + 0.15), m.stone)
+        b.box("Balustrade_rail", (ax - dx, ay - dy, zg + 0.95), (cx + dx, cy + dy, zg + 1.05), m.stone)
+        n = int(max(abs(cx - ax), abs(cy - ay)) / 0.3)
+        for t in np.linspace(0, 1, n + 1):
+            x, y = ax + (cx - ax) * t, ay + (cy - ay) * t
+            b.box("Baluster", (x - 0.02, y - 0.02, zg + 0.15), (x + 0.02, y + 0.02, zg + 0.95), m.iron)
+    # two stairs from the hall up to the back gallery, iron handrails
+    n = 34
+    ya, yb = y1 - 14.5, y1
+    for a, c in STAIR:
+        for k in range(n):
+            b.box("Step", (a, ya + (yb - ya) * k / n, PL), (c, ya + (yb - ya) * (k + 1) / n, PL + (zg - PL) * (k + 1) / n),
+                  m.marble)
+        for x in (a + 0.05, c - 0.05):
+            obox(b, "Handrail", (x, ya, PL + 1.0), (x, yb, zg + 1.0), 0.05, 0.05, m.iron)
+            for t in np.linspace(0.05, 0.95, 8):
+                y, z = ya + (yb - ya) * t, PL + (zg - PL) * t
+                b.box("Handrail_post", (x - 0.02, y - 0.02, z), (x + 0.02, y + 0.02, z + 1.0), m.iron)
+    # the café under a glass pyramid in the middle
+    cx, cy, side, zb, h = PYR
+    r = side / 2
+    cs = [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)]
+    apex = (cx, cy, zb + h)
+    mesh(b, "Pyramid_glass", [[(*cs[i], zb), (*cs[(i + 1) % 4], zb), apex] for i in range(4)], m.glass)
+    for i in range(4):
+        p0, p1 = (*cs[i], zb), (*cs[(i + 1) % 4], zb)
+        obox(b, "Pyramid_edge", p0, apex, 0.14, 0.14, m.iron)
+        obox(b, "Pyramid_ring", p0, p1, 0.2, 0.25, m.iron)
+        for t in (0.25, 0.5, 0.75):                          # glazing bars across each face
+            q0 = [v + (a - v) * t for v, a in zip(p0, apex)]
+            q1 = [v + (a - v) * t for v, a in zip(p1, apex)]
+            obox(b, "Pyramid_bar", q0, q1, 0.05, 0.05, m.iron)
+        b.box("Pyramid_column", (cs[i][0] - 0.15, cs[i][1] - 0.15, PL), (cs[i][0] + 0.15, cs[i][1] + 0.15, zb), m.iron)
+    b.box("Cafe_floor", (cx - r, cy - r, PL), (cx + r, cy + r, PL + 0.02), m.wood)
+    # octagonal counter (open to the south for the staff), service block with the name in the middle
+    for k in range(8):
+        if k == 6:
+            continue
+        a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
+        q0, q1 = (cx + 2.6 * math.cos(a0), cy + 2.6 * math.sin(a0)), (cx + 2.6 * math.cos(a1), cy + 2.6 * math.sin(a1))
+        obox(b, "Counter", (*q0, PL + 0.55), (*q1, PL + 0.55), 0.6, 1.1, m.wood)
+        obox(b, "Counter_top", (*q0, PL + 1.12), (*q1, PL + 1.12), 0.75, 0.05, m.marble)
+    b.box("Cafe_block", (cx - 0.8, cy - 0.8, PL), (cx + 0.8, cy + 0.8, PL + 2.6), m.wood)
+    for f in (F(cx - 0.8, cy - 0.8, 1, 0), F(cx + 0.8, cy - 0.8, 0, 1), F(cx + 0.8, cy + 0.8, -1, 0),
+              F(cx - 0.8, cy + 0.8, 0, -1)):
+        pol.letters(b, m, f, 0.8, PL + 1.9, 0.0, text="CAFÉ", size=0.28, mat=m.gold, space=1.1, depth=0.01)
+    props = [("koffiemachine", cx + 1.6, cy, PL + 1.14, 90.0, 0.5)]
+    # tables with chairs round the counter, inside and just outside the pyramid
+    for k in range(14):
+        a = 2 * math.pi * (k + 0.5) / 14
+        rr = 4.6 if k % 2 == 0 else 6.9
+        tx, ty = cx + rr * math.cos(a), cy + rr * math.sin(a)
+        b.box("Table_leg", (tx - 0.05, ty - 0.05, PL), (tx + 0.05, ty + 0.05, PL + 0.73), m.iron)
+        b.box("Table_foot", (tx - 0.25, ty - 0.25, PL), (tx + 0.25, ty + 0.25, PL + 0.03), m.iron)
+        b.box("Table_top", (tx - 0.38, ty - 0.38, PL + 0.73), (tx + 0.38, ty + 0.38, PL + 0.76), m.marble)
+        for j in range(3):
+            ca = a + 2 * math.pi * j / 3 + 0.4
+            sx, sy = tx + 0.62 * math.cos(ca), ty + 0.62 * math.sin(ca)
+            b.box("Chair_seat", (sx - 0.21, sy - 0.21, PL + 0.43), (sx + 0.21, sy + 0.21, PL + 0.47), m.wood)
+            bx, by = sx + 0.2 * math.cos(ca), sy + 0.2 * math.sin(ca)
+            obox(b, "Chair_back", (bx - 0.18 * math.sin(ca), by + 0.18 * math.cos(ca), PL + 0.68),
+                 (bx + 0.18 * math.sin(ca), by - 0.18 * math.cos(ca), PL + 0.68), 0.03, 0.45, m.wood)
+            for lx, ly in ((-0.17, -0.17), (0.17, -0.17), (-0.17, 0.17), (0.17, 0.17)):
+                b.box("Chair_leg", (sx + lx - 0.015, sy + ly - 0.015, PL), (sx + lx + 0.015, sy + ly + 0.015, PL + 0.43),
+                      m.iron)
+    for x, y in ((cx - r - 0.8, cy - r - 0.8), (cx + r + 0.8, cy - r - 0.8), (cx - r - 0.8, cy + r + 0.8),
+                 (cx + r + 0.8, cy + r + 0.8)):
+        props.append(("palm", x, y, PL, 0.0, 2.2))
+    # the exhibition in the front half: Apollo in the middle on a plinth inside a rope square, busts, the torso, the
+    # sarcophagus, vases in glass cases, cabinets along the walls, leather benches
+    def plinth(x, y, w, h):
+        b.box("Plinth", (x - w / 2, y - w / 2, PL), (x + w / 2, y + w / 2, PL + h), m.marble, bevel=0.02)
+        b.box("Plinth_foot", (x - w / 2 - 0.05, y - w / 2 - 0.05, PL), (x + w / 2 + 0.05, y + w / 2 + 0.05, PL + 0.1),
+              m.stone)
+        return PL + h
+    props += [("apollo", 32.0, 27.0, plinth(32.0, 27.0, 1.4, 1.0), 0.0, 2.3)]
+    for x, y in ((29.6, 24.6), (34.4, 24.6), (34.4, 29.4), (29.6, 29.4)):
+        props.append(("velvet_rope", x, y, PL, 0.0, 1.0))
+    props += [("buste_cc0", 22.5, 22.0, plinth(22.5, 22.0, 0.6, 1.15), 0.0, 0.55),
+              ("buste_lady", 41.5, 22.0, plinth(41.5, 22.0, 0.6, 1.15), 0.0, 0.6),
+              ("torso", 41.5, 33.0, plinth(41.5, 33.0, 0.9, 0.9), 0.0, 1.3),
+              ("sarcofaag", 22.5, 33.0, plinth(22.5, 33.0, 1.2, 0.25), 0.0, 2.0),
+              ("vitrine_glas", 27.0, 38.0, PL, 0.0, 1.6), ("vitrine_glas", 37.0, 38.0, PL, 0.0, 1.6),
+              ("amforen", 27.0, 38.0, PL + 0.9, 0.0, 0.45),
+              ("leren_bank", 32.0, 33.5, PL, 0.0, 0.5), ("leren_bank", 32.0, 20.5, PL, 180.0, 0.5),
+              ("monstera", x0 + 1.0, y0 + 1.0, PL, 0.0, 1.4), ("monstera", x1 - 1.0, y0 + 1.0, PL, 0.0, 1.4)]
+    for y in np.arange(22.0, 66.0, 8.0):                 # cabinets under the side galleries
+        props += [("showcases_pack", CX0 + 1.6, float(y), PL, 90.0, 2.0),
+                  ("showcases_pack", CX1 - 1.6, float(y), PL, -90.0, 2.0)]
+    # banners hanging from the side galleries
+    for x, d in ((x0, 1), (x1, -1)):
+        for y in (y0 + (y1 - y0) * (2 * k + 1) / 32 for k in (3, 7, 11)):     # between two columns
+            b.box("Banner", (x + d * 0.35 - 0.02, y - 0.7, zg - 5.0), (x + d * 0.35 + 0.02, y + 0.7, zg - 0.8), m.red)
+            b.box("Banner_rod", (x + d * 0.35 - 0.03, y - 0.8, zg - 0.85), (x + d * 0.35 + 0.03, y + 0.8, zg - 0.79),
+                  m.gold)
+    return props
+
+
+def exterior(b, m):
+    """More detail outside: stone quoins on the outer corners of the pavilions, red banners on the centre front,
+    lamp posts on the quay. Returns props."""
+    for west in (True, False):
+        for front in (True, False):
+            (xa, xb), (ya, yb) = pav_box(west, front)
+            x, y = (xa if west else xb), (ya if front else yb)
+            sx, sy = (1 if west else -1), (1 if front else -1)         # into the pavilion
+            for k, z in enumerate(np.arange(PL + 0.3, EP - 0.9, 0.5)):
+                ln = 0.9 if k % 2 == 0 else 0.55
+                b.box("Quoin", (min(x - 0.06 * sx, x + ln * sx), min(y - 0.06 * sy, y), z),
+                      (max(x - 0.06 * sx, x + ln * sx), max(y - 0.06 * sy, y), z + 0.46), m.stone)
+                lo = 0.55 if k % 2 == 0 else 0.9
+                b.box("Quoin", (min(x - 0.06 * sx, x), min(y - 0.06 * sy, y + lo * sy), z),
+                      (max(x - 0.06 * sx, x), max(y - 0.06 * sy, y + lo * sy), z + 0.46), m.stone)
+    f = F(RX0, -RP, 1, 0)
+    w = RX1 - RX0
+    for u in (1.5, w - 1.5):                              # banners on the outer pilasters
+        b.fbox("Banner_arm", f, u - 0.03, u + 0.03, -0.9, -0.25, 13.0, 13.06, m.iron)
+        b.fbox("Banner_rod", f, u - 0.75, u + 0.75, -0.93, -0.87, 12.95, 13.01, m.gold)
+        b.fbox("Banner", f, u - 0.7, u + 0.7, -0.92, -0.88, 7.8, 12.95, m.red)
+        b.fbox("Banner_band", f, u - 0.7, u + 0.7, -0.93, -0.92, 8.2, 8.35, m.gold)
+        b.fbox("Banner_band", f, u - 0.7, u + 0.7, -0.93, -0.92, 12.4, 12.55, m.gold)
+    return [("straatlantaarn", x, -4.5, 0.0, 0.0, 4.2) for x in (4.0, 18.0, 46.0, 60.0)]
 
 
 def context(coll):
@@ -441,7 +692,33 @@ def context(coll):
     return out
 
 
-def export(b):
+def door_leaves(m, doors):
+    """The moving door leaves, each in its own frame (origin = bottom of the leaf at its hinge or middle, x along
+    the wall): museum_rolluik (slatted steel, 3.6 x 3.8 m, origin bottom middle) and museum_deur (steel staff door,
+    origin at the hinge, the leaf along +x). Returns {stem: [objects]} in a hidden collection."""
+    coll = bpy.data.collections.new("Leaves")
+    b = B(coll)
+    f = F(0.0, 0.0, 1.0, 0.0)                          # u = x, w = y
+    r = next(d for d in doors if d["kind"] == "roller")
+    w, h = r["width"], r["height"]
+    b.fbox("Roll_leaf", f, -w / 2, w / 2, -0.03, 0.03, 0.0, h, m.dockdoor)
+    for z in np.arange(0.12, h, 0.12):
+        b.fbox("Roll_slat", f, -w / 2, w / 2, -0.045, -0.03, z - 0.012, z + 0.012, m.dockdoor)
+        b.fbox("Roll_slat", f, -w / 2, w / 2, 0.03, 0.045, z - 0.012, z + 0.012, m.dockdoor)
+    b.fbox("Roll_bottom", f, -w / 2, w / 2, -0.06, 0.06, 0.0, 0.08, m.rubber)
+    b.fbox("Roll_handle", f, -0.2, 0.2, -0.09, -0.045, 0.9, 0.95, m.steel)
+    rolluik = b.objs
+    b2 = B(coll)
+    k = next(d for d in doors if d["kind"] == "keypad")
+    w, h = k["width"], k["height"]
+    b2.fbox("Staff_leaf", f, 0.02, w - 0.02, -0.025, 0.025, 0.01, h - 0.01, m.steel)
+    b2.fbox("Staff_handle", f, w - 0.2, w - 0.08, -0.08, -0.025, 1.0, 1.04, m.iron)
+    b2.fbox("Staff_kick", f, 0.05, w - 0.05, -0.03, -0.025, 0.05, 0.35, m.iron)
+    b2.fbox("Staff_window", f, 0.3, w - 0.3, -0.03, -0.024, 1.5, 2.0, m.glass)
+    return {"museum_rolluik": rolluik, "museum_deur": b2.objs}
+
+
+def export(b, m, extra):
     """One Nanite mesh in the CITY frame of assets/city/stadsplan.json -> unreal/export/museum/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
@@ -471,6 +748,25 @@ def export(b):
             break
         q *= 1.6
     info["triangles"]["museum"] = export_ue.export_group("museum", real["museum"], out, rename)
+    # the door leaves: own meshes in their own frame, placed (and moved) in Unreal by MuseumDoor actors
+    leaves = door_leaves(m, extra["doors"])
+    for stem, lobjs in leaves.items():
+        r_ = export_ue.realize_all({stem: lobjs})[stem]
+        used_l = sorted({mt.name for me, _ in r_ for mt in me.materials if mt})
+        info["materials"].update({n: export_ue.material_info(bpy.data.materials[n]) for n in used_l})
+        info["triangles"][stem] = export_ue.export_group(stem, r_, out, None)
+    rot = Matrix.Rotation(theta, 4, "Z")
+
+    def city(p_):
+        return [round(v, 3) for v in (to_city @ Vector(p_))[:3]]
+    info["doors"] = []
+    for d in extra["doors"]:
+        yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
+        info["doors"].append(dict(kind=d["kind"], mesh="museum_rolluik" if d["kind"] == "roller" else "museum_deur",
+                                  pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"])))
+    info["props"] = [dict(name=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta), height=h)
+                     for n, x, y, z, yaw, h in extra["props"]]
+    del rot
     info["materials"].update({n: infos[n] for n in set(rename.values())})
     assert all(info["materials"].values()), "empty material info"
     (out / "museum.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
@@ -483,11 +779,26 @@ def main():
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m = build(sc.collection, mats, random.Random(1890))
-    print(f"[museum] {len(b.objs)} parts", flush=True)
+    b, m, extra = build(sc.collection, mats, random.Random(1890))
+    print(f"[museum] {len(b.objs)} parts, {len(extra['props'])} props, {len(extra['doors'])} doors", flush=True)
     if a.export:
-        export(b)
+        export(b, m, extra)
     context(sc.collection)
+    # for the renders: the free props (when downloaded) and the door leaves, closed
+    try:
+        import museum_props
+        for n, x, y, z, yaw, h in extra["props"]:
+            if (museum_props.DIR / f"{n}.glb").exists():
+                museum_props.place(sc.collection, n, x, y, z, yaw, height=h)
+    except Exception as e:                       # the building renders without them
+        print(f"[museum] props skipped: {e}", flush=True)
+    leaves = door_leaves(m, extra["doors"])
+    for d in extra["doors"]:
+        mw = Matrix.Translation(d["pos"]) @ Matrix.Rotation(math.atan2(d["dir"][1], d["dir"][0]), 4, "Z")
+        for o in leaves["museum_rolluik" if d["kind"] == "roller" else "museum_deur"]:
+            c = o.copy()
+            c.matrix_world = mw @ o.matrix_world
+            sc.collection.objects.link(c)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
@@ -498,6 +809,9 @@ def main():
         "hoek": ((-20.0, -12.0, 1.7), (14.0, 20.0, 9.0), 24),
         "laadperron": ((42.0, DP + 12.0, 1.7), (32.0, DP, 3.5), 24),
         "hal": ((32.0, CY0 + 2.0, PL + 1.7), (32.0, CY1, PL + 6.0), 18),
+        "galerij": ((CX0 + 1.5, CY0 + 1.5, F1 + 1.7), (36.0, 55.0, PL + 2.0), 18),
+        "cafe": ((40.0, 40.0, PL + 1.7), (32.0, 50.0, PL + 2.5), 20),
+        "dienstdeur": ((34.0, DP + 7.0, 1.7), (22.6, DP, 1.6), 24),
         "lucht": ((-60.0, -70.0, 85.0), (32.0, 45.0, 6.0), 35),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
