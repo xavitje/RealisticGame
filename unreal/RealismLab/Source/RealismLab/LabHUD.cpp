@@ -1,15 +1,54 @@
 #include "LabHUD.h"
 
 #include "Engine/Canvas.h"
+#include "Blueprint/UserWidget.h"
+#include "LabMenuWidget.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
 
+void ALabHUD::BeginPlay()
+{
+	Super::BeginPlay();
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC || !PC->IsLocalController())
+	{
+		return;
+	}
+	StartMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
+	StartMenu->Setup(ELabMenu::Start);
+	PauseMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
+	PauseMenu->Setup(ELabMenu::Pause);
+	// the start menu at launch; not after "Online hosten" (?LabNoMenu), not for a joining player, not in test runs
+	const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("LabNoMenu")) || FCommandLine::Get() && FCString::Strifind(FCommandLine::Get(), TEXT("-LabShot="));
+	if (GetWorld()->GetNetMode() != NM_Client && !GetWorld()->URL.HasOption(TEXT("LabNoMenu")) && (!bTest || FParse::Param(FCommandLine::Get(), TEXT("LabMenu"))))
+	{
+		StartMenu->Open();
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabPauseMenu")))
+	{
+		PauseMenu->Open();        // test: screenshot of the pause menu
+	}
+}
+
+void ALabHUD::TogglePause()
+{
+	if (!PauseMenu || (StartMenu && StartMenu->IsOpen()))
+	{
+		return;
+	}
+	PauseMenu->IsOpen() ? PauseMenu->Close() : PauseMenu->Open();
+}
+
 void ALabHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	if ((StartMenu && StartMenu->IsOpen()) || (PauseMenu && PauseMenu->IsOpen()))
+	{
+		return;       // no crosshair over a menu
+	}
 	const APawn* P = GetOwningPawn();
 	const ULabPlayerComponent* L = P ? P->FindComponentByClass<ULabPlayerComponent>() : nullptr;
 	static bool bLogged = false;

@@ -76,6 +76,7 @@ private:
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
+	void Pause();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
 	UFUNCTION(Server, Reliable) void ServerInteract();
 	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
@@ -105,6 +106,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> ViewAction;
 	UPROPERTY() TObjectPtr<UInputAction> HolsterAction;
 	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY() TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;

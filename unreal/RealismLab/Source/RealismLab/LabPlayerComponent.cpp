@@ -2,6 +2,7 @@
 
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
+#include "LabHUD.h"
 
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -636,7 +637,9 @@ void ULabPlayerComponent::BindInput()
 	ViewAction = NewAction(TEXT("IA_LabView"));
 	HolsterAction = NewAction(TEXT("IA_LabHolster"));
 	InteractAction = NewAction(TEXT("IA_LabInteract"));
+	PauseAction = NewAction(TEXT("IA_LabPause"));
 	Context->MapKey(InteractAction, EKeys::E);
+	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, EKeys::V);
 	Context->MapKey(HolsterAction, EKeys::X);
 	const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three};
@@ -650,9 +653,19 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(ViewAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleView);
 	In->BindAction(HolsterAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Holster);
 	In->BindAction(InteractAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Interact);
+	In->BindAction(PauseAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Pause);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
+	}
+}
+
+void ULabPlayerComponent::Pause()
+{
+	APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->TogglePause();
 	}
 }
 
