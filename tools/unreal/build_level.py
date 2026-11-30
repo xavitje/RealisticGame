@@ -173,6 +173,24 @@ def master_glass():
     return m
 
 
+def master_glass_clear():
+    """See-through glass for buildings you walk into (the museum's glass roof, windows, cases): translucent, thin,
+    lit per surface; its mesh casts no shadow (build_grey_city.py), so daylight falls through."""
+    m = new_material("M_GlassClear")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+    m.set_editor_property("two_sided", True)
+    c = expr(m, unreal.MaterialExpressionConstant3Vector, -300, -100, constant=unreal.LinearColor(0.85, 0.9, 0.9, 1))
+    r = expr(m, unreal.MaterialExpressionConstant, -300, 40, r=0.03)
+    o = expr(m, unreal.MaterialExpressionConstant, -300, 140, r=0.12)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(o, "", unreal.MaterialProperty.MP_OPACITY)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
 def master_leaf():
     m = new_material("M_Leaf")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)

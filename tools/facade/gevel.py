@@ -376,7 +376,8 @@ def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
             zc = gz0 + (gz1 - gz0) * r / (rows + (1 if s["bars"] == "6x6" else 0))
             out.append(bs.slab(f"{name}_barh{k}{r}", (ox + gx0, y + 0.008, zc - 0.011), (ox + gx1, y + 0.036, zc + 0.011),
                                frame_m, coll=coll))
-    out += room_box(f"{name}_room", ox, x0, z0, x1, z1, mats, coll, rng, lod)
+    if not s.get("hollow"):      # a real interior behind the glass (stad stap 3: the crew base) needs no fake room
+        out += room_box(f"{name}_room", ox, x0, z0, x1, z1, mats, coll, rng, lod)
     return out
 
 
@@ -492,7 +493,8 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
         bx = x1 + 0.03 if s.get("door_side", 0) else x0 - 0.11   # bell plate on the wall beside the frame
         out.append(bs.slab(f"{name}_bel", (ox + bx, -0.012, z0 + 1.2), (ox + bx + 0.08, 0.0, z0 + 1.36),
                            mats["brass"], bevel=0.004, coll=coll))
-        out += room_box(f"{name}_room", ox, tx0, tz0, tx1, tz1, mats, coll, rng, 1)
+        if not s.get("hollow"):
+            out += room_box(f"{name}_room", ox, tx0, tz0, tx1, tz1, mats, coll, rng, 1)
     # stoop: steps up to the door sill
     n = s["steps"]
     rise = z0 / n
@@ -725,11 +727,12 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
     # (niveau 6: body=False, the real building volume and roof come from 3DBAG)
     top_body = Hb + (0.42 if s["gable"] == "lijst" else 0.0)
     has_body = s.get("body", True)
-    if has_body:
+    hollow = s.get("hollow", False)     # stad stap 3: an enterable house, the caller builds the inside
+    if has_body and not hollow:
         out.append(bs.slab(f"Body_{tag}", (ox + 0.01, WALL + ROOM + 0.05, 0.0), (ox + W - 0.01, DEPTH, top_body), wall_m,
                        coll=coll))
     for k, (a, c) in enumerate(((0.0, 0.12), (W - 0.12, W))):
-        out.append(bs.slab(f"Side_{tag}_{k}", (ox + a, WALL, 0.0), (ox + c, WALL + ROOM + 0.06, top_body), wall_m,
+        out.append(bs.slab(f"Side_{tag}_{k}", (ox + a, WALL, 0.0), (ox + c, DEPTH if hollow else WALL + ROOM + 0.06, top_body), wall_m,
                            coll=coll))
     if s["gable"] == "lijst":
         # cornice houses mostly have dark (glazed or weathered) tiles; gable houses keep the red pantiles
@@ -760,7 +763,8 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         elif kind == "cellar":
             out += frame_ring(nm, ox, a, z0_, c, z1_, 0.08, 0.16, 0.06, frame_m, coll)
             out.append(pane(nm + "_g", ox, a + 0.06, z0_ + 0.06, c - 0.06, z1_ - 0.06, 0.12, mats["glass"], coll))
-            out.append(pane(nm + "_r", ox, a, z0_, c, z1_, 0.6, mats["room"], coll))
+            if not s.get("hollow"):
+                out.append(pane(nm + "_r", ox, a, z0_, c, z1_, 0.6, mats["room"], coll))
         elif kind == "shop":
             out += shopfront(nm, ox, a, z0_, c, z1_, s, frame_m, door_m, mats, coll, rng, lod)
         elif kind == "door":
@@ -775,7 +779,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             out += chimney(f"Chimney_{tag}", ox, cx, 4.5, zr - 0.3, Hb + 0.42 + 3.2 + 0.8, wall_m, mats["blue"], coll)
         else:
             zr = Hb + ridge * (1 - abs(cx - W / 2) / (W / 2))
-            out += chimney(f"Chimney_{tag}", ox, cx, 4.0, zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
+            out += chimney(f"Chimney_{tag}", ox, cx, 4.0, Hb if hollow else zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
     if s.get("dormer") and s["gable"] == "lijst" and lod < 2 and has_body:
         out += dormer(f"Dormer_{tag}", ox, W / 2, Hb + 0.42, frame_m, mats["roof_dark"], mats, coll, rng, lod)
     if lod == 0:
@@ -813,8 +817,11 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         if o.parent is None:
             o.parent = piv
             o.matrix_parent_inverse = Matrix.Translation((-ox, 0.0, 0.0))   # matrix_world is not updated yet
+    tilt = rng.uniform(-0.12, 0.12)
+    if s.get("hollow"):       # floors and stairs inside must stay level (the neighbours still lean)
+        lean = tilt = 0.0
     piv.rotation_euler.x = math.radians(lean)     # positive about x: the top moves towards -y, the street
-    piv.rotation_euler.y = math.radians(rng.uniform(-0.12, 0.12))   # settled foundations: a slight sideways tilt
+    piv.rotation_euler.y = math.radians(tilt)     # settled foundations: a slight sideways tilt
     return out
 
 

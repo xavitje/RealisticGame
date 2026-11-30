@@ -7,6 +7,7 @@ writes unreal/RealismLab/Saved/lab_fps.json and quits the editor. Screenshots la
 Note: editor fps include the editor UI; a packaged game is faster. It is the honest lower bound.
 """
 import json
+import os
 
 import unreal
 
@@ -15,6 +16,9 @@ ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 cams = sorted([a for a in eas.get_all_level_actors() if a.get_actor_label().startswith("Cam_")],
               key=lambda a: a.get_actor_label())
+_only = [x for x in os.environ.get("LAB_CAMS", "").split(",") if x]     # e.g. LAB_CAMS=museum_,politie_
+if _only:
+    cams = [a for a in cams if any(a.get_actor_label()[4:].startswith(x) for x in _only)]
 state = dict(i=0, frame=0, dts=[], results={})
 # (the editor's background throttle is switched off in Config/DefaultEditorPerProjectUserSettings.ini, make_project.py)
 unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")

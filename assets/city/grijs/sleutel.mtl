@@ -1,0 +1,8 @@
+newmtl grijs_buiten
+Kd 0.100 0.300 0.550
+newmtl grijs_hoofdgebouw
+Kd 0.600 0.120 0.080
+newmtl grijs_speelbaar
+Kd 0.450 0.150 0.500
+newmtl grijs_winkel
+Kd 0.650 0.450 0.100

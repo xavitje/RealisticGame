@@ -1,0 +1,62 @@
+{
+ "museum_cafe": {
+  "avg_fps": 109.0,
+  "low1_fps": 84.1,
+  "avg_ms": 9.18
+ },
+ "museum_dienstdeur": {
+  "avg_fps": 110.3,
+  "low1_fps": 85.4,
+  "avg_ms": 9.07
+ },
+ "museum_galerij": {
+  "avg_fps": 92.4,
+  "low1_fps": 72.6,
+  "avg_ms": 10.83
+ },
+ "museum_hal": {
+  "avg_fps": 96.5,
+  "low1_fps": 77.0,
+  "avg_ms": 10.36
+ },
+ "museum_ingang": {
+  "avg_fps": 93.8,
+  "low1_fps": 75.9,
+  "avg_ms": 10.66
+ },
+ "museum_laadperron": {
+  "avg_fps": 105.9,
+  "low1_fps": 91.8,
+  "avg_ms": 9.45
+ },
+ "museum_plein": {
+  "avg_fps": 53.2,
+  "low1_fps": 42.4,
+  "avg_ms": 18.8
+ },
+ "politie_binnenplaats": {
+  "avg_fps": 118.8,
+  "low1_fps": 95.2,
+  "avg_ms": 8.41
+ },
+ "politie_ingang": {
+  "avg_fps": 116.9,
+  "low1_fps": 91.9,
+  "avg_ms": 8.55
+ },
+ "politie_klok": {
+  "avg_fps": 119.1,
+  "low1_fps": 104.9,
+  "avg_ms": 8.39
+ },
+ "politie_slagboom": {
+  "avg_fps": 118.9,
+  "low1_fps": 93.5,
+  "avg_ms": 8.41
+ },
+ "politie_straat": {
+  "avg_fps": 118.9,
+  "low1_fps": 98.3,
+  "avg_ms": 8.41
+ }
+}
