@@ -1,0 +1,129 @@
+#include "MuseumDoor.h"
+
+#include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Net/UnrealNetwork.h"
+
+AMuseumDoor::AMuseumDoor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Root")));
+	Leaf = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Leaf"));
+	Leaf->SetupAttachment(GetRootComponent());
+	Leaf->SetMobility(EComponentMobility::Movable);
+	UsePoint = CreateDefaultSubobject<USceneComponent>(TEXT("UsePoint"));
+	UsePoint->SetupAttachment(GetRootComponent());
+	Tags.Add(FName("lab_use"));
+}
+
+void AMuseumDoor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMuseumDoor, bOpen);
+	DOREPLIFETIME(AMuseumDoor, bUnlocked);
+}
+
+void AMuseumDoor::BeginPlay()
+{
+	Super::BeginPlay();
+	LeafClosed = Leaf->GetRelativeLocation();
+	LeafClosedRot = Leaf->GetRelativeRotation();
+	if (HasAuthority() && bNeedsCode && Code.IsEmpty())
+	{
+		Code = FString::Printf(TEXT("%04d"), FMath::RandRange(0, 9999));
+	}
+	if (HasAuthority() && bNeedsCode)
+	{
+		// shortcut: the code is only in the log until the game has a way to find it (a note, a hack), M5
+		UE_LOG(LogTemp, Log, TEXT("[museum] %s code %s"), *GetName(), *Code);
+	}
+}
+
+void AMuseumDoor::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const float Target = bOpen ? 1.f : 0.f;
+	if (T == Target)
+	{
+		return;
+	}
+	T = FMath::FInterpConstantTo(T, Target, DeltaSeconds, Speed);
+	const float E = T * T * (3.f - 2.f * T);       // ease in and out
+	if (Kind == EMuseumDoorKind::Roller)
+	{
+		Leaf->SetRelativeLocation(LeafClosed + FVector(0.f, 0.f, OpenHeight * E));
+	}
+	else
+	{
+		Leaf->SetRelativeRotation(LeafClosedRot + FRotator(0.f, OpenAngle * E, 0.f));
+	}
+}
+
+bool AMuseumDoor::TryUse(APawn* User)
+{
+	if (!User || !HasAuthority() || FVector::Dist(User->GetActorLocation(), UsePoint->GetComponentLocation()) > Reach)
+	{
+		return false;
+	}
+	if (bNeedsCode && !bUnlocked && !bOpen)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[museum] %s is locked: code needed (museum.code 1234)"), *GetName());
+		return true;      // handled: the player stood at the keypad
+	}
+	bOpen = !bOpen;
+	if (!bOpen)
+	{
+		bUnlocked = false;    // closing locks it again
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[museum] %s %s"), *GetName(), bOpen ? TEXT("opens") : TEXT("closes"));
+	return true;
+}
+
+bool AMuseumDoor::EnterCode(const FString& Typed)
+{
+	if (!HasAuthority() || !bNeedsCode)
+	{
+		return false;
+	}
+	const bool bOk = Typed == Code;
+	UE_LOG(LogTemp, Warning, TEXT("[museum] %s code %s: %s"), *GetName(), *Typed, bOk ? TEXT("right") : TEXT("wrong"));
+	if (bOk)
+	{
+		bUnlocked = true;
+		bOpen = true;
+	}
+	return bOk;
+}
+
+// museum.code 1234: types the code on the keypad door nearest to the first local player (standalone / listen host).
+// shortcut: a console command until there is a keypad screen in the game.
+static FAutoConsoleCommandWithWorldAndArgs GMuseumCode(
+	TEXT("museum.code"), TEXT("Type a code on the nearest museum keypad door"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		APawn* P = PC ? PC->GetPawn() : nullptr;
+		if (!P || Args.Num() < 1)
+		{
+			return;
+		}
+		AMuseumDoor* Best = nullptr;
+		float BestD = 400.f;
+		for (TActorIterator<AMuseumDoor> It(World); It; ++It)
+		{
+			const float D = FVector::Dist(It->UsePoint->GetComponentLocation(), P->GetActorLocation());
+			if (It->bNeedsCode && D < BestD)
+			{
+				Best = *It;
+				BestD = D;
+			}
+		}
+		if (Best)
+		{
+			Best->EnterCode(Args[0]);
+		}
+	}));
