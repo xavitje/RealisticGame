@@ -76,6 +76,13 @@ void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 void ULabCombatComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	if (ACharacter* C = Cast<ACharacter>(GetOwner()))
+	{
+		// the hidden mannequin needs no physics bodies while standing (bullets hit the capsule): its 20-odd kinematic
+		// bodies per person cost ~0.1 ms each frame (M2 fps); they come back as a ragdoll when he goes down
+		MeshProfile = C->GetMesh()->GetCollisionProfileName();
+		C->GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 	ShotSounds = {LoadFx<USoundBase>(TEXT("S_RifleShot")), LoadFx<USoundBase>(TEXT("S_PistolShot"))};
 	ReloadSounds = {LoadFx<USoundBase>(TEXT("S_RifleReload")), LoadFx<USoundBase>(TEXT("S_PistolReload"))};
 	DrySound = LoadFx<USoundBase>(TEXT("S_DryFire"));
@@ -618,6 +625,7 @@ void ULabCombatComponent::OnRep_Down()
 		M->SetAllBodiesSimulatePhysics(false);
 		M->SetSimulatePhysics(false);
 		M->SetCollisionProfileName(MeshProfile.IsNone() ? FName(TEXT("CharacterMesh")) : MeshProfile);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		C->SetActorLocation(Pelvis + FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.5f), false, nullptr, ETeleportType::TeleportPhysics);
 		M->AttachToComponent(C->GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -636,6 +644,7 @@ void ULabCombatComponent::OnRep_Down()
 	C->GetCharacterMovement()->DisableMovement();
 	C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	M->SetCollisionProfileName(TEXT("Ragdoll"));
+	M->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	M->SetAllBodiesSimulatePhysics(true);
 	M->SetSimulatePhysics(true);
 	M->WakeAllRigidBodies();

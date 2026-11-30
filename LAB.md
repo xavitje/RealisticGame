@@ -1609,5 +1609,6 @@ Testargumenten erbij: -LabAim -LabFire=S [-LabPitch=-20] [-LabReload] -LabEnemie
 
 Metingen: 10 vijanden 55,5 fps (1 % laag 46) bij 1440p DLSS Q; game thread 17,9 ms (animatie 5 ms, end-of-frame 4,9 ms,
 leven-sequence 2,6 ms), GPU 13 ms. Zonder vijanden 63.
-Open: fps met veel vijanden (motion matching per vijand), first-person vizier niet precies in het midden, kogelgaten op
+Fps-analyse 30-11 middag: zonder vijanden 62 fps (game thread 16,0 ms: animatie 4,5, end-of-frame 4,4, leven-sequence 2,5 ms), 10 vijanden kosten ±2,3 ms. Botsing van de verborgen mannequin staat nu uit tot de ragdoll (fysica 1,25 → 0,3 ms). Mensen tot 70 m tekenen en body-postprocess uit hielpen niet meetbaar. De echte winst zit in de wijk zelf (voorbijgangers via de Level Sequence, 585 skeletal-mesh-ticks).
+Open: fps met veel vijanden, first-person vizier niet precies in het midden, kogelgaten op
 kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pieter, gracht = ragdoll zakt naar de bodem.
