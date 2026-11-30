@@ -44,6 +44,10 @@ CAMS = {
     "politie_slagboom": ((-849.5, 441.8, 1.7), (-853.9, 449.9, 1.2), 24.0),     # barrier before the gate
     "museum_ingang": ((-671.8, 111.5, 1.7), (-658.9, 117.9, 9.0), 20.0),         # museum front from the quay
     "museum_laadperron": ((-634.5, 227.7, 1.7), (-646.0, 217.0, 3.5), 24.0),     # museum loading dock at the back
+    "museum_hal": ((-656.3, 137.7, 3.3), (-651.2, 177.4, 6.6), 18.0),           # main hall: café under the pyramid
+    "museum_galerij": ((-673.3, 135.4, 9.3), (-647.8, 171.9, 3.6), 18.0),       # from the first-floor gallery
+    "museum_cafe": ((-645.8, 156.5, 3.3), (-652.4, 167.5, 4.1), 20.0),
+    "museum_dienstdeur": ((-643.1, 223.7, 1.7), (-655.3, 218.3, 1.6), 24.0),    # staff door with keypad
 }
 START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
 
@@ -141,6 +145,45 @@ def striping():
     return m
 
 
+def museum_extras(eas, info):
+    """museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
+    so the scale is the height in m) and the doors (AMuseumDoor: rollers open with the button inside, the staff door
+    with a code)."""
+    if not (info.get("props") or info.get("doors")):
+        return
+    n = 0
+    for p in info.get("props", []):
+        sms = [a for a in eal.list_assets(f"/Game/Stad/Props/{p['name']}", recursive=True)
+               if isinstance(unreal.load_asset(a), unreal.StaticMesh)]
+        for a in sms:
+            # shortcut: glTF->UE axis turn not checked in a shot yet; if props face sideways, add 90 to the yaw here
+            act = eas.spawn_actor_from_object(unreal.load_asset(a), bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"]))
+            act.set_actor_scale3d(unreal.Vector(p["height"], p["height"], p["height"]))
+            act.set_actor_label(f"Prop_{p['name']}_{n}")
+        n += bool(sms)
+    door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
+    for k, d in enumerate(info.get("doors", [])):
+        leaf = unreal.load_asset(f"/Game/Stad/Meshes/SM_{d['mesh']}")
+        if leaf is None:
+            continue
+        rot = unreal.Rotator(0, 0, -d["yaw"])
+        if door_cls is None:
+            eas.spawn_actor_from_object(leaf, bl.ue(d["pos"]), rot).set_actor_label(f"Museum_deur_{k}")
+            continue
+        a = eas.spawn_actor_from_class(door_cls, bl.ue(d["pos"]), rot)
+        a.set_actor_label(f"Museum_deur_{k}_{d['kind']}")
+        a.get_editor_property("leaf").set_static_mesh(leaf)
+        a.get_editor_property("use_point").set_world_location(bl.ue(d["use"]), False, False)
+        if d["kind"] == "roller":
+            a.set_editor_property("kind", unreal.MuseumDoorKind.ROLLER)
+            a.set_editor_property("open_height", d["height"] * 100.0)
+        else:
+            a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
+            a.set_editor_property("open_angle", -95.0)        # inwards
+            a.set_editor_property("needs_code", True)
+    unreal.log_warning(f"[ue] museum: {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
+
+
 def stage_level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -184,6 +227,7 @@ def stage_level():
         eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
                                     unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
         unreal.log(f"[ue] {bname} placed")
+        museum_extras(eas, info)
         if not info.get("cars"):
             continue
         car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked

@@ -80,6 +80,43 @@ def main():
         if bad:
             raise RuntimeError(f"{stem}: no material for {bad[:8]}")     # the watchdog stops on this
         unreal.log_warning(f"[ue] {stem}: {len(slots)} slots")
+    props(EXP / "props")
+
+
+def see_through(mat):
+    while isinstance(mat, unreal.MaterialInstance):
+        mat = mat.get_editor_property("parent")
+    return bool(mat) and mat.get_editor_property("blend_mode") not in (unreal.BlendMode.BLEND_OPAQUE,
+                                                                       unreal.BlendMode.BLEND_MASKED)
+
+
+def props(src):
+    """The free Sketchfab props (tools/buildings/museum_props.py --unreal: 1 m tall, bottom centre on the origin) as
+    Nanite meshes with their own textures in /Game/Stad/Props/<name>; build_grey_city.py places and scales them."""
+    files = sorted(src.glob("*.glb")) if src.exists() else []
+    tasks = []
+    for f in files:
+        if eal.does_directory_exist(f"{G}/Props/{f.stem}"):
+            eal.delete_directory(f"{G}/Props/{f.stem}")       # a reimport keeps old materials
+        t = unreal.AssetImportTask()
+        t.filename, t.destination_path = str(f), f"{G}/Props/{f.stem}"
+        t.automated, t.replace_existing, t.save = True, True, True
+        tasks.append(t)
+    if tasks:
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+    for t in tasks:
+        meshes = [p for p in t.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
+        if not meshes:
+            raise RuntimeError(f"no mesh from {t.filename}")
+        for p in meshes:
+            sm = unreal.load_asset(p)
+            if any(see_through(sl.material_interface) for sl in sm.get_editor_property("static_materials")):
+                continue                     # Nanite cannot draw glass: the vitrines stay normal meshes
+            ns = sm.get_editor_property("nanite_settings")
+            ns.set_editor_property("enabled", True)
+            sm.set_editor_property("nanite_settings", ns)
+            eal.save_loaded_asset(sm)
+        unreal.log_warning(f"[ue] prop {pathlib.Path(t.filename).stem}: {meshes}")
 
 
 main()
