@@ -1,0 +1,57 @@
+{
+ "basis_gevel": {
+  "avg_fps": 8.0,
+  "low1_fps": 8.0,
+  "avg_ms": 125.0
+ },
+ "basis_straat": {
+  "avg_fps": 8.0,
+  "low1_fps": 8.0,
+  "avg_ms": 125.0
+ },
+ "basis_trap": {
+  "avg_fps": 8.0,
+  "low1_fps": 8.0,
+  "avg_ms": 125.0
+ },
+ "basis_woonkamer": {
+  "avg_fps": 8.1,
+  "low1_fps": 8.0,
+  "avg_ms": 122.9
+ },
+ "haven": {
+  "avg_fps": 11.1,
+  "low1_fps": 8.0,
+  "avg_ms": 90.15
+ },
+ "museum_plein": {
+  "avg_fps": 48.4,
+  "low1_fps": 27.7,
+  "avg_ms": 20.66
+ },
+ "politie_binnenplaats": {
+  "avg_fps": 109.7,
+  "low1_fps": 77.6,
+  "avg_ms": 9.12
+ },
+ "politie_straat": {
+  "avg_fps": 112.3,
+  "low1_fps": 84.8,
+  "avg_ms": 8.91
+ },
+ "stad_overzicht": {
+  "avg_fps": 118.0,
+  "low1_fps": 99.3,
+  "avg_ms": 8.47
+ },
+ "stadshart": {
+  "avg_fps": 115.3,
+  "low1_fps": 87.9,
+  "avg_ms": 8.67
+ },
+ "tuinstad": {
+  "avg_fps": 111.9,
+  "low1_fps": 82.6,
+  "avg_ms": 8.94
+ }
+}
