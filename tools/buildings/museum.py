@@ -1858,7 +1858,7 @@ def cctv_pictures(sc, out, rng, look, meta):
 def main():
     a = parse()
     sc = st.setup(argparse.Namespace(samples=a.samples))
-    out = pathlib.Path(a.out)
+    out = pathlib.Path(a.out).resolve()           # Blender resolves relative paths elsewhere than Python
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
     b, m, extra = build(sc.collection, mats, random.Random(1890))
