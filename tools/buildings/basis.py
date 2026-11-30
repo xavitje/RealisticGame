@@ -56,6 +56,7 @@ def parse():
     ap.add_argument("--out", default=str(ROOT / "renders" / "stad" / "basis"))
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     ap.add_argument("--save", action="store_true")
+    ap.add_argument("--export", action="store_true", help="also write unreal/export/basis/ (use --cams none to skip renders)")
     return ap.parse_args(argv)
 
 
@@ -286,6 +287,78 @@ def furnish(ox, m, coll):
     return o
 
 
+def garden(ox, m, coll):
+    """The garden lived in: a terrace table, a bench against the wall, planters, a wheelie bin, a bike by the gate."""
+    o = []
+
+    def b(name, lo, hi, mat, bevel=0.01):
+        o.append(box(name, (ox + lo[0], lo[1], lo[2]), (ox + hi[0], hi[1], hi[2]), mat, coll, bevel))
+
+    b("G_table", (2.2, D + 0.9, 0.72), (3.6, D + 1.9, 0.76), m.wood)
+    b("G_table_leg", (2.85, D + 1.35, 0.0), (2.95, D + 1.45, 0.72), m.black)
+    for i, x in enumerate((2.0, 3.4)):
+        b(f"G_chair{i}", (x, D + 2.0, 0.0), (x + 0.45, D + 2.45, 0.45), m.black)
+    b("G_bench", (W - 0.6, D + 4.0, 0.0), (W - 0.15, D + 6.0, 0.45), m.wood)
+    for i, y in enumerate((D + 3.3, D + 6.6, D + 8.0)):
+        b(f"G_planter{i}", (0.15, y, 0.0), (0.75, y + 1.0, 0.5), m.brick)
+        b(f"G_plants{i}", (0.2, y + 0.05, 0.5), (0.7, y + 0.95, 0.95), m.green, 0.08)
+    b("G_bin", (W - 0.8, D + GARDEN - 0.75, 0.0), (W - 0.2, D + GARDEN - 0.1, 1.05), m.green, 0.02)
+    sp_m = street_props.materials()
+    o += street_props.bike("G_bike", (ox + 4.3, D + GARDEN - 0.45, 0.0), math.radians(180), 8.0, (0.05, 0.10, 0.20),
+                           sp_m, coll, random.Random(3))
+    return o
+
+
+def export(a, house, inside, ox):
+    """The base (facade + inside + garden) as one Nanite mesh in the CITY frame of assets/city/stadsplan.json, and the
+    front door leaf as its own mesh with its origin on the hinge (so the game can swing it). Writes unreal/export/basis/."""
+    sys.path.insert(0, str(ROOT / "tools" / "street"))
+    import json
+    import export_ue
+    from mathutils import Matrix
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    poly = next(b["poly"] for b in plan["buildings"] if b["id"] == "basis")
+    # poly: back-right, front-right, front-left, back-left. Local x runs along the front from front-right to front-left
+    # (the facade faces the canal = local -y), local +y runs into the house
+    fr, fl = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))
+    theta = math.atan2(fl.y - fr.y, fl.x - fr.x)
+    to_city = Matrix.Translation(fr) @ Matrix.Rotation(theta, 4, "Z") @ Matrix.Translation((-ox, 0.0, 0.0))
+    assert abs((fl - fr).length - W) < 0.05, "plan width differs from the model"
+    for o in bpy.data.objects:
+        if "Dice" in o.modifiers:
+            o.modifiers["Dice"].show_viewport = False
+    objs = [o for o in house + inside if o.type in ("MESH", "CURVE") and o.name in bpy.data.objects]
+    door = [o for o in objs if o.name.startswith("door_") and ("_leaf" in o.name or o.name.endswith(("_knob", "_brievenbus")))]
+    bpy.context.view_layer.update()
+    pts = [o.matrix_world @ Vector(c) for o in door for c in o.bound_box]
+    hinge = Vector((min(p.x for p in pts), max(p.y for p in pts), min(p.z for p in pts)))
+    rest = [o for o in objs if o not in door]
+    out = ROOT / "unreal" / "export" / "basis"
+    out.mkdir(parents=True, exist_ok=True)
+    real = export_ue.realize_all({"basis": rest, "basis_deur": door})
+    real["basis"] = [(me, to_city @ mw) for me, mw in real["basis"]]
+    real["basis_deur"] = [(me, Matrix.Rotation(theta, 4, "Z") @ Matrix.Translation(-hinge) @ mw) for me, mw in real["basis_deur"]]
+    info = dict(hinge=list(to_city @ hinge), yaw_deg=math.degrees(theta), materials={}, triangles={})
+    for g in ("basis", "basis_deur"):
+        used = sorted({mt.name for me, _ in real[g] for mt in me.materials if mt})
+        infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
+        q, rename = 0.02, {}
+        while True:     # Nanite: at most 64 material slots per mesh, merge look-alikes (as tools/district/build_tile.py)
+            canon = {}
+            rename = {n: canon.setdefault(json.dumps(json.loads(json.dumps(infos[n], default=str),
+                                                                parse_float=lambda v: round(float(v) / q) * q),
+                                                     sort_keys=True), n) for n in used}
+            if len(canon) <= 60:
+                break
+            q *= 1.6
+        info["triangles"][g] = export_ue.export_group(g, real[g], out, rename)
+        info["materials"].update({n: infos[n] for n in set(rename.values())})
+    assert all(info["materials"].values()), "empty material info"
+    (out / "basis.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
+    print(f"[basis] export: {info['triangles']} triangles, {len(info['materials'])} materials, hinge {info['hinge']}",
+          flush=True)
+
+
 spec_cache = {}
 
 
@@ -336,7 +409,7 @@ def main():
         piv.location = (xo + n["width"], st.FAR - 5.3, 0.0)
         piv.rotation_euler.z = math.pi
         xo += n["width"]
-    inside = shell(ox, m, mats, coll) + furnish(ox, m, coll)
+    inside = shell(ox, m, mats, coll) + furnish(ox, m, coll) + garden(ox, m, coll)
     props = street_props.populate(coll, xl + 5.0, xr - 5.0, random.Random(9))
     bpy.context.view_layer.update()
     for t in [o for o in props if o.name.startswith("Elm_")]:     # no crown through the base's windows (round 1)
@@ -361,7 +434,9 @@ def main():
         "zolder": ((ox + 3.5, 9.8, LEVEL[5] + 1.7), (ox + 3.3, 0.0, LEVEL[5] + 1.3), 18),
         "tuin": ((ox + 6.2, D + GARDEN - 0.6, 1.7), (ox + 2.5, D - 0.5, 4.5), 20),
     }
-    want = list(cams) + ["doorsnede"] if a.cams == "all" else a.cams.split(",")
+    if a.export:
+        export(a, house, [o for o in inside if not o.name.startswith("Alley")], ox)
+    want = list(cams) + ["doorsnede"] if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:
         if name == "doorsnede":     # cut through the house: left neighbours and the left party wall hidden
             hid = hide_left + list(props) + [o for o in house if o.name.startswith("Side_") and o.name.endswith("_0")]

@@ -23,6 +23,7 @@ COL = dict(stadshart=(0.30, 0.22, 0.18), grachten_west=(0.32, 0.26, 0.20), gorde
            grond=(0.22, 0.22, 0.21), land=(0.10, 0.16, 0.06), weg=(0.05, 0.05, 0.055), park=(0.08, 0.20, 0.05), plein=(0.40, 0.38, 0.34),
            hoofdgebouw=(0.60, 0.12, 0.08), winkel=(0.65, 0.45, 0.10), buiten=(0.10, 0.30, 0.55),
            speelbaar=(0.45, 0.15, 0.50), rijtjeshuis=(0.32, 0.26, 0.20))   # basis = same colour as its neighbours
+REAL = ("basis",)       # built for real in Blender (tools/buildings/<id>.py)
 KEY_H = dict(hoofdgebouw=18.0, winkel=10.0, buiten=5.0, speelbaar=12.0)
 
 
@@ -95,10 +96,19 @@ def main():
     roads = unary_union([shapely.LineString(r["line"]).buffer(r["width"] / 2, cap_style="flat")
                          for r in c["roads"] if len(r["line"]) > 1]).difference(wijk)
     keys = {b["id"]: Polygon(b["poly"]) for b in c["buildings"]}
+    # buildings that exist for real (tools/buildings/): no grey box, and a hole in the grey ground and blocks for the
+    # house + its 10 m garden (the real model brings its own floors, cellar and garden)
+    real = {}
+    for rid in REAL:
+        br, fr, fl, bl_ = next(b["poly"] for b in c["buildings"] if b["id"] == rid)[:4]
+        k = 22.0 / 16.0                                   # plan depth 16 m -> house 12 m + garden 10 m
+        ext = lambda f, b: (f[0] + (b[0] - f[0]) * k, f[1] + (b[1] - f[1]) * k)   # noqa: E731
+        real[rid] = Polygon([fr, fl, ext(fl, bl_), ext(fr, br)])
+    real_union = unary_union(list(real.values())) if real else Polygon()
     stats = {}
 
     o = Obj()
-    o.flat(city.difference(water).difference(wijk).difference(roads), 0.0, "grond")
+    o.flat(city.difference(water).difference(wijk).difference(roads).difference(real_union), 0.0, "grond")
     o.flat(box(-6000, -6000, 6000, 6000).difference(city), 0.0, "land")     # flat polder around the city: a horizon
     stats["grond"] = o.write("grond")
     o = Obj()
@@ -112,7 +122,7 @@ def main():
     stats["open"] = o.write("open")
 
     o = Obj()
-    key_union = unary_union(list(keys.values())).buffer(0.3)
+    key_union = unary_union(list(keys.values()) + [real_union]).buffer(0.3)
     for b in c["blocks"]:
         shape = Polygon(b["poly"])
         if b["type"] not in ("bedrijfshal", "pakhuis_1880") and shape.area > 2500:
@@ -121,7 +131,7 @@ def main():
             o.prism(p, height(b), b["district"])
     stats["blokken"] = o.write("blokken")
     o = Obj()
-    for b in c["buildings"]:
+    for b in [b for b in c["buildings"] if b["id"] not in REAL]:
         h = KEY_H.get(b["kind"])
         if b["kind"] == "rijtjeshuis":                   # the crew base: an ordinary 4-storey row house (Rafi 30-11)
             h, mat = 4 * STOREY + 1.5, "rijtjeshuis"

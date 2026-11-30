@@ -33,6 +33,9 @@ CAMS = {
     "basis_straat": ((-600.0, 74.0, 1.7), (-700.0, 76.0, 4.0), 24.0),
     "stadshart": ((-650.0, 600.0, 70.0), (-850.0, 380.0, 0.0), 24.0),
     "haven": ((-150.0, 520.0, 160.0), (60.0, 820.0, 0.0), 24.0),
+    "basis_gevel": ((-629.0, 79.1, 1.7), (-640.0, 68.4, 6.5), 24.0),        # the crew base among its neighbours
+    "basis_woonkamer": ((-643.4, 63.6, 2.25), (-637.7, 67.5, 1.8), 18.0),
+    "basis_trap": ((-641.8, 58.8, 2.25), (-641.3, 62.9, 4.35), 18.0),
     "tuinstad": ((430.0, -120.0, 40.0), (700.0, 200.0, 0.0), 24.0),
 }
 START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
@@ -95,6 +98,16 @@ def stage_level():
         if sm:
             eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)).set_actor_label(f"Grijs_{f.stem}")
             n += 1
+    basis = ROOT / "unreal" / "export" / "basis" / "basis.json"         # the real crew base (import_basis.py)
+    if basis.exists() and eal.does_asset_exist("/Game/Stad/Meshes/SM_basis"):
+        info = json.loads(basis.read_text(encoding="utf-8"))
+        eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_basis"), unreal.Vector(0, 0, 0),
+                                    unreal.Rotator(0, 0, 0)).set_actor_label("Basis")
+        # the front door leaf, origin on its hinge, standing open inwards (yaw -85: UE yaw is minus the Blender angle)
+        d = eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_basis_deur"), bl.ue(info["hinge"]),
+                                        unreal.Rotator(0, 0, -85.0))
+        d.set_actor_label("Basis_Deur")
+        unreal.log("[ue] crew base placed")
     n_t = n_tree = 0
     for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))
