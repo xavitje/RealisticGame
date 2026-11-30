@@ -126,9 +126,11 @@ def props(src):
             raise RuntimeError(f"no mesh from {t.filename}")
         for p in meshes:
             sm = unreal.load_asset(p)
+            glassy = any(see_through(sl.material_interface) for sl in sm.get_editor_property("static_materials"))
             ns = sm.get_editor_property("nanite_settings")      # Nanite cannot draw glass: those stay normal meshes
-            ns.set_editor_property("enabled", not any(see_through(sl.material_interface)
-                                                      for sl in sm.get_editor_property("static_materials")))
+            ns.set_editor_property("enabled", not glassy)
+            if glassy:
+                unreal.log_warning(f"[ue] see-through, no Nanite: {p}")
             sm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(sm)
         unreal.log_warning(f"[ue] prop {pathlib.Path(t.filename).stem}: {meshes}")
