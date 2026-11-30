@@ -106,6 +106,9 @@ void ULabCombatComponent::BeginPlay()
 	ShotAttenuation->Attenuation.bSpatialize = true;
 	ShotAttenuation->Attenuation.AttenuationShapeExtents = FVector(500.f);
 	ShotAttenuation->Attenuation.FalloffDistance = 15000.f;
+	SuppressedAttenuation = NewObject<USoundAttenuation>(this);
+	SuppressedAttenuation->Attenuation = ShotAttenuation->Attenuation;
+	SuppressedAttenuation->Attenuation.FalloffDistance = 5000.f;
 	UE_LOG(LogTemp, Warning, TEXT("[lab] combat on %s: sounds %d, decal %d, flash %d"), *GetOwner()->GetName(),
 		ShotSounds[0] != nullptr, HoleMaterial != nullptr, FlashMaterial != nullptr);
 }
@@ -142,7 +145,8 @@ FVector ULabCombatComponent::Muzzle(int32 Weapon) const
 	}
 	const FBoxSphereBounds B = M->Bounds;
 	const float Reach = FMath::Abs(Fwd.X) * B.BoxExtent.X + FMath::Abs(Fwd.Y) * B.BoxExtent.Y + FMath::Abs(Fwd.Z) * B.BoxExtent.Z;
-	return B.Origin + Fwd * Reach;
+	const bool bCan = Weapon == 0 && L->GetLoadout().bSuppressor;
+	return B.Origin + Fwd * (Reach + (bCan ? 16.f : 0.f));      // a suppressor adds ~16 cm
 }
 
 void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -401,23 +405,26 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 	{
 		return;
 	}
+	const ULabPlayerComponent* LP = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	const bool bCan = Weapon == 0 && LP && LP->GetLoadout().bSuppressor;
 	if (bMuzzle)
 	{
 		PlayAction(FireClips[Weapon], 0.7f);
-		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, Weapon == 0 ? 1.f : 0.8f,
-			FMath::FRandRange(0.95f, 1.05f), 0.f, ShotAttenuation);
+		// suppressed: a sharp, much softer crack that carries a third as far, and hardly any flash
+		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, bCan ? 0.3f : Weapon == 0 ? 1.f : 0.8f,
+			FMath::FRandRange(0.95f, 1.05f) * (bCan ? 1.35f : 1.f), 0.f, bCan ? SuppressedAttenuation.Get() : ShotAttenuation.Get());
 		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
 		AActor* O = GetOwner();
 		UPointLightComponent* Light = NewObject<UPointLightComponent>(O);
 		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetIntensity(Weapon == 0 ? 800.f : 500.f);
+		Light->SetIntensity(bCan ? 60.f : Weapon == 0 ? 800.f : 500.f);
 		Light->SetAttenuationRadius(700.f);
 		Light->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
 		Light->SetCastShadows(false);
 		Light->RegisterComponent();
 		Light->SetWorldLocation(From);
 		UStaticMeshComponent* Star = nullptr;
-		if (FlashMesh && FlashMaterial)
+		if (FlashMesh && FlashMaterial && !bCan)
 		{
 			Star = NewObject<UStaticMeshComponent>(O);
 			Star->SetStaticMesh(FlashMesh);

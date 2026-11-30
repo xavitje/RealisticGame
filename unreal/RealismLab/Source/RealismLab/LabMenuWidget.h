@@ -38,13 +38,19 @@ protected:
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 private:
-	void AddButton(UVerticalBox* Box, const FText& Label, FName Handler);
+	UTextBlock* AddButton(UVerticalBox* Box, const FText& Label, FName Handler);
 	UFUNCTION() void OnPlay();
 	UFUNCTION() void OnHost();
 	UFUNCTION() void OnJoin();
 	UFUNCTION() void OnConnect();
 	UFUNCTION() void OnToStart();
 	UFUNCTION() void OnQuit();
+	UFUNCTION() void OnSight();
+	UFUNCTION() void OnSuppressor();
+	void RefreshLoadout();
+	class ULabPlayerComponent* Player() const;
+	UPROPERTY() TObjectPtr<UTextBlock> SightLabel;
+	UPROPERTY() TObjectPtr<UTextBlock> SuppressorLabel;
 
 	ELabMenu Mode = ELabMenu::Start;
 	UPROPERTY() TObjectPtr<UVerticalBox> JoinRow;

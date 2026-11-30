@@ -3,6 +3,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
 #include "PasserbySubsystem.h"
 
@@ -73,6 +74,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
+	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME_CONDITION(ULabPlayerComponent, BodyClass, COND_InitialOnly);
 }
 
@@ -95,6 +97,7 @@ void ULabPlayerComponent::BeginPlay()
 	}
 	SpawnBody();
 	BuildGear();
+	ApplyLoadout();
 	PlaceGear();
 	// a spawned pawn begins play before its player possesses it: the local setup waits for the restart
 	C->ReceiveRestartedDelegate.AddDynamic(this, &ULabPlayerComponent::OnRestarted);
@@ -119,6 +122,22 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		// aiming in third person: our own camera over the right shoulder (the sample's aim camera kept Pieter's head
 		// in front of the crosshair, 30-11)
 		BuildFirstPersonArms();
+		// the sight and suppressor chosen last time (GameUserSettings.ini [LabLoadout])
+		FLabLoadout Saved;
+		int32 SightNo = int32(ELabSight::Holo);
+		GConfig->GetInt(TEXT("LabLoadout"), TEXT("RifleSight"), SightNo, GGameUserSettingsIni);
+		GConfig->GetBool(TEXT("LabLoadout"), TEXT("Suppressor"), Saved.bSuppressor, GGameUserSettingsIni);
+		Saved.RifleSight = ELabSight(FMath::Clamp(SightNo, 0, 2));
+		FString Arg;
+		if (FParse::Value(FCommandLine::Get(), TEXT("LabSight="), Arg))      // tests: -LabSight=iron|holo|scope -LabSuppressor
+		{
+			Saved.RifleSight = Arg == TEXT("iron") ? ELabSight::Iron : Arg == TEXT("scope") ? ELabSight::Scope : ELabSight::Holo;
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabSuppressor")))
+		{
+			Saved.bSuppressor = true;
+		}
+		SetLoadout(Saved);
 		ShoulderCam = GetWorld()->SpawnActor<ACameraActor>(P);
 		ShoulderCam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		ShoulderCam->GetCameraComponent()->SetFieldOfView(75.f);
@@ -361,7 +380,8 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// Rafi 30-11: the camera stays at the eyes; aiming zooms in (the rifle: through its scope, ALabHUD draws the
 		// scope picture), and the gun is held in front of the camera (PlaceViewModel), not by the body's hands
 		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming && Gear.IsValidIndex(InHand) ? 1.f : 0.f, DeltaTime, 6.f);
-		const float Zoom = InHand == 0 ? 62.f : InHand == 1 ? 70.f : 85.f;      // red dot: a little zoom (1.4x), pistol less
+		// zoom per sight: iron and holo a little (~1.3x), the scope ~3.5x, the pistol less
+		const float Zoom = InHand == 0 ? (Loadout.RifleSight == ELabSight::Scope ? 24.f : 62.f) : InHand == 1 ? 70.f : 85.f;
 		FirstCam->GetCameraComponent()->SetFieldOfView(FMath::Lerp(85.f, Zoom, FMath::SmoothStep(0.f, 1.f, SightAlpha)));
 		FirstCam->SetActorLocationAndRotation(Eye, V);
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugCam")))
@@ -597,7 +617,17 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
 	const FBox B = SM ? SM->GetBoundingBox() : FBox(FVector(-10.f), FVector(10.f));
 	// the rifle: the centre of its holographic sight's window (tools/props/gear.py prints it); others: top, rear third
-	const FVector Sight = (InHand == 0 ? FVector(-5.15f, -0.35f, 14.52f)
+	// the eye line per sight (cm in the rifle's frame, printed by tools/props/attachments.py; glb Y is Unreal -Y)
+	FVector RifleSight(-5.15f, -0.35f, 14.52f);                                   // holo: its red dot
+	if (Loadout.RifleSight == ELabSight::Iron)
+	{
+		RifleSight = FVector(20.f, -0.33f, 14.2f);                                // along the rail to the front sight post
+	}
+	else if (Loadout.RifleSight == ELabSight::Scope)
+	{
+		RifleSight = FVector(-13.12f, -0.43f, 14.69f);                            // middle of the scope's rear lens
+	}
+	const FVector Sight = (InHand == 0 ? RifleSight
 	                                   : FVector(B.Min.X + 0.3f * (B.Max.X - B.Min.X), B.GetCenter().Y, B.Max.Z)) * G.Mesh->GetRelativeScale3D();
 	// held BY the camera (attached), so it moves with the view in the same frame (Rafi 30-11: turning fast, the
 	// sight fell behind the crosshair: the camera showed last frame's place while the gun was set to this frame's)
@@ -617,12 +647,85 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	}
 	const FQuat R = FQuat::Slerp(RestRot.Quaternion(), FQuat::Identity, A);
 	G.Mesh->SetRelativeLocationAndRotation(At - R.RotateVector(Sight), R);
-	// (Rafi 30-11: through the real holographic sight now, its reticle glows in the window; no HUD overlay)
+	// the scope picture covers everything when fully up: the rifle out of the way then
+	const bool bHide = InHand == 0 && Loadout.RifleSight == ELabSight::Scope && SightAlpha > 0.9f;
+	G.Mesh->SetVisibility(!bHide, true);
+	if (FPArms)
+	{
+		FPArms->SetVisibility(!bHide && Gear.IsValidIndex(InHand));
+		if (FPSleeves)
+		{
+			FPSleeves->SetVisibility(!bHide && Gear.IsValidIndex(InHand));
+		}
+	}
 }
 
 float ULabPlayerComponent::GetScopeAlpha() const
 {
-	return 0.f;      // the rifle's own holographic sight is looked through (HUD overlay only for a future magnifier)
+	// the scope: looked through as a picture (its lenses are solid in the model); holo and iron sights are real 3D
+	return bFirstPerson && InHand == 0 && Loadout.RifleSight == ELabSight::Scope ? SightAlpha : 0.f;
+}
+
+void ULabPlayerComponent::SetLoadout(const FLabLoadout& L)
+{
+	Loadout = L;
+	ApplyLoadout();
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		ServerSetLoadout(L);
+	}
+}
+
+void ULabPlayerComponent::ServerSetLoadout_Implementation(FLabLoadout L)
+{
+	Loadout = L;
+	ApplyLoadout();
+}
+
+void ULabPlayerComponent::CycleSight()
+{
+	FLabLoadout L = Loadout;
+	L.RifleSight = ELabSight((uint8(L.RifleSight) + 1) % 3);
+	SetLoadout(L);
+	GConfig->SetInt(TEXT("LabLoadout"), TEXT("RifleSight"), int32(L.RifleSight), GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void ULabPlayerComponent::ToggleSuppressor()
+{
+	FLabLoadout L = Loadout;
+	L.bSuppressor = !L.bSuppressor;
+	SetLoadout(L);
+	GConfig->SetBool(TEXT("LabLoadout"), TEXT("Suppressor"), L.bSuppressor, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void ULabPlayerComponent::ApplyLoadout()
+{
+	// the parts hang on the rifle at the identity: they were exported in the rifle's own frame (tools/props/attachments.py)
+	if (!Gear.IsValidIndex(0) || !Gear[0].Mesh)
+	{
+		return;
+	}
+	auto Part = [&](TObjectPtr<UStaticMeshComponent>& P, const TCHAR* Name)
+	{
+		if (!P)
+		{
+			P = NewObject<UStaticMeshComponent>(GetOwner(), Name);
+			P->SetupAttachment(Gear[0].Mesh);
+			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			P->RegisterComponent();
+		}
+	};
+	Part(SightPart, TEXT("RifleSight"));
+	Part(MuzzlePart, TEXT("RifleMuzzle"));
+	static const TCHAR* Sights[] = {nullptr, TEXT("/Game/Lab/Parts/sight_holo/sight_holo/StaticMeshes/sight_holo.sight_holo"),
+	                                TEXT("/Game/Lab/Parts/sight_acog/sight_acog/StaticMeshes/sight_acog.sight_acog")};
+	const TCHAR* S = Sights[uint8(Loadout.RifleSight)];
+	SightPart->SetStaticMesh(S ? LoadObject<UStaticMesh>(nullptr, S) : nullptr);
+	MuzzlePart->SetStaticMesh(Loadout.bSuppressor ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Lab/Parts/suppressor/suppressor/StaticMeshes/suppressor.suppressor")) : nullptr);
+	SightPart->SetRelativeTransform(FTransform::Identity);
+	MuzzlePart->SetRelativeTransform(FTransform::Identity);
 }
 
 void ULabPlayerComponent::ToggleGear(int32 Index)

@@ -13,6 +13,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Misc/ConfigCacheIni.h"
+#include "GameFramework/Pawn.h"
+#include "LabPlayerComponent.h"
 
 namespace
 {
@@ -82,6 +84,14 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 			UVerticalBoxSlot* S = Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(TEXT("PAUZE")), 44, White));
 			S->SetPadding(FMargin(0.f, 0.f, 0.f, 36.f));
 			AddButton(Col, FText::FromString(TEXT("Verder")), TEXT("OnPlay"));
+			// Rafi 30-11: choose the rifle's sight and a suppressor
+			UVerticalBoxSlot* U = Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(TEXT("Uitrusting")), 18, Grey));
+			U->SetPadding(FMargin(4.f, 18.f, 0.f, 2.f));
+			SightLabel = AddButton(Col, FText::GetEmpty(), TEXT("OnSight"));
+			SuppressorLabel = AddButton(Col, FText::GetEmpty(), TEXT("OnSuppressor"));
+			RefreshLoadout();
+			UVerticalBoxSlot* G = Col->AddChildToVerticalBox(Label(WidgetTree, FText::GetEmpty(), 8, Grey));
+			G->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
 			AddButton(Col, FText::FromString(TEXT("Naar het startmenu")), TEXT("OnToStart"));
 			AddButton(Col, FText::FromString(TEXT("Afsluiten")), TEXT("OnQuit"));
 			UVerticalBoxSlot* K = Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(
@@ -93,7 +103,7 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
-void ULabMenuWidget::AddButton(UVerticalBox* Box, const FText& Text, FName Handler)
+UTextBlock* ULabMenuWidget::AddButton(UVerticalBox* Box, const FText& Text, FName Handler)
 {
 	UButton* B = WidgetTree->ConstructWidget<UButton>();
 	B->SetBackgroundColor(FLinearColor(0.08f, 0.08f, 0.08f, 0.8f));
@@ -109,6 +119,7 @@ void ULabMenuWidget::AddButton(UVerticalBox* Box, const FText& Text, FName Handl
 	UVerticalBoxSlot* S = Box->AddChildToVerticalBox(B);
 	S->SetPadding(FMargin(0.f, 4.f, 0.f, 4.f));
 	S->SetHorizontalAlignment(HAlign_Fill);      // all buttons as wide as the widest
+	return T;
 }
 
 void ULabMenuWidget::Open()
@@ -119,6 +130,7 @@ void ULabMenuWidget::Open()
 		return;
 	}
 	AddToViewport(10);
+	RefreshLoadout();
 	FInputModeUIOnly M;
 	M.SetWidgetToFocus(TakeWidget());
 	PC->SetInputMode(M);
@@ -212,5 +224,41 @@ void ULabMenuWidget::OnQuit()
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		PC->ConsoleCommand(TEXT("quit"));
+	}
+}
+
+ULabPlayerComponent* ULabMenuWidget::Player() const
+{
+	const APlayerController* PC = GetOwningPlayer();
+	return PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+}
+
+void ULabMenuWidget::RefreshLoadout()
+{
+	const ULabPlayerComponent* L = Player();
+	if (!L || !SightLabel)
+	{
+		return;
+	}
+	static const TCHAR* Names[] = {TEXT("Geweer-vizier: ijzeren vizier"), TEXT("Geweer-vizier: holografisch"), TEXT("Geweer-vizier: kijker (3,5x)")};
+	SightLabel->SetText(FText::FromString(Names[uint8(L->GetLoadout().RifleSight)]));
+	SuppressorLabel->SetText(FText::FromString(L->GetLoadout().bSuppressor ? TEXT("Geweer-demper: erop") : TEXT("Geweer-demper: eraf")));
+}
+
+void ULabMenuWidget::OnSight()
+{
+	if (ULabPlayerComponent* L = Player())
+	{
+		L->CycleSight();
+		RefreshLoadout();
+	}
+}
+
+void ULabMenuWidget::OnSuppressor()
+{
+	if (ULabPlayerComponent* L = Player())
+	{
+		L->ToggleSuppressor();
+		RefreshLoadout();
 	}
 }

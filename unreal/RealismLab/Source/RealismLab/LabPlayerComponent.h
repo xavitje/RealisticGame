@@ -12,6 +12,24 @@ class UInputMappingContext;
 class UMaterialInterface;
 class UAnimSequenceBase;
 
+/** Rafi 30-11: the player chooses the rifle's sight and a suppressor (pause menu, "Uitrusting"); replicated. */
+UENUM()
+enum class ELabSight : uint8
+{
+	Iron,      // the rifle's own front sight post
+	Holo,      // holographic sight (Rafi's Fab model), default
+	Scope,     // ACOG-style magnifying scope (~3.5x)
+};
+
+USTRUCT()
+struct FLabLoadout
+{
+	GENERATED_BODY()
+
+	UPROPERTY() ELabSight RifleSight = ELabSight::Holo;
+	UPROPERTY() bool bSuppressor = false;
+};
+
 /** One piece of gear the player carries visibly on the body (plan: GTA-style, no inventory grid). */
 USTRUCT()
 struct FLabGear
@@ -47,6 +65,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsAiming() const { return bAiming; }
 	/** First person with the rifle: 0 .. 1 how far into the red dot sight (the HUD draws it). */
 	float GetScopeAlpha() const;
+	const FLabLoadout& GetLoadout() const { return Loadout; }
+	/** Pause menu: next sight (iron -> holo -> scope), suppressor on/off. Saved for the next game too. */
+	void CycleSight();
+	void ToggleSuppressor();
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
@@ -123,6 +145,13 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
+	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> SightPart;      // on the rifle, at the identity: the parts share its frame
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> MuzzlePart;
+	UFUNCTION() void OnRep_Loadout() { ApplyLoadout(); }
+	UFUNCTION(Server, Reliable) void ServerSetLoadout(FLabLoadout L);
+	void ApplyLoadout();
+	void SetLoadout(const FLabLoadout& L);
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed

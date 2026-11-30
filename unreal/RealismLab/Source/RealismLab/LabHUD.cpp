@@ -104,20 +104,33 @@ void ALabHUD::DrawHUD()
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
 	if (L->GetScopeAlpha() > 0.9f)
 	{
-		// Rafi 30-11: a red dot, not a sniper scope: the world stays visible around a small reflex window with a dark
-		// housing (thick at the bottom) and a red dot in the middle
-		const float Cx = Canvas->ClipX * 0.5f, Cy = Canvas->ClipY * 0.5f;
-		const float W = Canvas->ClipY * 0.30f, H = Canvas->ClipY * 0.22f;     // the glass
-		const FLinearColor Frame(0.03f, 0.03f, 0.03f, 1.f);
-		const float T = 10.f * S;
-		DrawRect(FLinearColor(0.35f, 0.5f, 0.6f, 0.06f), Cx - W * 0.5f, Cy - H * 0.5f, W, H);       // a hint of coated glass
-		DrawRect(Frame, Cx - W * 0.5f - T, Cy - H * 0.5f - T, W + 2 * T, T);                       // top
-		DrawRect(Frame, Cx - W * 0.5f - T, Cy - H * 0.5f, T, H);                                     // left
-		DrawRect(Frame, Cx + W * 0.5f, Cy - H * 0.5f, T, H);                                         // right
-		DrawRect(Frame, Cx - W * 0.5f - T * 2.f, Cy + H * 0.5f, W + 4 * T, Canvas->ClipY * 0.5f);   // body and mount below
-		const float D = 4.f * S;
-		DrawRect(FLinearColor(1.f, 0.15f, 0.05f, 0.35f), Cx - D, Cy - D, 2 * D, 2 * D);               // glow
-		DrawRect(FLinearColor(1.f, 0.2f, 0.05f, 1.f), Cx - D * 0.5f, Cy - D * 0.5f, D, D);            // dot
+		// looking through the magnifying scope: black around a round view, a dark rim, a red chevron reticle
+		const float Rad = Canvas->ClipY * 0.42f, Cx = Canvas->ClipX * 0.5f, Cy = Canvas->ClipY * 0.5f;
+		const FLinearColor Black(0.f, 0.f, 0.f, 1.f);
+		DrawRect(Black, 0, 0, Canvas->ClipX, Cy - Rad);
+		DrawRect(Black, 0, Cy + Rad, Canvas->ClipX, Canvas->ClipY - Cy - Rad);
+		for (float Y = Cy - Rad; Y < Cy + Rad; Y += 2.f)
+		{
+			const float Dy = Y + 1.f - Cy;
+			const float Half = FMath::Sqrt(FMath::Max(0.f, Rad * Rad - Dy * Dy));
+			const float Inner = FMath::Sqrt(FMath::Max(0.f, (Rad * 0.9f) * (Rad * 0.9f) - Dy * Dy));
+			DrawRect(Black, 0, Y, Cx - Half, 2.f);
+			DrawRect(Black, Cx + Half, Y, Canvas->ClipX - Cx - Half, 2.f);
+			if (Half > Inner)
+			{
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Cx - Half, Y, Half - Inner, 2.f);
+				DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), Cx + Inner, Y, Half - Inner, 2.f);
+			}
+		}
+		// chevron: two short strokes meeting at the aim point, and a thin post below
+		const FLinearColor Red(1.f, 0.15f, 0.05f, 0.95f);
+		for (int32 i = 0; i < 14; ++i)
+		{
+			const float D = i * S;
+			DrawRect(Red, Cx - D - 1.5f * S, Cy + D, 3.f * S, 2.f * S);
+			DrawRect(Red, Cx + D - 1.5f * S, Cy + D, 3.f * S, 2.f * S);
+		}
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.9f), Cx - 0.75f * S, Cy + 16.f * S, 1.5f * S, Rad * 0.8f);
 		return;
 	}
 	const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);

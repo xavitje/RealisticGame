@@ -102,7 +102,15 @@ muzzle_pts = [v for v in bv if v.x > max_x - 0.01]
 mz = sum(muzzle_pts, Vector()) / len(muzzle_pts)
 print(f"[parts] muzzle: {tuple(round(v * 100, 2) for v in mz)}")
 
-export(base, OUT_GEAR / "rifle.glb")
+# one mesh named "rifle" (Unreal loads /Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle)
+bpy.ops.object.select_all(action="DESELECT")
+for o in base:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = base[0]
+bpy.ops.object.join()
+rifle = bpy.context.view_layer.objects.active
+rifle.name = rifle.data.name = "rifle"
+export([rifle], OUT_GEAR / "rifle.glb")
 export([holo], OUT_PARTS / "sight_holo.glb")
 export([acog_copy], OUT_PARTS / "sight_acog.glb")
 

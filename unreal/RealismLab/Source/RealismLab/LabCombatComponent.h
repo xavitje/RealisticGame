@@ -97,6 +97,7 @@ private:
 	UPROPERTY() TObjectPtr<USoundBase> StoneSound;
 	UPROPERTY() TObjectPtr<USoundBase> FleshSound;
 	UPROPERTY() TObjectPtr<USoundAttenuation> ShotAttenuation;
+	UPROPERTY() TObjectPtr<USoundAttenuation> SuppressedAttenuation;
 	UPROPERTY() TObjectPtr<UMaterialInterface> HoleMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> FlashMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> FlashMesh;
