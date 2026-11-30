@@ -25,6 +25,7 @@ import sys
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("facade", "room", "lookdev", "materials", "aging"):
@@ -188,6 +189,10 @@ def shell(ox, m, mats, coll):
     b("Rail_zolder_l", (CA[0] - 0.04, SY0, zt), (CA[0], SY1, zt + 1.0), m.stair)
     b("Rail_zolder_r", (CA[1], SY0, zt), (CA[1] + 0.04, SY1, zt + 1.0), m.stair)
     b("Rail_zolder_end", (CA[0], SY0 - 0.04, zt), (CA[1], SY0, zt + 1.0), m.stair)
+    # roof boarding (dakbeschot) under the tiles: from the attic you see boards, not the backs of the tiles
+    Hb0 = sum(FLOORS)
+    ridge0 = gevel.gable_outline(dict(spec_cache, gable="trap"))[1]
+    o.append(gevel.saddle_roof("Roof_boards", ox + 0.02, W - 0.04, Hb0 - 0.08, ridge0, m.boards, coll, y0=Y0, depth=Y1))
     # back wall with its gable, windows, the garden door (kitchen) and the attic window
     pts, ridge, _ = gevel.gable_outline(dict(spec_cache, gable="trap"))
     Hb = sum(FLOORS)
@@ -333,6 +338,12 @@ def main():
         xo += n["width"]
     inside = shell(ox, m, mats, coll) + furnish(ox, m, coll)
     props = street_props.populate(coll, xl + 5.0, xr - 5.0, random.Random(9))
+    bpy.context.view_layer.update()
+    for t in [o for o in props if o.name.startswith("Elm_")]:     # no crown through the base's windows (round 1)
+        cx_t = sum((t.matrix_world @ Vector(c)).x for c in t.bound_box) / 8
+        if ox - 4.0 < cx_t < ox + W + 4.0:
+            props.remove(t)
+            bpy.data.objects.remove(t, do_unlink=True)
     print(f"[basis] base at x {ox:.2f}..{ox + W:.2f}, {len(inside)} inside parts, levels {LEVEL}", flush=True)
 
     rng = np.random.default_rng(7)
@@ -354,6 +365,7 @@ def main():
     for name in want:
         if name == "doorsnede":     # cut through the house: left neighbours and the left party wall hidden
             hid = hide_left + list(props) + [o for o in house if o.name.startswith("Side_") and o.name.endswith("_0")]
+            hid += [o for o in inside if o.name.startswith("Core_l")]     # show the stairs, not the stair wall
             hid += [o for o in inside if o.name.startswith(("Kelder_side0", "Garden_wall0"))]
             for o in hid:
                 o.hide_render = True
