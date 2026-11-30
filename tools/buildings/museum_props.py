@@ -133,7 +133,10 @@ def main():
     names = [f.stem for f in sorted(DIR.glob("*.glb"))]
     mj = ROOT / "unreal" / "export" / "museum" / "museum.json"
     if mj.exists():                                       # the single parts of packs that the museum uses
-        names += sorted({p["file"] for p in json.loads(mj.read_text())["props"] if ":" in p["file"]})
+        used = {p["file"] for p in json.loads(mj.read_text())["props"]}
+        names += sorted(n for n in used if ":" in n)
+        if unreal_out:                                    # Unreal gets only what the museum places (a whole 141-part
+            names = [n for n in names if n in used]       # pack would break Nanite's 64-section limit)
     for n in names:
         meshes, lo, hi = load(n)
         out[n] = dict(size=[round(v, 3) for v in hi - lo], lo=[round(v, 3) for v in lo],
