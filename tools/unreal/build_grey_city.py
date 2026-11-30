@@ -40,6 +40,8 @@ CAMS = {
     "politie_straat": ((-875.1, 446.2, 1.7), (-853.5, 451.8, 16.0), 18.0),     # police HQ from the Hofstraat
     "politie_binnenplaats": ((-837.5, 479.1, 1.7), (-852.9, 454.8, 22.0), 18.0),  # courtyard, looking at the tower
     "politie_klok": ((-845.0, 430.0, 20.0), (-853.5, 451.8, 26.6), 50.0),        # close on the clock (material check)
+    "politie_ingang": ((-883.4, 448.0, 1.7), (-872.4, 455.8, 2.8), 24.0),       # new glass entrance, blue column
+    "politie_slagboom": ((-849.5, 441.8, 1.7), (-853.9, 449.9, 1.2), 24.0),     # barrier before the gate
     "museum_ingang": ((-671.8, 111.5, 1.7), (-658.9, 117.9, 9.0), 20.0),         # museum front from the quay
     "museum_laadperron": ((-634.5, 227.7, 1.7), (-646.0, 217.0, 3.5), 24.0),     # museum loading dock at the back
 }
@@ -85,6 +87,58 @@ def stage_assets():
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         eal.save_loaded_asset(sm)
         unreal.log_warning(f"[ue] grey {f.stem}: {len(slots)} slots")
+
+
+def striping():
+    """Police car paint: white, with a band of diagonal blue and orange stripes along the body (0.55-0.78 m above the
+    ground), drawn from the car's own local position so it needs no UVs. In bl.G/Materials."""
+    m = bl.new_material("M_Politie_striping")
+    E, C = bl.expr, bl.mel.connect_material_expressions
+    lp = E(m, unreal.MaterialExpressionLocalPosition, -1600, 0)
+    x = E(m, unreal.MaterialExpressionComponentMask, -1400, -150, r=True, g=False, b=False, a=False)
+    z = E(m, unreal.MaterialExpressionComponentMask, -1400, 150, r=False, g=False, b=True, a=False)
+    C(lp, "", x, "")
+    C(lp, "", z, "")
+    lo = E(m, unreal.MaterialExpressionSubtract, -1200, 100, const_b=55.0)          # cm
+    hi = E(m, unreal.MaterialExpressionSubtract, -1200, 250, const_a=78.0)
+    C(z, "", lo, "A")
+    C(z, "", hi, "B")
+    band = E(m, unreal.MaterialExpressionMultiply, -800, 150)
+    for k, e in enumerate((lo, hi)):
+        sh = E(m, unreal.MaterialExpressionMultiply, -1000, 100 + 150 * k, const_b=4.0)
+        sat = E(m, unreal.MaterialExpressionSaturate, -900, 100 + 150 * k)
+        C(e, "", sh, "A")
+        C(sh, "", sat, "")
+        C(sat, "", band, "AB"[k])
+    s = E(m, unreal.MaterialExpressionAdd, -1200, -150)                               # diagonal: x + z
+    C(x, "", s, "A")
+    C(z, "", s, "B")
+    d = E(m, unreal.MaterialExpressionDivide, -1050, -150, const_b=45.0)              # 45 cm per stripe pair
+    fr = E(m, unreal.MaterialExpressionFrac, -900, -150)
+    st_ = E(m, unreal.MaterialExpressionSubtract, -800, -150, const_b=0.5)
+    sh = E(m, unreal.MaterialExpressionMultiply, -700, -150, const_b=30.0)
+    sat = E(m, unreal.MaterialExpressionSaturate, -600, -150)
+    for a_, b_ in ((s, d), (d, fr), (fr, st_), (st_, sh), (sh, sat)):
+        C(a_, "", b_, "A" if isinstance(b_, (unreal.MaterialExpressionDivide, unreal.MaterialExpressionSubtract,
+                                               unreal.MaterialExpressionMultiply)) else "")
+    col = {k: E(m, unreal.MaterialExpressionConstant3Vector, -600, y, constant=unreal.LinearColor(*c, 1.0))
+           for k, y, c in (("white", -500, (0.80, 0.80, 0.78)), ("blue", -350, (0.01, 0.04, 0.20)),
+                           ("orange", -250, (0.85, 0.20, 0.02)))}
+    stripes = E(m, unreal.MaterialExpressionLinearInterpolate, -400, -300)
+    C(col["blue"], "", stripes, "A")
+    C(col["orange"], "", stripes, "B")
+    C(sat, "", stripes, "Alpha")
+    out = E(m, unreal.MaterialExpressionLinearInterpolate, -200, -300)
+    C(col["white"], "", out, "A")
+    C(stripes, "", out, "B")
+    C(band, "", out, "Alpha")
+    r = E(m, unreal.MaterialExpressionConstant, -200, 0, r=0.22)
+    bl.mel.connect_material_property(out, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    bl.mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    bl.mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    unreal.log_warning("[ue] politie striping material made")
+    return m
 
 
 def stage_level():
@@ -135,14 +189,20 @@ def stage_level():
         car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
         if car:
             g0, bl.G = bl.G, "/Game/Stad"
-            white = bl.instance("Politie_autolak", bl.master_simple(), dict(Color=(0.80, 0.80, 0.78), Roughness=0.25,
-                                                                           Metallic=0.0))
+            lak = striping()
+            bar = bl.instance("Politie_zwaailicht", bl.master_simple(), dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
+                                                                            Metallic=0.0))
+            cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
             for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
                 a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
                 for i, sl in enumerate(car.get_editor_property("static_materials")):
-                    if "paint" in str(sl.material_slot_name).lower():     # white police cars (stripes come later)
-                        a.static_mesh_component.set_material(i, white)
+                    if "paint" in str(sl.material_slot_name).lower():     # white with the blue/orange striping
+                        a.static_mesh_component.set_material(i, lak)
                 a.set_actor_label(f"Politie_auto_{k}")
+                lb = eas.spawn_actor_from_object(cube, bl.ue((x, y, z + 1.47)), unreal.Rotator(0, 0, -yaw))
+                lb.set_actor_scale3d(unreal.Vector(0.3, 1.1, 0.1))          # light bar across the roof
+                lb.static_mesh_component.set_material(0, bar)
+                lb.set_actor_label(f"Politie_zwaailicht_{k}")
             bl.G = g0
     n_t = n_tree = 0
     for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk

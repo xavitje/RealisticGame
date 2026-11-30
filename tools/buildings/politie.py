@@ -10,7 +10,9 @@ Layout (local m): a closed block 60 x 50 m around a courtyard of 36 x 26 m (wing
 (west -> east), y runs from the front (Hofstraat, y = 0, facing -y) to the back. Brick, four storeys under a steep
 hipped ring roof of dark tiles. In the middle of the front a tower (9 x 9 m, clock on all four sides, copper spire to
 43 m) with the parabolic gate arch to the courtyard in its foot: the police cars drive in under the clock. The public
-entrance is a stone-framed door with steps and a blue lamp in the west half of the front. Courtyard: old klinkers,
+entrance (renewed in the 2000s) is a glass front with sliding doors under a blue POLITIE canopy in the west half of
+the front, with a lobby and front desk behind it; on the street a blue POLITIE column, a sign out from the wall,
+bollards, a barrier with a card reader before the gate and cameras round the block. Courtyard: old klinkers,
 parking bays, four garages in the back wing, a side door, bikes.
 Amsterdamse School: dark red-brown brick, upper windows in vertical strips with recessed darker spandrels, stone plinth
 and bands, many small panes in cream frames, parabolic arch, stepped brick cornice.
@@ -85,6 +87,12 @@ class M:
         self.red = bs.simple("Pol_red", (0.60, 0.04, 0.03), 0.5)
         self.white = bs.simple("Pol_white", (0.80, 0.80, 0.78), 0.5)
         self.bin = bs.simple("Pol_bin", (0.06, 0.16, 0.08), 0.6)
+        self.pblue = bs.simple("Pol_huisblauw", (0.010, 0.045, 0.17), 0.35)      # the police house blue (signs)
+        self.orange = bs.simple("Pol_oranje", (0.85, 0.22, 0.02), 0.4)
+        self.alu = bs.simple("Pol_alu", (0.07, 0.075, 0.08), 0.35, metallic=0.8)  # anthracite aluminium (new parts)
+        self.steel = bs.simple("Pol_steel", (0.10, 0.10, 0.11), 0.45, metallic=0.6)
+        self.lobby = bs.simple("Pol_lobby", (0.72, 0.71, 0.68), 0.6)
+        self.lobbyfloor = bs.lib("beton", "Pol_lobbyfloor", color=(0.50, 0.50, 0.48), dirt=0.2, wear=0.2)
         self.glass = mats["glass"]
         self.room = mats["room"]
 
@@ -234,7 +242,7 @@ def facade(b, m, f, u0, u1, rng, court=False, ext=(True, True), special=None, ga
     C = 1.8 if court else 2.4                               # corner piers
     n = max(1, int((u1 - u0 - 2 * C) / PITCH))
     p = (u1 - u0 - 2 * C) / n
-    holes = []
+    holes, open_ = [], []                                   # open_: openings with a real room behind them
     for i in range(n):
         c = u0 + C + p * (i + 0.5)
         kind = special(i, c) if special else None
@@ -242,7 +250,13 @@ def facade(b, m, f, u0, u1, rng, court=False, ext=(True, True), special=None, ga
             kind = "blank"
         if kind == "blank":
             continue
-        if kind == "door":
+        if kind == "pui":                                   # glass entrance over this bay and the next
+            h = pui(b, m, f, c - p / 2 + 0.3, c + 1.5 * p - 0.3)
+            holes.append(h)
+            open_.append(h)
+        elif kind == "pui2":
+            pass
+        elif kind == "door":
             holes.append(door(b, m, f, c, rng, steps=not court, canopy=not court, lamp=not court))
         elif kind == "garage":
             holes.append(garage(b, m, f, c))
@@ -274,9 +288,9 @@ def facade(b, m, f, u0, u1, rng, court=False, ext=(True, True), special=None, ga
         b.fbox("Cornice", f, e0 + (g if ext[0] else 0), e1 - (g if ext[1] else 0), -pr, T, za, zb,
                m.stone if k == 2 else m.brick)
     # behind the glass: a dark room strip 0.7 m deep (the offices come later)
-    b.wall("Room", f, u0, u1, 0.0, E, gh, m.room, w0=T + 0.7, w1=T + 0.75)
+    b.wall("Room", f, u0, u1, 0.0, E, gh + open_, m.room, w0=T + 0.7, w1=T + 0.75)
     for z in (0.9,) + tuple(FLOOR[1:]) + (E - 0.6,):
-        b.wall("Room_floor", f, u0, u1, z - 0.3, z, gh, m.room, w0=T, w1=T + 0.75)
+        b.wall("Room_floor", f, u0, u1, z - 0.3, z, gh + open_, m.room, w0=T, w1=T + 0.75)
     return holes
 
 
@@ -413,17 +427,138 @@ def clock(b, m, f, uc, zc, rng):
     b.disc("Clock_hub", f, uc, zc, 0.08, -0.2, -0.15, m.bronze, segs=12)
 
 
-def letters(b, m, f, uc, z, w):
-    """POLITIE in bronze letters on the stone band over the gate (Blender text, made a mesh at export)."""
+def letters(b, m, f, uc, z, w, text="POLITIE", size=0.85, mat=None, space=1.25, depth=0.03):
+    """Letters standing on a face (default: POLITIE in bronze on the stone plaque over the gate). Blender text, made a
+    mesh at export; z is the baseline, w the face they stand on."""
     cu = bpy.data.curves.new("Name_POLITIE", "FONT")
-    cu.body = "POLITIE"
-    cu.size, cu.extrude, cu.align_x, cu.space_character = 0.85, 0.03, "CENTER", 1.25
+    cu.body = text
+    cu.size, cu.extrude, cu.align_x, cu.space_character = size, depth, "CENTER", space
     o = bpy.data.objects.new("Name_POLITIE", cu)
     b.coll.objects.link(o)
-    o.data.materials.append(m.bronze)
-    o.location = f.p(uc, w - 0.03, z)
+    o.data.materials.append(mat or m.bronze)
+    o.location = f.p(uc, w - depth, z)
     o.rotation_euler = (math.radians(90), 0.0, math.atan2(f.d.y, f.d.x))
     b.objs.append(o)
+
+
+def badge(b, m, f, uc, zc, s, w):
+    """A plain police badge (our own design, not the real emblem): white shield, blue inner shield, white star."""
+    shield = [(-0.5, 0.55), (0.5, 0.55), (0.5, 0.0), (0.0, -0.6), (-0.5, 0.0)]
+    for k, (sc, w0, w1, mat) in enumerate(((1.0, -0.02, 0.0, m.white), (0.8, -0.03, -0.02, m.pblue))):
+        b.prism("Badge", f, [(uc + x * s * sc, zc + y * s * sc) for x, y in shield], w + w0, w + w1, mat)
+    star = [(0.24 * s * (1 if i % 2 == 0 else 0.42) * math.sin(math.pi * i / 5),
+             0.24 * s * (1 if i % 2 == 0 else 0.42) * math.cos(math.pi * i / 5)) for i in range(10)]
+    b.prism("Badge_star", f, [(uc + x, zc + 0.05 * s + y) for x, y in star], w - 0.04, w - 0.03, m.white)
+
+
+def pui(b, m, f, ua, ub):
+    """The new public entrance (2000s): a glass front over two bays with anthracite frames, automatic sliding doors,
+    a blue canopy with POLITIE and the badge, and a lit lobby with the front desk behind it. Returns its opening."""
+    zt, mid = 3.95, (ua + ub) / 2
+    b.fbox("Pui_threshold", f, ua, ub, -0.05, T, -0.05, 0.04, m.alu)
+    posts = [ua, mid - 1.0, mid + 1.0, ub, (ua + mid - 1.0) / 2, (mid + 1.0 + ub) / 2]
+    for u in posts:
+        b.fbox("Pui_post", f, u - 0.05, u + 0.05, 0.08, 0.22, 0.04, zt, m.alu)
+    b.fbox("Pui_transom", f, ua, ub, 0.08, 0.22, 2.68, 2.78, m.alu)
+    b.fbox("Pui_head", f, ua, ub, 0.08, 0.22, zt - 0.1, zt, m.alu)
+    for a, c in ((ua, mid - 1.0), (mid + 1.0, ub)):
+        b.fbox("Pui_glass", f, a, c, 0.145, 0.155, 0.04, 2.68, m.glass)
+    b.fbox("Pui_glass", f, ua, ub, 0.145, 0.155, 2.78, zt - 0.1, m.glass)
+    for s in (-1, 1):                                       # sliding doors, a little open
+        a, c = (mid - 1.0 - 0.35, mid - 0.35) if s < 0 else (mid + 0.35, mid + 1.0 + 0.35)
+        b.fbox("Pui_door", f, a + 0.06, c - 0.06, 0.04, 0.05, 0.1, 2.58, m.glass)
+        for u0_, u1_, z0_, z1_ in ((a, a + 0.06, 0.04, 2.64), (c - 0.06, c, 0.04, 2.64), (a, c, 0.04, 0.1),
+                                   (a, c, 2.58, 2.64)):
+            b.fbox("Pui_doorframe", f, u0_, u1_, 0.02, 0.07, z0_, z1_, m.alu)
+    b.fbox("Pui_doortrack", f, mid - 1.5, mid + 1.5, -0.05, 0.08, 2.64, 2.78, m.alu)
+    for u in (mid - 2.6, mid + 2.6):                        # blue band sticker on the fixed glass at eye height
+        b.fbox("Pui_band", f, u - 0.6, u + 0.6, 0.14, 0.145, 1.35, 1.45, m.pblue)
+    # canopy: anthracite slab, blue fascia with the badge and POLITIE in white
+    b.fbox("Pui_canopy", f, ua - 0.4, ub + 0.4, -1.6, 0.0, zt, zt + 0.32, m.alu)
+    b.fbox("Pui_fascia", f, ua - 0.42, ub + 0.42, -1.64, -1.6, zt - 0.04, zt + 0.36, m.pblue)
+    for u in (ua - 0.42, ub + 0.38):
+        b.fbox("Pui_fascia", f, u, u + 0.04, -1.64, 0.0, zt - 0.04, zt + 0.36, m.pblue)
+    badge(b, m, f, ua + 0.2, zt + 0.16, 0.34, -1.64)
+    letters(b, m, f, mid, zt + 0.04, -1.64, size=0.3, mat=m.white, space=1.15, depth=0.015)
+    # the lobby behind the glass (5 m deep): stone floor, light walls, ceiling lights, front desk, a bench
+    d0, d1 = T, T + 5.0
+    b.fbox("Lobby_floor", f, ua, ub, d0, d1, -0.1, 0.02, m.lobbyfloor)
+    b.fbox("Lobby_ceiling", f, ua - 0.1, ub + 0.1, d0, d1 + 0.1, zt, zt + 0.1, m.lobby)
+    b.fbox("Lobby_back", f, ua - 0.1, ub + 0.1, d1, d1 + 0.1, 0.0, zt, m.lobby)
+    for u in (ua - 0.1, ub):
+        b.fbox("Lobby_side", f, u, u + 0.1, d0, d1, 0.0, zt, m.lobby)
+    for k in range(3):
+        for j in range(2):
+            u = ua + (ub - ua) * (k + 0.5) / 3
+            b.fbox("Lobby_light", f, u - 0.3, u + 0.3, d0 + 1.2 + 2.4 * j, d0 + 1.8 + 2.4 * j, zt - 0.03, zt, m.white)
+    b.fbox("Lobby_wall_blue", f, mid - 2.2, mid + 2.2, d1 - 0.02, d1, 1.3, 3.5, m.pblue)
+    badge(b, m, f, mid, 2.85, 0.6, d1 - 0.02)
+    letters(b, m, f, mid, 1.75, d1 - 0.02, size=0.4, mat=m.white, space=1.15, depth=0.015)
+    b.fbox("Desk", f, mid - 2.0, mid + 2.0, d1 - 1.8, d1 - 1.1, 0.02, 1.1, m.white, bevel=0.01)
+    b.fbox("Desk_top", f, mid - 2.05, mid + 2.05, d1 - 1.85, d1 - 1.05, 1.1, 1.14, m.alu)
+    b.fbox("Desk_screen", f, mid - 2.0, mid + 2.0, d1 - 1.82, d1 - 1.81, 1.14, 1.75, m.glass)
+    b.fbox("Desk_band", f, mid - 2.0, mid + 2.0, d1 - 1.81, d1 - 1.8, 0.5, 0.65, m.pblue)
+    b.fbox("Bench", f, ua + 0.2, ua + 0.65, d0 + 0.8, d0 + 3.0, 0.02, 0.45, m.alu)
+    b.fbox("Bench_back", f, ua + 0.05, ua + 0.2, d0 + 0.8, d0 + 3.0, 0.02, 0.9, m.alu)
+    return (ua, ub, 0.0, zt)
+
+
+def cctv(b, m, f, u, z):
+    """A camera on a bracket, looking out from the wall (a little down)."""
+    b.fbox("Cctv_plate", f, u - 0.08, u + 0.08, -0.03, 0.0, z - 0.1, z + 0.1, m.white)
+    b.fbox("Cctv_arm", f, u - 0.03, u + 0.03, -0.42, -0.03, z - 0.03, z + 0.03, m.white)
+    b.fbox("Cctv_body", f, u - 0.08, u + 0.08, -0.75, -0.38, z - 0.2, z - 0.03, m.white, bevel=0.02)
+    b.fbox("Cctv_hood", f, u - 0.1, u + 0.1, -0.8, -0.36, z - 0.03, z, m.white)
+    b.fbox("Cctv_lens", f, u - 0.045, u + 0.045, -0.77, -0.75, z - 0.16, z - 0.07, m.black)
+
+
+def street(b, m):
+    """The Hofstraat side (only 2.8 m to the road): the blue POLITIE column, a sign out from the wall, bollards, the
+    barrier and the card reader in front of the gate, cameras round the block."""
+    fr = F(0, 0, 1, 0)                                     # front: u = x, w = y (outside is -y)
+    z0 = 0.03                                              # the grey city pavement
+    # blue column at the corner by the entrance
+    x, y = 4.2, -2.1
+    b.box("Zuil_base", (x - 0.4, y - 0.2, z0), (x + 0.4, y + 0.2, z0 + 0.15), m.steel)
+    b.box("Zuil", (x - 0.32, y - 0.13, z0 + 0.15), (x + 0.32, y + 0.13, 3.4), m.pblue, bevel=0.02)
+    zf = F(0, y - 0.13, 1, 0)
+    badge(b, m, zf, x, 2.95, 0.42, 0.0)
+    letters(b, m, zf, x, 2.35, 0.0, text="P\nO\nL\nI\nT\nI\nE", size=0.27, mat=m.white, space=1.0, depth=0.015)
+    b.box("Zuil_light", (x - 0.32, y - 0.135, 3.25), (x + 0.32, y + 0.135, 3.4), m.white)
+    # sign out from the wall on the pier between the entrance and the next bay, readable along the street
+    xs, z1 = 14.82, 6.1
+    b.box("Sign_arm", (xs - 0.04, -1.45, z1 + 1.05), (xs + 0.04, 0.0, z1 + 1.12), m.steel)
+    b.box("Sign_arm", (xs - 0.04, -0.06, z1 - 0.1), (xs + 0.04, 0.0, z1 + 1.12), m.steel)
+    b.box("Sign", (xs - 0.07, -1.4, z1), (xs + 0.07, -0.3, z1 + 1.0), m.pblue, bevel=0.01)
+    for sf in (F(xs - 0.07, 0.0, 0, -1), F(xs + 0.07, -1.7, 0, 1)):
+        badge(b, m, sf, 0.85, z1 + 0.68, 0.36, 0.0)
+        letters(b, m, sf, 0.85, z1 + 0.16, 0.0, size=0.17, mat=m.white, space=1.05, depth=0.01)
+    # bollards along the kerb, none in front of the gate
+    for xb in [*np.arange(1.2, 24.6, 1.8), *np.arange(36.0, 59.0, 1.8)]:
+        if abs(xb - x) < 0.8:
+            continue
+        b.box("Bollard", (xb - 0.09, -2.55, z0), (xb + 0.09, -2.37, 0.95), m.steel, bevel=0.04)
+        b.box("Bollard_band", (xb - 0.095, -2.555, 0.78), (xb + 0.095, -2.365, 0.84), m.white)
+    # barrier (closed) in front of the gate, motor post on the east, card reader on the driver side (west)
+    g0, g1 = GATE[0], GATE[1]
+    yb = -2.0
+    b.box("Boom_post", (g1 + 0.35, yb - 0.2, z0), (g1 + 0.75, yb + 0.2, 1.05), m.white, bevel=0.02)
+    b.box("Boom_cap", (g1 + 0.33, yb - 0.22, 1.05), (g1 + 0.77, yb + 0.22, 1.1), m.red)
+    n = 10
+    for k in range(n):
+        xa = g1 + 0.35 - (g1 + 0.35 - (g0 - 0.3)) * k / n
+        xc = g1 + 0.35 - (g1 + 0.35 - (g0 - 0.3)) * (k + 1) / n
+        b.box("Boom_arm", (xc, yb - 0.04, 0.9), (xa, yb + 0.04, 1.0), m.red if k % 2 == 0 else m.white)
+    b.box("Boom_rest", (g0 - 0.45, yb - 0.06, z0), (g0 - 0.35, yb + 0.06, 0.9), m.white)
+    b.box("Reader", (g0 - 1.0, -2.55, z0), (g0 - 0.75, -2.3, 1.35), m.steel)
+    b.box("Reader_panel", (g0 - 0.76, -2.5, 1.0), (g0 - 0.74, -2.35, 1.3), m.black)
+    b.box("Sign_stop", (g0 - 0.95, -2.5, 1.35), (g0 - 0.8, -2.35, 1.75), m.white)
+    # cameras: the corners of the block, either side of the gate, the courtyard
+    for f_, u, z in ((fr, 1.0, 4.4), (fr, L - 1.0, 4.4), (F(L, 0, 0, 1), 1.0, 4.4), (F(L, DP, -1, 0), 1.0, 4.4),
+                     (F(L, DP, -1, 0), L - 1.0, 4.4), (F(0, DP, 0, -1), DP - 1.0, 4.4), (F(0, TW[2], 1, 0), TW[0] + 0.5, 4.2),
+                     (F(0, TW[2], 1, 0), TW[1] - 0.5, 4.2), (F(CX1, CY0, -1, 0), 1.0, 4.3),
+                     (F(CX0, CY1, 1, 0), 1.0, 4.3), (F(CX0, CY1, 1, 0), CX1 - CX0 - 1.0, 4.3)):
+        cctv(b, m, f_, u, z)
 
 
 def passage(b, m):
@@ -489,10 +624,8 @@ def build(coll, mats, rng):
     m = M(mats)
     b = B(coll)
     # outer facades (ccw, outside on the right): front in two parts beside the tower, east, back, west
-    door_at = 8.5                                             # public entrance, west half of the front
-
-    def front_special(i, c):
-        return "door" if abs(c - door_at) < PITCH / 2 else None
+    def front_special(i, c):                               # public entrance: glass front over the 2nd and 3rd bay
+        return {1: "pui", 2: "pui2"}.get(i)
 
     facade(b, m, F(0, 0, 1, 0), 0.0, TW[0], rng, ext=(True, False), special=front_special)
     facade(b, m, F(0, 0, 1, 0), TW[1], L, rng, ext=(False, True))
@@ -510,6 +643,7 @@ def build(coll, mats, rng):
     roof(b, m)
     tower(b, m, rng)
     passage(b, m)
+    street(b, m)
     cars = courtyard(b, m, rng)
     return b, m, cars
 
@@ -581,6 +715,10 @@ def main():
     for k, (x, y, yaw) in enumerate(cars):          # stand-in cars for the renders (white boxes, the real ones in UE)
         o = bs.slab(f"Ctx_car{k}", (x - 2.4, y - 0.9, 0.15), (x + 2.4, y + 0.9, 1.45), m.white, coll=coll, bevel=0.2)
         ctx.append(o)
+        for j in range(8):                          # blue/orange striping along the sides, light bar on the roof
+            ctx.append(bs.slab(f"Ctx_stripe{k}_{j}", (x - 2.4 + 0.6 * j, y - 0.92, 0.55), (x - 1.8 + 0.6 * j, y + 0.92, 0.78),
+                               m.pblue if j % 2 == 0 else m.orange, coll=coll))
+        ctx.append(bs.slab(f"Ctx_bar{k}", (x - 0.15, y - 0.55, 1.45), (x + 0.15, y + 0.55, 1.55), m.blue, coll=coll))
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
@@ -589,6 +727,7 @@ def main():
         "straat": ((14.0, -42.0, 1.7), (30.0, 0.0, 16.0), 24),
         "hoek": ((-28.0, -30.0, 1.7), (12.0, 10.0, 10.0), 24),
         "poort": ((30.0, -9.0, 1.7), (30.0, 6.0, 3.0), 24),
+        "ingang": ((1.5, -10.0, 1.7), (10.7, 0.0, 2.8), 24),
         "binnenplaats": ((30.0, 13.5, 1.7), (36.0, 37.0, 5.0), 18),
         "toren": ((40.0, 30.0, 1.7), (30.0, 3.0, 25.0), 20),
         "lucht": ((-70.0, -90.0, 90.0), (30.0, 25.0, 8.0), 35),
