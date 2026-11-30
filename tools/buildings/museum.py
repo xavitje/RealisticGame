@@ -86,7 +86,7 @@ class M:
         self.green = bs.simple("Mus_green", (0.02, 0.5, 0.05), 0.4)
         self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
         # the rooms (redesign): floors, painted walls, canvases, furniture
-        self.parquet = bs.lib("hout", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
+        self.parquet = bs.lib("hout_kaal", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
         self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
         self.tile = bs.simple("Mus_tile", (0.80, 0.84, 0.84), 0.2)
         self.sand = bs.simple("Mus_sandwall", (0.62, 0.50, 0.34), 0.9)
@@ -102,7 +102,7 @@ class M:
         self.velvet = bs.simple("Mus_velvet", (0.30, 0.02, 0.04), 0.95)
         self.blue_steel = bs.simple("Mus_bluesteel", (0.05, 0.15, 0.40), 0.5, metallic=0.5)
         self.orange = bs.simple("Mus_orange", (0.85, 0.30, 0.02), 0.5)
-        self.crate = bs.lib("hout", "Mus_crate", color=(0.62, 0.48, 0.30), dirt=0.2, wear=0.2)
+        self.crate = bs.lib("hout_kaal", "Mus_crate", color=(0.62, 0.48, 0.30), dirt=0.2, wear=0.2)
         self.goods = [self.canvas[6], self.canvas[0], self.canvas[3], self.white, self.canvas[1], self.blue_steel,
                       self.orange, self.green]
 
