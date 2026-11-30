@@ -3,6 +3,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "MuseumDoor.h"
 #include "PasserbySubsystem.h"
 
 #include "Camera/CameraActor.h"
@@ -658,6 +659,14 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
 		{
 			K->StartRevive(C);
+			return;
+		}
+	}
+	// museum doors (stad thread, tag lab_use): a button or keypad within reach is used before anything is picked up
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		if (It->TryUse(C))
+		{
 			return;
 		}
 	}
