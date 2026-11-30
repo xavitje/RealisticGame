@@ -146,7 +146,7 @@ void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		KeepCover();
 	}
-	if (!P || !P->IsLocallyControlled() || !P->IsPlayerControlled())
+	if (!P || !P->IsLocallyControlled() || !Cast<APlayerController>(P->GetController()))
 	{
 		return;
 	}
@@ -383,7 +383,7 @@ void ULabCombatComponent::MulticastShot_Implementation(int32 Weapon, FVector_Net
 {
 	const APawn* P = Cast<APawn>(GetOwner());
 	// the shooter already saw the flash and heard the shot (FireLocal)
-	PlayShotFx(Weapon, From, To, Normal, Surface, !(P && P->IsLocallyControlled() && P->IsPlayerControlled()));
+	PlayShotFx(Weapon, From, To, Normal, Surface, !(P && P->IsLocallyControlled() && Cast<APlayerController>(P->GetController())));
 }
 
 void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle)
@@ -658,7 +658,7 @@ void ULabCombatComponent::OnRep_Reloading()
 	// the other players see the reload (the reloading player started it himself already)
 	const APawn* P = Cast<APawn>(GetOwner());
 	const int32 W = WeaponInHand();
-	if (bReloading && W != INDEX_NONE && !(P && P->IsLocallyControlled() && P->IsPlayerControlled()))
+	if (bReloading && W != INDEX_NONE && !(P && P->IsLocallyControlled() && Cast<APlayerController>(P->GetController())))
 	{
 		PlayAction(ReloadClips[W], 1.f);
 		UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);

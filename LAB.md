@@ -1578,3 +1578,36 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
   het veld in CharacterInputState echt vindt is nog niet gecontroleerd (eerst loggen). Test: `LABSHOT=135 sh
   tools/unreal/game_shots.sh cam120 -LabFirst -LabLook=120` (draait na 100 s, terug na 115 s).
 - Ook open: knikje in het middel bij draaien (vermoedelijk de root-offset van de sample bij turn-in-place).
+
+## Game M2 – Vuurgevechten (30-11-2026, plan: Claude Doc "M2 – Vuurgevechten")
+
+Wat erin zit (alles in C++ in `unreal/RealismLab/Source/RealismLab`):
+- **Richten** (rechtermuis, alleen met iets in de hand): `ULabBodyAnimInstance` heeft drie lagen vanaf spine_01: lage
+  houding (bevroren loopframe met geweer, lokaal), richtpose (mesh space, anders wees het geweer 45° naar links) en een
+  actielaag (schot, herladen, wegschrikken). Bij richten in third person een eigen schoudercamera (`PlaceShoulderCam`,
+  de sample-camera hield Pieters hoofd voor het richtkruis) en strafe (hij kijkt waar je mikt). Richtkruis in `ALabHUD`.
+- **Schieten** (`ULabCombatComponent`, op BP_LabPlayer via `tools/unreal/add_combat.py`): linkermuis (geweer automatisch,
+  pistool per klik), R herladen, munitie rechtsonder. De server traceert elk schot (van het zicht, dan van de loop naar
+  dat punt; op objecttype: het visibility-kanaal ging door capsules heen), schade geweer 35 / pistool 25, hoofd x3.
+  Schutter ziet flits/geluid/terugslag meteen. Geluiden + kogelgat + mondingsvuur zelf gemaakt: `tools/props/combat_fx.py`
+  → `tools/unreal/import_combat_fx.py` (/Game/Lab/Fx). Animaties (UE5-mannequin, geretarget): `tools/unreal/retarget_actions.py`.
+- **Geraakt / neer / oppeppen**: rode rand, wegschrikken; bij 0 leven ragdoll (de verborgen mannequin gaat slap, Pieter
+  kopieert hem). Teamgenoot drukt E bij hem: na 4 s weer op met 30 leven.
+- **Vijanden** (`ALabEnemyController`, `-LabEnemies=N`, max 15): BP_LabPlayer met een ander MetaHuman-lichaam
+  (Bram/Daan/Henk/Sem/Youssef), zoeken de dichtstbijzijnde zichtbare speler (45 m), salvo's van 3-5, spreiding groeit met
+  afstand en krimpt als ze je langer zien; lopen naar waar ze je het laatst zagen.
+- **Aangereden worden** (`ULabTrafficSubsystem`): rijdende auto's (sequence) raken mensen op de server; vanaf 12 km/u
+  omver als ragdoll met de vaart van de auto, langzamer opzij geduwd.
+- **Dekking** (Q): tegen een muur of achter iets lagers (< 150 cm, auto) gehurkt; richten = opstaan; stopt aan het eind
+  van de dekking; weglopen = los.
+- **Menu's** (`ULabMenuWidget`, UMG in C++): startmenu (Spelen / Online hosten (`open Wijk?listen?LabNoMenu`) / Meedoen
+  met IP (opgeslagen in GameUserSettings) / Afsluiten), pauzemenu op Esc met toetsenoverzicht (pauzeert alleen solo).
+
+Testargumenten erbij: -LabAim -LabFire=S [-LabPitch=-20] [-LabReload] -LabEnemies=N -LabReviveAfter=S -LabCarTest=S
+-LabCover=S -LabMenu -LabPauseMenu -LabNoMenu -LabBigHoles. Fps: `python tools/unreal/measure_game.py --args "-LabNoMenu
+-LabEnemies=10 -LabGear=1"`; online: `NET_SERVER_ARGS=... NET_CLIENT_ARGS=... python tools/unreal/net_test.py 4`.
+
+Metingen: 10 vijanden 55,5 fps (1 % laag 46) bij 1440p DLSS Q; game thread 17,9 ms (animatie 5 ms, end-of-frame 4,9 ms,
+leven-sequence 2,6 ms), GPU 13 ms. Zonder vijanden 63.
+Open: fps met veel vijanden (motion matching per vijand), first-person vizier niet precies in het midden, kogelgaten op
+kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pieter, gracht = ragdoll zakt naar de bodem.

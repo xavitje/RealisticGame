@@ -103,7 +103,7 @@ void ULabPlayerComponent::BeginPlay()
 void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 {
 	ACharacter* C = Owner();
-	if (!bLocalSetup && C && C->IsLocallyControlled() && C->IsPlayerControlled() && C->InputComponent)
+	if (!bLocalSetup && C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && C->InputComponent)
 	{
 		bLocalSetup = true;
 		// Rafi 29-11: switching the sample's camera off and on for first person left it at his side afterwards; it
@@ -294,7 +294,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	ACharacter* C = Owner();
-	if (C && C->IsLocallyControlled() && C->IsPlayerControlled())     // enemies aim via SetAimingAI
+	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()))     // enemies aim via SetAimingAI
 	{
 		// Rafi 29-11: "pas richten als je op rechtermuisknop klikt": right mouse is the sample's aim; only with an item
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabAim")) && Gear.IsValidIndex(InHand) && !GetSampleFlag(TEXT("WantsToAim")))
@@ -353,7 +353,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			       C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw, Visible ? Visible->GetSocketRotation(TEXT("pelvis")).Yaw : 0.f);
 		}
 	}
-	if (C && C->IsLocallyControlled() && C->IsPlayerControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
+	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
 	{
 		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
 	}
