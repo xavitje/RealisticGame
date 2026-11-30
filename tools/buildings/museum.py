@@ -85,6 +85,26 @@ class M:
         self.steel = bs.simple("Mus_steel", (0.35, 0.36, 0.37), 0.4, metallic=0.9, noise=0.15, scale=8.0)
         self.green = bs.simple("Mus_green", (0.02, 0.5, 0.05), 0.4)
         self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
+        # the rooms (redesign): floors, painted walls, canvases, furniture
+        self.parquet = bs.lib("hout", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
+        self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
+        self.tile = bs.simple("Mus_tile", (0.80, 0.84, 0.84), 0.2)
+        self.sand = bs.simple("Mus_sandwall", (0.62, 0.50, 0.34), 0.9)
+        self.sand_stone = bs.simple("Mus_sandstone", (0.72, 0.60, 0.42), 0.85, noise=0.15, scale=6.0)
+        self.red_wall = bs.simple("Mus_redwall", (0.40, 0.07, 0.06), 0.85)
+        self.green_wall = bs.simple("Mus_greenwall", (0.10, 0.22, 0.16), 0.85)
+        self.canvas = [bs.simple(f"Mus_canvas{i}", c, 0.6, noise=0.25, scale=12.0) for i, c in enumerate(
+            ((0.45, 0.55, 0.65), (0.75, 0.58, 0.30), (0.30, 0.20, 0.10), (0.12, 0.22, 0.12), (0.04, 0.035, 0.03),
+             (0.80, 0.62, 0.48), (0.45, 0.05, 0.05)))]
+        self.screen = bs.simple("Mus_screen", (0.03, 0.08, 0.14), 0.15)
+        self.locker = bs.simple("Mus_locker", (0.30, 0.36, 0.42), 0.45, metallic=0.5)
+        self.leather = bs.simple("Mus_leather", (0.10, 0.05, 0.03), 0.45)
+        self.velvet = bs.simple("Mus_velvet", (0.30, 0.02, 0.04), 0.95)
+        self.blue_steel = bs.simple("Mus_bluesteel", (0.05, 0.15, 0.40), 0.5, metallic=0.5)
+        self.orange = bs.simple("Mus_orange", (0.85, 0.30, 0.02), 0.5)
+        self.crate = bs.lib("hout", "Mus_crate", color=(0.62, 0.48, 0.30), dirt=0.2, wear=0.2)
+        self.goods = [self.canvas[6], self.canvas[0], self.canvas[3], self.white, self.canvas[1], self.blue_steel,
+                      self.orange, self.green]
 
 
 def arc(uc, zc, r, a0=0.0, a1=math.pi, k=12):
@@ -157,9 +177,10 @@ def facade(b, m, f, u0, u1, rng, top=E, ext=(True, True), court=False, bays=True
                                       (top - 0.2, top, 0.35))):
         g = 0.35 - pr
         b.fbox("Cornice", f, u0 - e[0] + (g if ext[0] else 0), u1 + e[1] - (g if ext[1] else 0), -pr, T, za, zb, m.stone)
-    b.wall("Room", f, u0, u1, 0.0, top, list(open_), m.room, w0=T + 0.7, w1=T + 0.75)
-    for z in (PL, F1, 12.6) + ((top - 0.7,) if attic else ()):
-        b.wall("Room_floor", f, u0, u1, z - 0.3, z, list(open_), m.room, w0=T, w1=T + 0.75)
+    LINES.append((f, u0, u1, holes))            # the rooms behind are real now: plaster inside (lining())
+    if attic:                                   # the pavilion attic over the first floor ceiling stays a dark room
+        b.wall("Room", f, u0, u1, ZC1 + 0.3, top, [], m.room, w0=T + 0.7, w1=T + 0.75)
+        b.wall("Room_floor", f, u0, u1, top - 1.0, top - 0.7, [], m.room, w0=T, w1=T + 0.75)
     return holes
 
 
@@ -343,10 +364,7 @@ def centre(b, m, rng):
     b.prism("Pediment_field", f, [(0.6, ER + 0.3), (w - 0.6, ER + 0.3), (w / 2, top - 0.55)], -0.25, -0.2, m.brick)
     b.disc("Oculus_ring", f, w / 2, ER + 1.8, 1.0, -0.32, -0.25, m.stone, segs=32)
     b.disc("Oculus", f, w / 2, ER + 1.8, 0.75, -0.34, -0.32, m.glass, segs=32)
-    b.wall("Room", f, 0.0, w, 0.0, ER, [], m.room, w0=T + 0.7, w1=T + 0.75)
-    for z in (PL, F1, 12.6):
-        b.wall("Room_floor", f, 0.0, w, z - 0.3, z, [(door[0], door[1], 0, 99)] if z < 8 else [], m.room, w0=T,
-               w1=T + 0.75)
+    LINES.append((f, 0.0, w, holes))
     # its sides: the returns in front of the wings and the high walls over the front wing roof
     for x, d in ((RX0, -1), (RX1, 1)):
         fs = F(x, -RP if d > 0 else 0.0, 0, 1) if d > 0 else F(x, 0.0, 0, -1)
@@ -374,7 +392,13 @@ def pavilion(b, m, rng, west, front):
         u0, u1 = (0.0, n) if k % 2 == 0 else (T, n - T)
         outer = (k == 0 and front) or (k == 2 and not front) or (k == 3 and west) or (k == 1 and not west)
         if outer:
-            facade(b, m, f, u0, u1, rng, top=EP, attic=True, ext=(True, True) if k % 2 == 0 else (False, False))
+            shop = not west and front and k == 1          # the shop exit to the side street
+            c = (u0 + u1) / 2
+            hole = (c - 0.9, c + 0.9, PL, PL + 3.2)
+            facade(b, m, f, u0, u1, rng, top=EP, attic=True, ext=(True, True) if k % 2 == 0 else (False, False),
+                   skip=[(c - 0.1, c + 0.1)] if shop else (), extra=[hole] if shop else ())
+            if shop:
+                shop_door(b, m, f, *hole)
             continue
         # which part of this inner side is inside the main block [0, L] x [0, DP] (there the wing roof hides it)
         inside = [u for u in np.linspace(0.0, n, 241) if -1e-6 <= ax + d[0] * u <= L + 1e-6
@@ -384,6 +408,24 @@ def pavilion(b, m, rng, west, front):
             if c - a > 1e-3:
                 facade(b, m, f, a, c, rng, top=EP, ext=(False, False), bays=False)
         plain(b, m, f, i0, i1, E - 0.7, EP)
+
+
+def shop_door(b, m, f, a, d, z0, z1):
+    """Glass double door of the shop to the side street, a stone surround and steps down to the street."""
+    for u in (a - 0.25, d):
+        b.fbox("Door_surround", f, u, u + 0.25, -0.12, T, z0, z1 + 0.25, m.stone)
+    b.fbox("Door_surround", f, a - 0.25, d + 0.25, -0.15, T, z1, z1 + 0.35, m.stone)
+    b.fbox("Shop_door_frame", f, a, d, 0.15, 0.25, z1 - 0.08, z1, m.iron)
+    for s in (0, 1):
+        u = a + s * (d - a) / 2
+        b.fbox("Shop_door", f, u + 0.02, u + (d - a) / 2 - 0.02, 0.17, 0.23, z0, z1 - 0.08, m.iron)
+        b.fbox("Shop_door_glass", f, u + 0.1, u + (d - a) / 2 - 0.1, 0.165, 0.235, z0 + 0.12, z1 - 0.2, m.glass)
+    n = 6
+    for k in range(n):                                     # steps down to the street
+        b.fbox("Shop_step", f, a - 0.4, d + 0.4, -(n - k) * 0.3, 0.0, 0.0, z0 * (k + 1) / n, m.blue)
+    b.fbox("Shop_canopy", f, a - 0.5, d + 0.5, -1.4, 0.0, z1 + 0.5, z1 + 0.62, m.zinc)
+    pol.letters(b, m, f, (a + d) / 2, z1 + 0.66, -1.2, text="MUSEUMWINKEL", size=0.22, mat=m.gold, space=1.05,
+                depth=0.02)
 
 
 DOOR_W, DOOR_Z0, DOOR_Z1 = 3.6, 1.2, 5.0      # dock doors: width, sill (= platform), top
@@ -448,8 +490,11 @@ def dock(b, m, f, u0, u1):
     b.fbox("Load_floor", f, u0, u1, r0, r1, PL - 0.6, DOOR_Z0, m.floor)
     b.fbox("Load_ceiling", f, u0 - 0.1, u1 + 0.1, r0, r1 + 0.1, 6.0, 6.2, m.wall)
     b.fbox("Load_back", f, u0 - 0.1, u1 + 0.1, r1, r1 + 0.1, DOOR_Z0, 6.0, m.wall)
-    for u in (u0 - 0.1, u1):
-        b.fbox("Load_side", f, u, u + 0.1, r0, r1, DOOR_Z0, 6.0, m.wall)
+    b.fbox("Load_side", f, u1, u1 + 0.1, r0, r1, DOOR_Z0, 6.0, m.wall)
+    o = f.p(u0 - 0.05, r0, 0.0)
+    fs = F(o.x, o.y, -f.n.x, -f.n.y)                                 # the depot side, with a wide door
+    b.wall("Load_side", fs, 0.0, r1 - r0, DOOR_Z0, 6.0, [(1.7, 4.3, 0.0, DOOR_Z0 + 3.0)], m.wall, w0=-0.05, w1=0.05)
+    b.fbox("Depot_step", f, u0 - 0.1, u0 + 0.4, r0 + 1.7, r0 + 4.3, DOOR_Z0, PL, m.floor)
     b.fbox("Load_door", f, (u0 + u1) / 2 - 0.9, (u0 + u1) / 2 + 0.9, r1 - 0.02, r1, DOOR_Z0, DOOR_Z0 + 2.4, m.dockdoor)
     for k in range(3):
         u = u0 + (u1 - u0) * (k + 0.5) / 3
@@ -468,15 +513,16 @@ def staff_door(b, m, f, uc):
     b.fbox("Staff_step", f, a - 0.4, d + 0.4, -0.8, 0.0, 0.0, 0.08, m.blue)
     b.fbox("Staff_canopy", f, a - 0.5, d + 0.5, -1.0, 0.0, zt + 0.45, zt + 0.55, m.zinc)
     b.fbox("Staff_sign", f, d + 0.25, d + 0.65, -0.02, 0.0, 1.9, 2.2, m.white)
-    # the hall behind: 3 m deep, stairs up to the bel-etage come later
+    # the pit behind it: a landing at street level and steps up to the bel-etage (the locker room)
     b.fbox("Staff_floor", f, a - 0.6, d + 0.6, T, T + 3.0, -0.1, 0.02, m.floor)
-    b.fbox("Staff_ceiling", f, a - 0.7, d + 0.7, T, T + 3.1, 2.9, 3.0, m.wall)
-    b.fbox("Staff_back", f, a - 0.7, d + 0.7, T + 3.0, T + 3.1, 0.0, 2.9, m.wall)
+    n = 6
+    for k in range(n):
+        b.fbox("Staff_stair", f, a - 0.6, d + 0.6, T + 1.2 + k * 0.3, T + 3.0, 0.0, PL * (k + 1) / n, m.floor)
     for u in (a - 0.7, d + 0.6):
-        b.fbox("Staff_side", f, u, u + 0.1, T, T + 3.0, 0.0, 2.9, m.wall)
+        b.fbox("Staff_side", f, u, u + 0.1, T, T + 3.0, 0.0, PL, m.wall)
     door = dict(kind="keypad", u=a, w=0.2, z=0.0, width=d - a, height=zt, use=(d + 0.35, -0.6, 0.0),
                 keypad=(d + 0.35, 0.0, 1.45))
-    return (a - 0.08, d + 0.08, 0.0, zt + 0.08), [(a - 0.7, d + 0.7, 0.0, 3.0)], door
+    return (a - 0.08, d + 0.08, 0.0, zt + 0.08), [], door
 
 
 def build(coll, mats, rng):
@@ -505,19 +551,42 @@ def build(coll, mats, rng):
         for front in (True, False):
             pavilion(b, m, rng, west, front)
     centre(b, m, rng)
-    # the hall (courtyard) walls and floor
+    # the hall (courtyard) walls and floor; doors from the hall into the entrance hall and the side wing corridors,
+    # on both floors (upstairs onto the galleries)
     inner = dict(court=True, ext=(False, False))
-    facade(b, m, F(CX1, CY0, -1, 0), 0.0, CX1 - CX0, rng, **inner)
+    for f, u, wd, hg in ((F(CX1, CY0, -1, 0), CX1 - 32.0, 4.6, 5.0), (F(CX0, CY0, 0, 1), 50.0 - CY0, 2.6, 3.6),
+                         (F(CX1, CY1, 0, -1), CY1 - 50.0, 2.6, 3.6)):
+        ops = [(u - wd / 2, u + wd / 2, PL, PL + hg), (u - 1.3, u + 1.3, F1, F1 + 3.2)]
+        facade(b, m, f, 0.0, f_len(f), rng, skip=[(u - 1.0, u + 1.0)], extra=ops, **inner)
+        for o in ops:
+            portal(b, m, f, *o)
     facade(b, m, F(CX0, CY1, 1, 0), 0.0, CX1 - CX0, rng, **inner)
-    facade(b, m, F(CX0, CY0, 0, 1), 0.0, CY1 - CY0, rng, **inner)
-    facade(b, m, F(CX1, CY1, 0, -1), 0.0, CY1 - CY0, rng, **inner)
     b.box("Hall_floor", (CX0, CY0, PL - 0.3), (CX1, CY1, PL), m.floor)
     roofs(b, m)
-    props = interior(b, m, rng) + exterior(b, m)
-    kp = doors[-1]["keypad_pos"]
+    LAMPS.clear()
+    rprops, idoors, h0, h1 = wings(b, m, rng)
+    slabs(b, m, h0, h1)
+    lining(b, m)
+    props = interior(b, m, rng) + exterior(b, m) + rprops
+    for dr in idoors:
+        props.append(("keypad", dr["keypad_pos"][0], dr["keypad_pos"][1] - 0.05, dr["keypad_pos"][2] - 0.12, 180.0, 0.25))
+    kp = sdoor["keypad_pos"]
     props.append(("keypad", kp[0], kp[1] + 0.05, kp[2] - 0.12, math.degrees(math.atan2(fb.d.y, fb.d.x)) + 180.0, 0.25))
     props.append(("pallets", 32.0, DP + 1.6, DOOR_Z0, 0.0, 0.6))      # on the platform between the doors
-    return b, m, dict(doors=doors, props=props)
+    return b, m, dict(doors=doors + idoors, props=props)
+
+
+def f_len(f):
+    """Length of a court wall along its direction."""
+    return CX1 - CX0 if abs(f.d.x) > 0.5 else CY1 - CY0
+
+
+def portal(b, m, f, a, c, z0, z1):
+    """Stone door surround on both faces of a court wall opening."""
+    for w0, w1 in ((-0.12, 0.0), (T, T + 0.1)):
+        for u in (a - 0.3, c):
+            b.fbox("Portal", f, u, u + 0.3, w0, w1, z0, z1 + 0.3, m.stone)
+        b.fbox("Portal", f, a - 0.4, c + 0.4, w0 - 0.04, w1 + (0.04 if w1 > T else 0.0), z1, z1 + 0.45, m.stone)
 
 
 GD = 3.5                 # depth of the galleries round the hall
@@ -628,16 +697,15 @@ def interior(b, m, rng):
         b.box("Plinth_foot", (x - w / 2 - 0.05, y - w / 2 - 0.05, PL), (x + w / 2 + 0.05, y + w / 2 + 0.05, PL + 0.1),
               m.stone)
         return PL + h
-    props += [("apollo", 32.0, 27.0, plinth(32.0, 27.0, 1.4, 1.0), 0.0, 2.3)]
-    for x, y in ((29.6, 24.6), (34.4, 24.6), (34.4, 29.4), (29.6, 29.4)):
-        props.append(("velvet_rope", x, y, PL, 0.0, 1.0))
+    props += [("apollo", 32.0, 20.5, plinth(32.0, 20.5, 1.4, 1.0), 0.0, 2.3)]      # greets you from the entrance
+    props += treasury(b, m, rng) + cafe_more(b, m, rng) + hall_more(b, m, rng)
     props += [("buste_cc0", 22.5, 22.0, plinth(22.5, 22.0, 0.6, 1.15), 0.0, 0.55),
               ("buste_lady", 41.5, 22.0, plinth(41.5, 22.0, 0.6, 1.15), 0.0, 0.6),
               ("torso", 41.5, 33.0, plinth(41.5, 33.0, 0.9, 0.9), 0.0, 1.3),
               ("sarcofaag", 22.5, 33.0, plinth(22.5, 33.0, 1.2, 0.25), 0.0, 2.0),
               ("vitrine_glas", 27.0, 38.0, PL, 0.0, 1.6), ("vitrine_glas", 37.0, 38.0, PL, 0.0, 1.6),
               ("amforen", 27.0, 38.0, PL + 0.9, 0.0, 0.45),
-              ("leren_bank", 32.0, 33.5, PL, 0.0, 0.5), ("leren_bank", 32.0, 20.5, PL, 180.0, 0.5),
+              ("leren_bank", 32.0, 33.8, PL, 0.0, 0.5),
               ("monstera", x0 + 1.0, y0 + 1.0, PL, 0.0, 1.4), ("monstera", x1 - 1.0, y0 + 1.0, PL, 0.0, 1.4)]
     for y in np.arange(22.0, 66.0, 8.0):                 # cabinets under the side galleries
         props += [("showcases_pack", CX0 + 1.6, float(y), PL, 90.0, 2.0),
@@ -648,6 +716,905 @@ def interior(b, m, rng):
             b.box("Banner", (x + d * 0.35 - 0.02, y - 0.7, zg - 5.0), (x + d * 0.35 + 0.02, y + 0.7, zg - 0.8), m.red)
             b.box("Banner_rod", (x + d * 0.35 - 0.03, y - 0.8, zg - 0.85), (x + d * 0.35 + 0.03, y + 0.8, zg - 0.79),
                   m.gold)
+    return props
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The rooms in the wings (redesign 30-11): corridors along the court side, stair halls in the corners, the entrance
+# hall behind the main door, the shop, the exhibition rooms, and the staff zone at the back.
+# ---------------------------------------------------------------------------------------------------------------------
+IW = 0.2                          # interior walls
+CW = 2.6                          # corridor width
+ZC0, ZC1 = F1 - 0.3, 12.3         # ceilings: bel-etage (underside of the first floor), first floor
+WI0, WI1 = CX0 - T, CX1 + T       # inside faces of the court walls (x): 13.55, 50.45
+YI0, YI1 = CY0 - T, CY1 + T       # 13.55, 86.45
+XW, XE, YF = WI0 - CW, WI1 + CW, YI0 - CW     # corridor walls: west wing, east wing, front wing
+YB, YB1 = YI1 + 5.0, YI1 + CW     # back corridor wall: ground floor (wide, for crates), first floor
+LINES = []                        # (f, u0, u1, holes) of every facade: plaster lining inside
+LAMPS = []                        # room lamps (local), Unreal point lights
+YS = (30.5, 50.0, 69.5)           # partitions in the side wings (on window piers)
+
+
+def iwall(b, m, a, c, z0, z1, doors=(), mat=None, casing=True):
+    """Interior wall IW thick on the axis-aligned line a -> c (a before c), z0..z1, with doorways
+    doors = [(s, width, height)] (s = centre, measured from a), wooden casings and skirting."""
+    (ax, ay), (cx, cy) = a, c
+    f = F(ax, ay, 1, 0) if abs(ay - cy) < 1e-6 else F(ax, ay, 0, 1)
+    n = abs(cx - ax) + abs(cy - ay)
+    holes = [(s - w / 2, s + w / 2, z0 - 1.0, z0 + h) for s, w, h in doors]
+    b.wall("Wall_in", f, 0.0, n, z0, z1, holes, mat or m.wall, w0=-IW / 2, w1=IW / 2)
+    sk = [(h[0], h[1], z0 - 1.0, z0 + 1.0) for h in holes]
+    b.wall("Skirting", f, 0.0, n, z0, z0 + 0.12, sk, m.wood, w0=-IW / 2 - 0.015, w1=IW / 2 + 0.015)
+    for s, w, h in doors:
+        if not casing:
+            continue
+        for u in (s - w / 2 - 0.08, s + w / 2):
+            b.fbox("Casing", f, u, u + 0.08, -IW / 2 - 0.02, IW / 2 + 0.02, z0, z0 + h + 0.08, m.wood)
+        b.fbox("Casing", f, s - w / 2 - 0.08, s + w / 2 + 0.08, -IW / 2 - 0.02, IW / 2 + 0.02, z0 + h, z0 + h + 0.1,
+               m.wood)
+    return f
+
+
+def rects_minus(r, holes):
+    """Rectangle (x0, x1, y0, y1) minus axis-aligned holes, as rectangles."""
+    x0, x1, y0, y1 = r
+    xs = sorted({x0, x1} | {min(max(v, x0), x1) for h in holes for v in h[:2]})
+    out = []
+    for a, c in zip(xs, xs[1:]):
+        if c - a < 1e-4:
+            continue
+        mx, y = (a + c) / 2, y0
+        for ha, hb in sorted((h[2], h[3]) for h in holes if h[0] < mx < h[1]):
+            if ha > y:
+                out.append((a, c, y, min(ha, y1)))
+            y = max(y, hb)
+        if y < y1:
+            out.append((a, c, y, y1))
+    return out
+
+
+def footprint():
+    """The floor area of the ring of wings round the hall (inside the outer walls), as rectangles that do not
+    overlap: the four wings, the centre front and the proud parts of the corner pavilions."""
+    r = [(T, L - T, T, YI0), (T, L - T, YI1, DP - T), (T, WI0, YI0, YI1), (WI1, L - T, YI0, YI1),
+         (RX0 + T, RX1 - T, -RP + T, T)]
+    for west in (True, False):
+        for front in (True, False):
+            (xa, xb), (ya, yb) = pav_box(west, front)
+            xa, xb, ya, yb = xa + T, xb - T, ya + T, yb - T
+            r.append((xa, T, ya, yb) if west else (L - T, xb, ya, yb))
+            r.append((max(xa, T), min(xb, L - T), ya, T) if front else (max(xa, T), min(xb, L - T), DP - T, yb))
+    return r
+
+
+def slabs(b, m, holes0, holes1):
+    """Floors and ceilings of both storeys (holes: stairwells, the loading room, the staff stair pit)."""
+    for r in footprint():
+        for x0, x1, y0, y1 in rects_minus(r, holes0):
+            b.box("Floor", (x0, y0, PL - 0.3), (x1, y1, PL), m.floor)
+        for x0, x1, y0, y1 in rects_minus(r, holes1):
+            b.box("Floor_1", (x0, y0, ZC0), (x1, y1, F1), m.parquet)
+            b.box("Ceiling", (x0, y0, ZC0 - 0.02), (x1, y1, ZC0), m.ceiling)
+        b.box("Ceiling", (r[0], r[2], ZC1), (r[1], r[3], ZC1 + 0.3), m.ceiling)
+
+
+def lining(b, m):
+    """Plaster on the inside of every outer and court wall (the brick shows outside only)."""
+    for f, u0, u1, holes in LINES:
+        b.wall("Plaster", f, u0, u1, PL, ZC1, holes, m.wall, w0=T, w1=T + 0.02)
+
+
+def stair(b, m, ox, oy, dx, dy, sg, z0, z1, wid=2.0, run=5.0, land=2.0, mat=None, rail=None):
+    """Dog-leg stair z0 -> z1: flight 1 from (ox, oy) along d, the landing, flight 2 back beside it (on the side sg),
+    arriving at the start line. Returns the stairwell (x0, x1, y0, y1) to cut from the floor above."""
+    f = F(ox, oy, dx, dy)
+    mat, rail = mat or m.marble, rail or m.iron
+    zm, g = (z0 + z1) / 2, 0.2
+    n = max(2, round((zm - z0) / 0.17))
+    t, h = run / n, (zm - z0) / n
+    W = lambda w: sg * w                                      # noqa: E731
+    for k in range(n):
+        b.fbox("Step", f, k * t, (k + 1) * t, W(0.0), W(wid), z0, z0 + (k + 1) * h, mat)
+        b.fbox("Step", f, run - (k + 1) * t, run - k * t, W(wid + g), W(2 * wid + g), z0, zm + (k + 1) * h, mat)
+    b.fbox("Landing", f, run, run + land, W(0.0), W(2 * wid + g), z0, zm, mat)
+    b.fbox("Stair_wall", f, 0.0, run, W(wid), W(wid + g), z0, zm + 1.0, m.wall)
+    for w_, za, zb in ((0.06, z0, zm), (2 * wid + g - 0.06, z1, zm)):          # handrails on the outer sides
+        obox(b, "Handrail", f.p(0.0, W(w_), za + 1.0), f.p(run, W(w_), zb + 1.0), 0.05, 0.06, rail)
+        for u in np.linspace(0.2, run - 0.2, 7):
+            zz = za + (zb - za) * u / run
+            b.fbox("Baluster", f, u - 0.02, u + 0.02, W(w_ - 0.02), W(w_ + 0.02), zz, zz + 1.0, rail)
+    # balustrade round the stairwell upstairs (open where flight 2 arrives)
+    for (u0, w0), (u1, w1) in (((0.0, 0.0), (run + land, 0.0)), ((run + land, 0.0), (run + land, 2 * wid + g)),
+                               ((0.0, 2 * wid + g), (run + land, 2 * wid + g)), ((0.0, 0.0), (0.0, wid + g))):
+        obox(b, "Stair_rail", f.p(u0, W(w0), z1 + 1.0), f.p(u1, W(w1), z1 + 1.0), 0.06, 0.06, rail)
+        b.box("Stair_kerb", f.p(u0, W(w0) - 0.05 * sg, z1), f.p(u1, W(w1) + 0.05 * sg, z1 + 0.15), mat) \
+            if w0 == w1 else b.box("Stair_kerb", f.p(u0 - 0.05, W(w0), z1), f.p(u1 + 0.05, W(w1), z1 + 0.15), mat)
+        ln = math.hypot(u1 - u0, w1 - w0)
+        for s in np.linspace(0.0, 1.0, max(2, int(ln / 0.3))):
+            p = f.p(u0 + (u1 - u0) * s, W(w0 + (w1 - w0) * s), z1)
+            b.box("Baluster", (p.x - 0.02, p.y - 0.02, z1 + 0.15), (p.x + 0.02, p.y + 0.02, z1 + 1.0), rail)
+    a, c = f.p(0.0, 0.0, 0.0), f.p(run + land, W(2 * wid + g), 0.0)
+    return (min(a.x, c.x), max(a.x, c.x), min(a.y, c.y), max(a.y, c.y))
+
+
+def facing(x, y, nx, ny):
+    """Wall frame at the wall point (x, y) whose front faces (nx, ny): w < 0 sticks out of the wall."""
+    return F(x, y, -ny, nx)
+
+
+def painting(b, m, x, y, nx, ny, zc, wd, ht, rng, kind=None):
+    """A framed painting on a wall, its front facing (nx, ny): gilt frame, and on the canvas a landscape
+    (sky, land, dark trees) or a portrait (dark ground, face, coat)."""
+    f = facing(x, y, nx, ny)
+    a, c, z0, z1, fr = -wd / 2, wd / 2, zc - ht / 2, zc + ht / 2, 0.09
+    for u0, u1, za, zb in ((a, c, z0, z0 + fr), (a, c, z1 - fr, z1), (a, a + fr, z0, z1), (c - fr, c, z0, z1)):
+        b.fbox("Frame", f, u0, u1, -0.07, 0.0, za, zb, m.gold)
+    a, c, z0, z1 = a + fr, c - fr, z0 + fr, z1 - fr
+    kind = kind or ("portrait" if ht > wd * 1.1 else "landscape")
+    cv = m.canvas
+    if kind == "portrait":
+        b.fbox("Canvas", f, a, c, -0.035, 0.0, z0, z1, cv[4])
+        b.prism("Canvas_coat", f, [(a + 0.15 * (c - a), z0), (c - 0.15 * (c - a), z0), (c - 0.3 * (c - a), z0 + 0.45 * (z1 - z0)),
+                                   (a + 0.3 * (c - a), z0 + 0.45 * (z1 - z0))], -0.04, -0.035, rng.choice((cv[3], cv[6], cv[4])))
+        b.disc("Canvas_face", f, (a + c) / 2, z0 + 0.62 * (z1 - z0), 0.16 * (c - a), -0.04, -0.035, cv[5], segs=16)
+    else:
+        hz = z0 + (z1 - z0) * rng.uniform(0.35, 0.55)
+        b.fbox("Canvas", f, a, c, -0.035, 0.0, hz, z1, rng.choice((cv[0], cv[1], cv[0])))
+        b.fbox("Canvas", f, a, c, -0.035, 0.0, z0, hz, rng.choice((cv[2], cv[3])))
+        for _ in range(rng.randint(1, 3)):
+            u, r = rng.uniform(a + 0.1, c - 0.1), rng.uniform(0.06, 0.18) * (c - a)
+            b.disc("Canvas_tree", f, u, hz + r * 0.6, min(r, (z1 - hz) * 0.45), -0.04, -0.035, cv[4], segs=12)
+
+
+def sign(b, m, x, y, nx, ny, z, text, size=0.22, mat=None, plate=None):
+    """Room sign: a dark plate with gilt (or given) letters, on a wall facing (nx, ny)."""
+    f = facing(x, y, nx, ny)
+    w = len(text) * size * 0.8 + 0.4
+    b.fbox("Sign", f, -w / 2, w / 2, -0.03, 0.0, z - 0.12, z + size + 0.12, plate or m.iron)
+    pol.letters(b, m, f, 0.0, z, -0.03, text=text, size=size, mat=mat or m.gold, space=1.05, depth=0.01)
+
+
+def case(b, m, x, y, z0, w, d, n, rng, h=0.95):
+    """Display case: wooden plinth, glass hood, n items (gold, red, green, white bits) on a dark cloth."""
+    b.box("Case_base", (x - w / 2, y - d / 2, z0), (x + w / 2, y + d / 2, z0 + h), m.wood, bevel=0.01)
+    z = z0 + h
+    b.box("Case_cloth", (x - w / 2 + 0.05, y - d / 2 + 0.05, z), (x + w / 2 - 0.05, y + d / 2 - 0.05, z + 0.02), m.velvet)
+    b.box("Case_glass", (x - w / 2, y - d / 2, z), (x + w / 2, y + d / 2, z + 0.55), m.glass)
+    b.box("Case_lid", (x - w / 2 - 0.01, y - d / 2 - 0.01, z + 0.55), (x + w / 2 + 0.01, y + d / 2 + 0.01, z + 0.58), m.iron)
+    for _ in range(n):
+        px, py = rng.uniform(x - w / 2 + 0.15, x + w / 2 - 0.15), rng.uniform(y - d / 2 + 0.12, y + d / 2 - 0.12)
+        s = rng.uniform(0.03, 0.08)
+        mt = rng.choice((m.gold, m.gold, m.gold, m.red, m.green, m.white))
+        b.box("Jewel", (px - s, py - s, z + 0.02), (px + s, py + s, z + 0.02 + rng.uniform(0.02, 0.12)), mt)
+
+
+def lamp(b, m, x, y, zc, kind="pendant"):
+    """A ceiling lamp (and its Unreal light)."""
+    if kind == "pendant":
+        b.box("Lamp_cord", (x - 0.01, y - 0.01, zc - 1.2), (x + 0.01, y + 0.01, zc), m.iron)
+        b.box("Lamp_shade", (x - 0.25, y - 0.25, zc - 1.45), (x + 0.25, y + 0.25, zc - 1.2), m.white)
+    else:                                       # flat fitting (offices, staff)
+        b.box("Lamp_panel", (x - 0.6, y - 0.3, zc - 0.05), (x + 0.6, y + 0.3, zc), m.white)
+    LAMPS.append((x, y, zc - 1.6))
+
+
+def bench(b, m, x, y, z, along_x=True, ln=2.0):
+    """Gallery bench: dark leather seat on oak legs."""
+    hx, hy = (ln / 2, 0.25) if along_x else (0.25, ln / 2)
+    b.box("Bench", (x - hx, y - hy, z + 0.38), (x + hx, y + hy, z + 0.46), m.leather, bevel=0.02)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = x + sx * (hx - 0.1), y + sy * (hy - 0.08)
+            b.box("Bench_leg", (px - 0.03, py - 0.03, z), (px + 0.03, py + 0.03, z + 0.38), m.wood)
+
+
+def wings(b, m, rng):
+    """All the rooms. Returns (props, doors, floor holes ground, floor holes first floor)."""
+    props, doors = [], []
+    G0, G1 = PL, ZC0          # ground floor: floor, ceiling
+    U0, U1 = F1, ZC1          # first floor
+    # ---- stairs: public in the north-west corner hall, staff in the south-west corner
+    sw_pub = stair(b, m, 11.0, 0.6, -1, 0, -1, G0, U0, wid=2.0, run=5.0, land=2.0)
+    sw_staff = stair(b, m, 0.8, 89.0, 0, 1, -1, G0, U0, wid=1.4, run=5.0, land=1.6, mat=m.floor)
+    # ---- ground floor --------------------------------------------------------------------------------------------
+    # front wing: toilets, cloakroom | entrance hall | shop, the shop runs on into the north-east corner
+    iwall(b, m, (WI0, T), (WI0, YF), G0, G1)                                    # NW corner | toilets
+    iwall(b, m, (15.95, T), (15.95, YF), G0, G1, mat=m.tile)                    # gents | ladies
+    iwall(b, m, (18.38, T), (18.38, YF), G0, G1)                                # toilets | cloakroom
+    iwall(b, m, (RX0 + T, T), (RX0 + T, YF), G0, G1, doors=[(8.0, 3.0, 3.4)])     # cloakroom | entrance hall
+    iwall(b, m, (RX1 - T, T), (RX1 - T, YF), G0, G1, doors=[(5.0, 6.0, 4.2)])     # entrance hall | shop
+    iwall(b, m, (WI0, YF), (RX0 + T, YF), G0, G1,
+          doors=[(14.8 - WI0, 0.9, 2.3), (17.2 - WI0, 0.9, 2.3), (21.4 - WI0, 4.6, 3.2)])
+    iwall(b, m, (WI1, T), (WI1, 5.0), G0, G1)                                   # shop | NE corner (open at the back)
+    # side wings: corridor wall with a door to each room, partitions with the enfilade doors
+    for xa, xc, xcor, d in ((T, XW, XW, 1), (XE, L - T, XE, -1)):
+        iwall(b, m, (xcor, YI0), (xcor, YI1), G0, G1, doors=[((ya + yb) / 2 - YI0, 2.4, 3.6)
+                                                            for ya, yb in zip((YI0,) + YS, YS + (YI1,))])
+        for y in (YI0,) + YS:
+            iwall(b, m, (xa, y), (xc, y), G0, G1, mat=m.sand if d > 0 else m.red_wall, doors=[((xc - xa) / 2, 2.6, 3.8)])
+    # staff boundary at the back of both side wings, a keypad door in the corridor end
+    for xa, xc, s in ((T, WI0, (XW + WI0) / 2 - T), (WI1, L - T, (WI1 + XE) / 2 - WI1)):
+        iwall(b, m, (xa, YI1), (xc, YI1), G0, G1, doors=[(s, 1.1, 2.4)])
+        doors.append(dict(kind="keypad", pos=[xa + s - 0.55, YI1, G0], dir=[1.0, 0.0, 0.0], height=2.4,
+                          use_pos=[xa + s + 0.8, YI1 - 0.8, G0], keypad_pos=[xa + s + 0.75, YI1 - IW / 2, G0 + 1.45]))
+        sign(b, m, xa + s, YI1 - IW / 2, 0, -1, G0 + 2.7, "ALLEEN PERSONEEL", size=0.12, mat=m.white, plate=m.red)
+    # back wing (staff): service corridor, lockers + staff entrance | loading room | depot, canteen in the SW corner,
+    # security room in the SE corner
+    iwall(b, m, (WI0, YB), (25.9, YB), G0, G1, doors=[(19.5 - WI0, 1.1, 2.4)])
+    iwall(b, m, (38.1, YB), (WI1, YB), G0, G1, doors=[(44.0 - 38.1, 2.6, 3.2)])
+    iwall(b, m, (WI0, YB), (WI0, DP - T), G0, G1, doors=[(2.5, 1.1, 2.4)])         # canteen | lockers
+    iwall(b, m, (WI1, YB), (WI1, DP - T), G0, G1)                                   # depot | security
+    iwall(b, m, (56.0, YB), (56.0, DP - T), G0, G1, doors=[(1.2, 1.0, 2.4)])        # security room walls
+    iwall(b, m, (56.0, YB), (L - T, YB), G0, G1)
+    # ---- first floor ---------------------------------------------------------------------------------------------
+    iwall(b, m, (WI0, T), (WI0, YF), U0, U1, doors=[(5.0, 2.4, 3.6)])            # NW stair hall | exhibition
+    iwall(b, m, (WI1, T), (WI1, YF), U0, U1, doors=[(5.0, 2.4, 3.6)])            # exhibition | NE corner
+    for x in (RX0 + T, RX1 - T):
+        iwall(b, m, (x, T), (x, YF), U0, U1, doors=[(5.0, 4.5, 4.2)])
+    iwall(b, m, (WI0, YF), (WI1, YF), U0, U1, doors=[(s - WI0, 3.0, 3.6) for s in (19.0, 32.0, 45.0)])
+    # west wing: the long painting gallery (no corridor), grand openings between its rooms
+    for y in (YI0,) + YS:
+        iwall(b, m, (T, y), (WI0, y), U0, U1, mat=m.green_wall, doors=[((WI0 - T) / 2, 5.0, 4.2)])
+    # east wing: masterpieces (corridor and four rooms)
+    iwall(b, m, (XE, YI0), (XE, YI1), U0, U1, doors=[((ya + yb) / 2 - YI0, 2.4, 3.6)
+                                                    for ya, yb in zip((YI0,) + YS, YS + (YI1,))])
+    for y in (YI0,) + YS:
+        iwall(b, m, (XE, y), (L - T, y), U0, U1, mat=m.red_wall, doors=[((L - T - XE) / 2, 2.6, 3.8)])
+    for xa, xc, s in ((T, WI0, (XW + WI0) / 2 - T), (WI1, L - T, (WI1 + XE) / 2 - WI1)):
+        iwall(b, m, (xa, YI1), (xc, YI1), U0, U1, doors=[(s, 1.1, 2.4)])
+        doors.append(dict(kind="keypad", pos=[xa + s - 0.55, YI1, U0], dir=[1.0, 0.0, 0.0], height=2.4,
+                          use_pos=[xa + s + 0.8, YI1 - 0.8, U0], keypad_pos=[xa + s + 0.75, YI1 - IW / 2, U0 + 1.45]))
+        sign(b, m, xa + s, YI1 - IW / 2, 0, -1, U0 + 2.7, "ALLEEN PERSONEEL", size=0.12, mat=m.white, plate=m.red)
+    # back wing first floor: offices | director | restoration workshop, archive in the SE corner
+    iwall(b, m, (WI0, YB1), (WI1, YB1), U0, U1, doors=[(s - WI0, 1.0, 2.4) for s in (16.8, 23.0, 32.0, 44.0)])
+    for x in (WI0, 19.8, 26.0, 38.0, WI1):
+        iwall(b, m, (x, YB1), (x, DP - T), U0, U1, doors=[(1.2, 1.0, 2.4)] if x in (WI0, WI1) else [])
+
+    props += entrance(b, m, rng) + toilets_cloak(b, m, rng) + shop(b, m, rng)
+    props += egypt(b, m, rng) + greek(b, m, rng) + staff(b, m, rng)
+    props += gallery(b, m, rng) + masters(b, m, rng) + temp_expo(b, m, rng) + offices(b, m, rng)
+    # corridor and stair-hall lamps
+    for y in np.arange(YI0 + 4.0, YI1, 8.0):
+        for x in ((XW + WI0) / 2, (WI1 + XE) / 2):
+            lamp(b, m, x, y, G1, "panel")
+        lamp(b, m, (WI1 + XE) / 2, y, U1, "panel")
+    for x in np.arange(WI0 + 4.0, WI1, 8.0):
+        lamp(b, m, x, (YF + YI0) / 2, U1, "panel")
+        lamp(b, m, x, (YI1 + YB) / 2, G1, "panel")
+    for x, y in ((6.5, 7.0), (57.0, 7.0), (7.0, 93.0), (57.0, 93.0)):
+        lamp(b, m, x, y, G1)
+        lamp(b, m, x, y, U1)
+    pit = (21.35, 23.85, DP - T - 3.0, DP - T)                 # the staff entrance is at street level
+    load = (25.9, 38.1, YB, DP - T)
+    return props, doors, [load, pit], [sw_pub, sw_staff]
+
+
+def rooms_y():
+    """The four rooms of a side wing (y ranges)."""
+    return list(zip((YI0,) + YS, YS + (YI1,)))
+
+
+def shelf(b, m, x0, x1, y0, y1, z, h, rng, n=4, goods=True, frame=None):
+    """Open shelving unit (shop, depot, archive): uprights, n boards, coloured goods on them."""
+    frame = frame or m.wood
+    for x in (x0, x1 - 0.05) if x1 - x0 > y1 - y0 else (x0,):
+        b.box("Shelf_side", (x, y0, z), (x + 0.05, y1, z + h), frame)
+    if y1 - y0 >= x1 - x0:
+        for y in (y0, y1 - 0.05):
+            b.box("Shelf_side", (x0, y, z), (x1, y + 0.05, z + h), frame)
+    for k in range(n):
+        zz = z + 0.1 + k * (h - 0.15) / (n - 1 if n > 1 else 1)
+        b.box("Shelf_board", (x0, y0, zz), (x1, y1, zz + 0.03), frame)
+        if not goods or k == n - 1:
+            continue
+        along_x = x1 - x0 > y1 - y0
+        a, c = (x0, x1) if along_x else (y0, y1)
+        p = a + 0.08
+        while p < c - 0.15:
+            w = rng.uniform(0.08, 0.35)
+            hh = rng.uniform(0.12, min(0.4, (h - 0.15) / n - 0.05))
+            mt = rng.choice(m.goods)
+            if along_x:
+                b.box("Goods", (p, y0 + 0.04, zz + 0.03), (min(p + w, c - 0.05), y1 - 0.04, zz + 0.03 + hh), mt)
+            else:
+                b.box("Goods", (x0 + 0.04, p, zz + 0.03), (x1 - 0.04, min(p + w, c - 0.05), zz + 0.03 + hh), mt)
+            p += w + rng.uniform(0.01, 0.06)
+
+
+def table(b, m, x, y, z, w, d, top=None, h=0.75, chairs=0, rng=None):
+    """Plain table (and chairs round it)."""
+    b.box("Table", (x - w / 2, y - d / 2, z + h - 0.04), (x + w / 2, y + d / 2, z + h), top or m.wood)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            px, py = x + sx * (w / 2 - 0.06), y + sy * (d / 2 - 0.06)
+            b.box("Table_leg", (px - 0.03, py - 0.03, z), (px + 0.03, py + 0.03, z + h - 0.04), m.iron)
+    for k in range(chairs):
+        side = k % 2 * 2 - 1
+        u = (k // 2 + 0.5) / max(1, (chairs + 1) // 2) - 0.5
+        if w >= d:
+            chair(b, m, x + u * w, y + side * (d / 2 + 0.35), z, (0, side))
+        else:
+            chair(b, m, x + side * (w / 2 + 0.35), y + u * d, z, (side, 0))
+
+
+def chair(b, m, x, y, z, back=(0, 1), mat=None):
+    """Simple chair, its back on the side `back`."""
+    mat = mat or m.wood
+    b.box("Chair_seat", (x - 0.22, y - 0.22, z + 0.43), (x + 0.22, y + 0.22, z + 0.47), mat)
+    bx, by = x + back[0] * 0.2, y + back[1] * 0.2
+    b.box("Chair_back", (bx - (0.02 if back[0] else 0.2), by - (0.02 if back[1] else 0.2), z + 0.47),
+          (bx + (0.02 if back[0] else 0.2), by + (0.02 if back[1] else 0.2), z + 0.9), mat)
+    for lx in (-0.18, 0.18):
+        for ly in (-0.18, 0.18):
+            b.box("Chair_leg", (x + lx - 0.015, y + ly - 0.015, z), (x + lx + 0.015, y + ly + 0.015, z + 0.43), m.iron)
+
+
+def plinth(b, m, x, y, z, w, h, mat=None):
+    b.box("Plinth", (x - w / 2, y - w / 2, z), (x + w / 2, y + w / 2, z + h), mat or m.marble, bevel=0.02)
+    b.box("Plinth_foot", (x - w / 2 - 0.05, y - w / 2 - 0.05, z), (x + w / 2 + 0.05, y + w / 2 + 0.05, z + 0.1), m.stone)
+    return z + h
+
+
+def panel(b, m, x, y, z, along_y, ln, rng, mat=None, h=3.6):
+    """Free-standing exhibition wall with a painting on each side."""
+    hx, hy = (0.15, ln / 2) if along_y else (ln / 2, 0.15)
+    b.box("Panel", (x - hx, y - hy, z), (x + hx, y + hy, z + h), mat or m.wall)
+    for s in (-1, 1):
+        for k in ((0.0,) if ln < 4.5 else (-ln / 4, ln / 4)):
+            wd = min(ln / (1 if ln < 4.5 else 2) - 0.6, rng.uniform(1.2, 2.2))
+            ht = rng.uniform(0.9, 1.6)
+            if along_y:
+                painting(b, m, x + s * 0.15, y + k, s, 0, z + 1.9, wd, ht, rng)
+            else:
+                painting(b, m, x + k, y + s * 0.15, 0, s, z + 1.9, wd, ht, rng)
+
+
+def pier_paintings(b, m, rng, x, nx, ys, z, avoid, maxw=1.5):
+    """Paintings on the window piers of a long wall (x, facing nx) at the pier centres ys, not near `avoid`."""
+    for y in ys:
+        if any(abs(y - a) < 1.3 for a in avoid):
+            continue
+        painting(b, m, x, y, nx, 0, z, rng.uniform(0.9, maxw), rng.uniform(0.8, 1.5), rng)
+
+
+def entrance(b, m, rng):
+    """Entrance hall behind the main door: checkered floor, ticket desk, security gates and bag scanner, a big
+    ring chandelier, the way into the hall."""
+    z, x0, x1, y0, y1 = PL, RX0 + T, RX1 - T, -RP + T, YI0
+    for i in range(10):
+        for j in range(10):
+            if (i + j) % 2 == 0:
+                tx, ty = x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * j / 10
+                b.box("Tile", (tx, ty, z), (tx + (x1 - x0) / 10, ty + (y1 - y0) / 10, z + 0.006), m.blue)
+    b.box("Tile_white", (x0, y0, z), (x1, y1, z + 0.004), m.marble)
+    # ticket desk on the west side, three tills, the sign above
+    b.box("Desk", (26.3, 1.2, z), (27.2, 6.2, z + 1.05), m.wood, bevel=0.01)
+    b.box("Desk_top", (26.2, 1.1, z + 1.05), (27.35, 6.3, z + 1.1), m.marble)
+    for y in (2.2, 3.7, 5.2):
+        b.box("Screen", (26.5, y - 0.25, z + 1.1), (26.55, y + 0.25, z + 1.45), m.screen)
+        chair(b, m, 25.6, y, z, (-1, 0), m.leather)
+    sign(b, m, 27.3, 3.7, 1, 0, z + 2.8, "KASSA", size=0.3)
+    b.box("Sign_hanger", (27.25, 3.6, z + 3.4), (27.3, 3.8, ZC0), m.iron)
+    # security: three walk-through gates, a scanner with belts, rope lanes up to them
+    for x in (30.4, 32.0, 33.6):
+        for s in (-1, 1):
+            b.box("Gate_side", (x + s * 0.45 - 0.07, 8.2, z), (x + s * 0.45 + 0.07, 8.8, z + 2.2), m.steel)
+        b.box("Gate_top", (x - 0.52, 8.2, z + 2.2), (x + 0.52, 8.8, z + 2.4), m.steel)
+        b.box("Gate_light", (x - 0.1, 8.15, z + 2.25), (x + 0.1, 8.2, z + 2.35), m.green)
+    b.box("Scanner", (35.2, 7.6, z + 0.6), (36.2, 9.6, z + 1.6), m.steel)
+    b.box("Scanner_belt", (35.3, 6.4, z + 0.75), (36.1, 10.8, z + 0.8), m.rubber)
+    b.box("Scanner_table", (35.25, 6.4, z), (36.15, 10.8, z + 0.75), m.steel)
+    b.box("Scanner_screen", (36.6, 9.0, z + 1.0), (36.65, 9.6, z + 1.4), m.screen)
+    props = [("velvet_rope", x, 6.5, z, 90.0, 1.0) for x in (29.6, 31.2, 32.8, 34.4)]
+    props += [("monstera", 25.3, 11.5, z, 0.0, 1.5), ("monstera", 38.7, 11.5, z, 0.0, 1.5),
+              ("cctv", 38.9, 0.0, ZC0 - 0.45, 225.0, 0.35)]
+    # chandelier: an iron ring with lamps under the ceiling of the centre front
+    for k in range(16):
+        a0, a1 = 2 * math.pi * k / 16, 2 * math.pi * (k + 1) / 16
+        obox(b, "Chandelier", (32 + 2.0 * math.cos(a0), 5.5 + 2.0 * math.sin(a0), ZC0 - 1.6),
+             (32 + 2.0 * math.cos(a1), 5.5 + 2.0 * math.sin(a1), ZC0 - 1.6), 0.06, 0.06, m.gold)
+        b.box("Chandelier_bulb", (32 + 2.0 * math.cos(a0) - 0.05, 5.5 + 2.0 * math.sin(a0) - 0.05, ZC0 - 1.55),
+              (32 + 2.0 * math.cos(a0) + 0.05, 5.5 + 2.0 * math.sin(a0) + 0.05, ZC0 - 1.45), m.white)
+    for k in range(4):
+        a = math.pi / 2 * k
+        obox(b, "Chandelier_chain", (32 + 2.0 * math.cos(a), 5.5 + 2.0 * math.sin(a), ZC0 - 1.6), (32, 5.5, ZC0),
+             0.02, 0.02, m.gold)
+    LAMPS.extend([(32.0, 5.5, ZC0 - 1.8), (32.0, 11.0, ZC0 - 1.0)])
+    sign(b, m, 32.0, YI0, 0, -1, z + 5.3, "COLLECTIE - CAFE", size=0.26)
+    return props
+
+
+def toilets_cloak(b, m, rng):
+    """Toilets (gents, ladies) and the cloakroom with its counter, coat rails and lockers."""
+    z = PL
+    props = []
+    for x0, x1, txt in ((WI0 + IW / 2, 15.85, "HEREN"), (16.05, 18.28, "DAMES")):
+        b.box("Tile_floor", (x0, T, z), (x1, YF - IW / 2, z + 0.005), m.white)
+        for xa in (x0, (x0 + x1) / 2):                                  # two stalls against the front wall
+            b.box("Stall_wall", (xa + 1.1, T, z + 0.15), (xa + 1.13, T + 1.6, z + 2.1), m.tile)
+            b.box("Stall_door", (xa + 0.05, T + 1.6, z + 0.15), (xa + 1.1, T + 1.63, z + 2.1), m.tile)
+            b.box("Toilet", (xa + 0.35, T, z), (xa + 0.75, T + 0.65, z + 0.42), m.white, bevel=0.03)
+        b.box("Basin_top", (x0 + 0.1, YF - 0.75, z + 0.82), (x1 - 0.1, YF - IW / 2, z + 0.88), m.marble)
+        for xs in np.linspace(x0 + 0.5, x1 - 0.5, 2):
+            b.box("Basin", (xs - 0.22, YF - 0.6, z + 0.7), (xs + 0.22, YF - 0.25, z + 0.86), m.white, bevel=0.02)
+            b.box("Tap", (xs - 0.02, YF - 0.25, z + 0.88), (xs + 0.02, YF - 0.12, z + 1.1), m.steel)
+        b.box("Mirror", (x0 + 0.1, YF - IW / 2 - 0.02, z + 1.2), (x1 - 0.1, YF - IW / 2, z + 2.1), m.glass)
+        sign(b, m, (x0 + x1) / 2, YF + IW / 2, 0, 1, z + 2.6, txt, size=0.14, mat=m.white)
+        LAMPS.append(((x0 + x1) / 2, 5.0, ZC0 - 0.5))
+    # cloakroom
+    b.box("Cloak_counter", (18.6, 7.2, z), (24.2, 7.8, z + 1.05), m.wood)
+    b.box("Cloak_top", (18.55, 7.15, z + 1.05), (24.25, 7.85, z + 1.1), m.marble)
+    for y in (2.2, 4.4):
+        b.box("Coat_rail", (19.0, y - 0.02, z + 1.8), (24.0, y + 0.02, z + 1.84), m.steel)
+        for x in np.arange(19.2, 23.9, 0.32):
+            if rng.random() < 0.75:
+                b.box("Coat", (x - 0.12, y - 0.3, z + 0.75 + rng.uniform(0, 0.25)), (x + 0.12, y + 0.3, z + 1.8),
+                      rng.choice(m.goods[:4]))
+    for k in range(8):                                                    # lockers on the toilet wall
+        for r in range(4):
+            y = 0.9 + k * 0.45
+            b.box("Locker", (18.48, y, z + r * 0.48), (18.98, y + 0.43, z + r * 0.48 + 0.46), m.locker)
+    sign(b, m, 21.4, YF + IW / 2, 0, 1, z + 3.5, "GARDEROBE", size=0.2)
+    lamp(b, m, 21.4, 5.0, ZC0)
+    return props
+
+
+def shop(b, m, rng):
+    """Museum shop in the north-east: wall shelves, book tables, the till, the street exit (east pavilion door)."""
+    z = PL
+    shelf(b, m, 40.2, 50.0, T + 0.05, T + 0.5, z, 2.2, rng, n=5)
+    shelf(b, m, WI1 + 0.2, 62.8, T + 0.05, T + 0.5, z, 2.2, rng, n=5)
+    shelf(b, m, L - T - 0.5, L - T - 0.05, 7.0, 13.2, z, 2.2, rng, n=5)
+    for x in (42.5, 46.5):
+        for y in (4.5, 8.0):
+            b.box("Book_table", (x - 1.0, y - 0.6, z), (x + 1.0, y + 0.6, z + 0.85), m.wood)
+            for i in range(6):
+                for j in range(3):
+                    b.box("Book", (x - 0.9 + i * 0.3, y - 0.5 + j * 0.35, z + 0.85),
+                          (x - 0.65 + i * 0.3, y - 0.22 + j * 0.35, z + 0.85 + rng.uniform(0.03, 0.18)), rng.choice(m.goods))
+    b.box("Till_counter", (55.0, 9.0, z), (58.5, 9.8, z + 1.0), m.wood)
+    b.box("Till_top", (54.95, 8.95, z + 1.0), (58.55, 9.85, z + 1.04), m.marble)
+    b.box("Till", (56.4, 9.2, z + 1.04), (56.8, 9.6, z + 1.3), m.screen)
+    for x, y in ((59.0, 4.0), (59.0, 7.5)):
+        shelf(b, m, x - 1.0, x + 1.0, y - 0.35, y + 0.35, z, 1.5, rng, n=3)
+    sign(b, m, RX1 - T - IW / 2, 5.45, -1, 0, z + 4.5, "MUSEUMWINKEL", size=0.24)
+    sign(b, m, L - T - 0.02, 4.2, -1, 0, z + 3.5, "UITGANG", size=0.2, mat=m.white, plate=m.green)
+    for x in (44.5, 58.0):
+        lamp(b, m, x, 5.5, ZC0)
+    return [("monstera", 40.4, 10.3, z, 0.0, 1.3)]
+
+
+def egypt(b, m, rng):
+    """West wing, ground floor: Egypt (sarcophagi, an obelisk, seated kings, cases) and Mesopotamia (reliefs)."""
+    z, x0, x1 = PL, T, XW - IW / 2
+    xm = (x0 + x1) / 2
+    (a1, b1), (a2, b2), (a3, b3), (a4, b4) = rooms_y()
+    props = []
+    for y in (a1 + 4.0, b1 - 4.0):                                        # sarcophagi on low plinths
+        props.append(("sarcofaag", xm, y, plinth(b, m, xm, y, z, 1.3, 0.3, m.stone), 0.0, 2.0))
+    props += [("vitrine_glas", xm, (a1 + b1) / 2, z, 0.0, 1.6), ("amforen", xm, (a1 + b1) / 2, z + 0.9, 0.0, 0.4)]
+    # obelisk in room 2, flanked by two seated kings
+    f = F(xm - 0.5, (a2 + b2) / 2, 1, 0)
+    b.fbox("Obelisk_base", f, -0.3, 1.3, -0.8, 0.8, z, z + 0.6, m.stone)
+    b.prism("Obelisk", f, [(0.0, z + 0.6), (1.0, z + 0.6), (0.75, z + 5.0), (0.5, z + 5.4), (0.25, z + 5.0)], -0.5, 0.5,
+            m.sand_stone)
+    for y in ((a2 + b2) / 2 - 5.0, (a2 + b2) / 2 + 5.0):
+        k = xm + 2.0
+        b.box("King_throne", (k - 0.6, y - 0.7, z), (k + 0.6, y + 0.7, z + 1.3), m.sand_stone)
+        b.box("King_back", (k + 0.4, y - 0.7, z + 1.3), (k + 0.6, y + 0.7, z + 2.9), m.sand_stone)
+        b.box("King_body", (k - 0.15, y - 0.35, z + 1.3), (k + 0.4, y + 0.35, z + 2.4), m.sand_stone)
+        b.box("King_head", (k - 0.05, y - 0.2, z + 2.4), (k + 0.35, y + 0.2, z + 2.85), m.sand_stone)
+        b.box("King_crown", (k - 0.05, y - 0.15, z + 2.85), (k + 0.35, y + 0.15, z + 3.3), m.gold)
+        b.box("King_legs", (k - 0.7, y - 0.35, z + 0.9), (k - 0.15, y + 0.35, z + 1.3), m.sand_stone)
+    # room 3: glass cases with small finds, cabinets on the corridor wall
+    for y in np.linspace(a3 + 3.5, b3 - 3.5, 3):
+        for x in (xm - 2.2, xm + 2.2):
+            case(b, m, x, y, z, 1.4, 0.8, 7, rng)
+    for y in (a3 + 4.0, b3 - 4.0):
+        props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
+    # room 4: Mesopotamian reliefs on the walls, two great winged bulls at the opening
+    for y in np.linspace(a4 + 2.5, b4 - 2.5, 4):
+        f = facing(x1, y, -1, 0)
+        b.fbox("Relief", f, -1.4, 1.4, -0.12, 0.0, z + 0.4, z + 3.2, m.sand_stone)
+        for zz in np.arange(z + 0.7, z + 3.0, 0.45):
+            b.fbox("Relief_band", f, -1.3, 1.3, -0.16, -0.12, zz, zz + 0.12, m.stone)
+    for x in (xm - 1.9, xm + 1.9):
+        y = a4 + 1.6
+        b.box("Lamassu", (x - 0.5, y, z), (x + 0.5, y + 3.0, z + 3.4), m.sand_stone)
+        b.box("Lamassu_head", (x - 0.4, y - 0.4, z + 2.4), (x + 0.4, y + 0.2, z + 3.6), m.sand_stone)
+        f = F(x, y, 0, 1)
+        b.prism("Lamassu_wing", f, [(0.3, z + 1.8), (2.9, z + 2.4), (2.9, z + 3.6), (0.3, z + 3.0)], -0.56, -0.5,
+                m.sand_stone)
+    for (a, c), txt in zip(rooms_y(), ("EGYPTE I", "EGYPTE II", "EGYPTE III", "MESOPOTAMIE")):
+        sign(b, m, XW + IW / 2, (a + c) / 2 + 2.2, 1, 0, z + 3.9, txt, size=0.18)
+        for y in (a + (c - a) / 3, a + 2 * (c - a) / 3):
+            lamp(b, m, xm, y, ZC0)
+        bench(b, m, xm + 3.6, (a + c) / 2, z, along_x=False)
+    return props
+
+
+def greek(b, m, rng):
+    """East wing, ground floor: Greeks and Romans (statues, busts on herms, a mosaic floor, amphoras)."""
+    z, x0, x1 = PL, XE + IW / 2, L - T
+    xm = (x0 + x1) / 2
+    (a1, b1), (a2, b2), (a3, b3), (a4, b4) = rooms_y()
+    props = [("apollo", xm, (a1 + b1) / 2, plinth(b, m, xm, (a1 + b1) / 2, z, 1.4, 0.9), -90.0, 2.3)]
+    for y in np.linspace(a1 + 2.5, b1 - 2.5, 4):
+        props.append(("buste_cc0" if int(y) % 2 else "buste_lady", x1 - 0.8, y, plinth(b, m, x1 - 0.8, y, z, 0.5, 1.2), -90.0, 0.6))
+    # room 2: mosaic floor, the torso, columns
+    for i in range(10):
+        for j in range(12):
+            if (i + j) % 3:
+                continue
+            tx, ty = x0 + 0.5 + i * 0.95, a2 + 3.0 + j * 1.1
+            b.box("Mosaic", (tx, ty, z), (tx + 0.9, ty + 1.05, z + 0.006), (m.red, m.blue, m.sand_stone)[(i * j) % 3])
+    props.append(("torso", xm, (a2 + b2) / 2, plinth(b, m, xm, (a2 + b2) / 2, z, 1.0, 0.8), -90.0, 1.4))
+    for y in (a2 + 2.0, b2 - 2.0):
+        for x in (x0 + 1.2, x1 - 1.2):
+            b.box("Column_frag", (x - 0.35, y - 0.35, z), (x + 0.35, y + 0.35, z + 2.6), m.marble, bevel=0.04)
+            b.box("Column_frag_cap", (x - 0.5, y - 0.5, z + 2.6), (x + 0.5, y + 0.5, z + 2.95), m.marble)
+    # room 3: amphoras in tall cases
+    for y in np.linspace(a3 + 3.0, b3 - 3.0, 3):
+        props += [("vitrine_glas", xm, y, z, 0.0, 1.6), ("amforen", xm, y, z + 0.9, 0.0, 0.4)]
+    for y in (a3 + 4.5, b3 - 4.5):
+        props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
+    # room 4: Rome: busts on a long shelf, a marble relief, a sarcophagus
+    for y in np.linspace(a4 + 2.0, b4 - 2.0, 6):
+        props.append(("buste_cc0", x0 + 0.6, y, plinth(b, m, x0 + 0.6, y, z, 0.45, 1.25), 90.0, 0.55))
+    f = facing(x1, (a4 + b4) / 2, -1, 0)
+    b.fbox("Relief", f, -2.5, 2.5, -0.15, 0.0, z + 1.0, z + 2.6, m.marble)
+    props.append(("sarcofaag", xm, (a4 + b4) / 2, plinth(b, m, xm, (a4 + b4) / 2, z, 1.3, 0.3, m.stone), 0.0, 2.0))
+    for (a, c), txt in zip(rooms_y(), ("GRIEKENLAND", "ROME", "AMFOREN", "ROMEINSE BEELDEN")):
+        sign(b, m, XE - IW / 2, (a + c) / 2 + 2.2, -1, 0, z + 3.9, txt, size=0.18)
+        for y in (a + (c - a) / 3, a + 2 * (c - a) / 3):
+            lamp(b, m, xm, y, ZC0)
+    return props
+
+
+def staff(b, m, rng):
+    """Staff zone, ground floor: lockers at the staff entrance, the canteen, the depot, the security room."""
+    z = PL
+    props = []
+    # locker room (between the canteen and the loading room), benches
+    for k in range(12):
+        x = 14.0 + k * 0.45
+        if 18.9 < x < 20.2:
+            continue
+        for r in (0, 1):
+            b.box("Locker", (x, YB + IW / 2, z + r * 0.95), (x + 0.42, YB + 0.6, z + r * 0.95 + 0.92), m.locker)
+    for k in range(8):
+        y = 92.5 + k * 0.45
+        for r in (0, 1):
+            b.box("Locker", (WI0 + IW / 2, y, z + r * 0.95), (WI0 + 0.6, y + 0.42, z + r * 0.95 + 0.92), m.locker)
+    bench(b, m, 17.0, 94.5, z)
+    lamp(b, m, 17.0, 95.0, ZC0, "panel")
+    lamp(b, m, 22.6, 97.5, ZC0, "panel")
+    # canteen in the SW corner hall (beside the staff stair)
+    for x, y in ((7.0, 90.0), (10.5, 90.0), (7.0, 94.0), (10.5, 94.0)):
+        table(b, m, x, y, z, 1.6, 0.9, top=m.white, chairs=4)
+    b.box("Kitchen", (5.0, DP - T - 0.65, z), (12.5, DP - T, z + 0.9), m.white)
+    b.box("Kitchen_top", (5.0, DP - T - 0.7, z + 0.9), (12.5, DP - T, z + 0.94), m.steel)
+    b.box("Fridge", (12.6, DP - T - 0.7, z), (13.4, DP - T, z + 1.9), m.steel)
+    b.box("Kitchen_cupboard", (5.0, DP - T - 0.35, z + 1.5), (12.5, DP - T, z + 2.2), m.white)
+    props.append(("koffiemachine", 8.5, DP - T - 0.35, z + 0.94, 180.0, 0.45))
+    sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
+    # depot: pallet racking (two rows), crates and pallets on the floor
+    for y0 in (93.2, 97.2):
+        for x in np.arange(38.6, 50.0, 2.7):
+            for yy in (y0, y0 + 1.1):
+                b.box("Rack_post", (x, yy, z), (x + 0.08, yy + 0.08, z + 4.5), m.blue_steel)
+        for zz in (z + 0.1, z + 1.6, z + 3.1):
+            for yy in (y0, y0 + 1.1):
+                b.box("Rack_beam", (38.6, yy, zz + 0.0), (49.8, yy + 0.08, zz + 0.12), m.orange)
+            for x in np.arange(38.75, 49.4, 1.35):
+                if rng.random() < 0.8:
+                    h = rng.uniform(0.6, 1.2)
+                    b.box("Crate", (x, y0 + 0.05, zz + 0.12), (x + 1.2, y0 + 1.1, zz + 0.12 + h), m.crate, bevel=0.01)
+    props += [("pallets", 40.5, 92.3, z, 0.0, 0.5), ("pallets", 44.0, 92.3, z, 90.0, 0.8)]
+    for x, y, h in ((47.5, 92.2, 1.5), (49.0, 92.2, 1.0), (31.0, 97.0, 1.6), (33.5, 97.0, 1.2), (29.0, 98.0, 2.2)):
+        zz = z if x > 38 else DOOR_Z0
+        b.box("Crate", (x - 0.6, y - 0.5, zz), (x + 0.6, y + 0.5, zz + h), m.crate, bevel=0.02)
+        b.box("Crate_band", (x - 0.62, y - 0.52, zz + h * 0.3), (x + 0.62, y + 0.52, zz + h * 0.3 + 0.08), m.wood)
+    for x in (41.0, 47.0):
+        lamp(b, m, x, 95.5, ZC0, "panel")
+    sign(b, m, 44.0, YB - IW / 2, 0, -1, z + 3.4, "DEPOT", size=0.16, mat=m.white)
+    # security room: a desk with a wall of monitors, two chairs, a key cabinet
+    for i in range(4):
+        for r in range(3):
+            y = 93.0 + i * 1.3
+            b.box("Monitor", (L - T - 0.12, y, z + 1.0 + r * 0.75), (L - T - 0.05, y + 1.2, z + 1.7 + r * 0.75), m.screen)
+    b.box("Sec_desk", (L - T - 1.2, 92.6, z + 0.72), (L - T - 0.15, 98.4, z + 0.76), m.wood)
+    b.box("Sec_desk_base", (L - T - 1.1, 92.7, z), (L - T - 0.25, 93.2, z + 0.72), m.wood)
+    for y in (94.5, 96.8):
+        chair(b, m, L - T - 1.7, y, z, (-1, 0), m.leather)
+    b.box("Key_cabinet", (56.15, 97.0, z + 1.2), (56.3, 98.4, z + 2.2), m.steel)
+    b.box("Sec_window", (56.0 - IW / 2 - 0.01, 92.0, z + 1.0), (56.0 + IW / 2 + 0.01, 92.05, z + 1.01), m.iron)
+    sign(b, m, 59.5, YB + IW / 2, 0, 1, z + 2.6, "BEVEILIGING", size=0.14, mat=m.white)
+    lamp(b, m, 60.0, 95.5, ZC0, "panel")
+    # the loading room: a ramp up to the corridor door, crates
+    mesh(b, "Ramp", [[(31.0, YB + 0.1 + 1.6, DOOR_Z0), (33.0, YB + 0.1 + 1.6, DOOR_Z0), (33.0, YB + 0.1, PL),
+                      (31.0, YB + 0.1, PL)]], m.floor)
+    for y in (YB, ):
+        lamp(b, m, 32.0, 95.5, 6.0, "panel")
+    return props
+
+
+def gallery(b, m, rng):
+    """West wing, first floor: the long painting gallery (green walls, paintings on the piers and on free-standing
+    walls, benches)."""
+    z, x0, x1 = F1, T, WI0
+    xm = (x0 + x1) / 2
+    piers_out = [85.1 - 3.9 * i for i in range(20)]
+    piers_court = [20.0 + 4.0 * i for i in range(17)]
+    avoid = list(YS) + [YI0, YI1, 50.0]
+    pier_paintings(b, m, rng, x0 + 0.02, 1, piers_out, z + 2.3, avoid)
+    pier_paintings(b, m, rng, x1 - 0.02, -1, piers_court, z + 2.3, avoid)
+    for a, c in rooms_y():
+        panel(b, m, xm, (a + c) / 2, z, True, 6.0, rng, mat=m.green_wall)
+        bench(b, m, xm - 2.2, (a + c) / 2, z, along_x=False)
+        bench(b, m, xm + 2.2, (a + c) / 2, z, along_x=False)
+        for y in (a, c):                                                      # paintings on the partitions
+            for s in (-1, 1):
+                if (y == YI0 and s < 0) or (y == YI1 and s > 0):
+                    continue
+                for x in (x0 + 2.2, x1 - 2.2):
+                    painting(b, m, x, y + s * IW / 2, 0, s, z + 2.2, rng.uniform(1.6, 2.4), rng.uniform(1.2, 2.0), rng)
+        for y in (a + (c - a) / 3, a + 2 * (c - a) / 3):
+            lamp(b, m, xm, y, ZC1)
+    for (a, c), txt in zip(rooms_y(), ("SCHILDERIJEN 1600", "SCHILDERIJEN 1700", "SCHILDERIJEN 1800", "MODERN")):
+        sign(b, m, x1 - 0.02, a + 1.8, -1, 0, z + 3.9, txt, size=0.14)
+    return [("cctv", x0 + 0.3, a + 0.3, ZC1 - 0.45, 45.0, 0.35) for a, _ in rooms_y()]
+
+
+def masters(b, m, rng):
+    """East wing, first floor: the masterpieces (red walls). In the second room the most expensive painting of the
+    museum alone on a free-standing wall behind a rope, a camera on it."""
+    z, x0, x1 = F1, XE + IW / 2, L - T
+    xm = (x0 + x1) / 2
+    piers_out = [14.9 + 3.9 * i for i in range(19)]
+    avoid = list(YS) + [YI0, YI1]
+    pier_paintings(b, m, rng, x1 - 0.02, -1, piers_out, z + 2.3, avoid, maxw=1.7)
+    props = []
+    for k, (a, c) in enumerate(rooms_y()):
+        ym = (a + c) / 2
+        for y in (a + 3.0, c - 3.0):                                         # big ones beside the corridor door
+            painting(b, m, x0 + 0.02, y, 1, 0, z + 2.4, 2.4, 1.8, rng)
+        if k == 1:                                                           # the top piece
+            b.box("Top_wall", (xm - 0.2, ym - 2.2, z), (xm + 0.2, ym + 2.2, z + 4.0), m.velvet)
+            painting(b, m, xm - 0.2, ym, -1, 0, z + 2.1, 2.2, 1.6, rng, kind="portrait")
+            painting(b, m, xm + 0.2, ym, 1, 0, z + 2.1, 1.6, 1.1, rng)
+            b.box("Top_light", (xm - 1.4, ym - 1.4, ZC1 - 0.1), (xm - 1.2, ym + 1.4, ZC1), m.iron)
+            for y in (ym - 1.8, ym, ym + 1.8):
+                props.append(("velvet_rope", xm - 1.6, y, z, 90.0, 1.0))
+            props.append(("cctv", xm - 0.25, ym + 2.0, z + 3.6, 180.0, 0.35))
+        else:
+            bench(b, m, xm, ym, z, along_x=False, ln=2.4)
+        for y in (a, c):
+            for s in (-1, 1):
+                if (y == YI0 and s < 0) or (y == YI1 and s > 0):
+                    continue
+                painting(b, m, xm + (2.8 if rng.random() < 0.5 else -2.8), y + s * IW / 2, 0, s, z + 2.2,
+                         rng.uniform(1.4, 2.2), rng.uniform(1.1, 1.8), rng)
+        for y in (a + (c - a) / 3, a + 2 * (c - a) / 3):
+            lamp(b, m, xm, y, ZC1)
+        sign(b, m, XE - IW / 2, ym + 2.2, -1, 0, z + 3.9, ("MEESTERWERKEN", "HET TOPSTUK", "PORTRETTEN",
+                                                            "LANDSCHAPPEN")[k], size=0.16)
+        props.append(("cctv", x1 - 0.3, a + 0.3, ZC1 - 0.45, 135.0, 0.35))
+    return props
+
+
+def temp_expo(b, m, rng):
+    """Front wing, first floor: the temporary exhibition (white walls, free-standing walls, busts on plinths)."""
+    z = F1
+    props = []
+    for x in (19.0, 45.0):
+        panel(b, m, x, 5.5, z, False, 5.0, rng)
+        props += [("buste_lady", x - 3.5, 8.5, plinth(b, m, x - 3.5, 8.5, z, 0.5, 1.2), 0.0, 0.6),
+                  ("buste_cc0", x + 3.5, 8.5, plinth(b, m, x + 3.5, 8.5, z, 0.5, 1.2), 0.0, 0.55)]
+        for xx in (x - 2.5, x + 2.5):
+            lamp(b, m, xx, 5.5, ZC1)
+    for x in (27.5, 36.5):
+        painting(b, m, x, -RP + T + 0.02, 0, 1, z + 2.3, 1.8, 1.3, rng)
+    panel(b, m, 32.0, 6.5, z, False, 7.0, rng)
+    bench(b, m, 32.0, 3.0, z, ln=2.6)
+    lamp(b, m, 32.0, 4.0, ZC1)
+    sign(b, m, 32.0, YF - IW / 2, 0, -1, z + 3.9, "WISSELEXPOSITIE", size=0.22)
+    return props
+
+
+def offices(b, m, rng):
+    """Back wing, first floor (staff): two offices, the director's room (with a safe), the restoration workshop,
+    the archive in the SE corner, a meeting table at the top of the staff stair."""
+    z = F1
+    props = []
+    for x0, x1 in ((WI0, 19.8), (19.8, 26.0)):                               # offices: desks with screens
+        for k, x in enumerate(np.linspace(x0 + 1.3, x1 - 1.3, 2)):
+            for y in (92.0, 96.0):
+                table(b, m, x, y, z, 1.6, 0.8, top=m.white)
+                b.box("Screen", (x - 0.3, y + 0.15, z + 0.75), (x + 0.3, y + 0.2, z + 1.15), m.screen)
+                chair(b, m, x, y - 0.65, z, (0, -1), m.leather)
+        b.box("Cabinet", (x1 - 0.6, DP - T - 0.5, z), (x1 - 0.15, DP - T, z + 1.9), m.locker)
+        lamp(b, m, (x0 + x1) / 2, 94.0, ZC1, "panel")
+    # director: carpet, big desk, bookcase, a painting, the safe
+    b.box("Carpet", (28.0, 91.5, z), (36.0, 97.5, z + 0.01), m.velvet)
+    b.box("Dir_desk", (30.0, 95.5, z), (34.0, 96.5, z + 0.78), m.wood, bevel=0.01)
+    chair(b, m, 32.0, 97.1, z, (0, 1), m.leather)
+    for x in (31.2, 32.8):
+        chair(b, m, x, 94.6, z, (0, -1), m.leather)
+    shelf(b, m, 26.2, 26.7, 90.0, 95.0, z, 2.4, rng, n=6)
+    painting(b, m, 37.9, 94.0, -1, 0, z + 2.2, 1.6, 1.2, rng)
+    b.box("Safe", (36.8, 98.6, z), (37.8, DP - T, z + 1.3), m.steel, bevel=0.02)
+    b.box("Safe_dial", (37.2, 98.56, z + 0.8), (37.4, 98.6, z + 1.0), m.gold)
+    lamp(b, m, 32.0, 94.5, ZC1)
+    # restoration workshop: big tables with paintings lying on them, easels, a light table
+    for x in (41.0, 47.0):
+        table(b, m, x, 93.5, z, 3.0, 1.6, top=m.white)
+        b.box("Work_canvas", (x - 0.9, 93.0, z + 0.75), (x + 0.9, 94.0, z + 0.78), rng.choice(m.canvas))
+    for x in (40.0, 44.0, 48.0):
+        obox(b, "Easel", (x, 97.6, z), (x, 97.9, z + 2.0), 0.05, 0.05, m.wood)
+        obox(b, "Easel", (x - 0.4, 97.3, z), (x, 97.9, z + 2.0), 0.04, 0.04, m.wood)
+        obox(b, "Easel", (x + 0.4, 97.3, z), (x, 97.9, z + 2.0), 0.04, 0.04, m.wood)
+        painting(b, m, x, 97.7, 0, -1, z + 1.5, 1.0, 0.8, rng)
+    shelf(b, m, WI1 - 0.6, WI1 - 0.15, 90.0, DP - T - 0.2, z, 2.0, rng, n=5)
+    for x in (41.0, 47.0):
+        lamp(b, m, x, 94.5, ZC1, "panel")
+    # archive in the SE corner: rows of shelves with boxes
+    for x in np.arange(52.0, 62.5, 1.6):
+        shelf(b, m, x, x + 0.5, 90.5, 98.5, z, 2.3, rng, n=6, frame=m.blue_steel)
+    for x in (54.5, 59.5):
+        lamp(b, m, x, 94.5, ZC1, "panel")
+    # top of the staff stair: a meeting table
+    table(b, m, 9.0, 93.0, z, 2.4, 1.1, chairs=6)
+    lamp(b, m, 9.0, 93.0, ZC1, "panel")
+    return props
+
+
+def treasury(b, m, rng):
+    """The jewels: a glass treasury in the middle of the hall (Rafi: clearly visible), on a stone dais, iron frame,
+    glass roof, a locked glass door with a keypad, cases with jewels and the crown on a high pillar in the middle."""
+    x0, x1, y0, y1, zd = 28.0, 36.0, 25.0, 31.0, PL + 0.3
+    zt = zd + 3.4
+    b.box("Dais", (x0 - 0.6, y0 - 0.6, PL), (x1 + 0.6, y1 + 0.6, zd), m.blue)
+    b.box("Dais_step", (x0 - 1.0, y0 - 1.0, PL), (x1 + 1.0, y1 + 1.0, PL + 0.15), m.blue)
+    b.box("Treasury_floor", (x0, y0, zd), (x1, y1, zd + 0.01), m.velvet)
+    door = (31.3, 32.7)
+    for (ax, ay), (cx, cy) in (((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x0, y1), (x1, y1)), ((x0, y0), (x0, y1))):
+        n = int(round(max(cx - ax, cy - ay) / 1.0))
+        for t in np.linspace(0.0, 1.0, n + 1):
+            x, y = ax + (cx - ax) * t, ay + (cy - ay) * t
+            b.box("Treasury_post", (x - 0.05, y - 0.05, zd), (x + 0.05, y + 0.05, zt), m.iron)
+        b.box("Treasury_beam", (ax - 0.08, ay - 0.08, zt - 0.2), (cx + 0.08, cy + 0.08, zt), m.iron)
+        b.box("Treasury_sill", (ax - 0.06, ay - 0.06, zd), (cx + 0.06, cy + 0.06, zd + 0.12), m.iron)
+        if ay == cy == y0:                                         # the front: glass beside the door, the door
+            for a, c in ((x0, door[0]), (door[1], x1)):
+                b.box("Treasury_glass", (a, y0 - 0.015, zd + 0.12), (c, y0 + 0.015, zt - 0.2), m.glass)
+            b.box("Treasury_door", (door[0], y0 - 0.03, zd + 0.12), (door[1], y0 + 0.03, zd + 2.4), m.glass)
+            b.box("Treasury_door_frame", (door[0] - 0.05, y0 - 0.06, zd + 2.4), (door[1] + 0.05, y0 + 0.06, zd + 2.5),
+                  m.iron)
+            b.box("Treasury_handle", (door[1] - 0.15, y0 - 0.08, zd + 1.0), (door[1] - 0.12, y0 - 0.03, zd + 1.3), m.gold)
+        else:
+            b.box("Treasury_glass", (min(ax, cx) - 0.015, min(ay, cy) - 0.015, zd + 0.12),
+                  (max(ax, cx) + 0.015, max(ay, cy) + 0.015, zt - 0.2), m.glass)
+    b.box("Treasury_roof", (x0, y0, zt - 0.02), (x1, y1, zt), m.glass)
+    for x in np.linspace(x0, x1, 5)[1:-1]:
+        b.box("Treasury_rafter", (x - 0.04, y0, zt - 0.1), (x + 0.04, y1, zt), m.iron)
+    f = F(x0, y0, 1, 0)
+    pol.letters(b, m, f, (x1 - x0) / 2, zt + 0.05, 0.0, text="DE SCHATKAMER", size=0.3, mat=m.gold, space=1.1,
+                depth=0.03)
+    for x, y in ((29.6, 26.6), (34.4, 26.6), (29.6, 29.5), (34.4, 29.5)):
+        case(b, m, x, y, zd, 1.6, 0.8, 9, rng)
+    # the crown in the middle: a pillar, a glass cube, a gold ring of points with red and green stones
+    b.box("Crown_pillar", (31.6, 27.6, zd), (32.4, 28.4, zd + 1.15), m.marble, bevel=0.02)
+    b.box("Crown_cushion", (31.75, 27.75, zd + 1.15), (32.25, 28.25, zd + 1.22), m.velvet, bevel=0.02)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        px, py = 32.0 + 0.16 * math.cos(a), 28.0 + 0.16 * math.sin(a)
+        b.box("Crown", (px - 0.035, py - 0.035, zd + 1.22), (px + 0.035, py + 0.035, zd + (1.42 if k % 2 else 1.34)), m.gold)
+        if k % 3 == 0:
+            b.box("Crown_stone", (px - 0.02, py - 0.02, zd + 1.28), (px + 0.02, py + 0.02, zd + 1.32),
+                  m.red if k % 2 == 0 else m.green)
+    b.box("Crown_glass", (31.65, 27.65, zd + 1.15), (32.35, 28.35, zd + 1.75), m.glass)
+    LAMPS.extend([(30.0, 28.0, zt + 1.5), (34.0, 28.0, zt + 1.5)])
+    return [("keypad", door[1] + 0.25, y0 - 0.06, zd + 1.33, 180.0, 0.25), ("cctv", x0 + 0.1, y0 + 0.1, zt - 0.3, 225.0, 0.3),
+            ("cctv", x1 - 0.1, y1 - 0.1, zt - 0.3, 45.0, 0.3)]
+
+
+def cafe_more(b, m, rng):
+    """More café: bar stools round the counter, a cake display, menu boards, globe pendants under the pyramid,
+    planters round the terrace and a second ring of tables."""
+    cx, cy, side, zb, h = PYR
+    props = []
+    for k in range(16):                                            # bar stools (not at the staff opening, south)
+        a = 2 * math.pi * (k + 0.5) / 16
+        if -2.4 < a - 1.5 * math.pi < 0.6:
+            continue
+        sx, sy = cx + 3.25 * math.cos(a), cy + 3.25 * math.sin(a)
+        b.box("Stool_leg", (sx - 0.03, sy - 0.03, PL), (sx + 0.03, sy + 0.03, PL + 0.72), m.steel)
+        b.box("Stool_foot", (sx - 0.2, sy - 0.2, PL), (sx + 0.2, sy + 0.2, PL + 0.02), m.steel)
+        b.box("Stool_seat", (sx - 0.19, sy - 0.19, PL + 0.72), (sx + 0.19, sy + 0.19, PL + 0.78), m.leather, bevel=0.02)
+    # cake display on the north-east of the counter
+    a = 2 * math.pi * 1.5 / 8
+    px, py = cx + 2.6 * math.cos(a), cy + 2.6 * math.sin(a)
+    b.box("Cake_case", (px - 0.45, py - 0.3, PL + 1.15), (px + 0.45, py + 0.3, PL + 1.55), m.glass)
+    for i, dx in enumerate((-0.28, 0.0, 0.28)):
+        b.box("Cake", (px + dx - 0.11, py - 0.11, PL + 1.16), (px + dx + 0.11, py + 0.11, PL + 1.26 + 0.03 * i),
+              (m.canvas[5], m.canvas[2], m.white)[i])
+        b.box("Cake_top", (px + dx - 0.11, py - 0.11, PL + 1.26 + 0.03 * i), (px + dx + 0.11, py + 0.11,
+              PL + 1.28 + 0.03 * i), (m.red, m.canvas[1], m.canvas[6])[i])
+    # menu boards on the service block, white chalk lines
+    for f in (F(cx - 0.8, cy - 0.8, 1, 0), F(cx + 0.8, cy - 0.8, 0, 1), F(cx + 0.8, cy + 0.8, -1, 0),
+              F(cx - 0.8, cy + 0.8, 0, -1)):
+        b.fbox("Menu", f, 0.15, 1.45, -0.03, 0.0, PL + 2.2, PL + 2.55, m.iron)
+        for k in range(3):
+            b.fbox("Menu_line", f, 0.25, 1.35 - 0.25 * (k % 2), -0.035, -0.03, PL + 2.28 + k * 0.09,
+                   PL + 2.3 + k * 0.09, m.white)
+    # globe pendants hanging in the pyramid
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        px, py = cx + 3.8 * math.cos(a), cy + 3.8 * math.sin(a)
+        b.box("Pendant_cord", (px - 0.01, py - 0.01, PL + 3.0), (px + 0.01, py + 0.01, zb + h * 0.35), m.iron)
+        b.box("Pendant_globe", (px - 0.2, py - 0.2, PL + 2.6), (px + 0.2, py + 0.2, PL + 3.0), m.white, bevel=0.08)
+        LAMPS.append((px, py, PL + 2.5))
+    # planters round the terrace, a second ring of tables with two chairs
+    for k in range(8):
+        a = 2 * math.pi * (k + 0.5) / 8
+        px, py = cx + 8.6 * math.cos(a), cy + 8.6 * math.sin(a)
+        b.box("Planter", (px - 0.6, py - 0.6, PL), (px + 0.6, py + 0.6, PL + 0.55), m.wood)
+        props.append(("monstera", px, py, PL + 0.55, rng.uniform(0, 360), 1.2))
+    for k in range(8):
+        a = 2 * math.pi * k / 8
+        tx, ty = cx + 10.2 * math.cos(a), cy + 10.2 * math.sin(a)
+        b.box("Table_leg", (tx - 0.05, ty - 0.05, PL), (tx + 0.05, ty + 0.05, PL + 0.73), m.iron)
+        b.box("Table_top", (tx - 0.38, ty - 0.38, PL + 0.73), (tx + 0.38, ty + 0.38, PL + 0.76), m.marble)
+        for s in (-1, 1):
+            chair(b, m, tx + s * 0.65 * math.cos(a + math.pi / 2), ty + s * 0.65 * math.sin(a + math.pi / 2), PL,
+                  (round(s * math.cos(a + math.pi / 2)), round(s * math.sin(a + math.pi / 2))))
+    sign(b, m, cx, cy - 0.81, 0, -1, PL + 2.75, "BESTELLEN", size=0.12, mat=m.white)
+    return props
+
+
+def hall_more(b, m, rng):
+    """The middle of the hall and the balcony: an information desk, signs over the doors, paintings and cases on
+    the galleries, benches upstairs."""
+    props = []
+    # information desk (octagon) between the treasury and the café
+    ix, iy = 32.0, 36.8
+    for k in range(8):
+        a0, a1 = 2 * math.pi * k / 8, 2 * math.pi * (k + 1) / 8
+        if k == 2:
+            continue                                              # open at the back for the staff
+        q0, q1 = (ix + 1.2 * math.cos(a0), iy + 1.2 * math.sin(a0)), (ix + 1.2 * math.cos(a1), iy + 1.2 * math.sin(a1))
+        obox(b, "Info_desk", (*q0, PL + 0.5), (*q1, PL + 0.5), 0.5, 1.0, m.wood)
+        obox(b, "Info_top", (*q0, PL + 1.02), (*q1, PL + 1.02), 0.65, 0.05, m.marble)
+    b.box("Info_pole", (ix - 0.04, iy - 0.04, PL + 1.0), (ix + 0.04, iy + 0.04, PL + 3.2), m.iron)
+    for s in (-1, 1):
+        sign(b, m, ix, iy + s * 0.03, 0, s, PL + 3.0, "INFORMATIE", size=0.16, mat=m.white, plate=m.blue_steel)
+    chair(b, m, ix, iy + 0.4, PL, (0, 1), m.leather)
+    # signs over the hall doors (both floors)
+    zg = F1
+    for x, y, nx, ny, t0, t1 in ((CX0, 50.0, 1, 0, "EGYPTE", "SCHILDERIJEN"),
+                                 (CX1, 50.0, -1, 0, "GRIEKEN EN ROMEINEN", "MEESTERWERKEN"),
+                                 (32.0, CY0, 0, 1, "UITGANG - WINKEL", "WISSELEXPOSITIE")):
+        o = 0.17 if ny else 0.13
+        sign(b, m, x + nx * o, y + ny * o, nx, ny, PL + (5.08 if ny else 4.2), t0, size=0.22)
+        sign(b, m, x + nx * 0.13, y + ny * 0.13, nx, ny, zg + 3.75, t1, size=0.18)
+    # the balcony: paintings on the court walls between the windows, cases and benches along the walls
+    for y in np.arange(20.0, 84.0, 4.0):
+        if abs(y - 50.0) < 2.5:
+            continue
+        painting(b, m, CX0, y, 1, 0, zg + 2.4, rng.uniform(1.0, 1.6), rng.uniform(0.8, 1.4), rng)
+        painting(b, m, CX1, y, -1, 0, zg + 2.4, rng.uniform(1.0, 1.6), rng.uniform(0.8, 1.4), rng)
+    for x in (20.0, 24.0, 28.0, 36.0, 40.0, 44.0):
+        painting(b, m, x, CY0, 0, 1, zg + 2.4, rng.uniform(1.0, 1.6), rng.uniform(0.8, 1.4), rng)
+    for y in np.arange(24.0, 80.0, 8.0):
+        if abs(y - 50.0) < 4.0:
+            continue
+        props += [("vitrine", CX0 + 0.9, float(y), zg, 0.0, 1.25), ("vitrine", CX1 - 0.9, float(y), zg, 0.0, 1.25)]
+        bench(b, m, CX0 + GD - 1.0, float(y) + 2.0, zg, along_x=False, ln=1.8)
+        bench(b, m, CX1 - GD + 1.0, float(y) + 2.0, zg, along_x=False, ln=1.8)
+    for x in (22.0, 42.0):
+        props.append(("vitrine", x, CY0 + 0.9, zg, 0.0, 1.25))
+        bench(b, m, x + 2.5, CY0 + 2.3, zg, ln=1.8)
     return props
 
 
@@ -747,6 +1714,8 @@ def export(b, m, extra):
     for y in range(int(CY0) + 6, int(CY1) - 4, 8):
         for x in (CX0 + GD / 2, CX1 - GD / 2):
             info["lamps"].append([round(v, 3) for v in (to_city @ Vector((x, y, F1 + 3.0)))[:3]])
+    for p_ in LAMPS:                                    # the rooms, corridors, entrance hall, treasury, café
+        info["lamps"].append([round(v, 3) for v in (to_city @ Vector(p_))[:3]])
     used = sorted({mt.name for me, _ in real["museum"] for mt in me.materials if mt})
     infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
     q = 0.02
@@ -810,6 +1779,12 @@ def main():
             c = o.copy()
             c.matrix_world = mw @ o.matrix_world
             sc.collection.objects.link(c)
+    for k, p_ in enumerate(LAMPS):                  # the room lamps light the renders too
+        ld = bpy.data.lights.new(f"Room_lamp_{k}", "POINT")
+        ld.energy, ld.color, ld.shadow_soft_size = 120.0, (1.0, 0.85, 0.68), 0.3
+        lo = bpy.data.objects.new(f"Room_lamp_{k}", ld)
+        lo.location = p_
+        sc.collection.objects.link(lo)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
@@ -824,6 +1799,21 @@ def main():
         "cafe": ((40.0, 40.0, PL + 1.7), (32.0, 50.0, PL + 2.5), 20),
         "dienstdeur": ((34.0, DP + 7.0, 1.7), (22.6, DP, 1.6), 24),
         "lucht": ((-60.0, -70.0, 85.0), (32.0, 45.0, 6.0), 35),
+        # the rooms (redesign)
+        "entreehal": ((32.0, 0.3, PL + 1.7), (32.0, 13.0, PL + 1.6), 16),
+        "schatkamer": ((24.5, 21.5, PL + 1.7), (32.0, 28.0, PL + 1.4), 20),
+        "cafe2": ((32.0, 37.5, PL + 1.7), (32.0, 50.0, PL + 1.8), 16),
+        "gang": ((12.25, 14.5, PL + 1.7), (12.25, 70.0, PL + 1.5), 18),
+        "trap": ((12.8, 9.5, PL + 1.7), (6.0, 2.5, PL + 3.0), 16),
+        "egypte": ((5.6, 31.5, PL + 1.7), (5.6, 49.0, PL + 1.6), 16),
+        "grieken": ((58.3, 14.5, PL + 1.7), (58.3, 30.0, PL + 1.4), 16),
+        "winkel": ((41.0, 10.0, PL + 1.7), (56.0, 4.0, PL + 1.0), 16),
+        "schilderijen": ((6.9, 14.5, F1 + 1.7), (6.9, 60.0, F1 + 2.0), 18),
+        "meesterwerken": ((55.5, 31.5, F1 + 1.7), (58.3, 40.0, F1 + 2.0), 16),
+        "wisselexpo": ((14.5, 9.5, F1 + 1.7), (40.0, 4.0, F1 + 1.5), 16),
+        "depot": ((49.8, 91.9, PL + 1.7), (39.0, 98.0, PL + 1.2), 16),
+        "beveiliging": ((56.8, 92.3, PL + 1.7), (63.5, 96.0, PL + 1.6), 16),
+        "kantoor": ((26.8, 90.0, F1 + 1.7), (35.0, 97.0, F1 + 0.9), 16),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:
