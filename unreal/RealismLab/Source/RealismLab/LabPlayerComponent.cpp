@@ -271,7 +271,6 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	ACharacter* C = Owner();
 	if (FirstCam && bFirstPerson && C)
 	{
-		C->SetActorRotation(FRotator(0.f, C->GetControlRotation().Yaw, 0.f));   // first person: the body turns with the view
 		// eyes: a steady point above the capsule plus a tenth of the head's own movement (Rafi 29-11: glued to the head
 		// bone the view shook with every step, even standing); looking where the player looks
 		const FRotator V = C->GetControlRotation();
@@ -287,6 +286,17 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			const FVector Rel = Yaw.UnrotateVector(FirstCam->GetActorLocation() - C->GetActorLocation());
 			UE_LOG(LogTemp, Warning, TEXT("[cam] side %.1f up %.1f head side %.1f up %.1f"), Rel.Y, Rel.Z,
 			       Yaw.UnrotateVector(Head - C->GetActorLocation()).Y, Yaw.UnrotateVector(Head - C->GetActorLocation()).Z);
+		}
+	}
+	if (C && FParse::Param(FCommandLine::Get(), TEXT("LabDebugYaw")))
+	{
+		static double Last = 0.0;
+		if (FPlatformTime::Seconds() - Last > 2.0)
+		{
+			Last = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[yaw] fp %d control %.0f actor %.0f driver-root %.0f body-pelvis %.0f"), bFirstPerson,
+			       C->GetControlRotation().Yaw, C->GetActorRotation().Yaw,
+			       C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw, Visible ? Visible->GetSocketRotation(TEXT("pelvis")).Yaw : 0.f);
 		}
 	}
 	if (C && C->IsLocallyControlled() && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
@@ -396,11 +406,13 @@ void ULabPlayerComponent::ToggleView()
 	ApplyView();
 	UpdateStrafe();
 	ACharacter* C = Owner();
-	if (C)
+	if (C && !bFirstPerson && C->GetController())
 	{
-		// the body faces where the player looks, so back in third person the camera (which follows the view) is
-		// behind him (Rafi 29-11: it ended up at his side; turning the camera instead was overruled by the sample's rig)
-		C->SetActorRotation(FRotator(0.f, C->GetControlRotation().Yaw, 0.f));
+		// back in third person: the camera behind the body you SEE. The sample keeps the mesh's root turned away from
+		// the capsule until a turn-in-place catches up (measured 30-11: capsule at -150 deg, root still at 0), so turning
+		// to the capsule's yaw left the camera at his side (Rafi 29-11). The mannequin's root faces +Y: +90 deg.
+		const float BodyYaw = C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw + 90.f;
+		C->GetController()->SetControlRotation(FRotator(C->GetControlRotation().Pitch, BodyYaw, 0.f));
 	}
 }
 
@@ -412,16 +424,23 @@ void ULabPlayerComponent::SetSampleFlag(const TCHAR* Prefix, bool bOn)
 	FStructProperty* State = C ? CastField<FStructProperty>(C->GetClass()->FindPropertyByName(TEXT("CharacterInputState"))) : nullptr;
 	if (!State)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] sample flag %s: no CharacterInputState on %s"), Prefix, C ? *C->GetClass()->GetName() : TEXT("-"));
 		return;
 	}
 	void* Data = State->ContainerPtrToValuePtr<void>(C);
-	for (TFieldIterator<FBoolProperty> It(State->Struct); It; ++It)
+	int32 Hits = 0;
+	FString Names;
+	for (TFieldIterator<FProperty> It(State->Struct); It; ++It)
 	{
-		if (It->GetName().StartsWith(Prefix))
+		Names += It->GetName() + TEXT(" ");
+		FBoolProperty* B = CastField<FBoolProperty>(*It);
+		if (B && It->GetName().StartsWith(Prefix))
 		{
-			It->SetPropertyValue_InContainer(Data, bOn);
+			B->SetPropertyValue_InContainer(Data, bOn);
+			++Hits;
 		}
 	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] sample flag %s=%d: %d fields set (fields: %s)"), Prefix, bOn, Hits, *Names);
 }
 
 void ULabPlayerComponent::UpdateStrafe()
