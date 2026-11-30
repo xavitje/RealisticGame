@@ -37,6 +37,8 @@ CAMS = {
     "basis_woonkamer": ((-643.4, 63.6, 2.25), (-637.7, 67.5, 1.8), 18.0),
     "basis_trap": ((-641.8, 58.8, 2.25), (-641.3, 62.9, 4.35), 18.0),
     "tuinstad": ((430.0, -120.0, 40.0), (700.0, 200.0, 0.0), 24.0),
+    "politie_straat": ((-875.1, 446.2, 1.7), (-853.5, 451.8, 16.0), 18.0),     # police HQ from the Hofstraat
+    "politie_binnenplaats": ((-837.5, 479.1, 1.7), (-852.9, 454.8, 22.0), 18.0),  # courtyard, looking at the tower
 }
 START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
 
@@ -117,6 +119,24 @@ def stage_level():
             lc.set_editor_property("attenuation_radius", 900.0)
             li.set_actor_label(f"Basis_Lamp_{k}")
         unreal.log("[ue] crew base placed")
+    pol = ROOT / "unreal" / "export" / "politie" / "politie.json"          # police HQ (tools/buildings/politie.py)
+    if pol.exists() and eal.does_asset_exist("/Game/Stad/Meshes/SM_politie"):
+        info = json.loads(pol.read_text(encoding="utf-8"))
+        eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_politie"), unreal.Vector(0, 0, 0),
+                                    unreal.Rotator(0, 0, 0)).set_actor_label("Politie")
+        car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
+        if car:
+            g0, bl.G = bl.G, "/Game/Stad"
+            white = bl.instance("Politie_autolak", bl.master_simple(), dict(Color=(0.80, 0.80, 0.78), Roughness=0.25,
+                                                                           Metallic=0.0))
+            for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
+                a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
+                for i, sl in enumerate(car.get_editor_property("static_materials")):
+                    if "paint" in str(sl.material_slot_name).lower():     # white police cars (stripes come later)
+                        a.static_mesh_component.set_material(i, white)
+                a.set_actor_label(f"Politie_auto_{k}")
+            bl.G = g0
+        unreal.log("[ue] police HQ placed")
     n_t = n_tree = 0
     for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))

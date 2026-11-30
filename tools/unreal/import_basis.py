@@ -2,6 +2,8 @@
 the city frame (place at the origin, like the grey city) and the front door leaf with its origin on the hinge.
 
 Run (headless): python tools/unreal/run_ue.py basis_import "Basis" "import" --cmd tools/unreal/import_basis.py
+Other buildings the same way, named by env LAB_BUILDING (tools/buildings/<name>.py --export -> unreal/export/<name>/):
+                LAB_BUILDING=politie python tools/unreal/run_ue.py politie_import "Politie" "import" --cmd ...
 Materials as the Wijk tiles (build_district.py): the Blender knobs travel as parameters of the same CC0-scan masters,
 made here under /Game/Stad (the /Game/Wijk masters are left alone). build_grey_city.py places both meshes.
 """
@@ -17,7 +19,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_level as bl  # noqa: E402
 
-EXP = ROOT / "unreal" / "export" / "basis"
+NAME = os.environ.get("LAB_BUILDING", "basis")
+EXP = ROOT / "unreal" / "export" / NAME
+PRE = NAME.capitalize() + "_"          # material instance prefix: Basis_..., Politie_...
 G = "/Game/Stad"
 eal = unreal.EditorAssetLibrary
 
@@ -29,7 +33,7 @@ def safe(t):
 def main():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     bl.G = G
-    info = json.loads((EXP / "basis.json").read_text(encoding="utf-8"))
+    info = json.loads((EXP / f"{NAME}.json").read_text(encoding="utf-8"))
     masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
                    M_Glass=bl.master_glass())
     wood = bl.scan_textures("weathered_planks")
@@ -38,19 +42,19 @@ def main():
         p, kind = m.get("params", {}), m["master"]
         if kind == "M_Scan":
             tx = bl.scan_textures(p["tex"])
-            mi[name] = bl.instance("Basis_" + safe(name), masters[kind], dict(
+            mi[name] = bl.instance(PRE + safe(name), masters[kind], dict(
                 Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"], Tint=p.get("tint", (1, 1, 1)),
                 ScaleU=p["size_u"], ScaleV=p["size_v"]))
         elif kind == "M_Paint":
-            mi[name] = bl.instance("Basis_" + safe(name), masters[kind], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)),
+            mi[name] = bl.instance(PRE + safe(name), masters[kind], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)),
                                                                               Normal=wood["nor"]))
         elif kind == "M_Simple":
-            mi[name] = bl.instance("Basis_" + safe(name), masters[kind], dict(Color=p["color"], Roughness=p["roughness"],
+            mi[name] = bl.instance(PRE + safe(name), masters[kind], dict(Color=p["color"], Roughness=p["roughness"],
                                                                               Metallic=p["metallic"]))
         else:
             mi[name] = masters.get(kind, masters["M_Simple"])
     by_safe = {safe(k): v for k, v in mi.items()}
-    for stem in ("basis", "basis_deur"):
+    for stem in info["triangles"]:          # basis: basis + basis_deur; politie: politie
         path = f"{G}/Meshes/SM_{stem}"
         if eal.does_asset_exist(path):
             eal.delete_asset(path)       # a reimport keeps old material slots
