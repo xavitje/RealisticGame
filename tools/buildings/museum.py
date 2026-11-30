@@ -87,7 +87,7 @@ class M:
         self.white = bs.simple("Mus_white", (0.85, 0.85, 0.83), 0.5)
         # the rooms (redesign): floors, painted walls, canvases, furniture
         self.parquet = bs.lib("hout_kaal", "Mus_parquet", color=(0.42, 0.26, 0.14), dirt=0.1, wear=0.2)
-        self.oak = bs.lib("hout_kaal", "Mus_oak", color=(1.9, 1.55, 1.15), dirt=0.0, wear=0.05)     # shop: light oak (tint > 1 lifts the dark planks)
+        self.oak = bs.simple("Mus_oak", (0.66, 0.50, 0.32), 0.45, noise=0.18, scale=5.0)     # shop: light oak (the plank texture stays dark)
         self.shopwhite = bs.simple("Mus_shopwhite", (0.92, 0.92, 0.90), 0.35)                       # shop millwork
         self.accent = bs.simple("Mus_accent", (0.13, 0.25, 0.30), 0.8)                              # shop back panels
         self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
