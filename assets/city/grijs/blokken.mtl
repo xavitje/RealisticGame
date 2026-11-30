@@ -1,0 +1,12 @@
+newmtl grijs_haven
+Kd 0.260 0.220 0.200
+newmtl grijs_gordel
+Kd 0.340 0.300 0.260
+newmtl grijs_bedrijven
+Kd 0.280 0.300 0.340
+newmtl grijs_tuinstad
+Kd 0.300 0.320 0.300
+newmtl grijs_grachten_west
+Kd 0.320 0.260 0.200
+newmtl grijs_stadshart
+Kd 0.300 0.220 0.180

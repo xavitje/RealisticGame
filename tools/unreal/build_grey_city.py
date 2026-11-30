@@ -1,0 +1,149 @@
+"""Stad stap 2: the grey city around the Wijk in its own test map /Game/Maps/StadGrijs (the Wijk map stays untouched).
+
+Stage 1 (headless):  python tools/unreal/run_ue.py stad_grijs_assets "Grijze stad" "import" --cmd tools/unreal/build_grey_city.py
+                     -> unreal/export/stad_grijs/*.fbx (tools/city/grey_fbx.py) as Nanite meshes in /Game/StadGrijs,
+                        one plain colour per material slot (colours from assets/city/grijs/*.mtl), walkable collision
+Stage 2 (editor):    python tools/unreal/run_ue.py stad_grijs "Grijze stad" "map" --task stad_grijs --front
+                     -> /Game/Maps/StadGrijs (no World Partition: everything always loaded): grey layers + the 85 Wijk
+                        tiles and trees + water + light + PlayerStart at the crew base + cameras; saved, then shoot.py
+Reuses build_level.py (import, materials, light) and the Wijk tiles of build_district.py.
+"""
+import json
+import os
+import pathlib
+import sys
+
+import unreal
+
+os.environ["LAB_NO_AUTORUN"] = "1"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+import build_level as bl  # noqa: E402
+
+EXP = ROOT / "unreal" / "export" / "stad_grijs"
+WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
+SRC = ROOT / "assets" / "city" / "grijs"
+G = "/Game/StadGrijs"
+MAP = "/Game/Maps/StadGrijs"
+eal = unreal.EditorAssetLibrary
+# cameras (stadsplan frame, m): location, target, focal length
+CAMS = {
+    "stad_overzicht": ((900.0, -1350.0, 650.0), (-50.0, 50.0, 0.0), 24.0),
+    "museum_plein": ((-600.0, 30.0, 45.0), (-650.0, 165.0, 8.0), 24.0),
+    "basis_straat": ((-600.0, 74.0, 1.7), (-700.0, 76.0, 4.0), 24.0),
+    "stadshart": ((-650.0, 600.0, 70.0), (-850.0, 380.0, 0.0), 24.0),
+    "haven": ((0.0, 560.0, 90.0), (0.0, 800.0, 0.0), 24.0),
+    "tuinstad": ((480.0, 0.0, 1.7), (700.0, 220.0, 6.0), 24.0),
+}
+START = (-639.1, 74.7, 1.0)          # Keizersgracht (west) quay in front of the crew base, facing the museum (north)
+
+
+def colours():
+    col = {}
+    for f in SRC.glob("*.mtl"):
+        name = None
+        for line in f.read_text().splitlines():
+            t = line.split()
+            if t and t[0] == "newmtl":
+                name = t[1]
+            elif t and t[0] == "Kd":
+                col[name] = tuple(float(x) for x in t[1:4])
+    return col
+
+
+def stage_assets():
+    unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
+    bl.G = G
+    master = bl.master_simple()
+    col = colours()
+    mi = {n: bl.instance(n, master, dict(Color=c, Roughness=0.85, Metallic=0.0)) for n, c in col.items()}
+    for f in sorted(EXP.glob("*.fbx")):
+        path = f"{G}/Meshes/SM_{f.stem}"
+        if eal.does_asset_exist(path):
+            eal.delete_asset(path)
+        sm = bl.import_fbx(f)
+        if sm is None:
+            raise RuntimeError(f"import failed {f.name}")            # the watchdog stops on this
+        slots = list(sm.get_editor_property("static_materials"))
+        for s in slots:
+            nm = str(s.material_slot_name)
+            key = nm if nm in mi else nm.rsplit(".", 1)[0].rsplit("_0", 1)[0]
+            if key not in mi:
+                raise RuntimeError(f"{f.stem}: no colour for slot {nm}")
+            s.set_editor_property("material_interface", mi[key])
+        sm.set_editor_property("static_materials", slots)
+        bsu = sm.get_editor_property("body_setup")
+        if bsu:                                                      # walk and drive on the real triangles
+            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        eal.save_loaded_asset(sm)
+        unreal.log_warning(f"[ue] grey {f.stem}: {len(slots)} slots")
+
+
+def stage_level():
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    if eal.does_asset_exist(MAP):
+        les.load_level(MAP)
+        for actor in eas.get_all_level_actors():
+            if not isinstance(actor, unreal.WorldSettings):
+                eas.destroy_actor(actor)
+    else:
+        les.new_level(MAP, False)          # no World Partition: a test map, everything stays loaded
+    n = 0
+    for f in sorted(EXP.glob("*.fbx")):
+        sm = unreal.load_asset(f"{G}/Meshes/SM_{f.stem}")
+        if sm:
+            eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)).set_actor_label(f"Grijs_{f.stem}")
+            n += 1
+    n_t = n_tree = 0
+    for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
+        t = json.loads(p.read_text(encoding="utf-8"))
+        sm = unreal.load_asset(f"/Game/Wijk/Meshes/SM_tile_{t['tile']}")
+        if sm:
+            eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)).set_actor_label(f"Tile_{t['tile']}")
+            n_t += 1
+        for tr in t["trees"]:
+            tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
+            if tm:
+                eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"]))
+                n_tree += 1
+    plane = unreal.load_asset("/Engine/BasicShapes/Plane")
+    water = unreal.load_asset("/Game/Wijk/Materials/M_Water")
+    for ix in range(-10, 10):              # water: 100 m planes under the whole city, seen through the gaps in the ground
+        for iy in range(-10, 10):
+            w = eas.spawn_actor_from_object(plane, unreal.Vector(ix * 10000 + 5000, -(iy * 10000 + 5000), -107.0), unreal.Rotator())
+            w.set_actor_scale3d(unreal.Vector(100, 100, 1))
+            w.static_mesh_component.set_material(0, water)
+    bl.setup_light(eas, 38.0, -125.0)
+    ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue(START))
+    ps.set_actor_rotation(unreal.Rotator(0, 0, -90), False)          # yaw -90 = north in the stadsplan frame
+    for name, (loc, tgt, focal) in CAMS.items():
+        cam = eas.spawn_actor_from_class(unreal.CineCameraActor, bl.ue(loc))
+        cam.set_actor_rotation(unreal.Vector(tgt[0] - loc[0], -(tgt[1] - loc[1]), tgt[2] - loc[2]).rotator(), False)
+        cam.set_actor_label(f"Cam_{name}")
+        cc = cam.get_cine_camera_component()
+        cc.set_editor_property("current_focal_length", focal)
+        fb = cc.filmback
+        fb.sensor_width, fb.sensor_height = 36.0, 20.25
+        cc.set_editor_property("filmback", fb)
+    unreal.log(f"[ue] grey city level built: {n} grey layers, {n_t} Wijk tiles, {n_tree} trees")
+
+
+_frames = [0]
+
+
+def _save_then_shoot(dt):
+    _frames[0] += 1
+    if _frames[0] < 30:
+        return
+    unreal.unregister_slate_post_tick_callback(_handle)
+    unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+    unreal.log(f"[ue] grey city level saved: {MAP}")
+    import shoot  # noqa: F401  (screenshots + fps per Cam_*, then quits)
+
+
+if "stad_grijs" in sys.argv:
+    stage_level()
+    _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
+else:
+    stage_assets()

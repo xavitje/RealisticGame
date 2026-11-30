@@ -46,6 +46,9 @@ if task.exists():
         import probe_trace  # noqa: F401
     elif what == "heist_shots":                 # museumkraak: product screenshots of the heist props
         import shoot_heist_props  # noqa: F401
+    elif what == "stad_grijs":                  # stad stap 2: the grey city test map
+        sys.argv = ["build_grey_city.py", what]
+        import build_grey_city  # noqa: F401  (runs the task on import)
     elif what == "district":                    # niveau 7
         sys.argv = ["build_district.py", what]
         import build_district  # noqa: F401  (runs the task on import)

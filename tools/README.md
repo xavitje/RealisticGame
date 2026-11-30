@@ -17,4 +17,5 @@ Alle scripts van het lab. Niets met de hand: elke asset, scène en render komt u
 - `street/fetch_street.py`, `prepare_street.py` – niveau 6: open data (3DBAG, OSM) ophalen en omzetten naar een lokale scène.
 - `street/build_real_street.py`, `render_real.py`, `export_ue.py`, `compare.py` – de echte straat in Blender, renders, export naar Unreal.
 - `city/stadsplan.py` – stad stap 1: verzonnen havenstad (2 x 2 km) rond de Wijk als data (`assets/city/stadsplan.json`), zelftest met rijtijden, plattegrond naar `media/stad/`.
+- `city/grey_city.py` + `city/grey_fbx.py` – stad stap 2: de grijze stad (blokken op hoogte, wegen, parken, sleutelgebouwen) als OBJ in `assets/city/grijs/`, dan FBX via Blender; `unreal/build_grey_city.py` bouwt de testmap `/Game/Maps/StadGrijs` met de Wijk erin.
 - `unreal/make_project.py`, `build_level.py`, `shoot.py` – Unreal-project, assets en level per script, screenshots en fps.
