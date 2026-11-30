@@ -20,7 +20,7 @@ DEPTH = 14.0          # house depth of a perimeter block (m)
 # grey-box colours (linear RGB): one per district, so you know where you are while driving
 COL = dict(stadshart=(0.30, 0.22, 0.18), grachten_west=(0.32, 0.26, 0.20), gordel=(0.34, 0.30, 0.26),
            tuinstad=(0.30, 0.32, 0.30), bedrijven=(0.28, 0.30, 0.34), haven=(0.26, 0.22, 0.20),
-           grond=(0.22, 0.22, 0.21), weg=(0.05, 0.05, 0.055), park=(0.08, 0.20, 0.05), plein=(0.40, 0.38, 0.34),
+           grond=(0.22, 0.22, 0.21), land=(0.10, 0.16, 0.06), weg=(0.05, 0.05, 0.055), park=(0.08, 0.20, 0.05), plein=(0.40, 0.38, 0.34),
            hoofdgebouw=(0.60, 0.12, 0.08), winkel=(0.65, 0.45, 0.10), buiten=(0.10, 0.30, 0.55),
            speelbaar=(0.45, 0.15, 0.50), rijtjeshuis=(0.32, 0.26, 0.20))   # basis = same colour as its neighbours
 KEY_H = dict(hoofdgebouw=18.0, winkel=10.0, buiten=5.0, speelbaar=12.0)
@@ -99,6 +99,7 @@ def main():
 
     o = Obj()
     o.flat(city.difference(water).difference(wijk).difference(roads), 0.0, "grond")
+    o.flat(box(-6000, -6000, 6000, 6000).difference(city), 0.0, "land")     # flat polder around the city: a horizon
     stats["grond"] = o.write("grond")
     o = Obj()
     o.flat(roads, 0.04, "weg")                        # over water this strip is the bridge deck

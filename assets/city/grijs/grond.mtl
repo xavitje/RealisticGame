@@ -1,2 +1,4 @@
 newmtl grijs_grond
 Kd 0.220 0.220 0.210
+newmtl grijs_land
+Kd 0.100 0.160 0.060
