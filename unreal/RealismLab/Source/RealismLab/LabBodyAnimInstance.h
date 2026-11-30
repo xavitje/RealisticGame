@@ -5,6 +5,7 @@
 #include "Animation/AnimNode_SequencePlayer.h"
 #include "AnimNodes/AnimNode_CopyPoseFromMesh.h"
 #include "AnimNodes/AnimNode_LayeredBoneBlend.h"
+#include "AnimNodes/AnimNode_ApplyAdditive.h"
 #include "LabBodyAnimInstance.generated.h"
 
 /** The anim graph of LabBodyAnimInstance, built in code: the driver's bone rotations on Pieter's own bone lengths,
@@ -33,6 +34,13 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	UAnimSequenceBase* WantAct = nullptr;
 	bool bRestartAct = false;
 	float ActTime = 0.f, ActLen = 0.f, ActPeak = 0.f;
+	// additive clips (fire kick, hit reactions: differences to a pose) go on top of everything with ApplyAdditive;
+	// played as a pose they collapsed the upper body (Rafi 30-11: "bij schieten verdwijnt het bovenlijf")
+	FAnimNode_SequencePlayer_Standalone Add;
+	FAnimNode_ApplyAdditive AddApply;
+	UAnimSequenceBase* WantAdd = nullptr;
+	bool bRestartAdd = false;
+	float AddTime = 0.f, AddLen = 0.f, AddPeak = 0.f;
 	UAnimSequenceBase* WantLow = nullptr;
 	UAnimSequenceBase* WantAim = nullptr;
 	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding

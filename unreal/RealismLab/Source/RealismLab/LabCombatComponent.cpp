@@ -84,9 +84,10 @@ void ULabCombatComponent::BeginPlay()
 	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
 	FlashMaterial = LoadFx<UMaterialInterface>(TEXT("M_MuzzleFlash"));
 	FlashMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
-	auto Clip = [](const TCHAR* N)
+	auto Clip = [](const TCHAR* N) -> UAnimSequenceBase*
 	{
-		return LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Pieter/Action/%s_Pieter.%s_Pieter"), N, N));
+		UAnimSequenceBase* A = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Pieter/Action/%s_Pieter.%s_Pieter"), N, N));
+		return A;      // additive ones (fire, hit reactions) go on top via ApplyAdditive (ULabBodyAnimInstance::PlayAction)
 	};
 	FireClips = {Clip(TEXT("MM_Rifle_Fire")), Clip(TEXT("MM_Pistol_Fire"))};
 	ReloadClips = {Clip(TEXT("MM_Rifle_Reload")), Clip(TEXT("MM_Pistol_Reload"))};

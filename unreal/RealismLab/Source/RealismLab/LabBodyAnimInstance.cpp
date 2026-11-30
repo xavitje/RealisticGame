@@ -41,13 +41,17 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		ActBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
 		ActBlend.bMeshSpaceRotationBlend = true;
 		Act.SetLoopAnimation(false);
+		AddApply.Base.SetLinkNode(&ActBlend);
+		AddApply.Additive.SetLinkNode(&Add);
+		AddApply.Alpha = 0.f;
+		Add.SetLoopAnimation(false);
 		Low.SetLoopAnimation(true);
 		Low.SetPlayRate(0.f);              // the walk-with-rifle clip, frozen: a steady low-ready pose
 		Aim.SetLoopAnimation(true);
 		bLinked = true;
 	}
 	FAnimationInitializeContext Ctx(this);
-	ActBlend.Initialize_AnyThread(Ctx);
+	AddApply.Initialize_AnyThread(Ctx);
 }
 
 void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -78,23 +82,33 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	// in over 0.05 s, out over the last 0.2 s of the clip
 	const float In = FMath::Clamp(ActTime / 0.05f, 0.f, 1.f), Out = FMath::Clamp((ActLen - ActTime) / 0.2f, 0.f, 1.f);
 	ActBlend.BlendWeights[0] = Act.GetSequence() ? ActPeak * In * Out : 0.f;
+	if (bRestartAdd && WantAdd)
+	{
+		bRestartAdd = false;
+		Add.SetSequence(WantAdd);
+		Add.SetAccumulatedTime(0.f);
+		AddTime = 0.f;
+		AddLen = WantAdd->GetPlayLength();
+	}
+	AddTime += DeltaSeconds;
+	AddApply.Alpha = Add.GetSequence() && AddTime < AddLen ? AddPeak * FMath::Clamp((AddLen - AddTime) / 0.1f, 0.f, 1.f) : 0.f;
 }
 
 void FLabBodyProxy::UpdateAnimationNode(const FAnimationUpdateContext& InContext)
 {
-	ActBlend.Update_AnyThread(InContext);
+	AddApply.Update_AnyThread(InContext);
 }
 
 void FLabBodyProxy::CacheBones()
 {
 	FAnimInstanceProxy::CacheBones();
 	FAnimationCacheBonesContext Ctx(this);
-	ActBlend.CacheBones_AnyThread(Ctx);
+	AddApply.CacheBones_AnyThread(Ctx);
 }
 
 bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 {
-	ActBlend.Evaluate_AnyThread(Output);
+	AddApply.Evaluate_AnyThread(Output);
 	// Rafi 29-11: with the mannequin's bone lengths Pieter's torso collapsed ("kleiner, middenlijf in elkaar"): keep
 	// the copied rotations but give every bone below the pelvis-root pair Pieter's own length (his reference pose).
 	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.
@@ -133,7 +147,13 @@ void ULabBodyAnimInstance::SetAiming(bool bAiming)
 
 void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
 {
-	if (Clip)
+	if (Clip && Clip->IsValidAdditive())
+	{
+		Proxy().WantAdd = Clip;
+		Proxy().bRestartAdd = true;
+		Proxy().AddPeak = Weight;
+	}
+	else if (Clip)
 	{
 		Proxy().WantAct = Clip;
 		Proxy().bRestartAct = true;

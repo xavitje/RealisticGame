@@ -49,7 +49,7 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 		const FLinearColor White(0.95f, 0.95f, 0.93f), Grey(0.7f, 0.7f, 0.68f);
 		if (Mode == ELabMenu::Start)
 		{
-			Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(TEXT("REALISTIC GAME")), 54, White));
+			Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(TEXT("THE LONG WAY OUT")), 54, White));
 			UVerticalBoxSlot* S = Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(TEXT("Amsterdam  -  Grachtengordel-Oost")), 18, Grey));
 			S->SetPadding(FMargin(4.f, 0.f, 0.f, 48.f));
 			const ENetMode Net = GetWorld() ? GetWorld()->GetNetMode() : NM_Standalone;
