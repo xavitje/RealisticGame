@@ -1,0 +1,47 @@
+{
+ "museum_cafe": {
+  "avg_fps": 107.6,
+  "low1_fps": 77.9,
+  "avg_ms": 9.29
+ },
+ "museum_dienstdeur": {
+  "avg_fps": 113.8,
+  "low1_fps": 100.1,
+  "avg_ms": 8.78
+ },
+ "museum_galerij": {
+  "avg_fps": 95.7,
+  "low1_fps": 89.4,
+  "avg_ms": 10.45
+ },
+ "museum_hal": {
+  "avg_fps": 97.9,
+  "low1_fps": 90.8,
+  "avg_ms": 10.21
+ },
+ "museum_ingang": {
+  "avg_fps": 101.7,
+  "low1_fps": 92.4,
+  "avg_ms": 9.83
+ },
+ "museum_laadperron": {
+  "avg_fps": 108.4,
+  "low1_fps": 98.9,
+  "avg_ms": 9.23
+ },
+ "museum_plein": {
+  "avg_fps": 50.7,
+  "low1_fps": 38.4,
+  "avg_ms": 19.71
+ },
+ "museum_winkel": {
+  "avg_fps": 103.3,
+  "low1_fps": 95.3,
+  "avg_ms": 9.68
+ },
+ "museum_winkel2": {
+  "avg_fps": 98.3,
+  "low1_fps": 92.4,
+  "avg_ms": 10.17
+ }
+}
