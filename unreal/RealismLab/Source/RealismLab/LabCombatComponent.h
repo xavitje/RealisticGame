@@ -1,0 +1,90 @@
+#pragma once
+
+#include "Components/ActorComponent.h"
+#include "LabCombatComponent.generated.h"
+
+class UInputAction;
+class UInputMappingContext;
+class USoundBase;
+class USoundAttenuation;
+class UMaterialInterface;
+class UStaticMesh;
+
+/**
+ * Game M2 "Vuurgevechten": health and shooting for a player (and later the enemies). Left mouse fires the gun in the
+ * hand (rifle automatic, pistol per click), R reloads. The server traces every shot (from the view, then from the
+ * muzzle to that point), deals the damage and tells everyone where it hit; the shooter sees the flash, hears the
+ * shot and feels the recoil at once. Damage: rifle 35, pistol 25, head x3. At 0 health the player goes down.
+ */
+UCLASS(ClassGroup = (Lab), meta = (BlueprintSpawnableComponent))
+class REALISMLAB_API ULabCombatComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	ULabCombatComponent();
+
+	UFUNCTION(BlueprintPure, Category = "Lab") float GetHealth() const { return Health; }
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsDown() const { return bDown; }
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsReloading() const { return bReloading; }
+	/** Rounds in the magazine / in reserve of the gun in the hand (-1: no gun in the hand). */
+	int32 GetMag() const;
+	int32 GetReserve() const;
+	/** 0..1, how recently we were hit (for the HUD's red edge). */
+	float GetHurt() const { return Hurt; }
+
+	/** Server: a bullet hit this actor (Bone: "head" for a head shot). */
+	void ApplyHit(float Damage, bool bHead, const FVector& Dir, AActor* By);
+	/** Server: fire weapon 0 (rifle) or 1 (pistol) from Start along Dir (players: the view; enemies: their eyes). */
+	void Fire(int32 Weapon, const FVector& Start, const FVector& Dir);
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	int32 WeaponInHand() const;          // 0 rifle, 1 pistol, else INDEX_NONE
+	FVector Muzzle(int32 Weapon) const;
+	void BindInput();
+	void TriggerDown();
+	void TriggerUp() { bTrigger = false; }
+	void Reload();
+	void FireLocal();
+	void PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle);
+	void FinishReload();
+
+	UFUNCTION(Server, Reliable) void ServerFire(int32 Weapon, FVector_NetQuantize Start, FVector_NetQuantizeNormal Dir);
+	UFUNCTION(Server, Reliable) void ServerReload();
+	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(int32 Weapon, FVector_NetQuantize From, FVector_NetQuantize To, FVector_NetQuantizeNormal Normal, uint8 Surface);
+	UFUNCTION(Client, Unreliable) void ClientHurt(FVector_NetQuantizeNormal Dir);
+	UFUNCTION() void OnRep_Down();
+
+	UPROPERTY(Replicated) float Health = 100.f;
+	UPROPERTY(ReplicatedUsing = OnRep_Down) bool bDown = false;
+	UPROPERTY(Replicated) bool bReloading = false;
+	UPROPERTY(Replicated) TArray<int32> Mag;        // per weapon (0 rifle, 1 pistol)
+	UPROPERTY(Replicated) TArray<int32> Reserve;
+
+	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
+	UPROPERTY() TObjectPtr<UInputAction> FireAction;
+	UPROPERTY() TObjectPtr<UInputAction> ReloadAction;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> ShotSounds;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> ReloadSounds;
+	UPROPERTY() TObjectPtr<USoundBase> DrySound;
+	UPROPERTY() TObjectPtr<USoundBase> StoneSound;
+	UPROPERTY() TObjectPtr<USoundBase> FleshSound;
+	UPROPERTY() TObjectPtr<USoundAttenuation> ShotAttenuation;
+	UPROPERTY() TObjectPtr<UMaterialInterface> HoleMaterial;
+	UPROPERTY() TObjectPtr<UMaterialInterface> FlashMaterial;
+	UPROPERTY() TObjectPtr<UStaticMesh> FlashMesh;
+
+	bool bBound = false;
+	bool bTrigger = false;
+	bool bFiredThisPress = false;
+	float NextShot = 0.f;          // world time
+	float ServerNextShot = 0.f;
+	float Hurt = 0.f;
+	FTimerHandle ReloadTimer;
+};

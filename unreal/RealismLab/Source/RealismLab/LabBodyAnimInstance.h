@@ -26,7 +26,8 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	FAnimNode_CopyPoseFromMesh Copy;
 	FAnimNode_SequencePlayer_Standalone Low;     // layer 0: weapon held forward at the hip (frozen frame)
 	FAnimNode_SequencePlayer_Standalone Aim;     // layer 1: raised to the eye (right mouse)
-	FAnimNode_LayeredBoneBlend Blend;
+	FAnimNode_LayeredBoneBlend Blend;            // low ready over the driver, local space (turns with the pelvis)
+	FAnimNode_LayeredBoneBlend AimBlend;         // aim over that, mesh space: the gun points where the body faces
 	UAnimSequenceBase* WantLow = nullptr;
 	UAnimSequenceBase* WantAim = nullptr;
 	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding

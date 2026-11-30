@@ -6,6 +6,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -109,6 +110,11 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		FirstCam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
 		FirstCam->AttachToComponent(Visible ? Visible.Get() : C->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
+		// aiming in third person: our own camera over the right shoulder (the sample's aim camera kept Pieter's head
+		// in front of the crosshair, 30-11)
+		ShoulderCam = GetWorld()->SpawnActor<ACameraActor>(P);
+		ShoulderCam->GetCameraComponent()->SetConstraintAspectRatio(false);
+		ShoulderCam->GetCameraComponent()->SetFieldOfView(75.f);
 		BindInput();
 		TestArgs();
 	}
@@ -123,6 +129,10 @@ void ULabPlayerComponent::EndPlay(const EEndPlayReason::Type Reason)
 	if (FirstCam)
 	{
 		FirstCam->Destroy();
+	}
+	if (ShoulderCam)
+	{
+		ShoulderCam->Destroy();
 	}
 	Super::EndPlay(Reason);
 }
@@ -292,6 +302,17 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			{
 				ServerSetAiming(bAiming);
 			}
+			UpdateStrafe();
+			APlayerController* PC = Cast<APlayerController>(C->GetController());
+			if (PC && ShoulderCam && !bFirstPerson)
+			{
+				PlaceShoulderCam();
+				PC->SetViewTargetWithBlend(bAiming ? Cast<AActor>(ShoulderCam) : Cast<AActor>(C), 0.18f, VTBlend_EaseInOut, 2.f);
+			}
+		}
+		if (bAiming && !bFirstPerson)
+		{
+			PlaceShoulderCam();
 		}
 	}
 	if (FirstCam && bFirstPerson && C)
@@ -506,7 +527,32 @@ void ULabPlayerComponent::UpdateStrafe()
 	// Rafi 29-11: after first person the third-person camera looked at his side: in first person the body turns with
 	// the view (the sample's strafe mode), so back in third person the camera is behind him
 	// (only in first person: the sample's strafe camera in third person zooms in to an aim view over the shoulder)
-	SetSampleFlag(TEXT("WantsToStrafe"), bFirstPerson);
+	// 30-11: aiming in third person too: he faces where the crosshair is (our shoulder camera replaces the sample's)
+	SetSampleFlag(TEXT("WantsToStrafe"), bFirstPerson || bAiming);
+}
+
+void ULabPlayerComponent::PlaceShoulderCam()
+{
+	ACharacter* C = Owner();
+	if (!ShoulderCam || !C)
+	{
+		return;
+	}
+	// behind the right shoulder at head height, looking where the player looks; pulled in front of walls
+	const FRotator V = C->GetControlRotation();
+	const FVector Pivot = C->GetActorLocation() + FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.72f);
+	FVector Want = Pivot + V.RotateVector(FVector(-140.f, 48.f, 8.f));
+	FHitResult H;
+	FCollisionQueryParams Q(TEXT("LabShoulderCam"), false, C);
+	if (Body)
+	{
+		Q.AddIgnoredActor(Body);
+	}
+	if (GetWorld()->SweepSingleByChannel(H, Pivot, Want, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Q))
+	{
+		Want = H.Location;
+	}
+	ShoulderCam->SetActorLocationAndRotation(Want, V);
 }
 
 void ULabPlayerComponent::ApplyView()
@@ -518,6 +564,11 @@ void ULabPlayerComponent::ApplyView()
 		if (bFirstPerson && FirstCam)
 		{
 			PC->SetViewTarget(FirstCam);
+		}
+		else if (bAiming && ShoulderCam)
+		{
+			PlaceShoulderCam();
+			PC->SetViewTarget(ShoulderCam);
 		}
 		else
 		{

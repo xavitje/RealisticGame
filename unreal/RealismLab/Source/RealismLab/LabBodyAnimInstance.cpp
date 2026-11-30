@@ -16,23 +16,30 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		// base: the whole body from the driver; layers from spine_01 up: low ready, then the aim pose on top
 		Blend.BasePose.SetLinkNode(&Copy);
 		Copy.bCopyCurves = true;
-		Blend.BlendPoses.SetNum(2);
+		Blend.BlendPoses.SetNum(1);
 		Blend.BlendPoses[0].SetLinkNode(&Low);
-		Blend.BlendPoses[1].SetLinkNode(&Aim);
-		Blend.BlendWeights = {0.f, 0.f};
-		Blend.LayerSetup.SetNum(2);
+		Blend.BlendWeights = {0.f};
+		Blend.LayerSetup.SetNum(1);
 		Blend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
-		Blend.LayerSetup[1].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
 		// local-space blend: the upper body turns with the pelvis at once (Rafi 29-11: in mesh space the spine stayed
 		// behind for a moment when he turned, "knikje in het middel")
 		Blend.bMeshSpaceRotationBlend = false;
+		// aiming: mesh space, so the rifle points straight ahead whatever the legs do (30-11: in local space the aim
+		// clip's own hip turn was lost and the rifle pointed 45 degrees left)
+		AimBlend.BasePose.SetLinkNode(&Blend);
+		AimBlend.BlendPoses.SetNum(1);
+		AimBlend.BlendPoses[0].SetLinkNode(&Aim);
+		AimBlend.BlendWeights = {0.f};
+		AimBlend.LayerSetup.SetNum(1);
+		AimBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
+		AimBlend.bMeshSpaceRotationBlend = true;
 		Low.SetLoopAnimation(true);
 		Low.SetPlayRate(0.f);              // the walk-with-rifle clip, frozen: a steady low-ready pose
 		Aim.SetLoopAnimation(true);
 		bLinked = true;
 	}
 	FAnimationInitializeContext Ctx(this);
-	Blend.Initialize_AnyThread(Ctx);
+	AimBlend.Initialize_AnyThread(Ctx);
 }
 
 void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -49,27 +56,25 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	}
 	Hold = FMath::FInterpConstantTo(Hold, TargetHold, DeltaSeconds, HoldSpeed);
 	Aiming = FMath::FInterpConstantTo(Aiming, TargetAim, DeltaSeconds, AimSpeed);
-	// the layered blend shares out the weights per bone: low and aim must add up to the hold weight, not each be 1
-	// (with both at 1 the pose was half low, half aim: hunched forward)
-	Blend.BlendWeights[0] = Low.GetSequence() ? Hold * (1.f - Aiming) : 0.f;
-	Blend.BlendWeights[1] = Aim.GetSequence() ? Hold * Aiming : 0.f;
+	Blend.BlendWeights[0] = Low.GetSequence() ? Hold : 0.f;
+	AimBlend.BlendWeights[0] = Aim.GetSequence() ? Hold * Aiming : 0.f;
 }
 
 void FLabBodyProxy::UpdateAnimationNode(const FAnimationUpdateContext& InContext)
 {
-	Blend.Update_AnyThread(InContext);
+	AimBlend.Update_AnyThread(InContext);
 }
 
 void FLabBodyProxy::CacheBones()
 {
 	FAnimInstanceProxy::CacheBones();
 	FAnimationCacheBonesContext Ctx(this);
-	Blend.CacheBones_AnyThread(Ctx);
+	AimBlend.CacheBones_AnyThread(Ctx);
 }
 
 bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 {
-	Blend.Evaluate_AnyThread(Output);
+	AimBlend.Evaluate_AnyThread(Output);
 	// Rafi 29-11: with the mannequin's bone lengths Pieter's torso collapsed ("kleiner, middenlijf in elkaar"): keep
 	// the copied rotations but give every bone below the pelvis-root pair Pieter's own length (his reference pose).
 	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.

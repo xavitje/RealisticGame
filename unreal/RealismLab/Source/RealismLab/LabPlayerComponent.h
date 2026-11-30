@@ -45,6 +45,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
 	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsAiming() const { return bAiming; }
+	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
+	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
+	AActor* GetBody() const { return Body; }
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
@@ -64,6 +67,7 @@ private:
 	void SpawnBody();
 	void BindInput();
 	void ApplyView();
+	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
@@ -84,6 +88,8 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;
 	/** First person: a camera actor at Pieter's eyes, made the view target (the sample's own camera stays on). */
 	UPROPERTY() TObjectPtr<class ACameraActor> FirstCam;
+	/** Third person while aiming: over the right shoulder (PlaceShoulderCam every tick). */
+	UPROPERTY() TObjectPtr<class ACameraActor> ShoulderCam;
 	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
 	/** Upper-body pose per gear item while it is in the hand (null: none). */

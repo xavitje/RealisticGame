@@ -1,0 +1,476 @@
+#include "LabCombatComponent.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Components/DecalComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "Engine/StaticMesh.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
+#include "LabPlayerComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+namespace
+{
+	struct FGun
+	{
+		float Interval;      // s between shots
+		bool bAuto;
+		float Damage;
+		int32 MagSize;
+		int32 Spare;         // rounds in reserve at the start
+		float ReloadTime;
+		float Recoil;        // degrees up per shot
+		float HipSpread;     // degrees (cone half angle)
+		float AimSpread;
+	};
+	const FGun Guns[] = {
+		{0.09f, true, 35.f, 30, 90, 2.2f, 0.55f, 2.5f, 0.25f},     // rifle (AR-15)
+		{0.15f, false, 25.f, 15, 45, 1.6f, 0.9f, 2.0f, 0.4f},      // pistol (9 mm)
+	};
+	constexpr float Range = 30000.f;                                // 300 m
+	const TCHAR* Fx = TEXT("/Game/Lab/Fx/");
+
+	template <class T>
+	T* LoadFx(const TCHAR* Name)
+	{
+		return LoadObject<T>(nullptr, *FString::Printf(TEXT("%s%s.%s"), Fx, Name, Name));
+	}
+}
+
+ULabCombatComponent::ULabCombatComponent()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	SetIsReplicatedByDefault(true);
+	for (const FGun& G : Guns)
+	{
+		Mag.Add(G.MagSize);
+		Reserve.Add(G.Spare);
+	}
+}
+
+void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ULabCombatComponent, Health);
+	DOREPLIFETIME(ULabCombatComponent, bDown);
+	DOREPLIFETIME(ULabCombatComponent, bReloading);
+	DOREPLIFETIME(ULabCombatComponent, Mag);
+	DOREPLIFETIME(ULabCombatComponent, Reserve);
+}
+
+void ULabCombatComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	ShotSounds = {LoadFx<USoundBase>(TEXT("S_RifleShot")), LoadFx<USoundBase>(TEXT("S_PistolShot"))};
+	ReloadSounds = {LoadFx<USoundBase>(TEXT("S_RifleReload")), LoadFx<USoundBase>(TEXT("S_PistolReload"))};
+	DrySound = LoadFx<USoundBase>(TEXT("S_DryFire"));
+	StoneSound = LoadFx<USoundBase>(TEXT("S_ImpactStone"));
+	FleshSound = LoadFx<USoundBase>(TEXT("S_ImpactFlesh"));
+	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
+	FlashMaterial = LoadFx<UMaterialInterface>(TEXT("M_MuzzleFlash"));
+	FlashMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	// a shot carries far through the streets (heard ~150 m away, full loudness within 5 m)
+	ShotAttenuation = NewObject<USoundAttenuation>(this);
+	ShotAttenuation->Attenuation.bAttenuate = true;
+	ShotAttenuation->Attenuation.bSpatialize = true;
+	ShotAttenuation->Attenuation.AttenuationShapeExtents = FVector(500.f);
+	ShotAttenuation->Attenuation.FalloffDistance = 15000.f;
+	UE_LOG(LogTemp, Warning, TEXT("[lab] combat on %s: sounds %d, decal %d, flash %d"), *GetOwner()->GetName(),
+		ShotSounds[0] != nullptr, HoleMaterial != nullptr, FlashMaterial != nullptr);
+}
+
+int32 ULabCombatComponent::WeaponInHand() const
+{
+	const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	const int32 I = L ? L->GetGearInHand() : INDEX_NONE;
+	return I == 0 || I == 1 ? I : INDEX_NONE;
+}
+
+int32 ULabCombatComponent::GetMag() const
+{
+	const int32 W = WeaponInHand();
+	return W == INDEX_NONE || !Mag.IsValidIndex(W) ? -1 : Mag[W];
+}
+
+int32 ULabCombatComponent::GetReserve() const
+{
+	const int32 W = WeaponInHand();
+	return W == INDEX_NONE || !Reserve.IsValidIndex(W) ? -1 : Reserve[W];
+}
+
+FVector ULabCombatComponent::Muzzle(int32 Weapon) const
+{
+	// the front end of the gun in the hand: its bounds, pushed out along the way the player looks
+	const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	const UStaticMeshComponent* M = L ? L->GetHandMesh() : nullptr;
+	const APawn* P = Cast<APawn>(GetOwner());
+	const FVector Fwd = P ? P->GetBaseAimRotation().Vector() : GetOwner()->GetActorForwardVector();
+	if (!M)
+	{
+		return GetOwner()->GetActorLocation() + Fwd * 50.f + FVector(0, 0, 50.f);
+	}
+	const FBoxSphereBounds B = M->Bounds;
+	const float Reach = FMath::Abs(Fwd.X) * B.BoxExtent.X + FMath::Abs(Fwd.Y) * B.BoxExtent.Y + FMath::Abs(Fwd.Z) * B.BoxExtent.Z;
+	return B.Origin + Fwd * Reach;
+}
+
+void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	Hurt = FMath::Max(0.f, Hurt - DeltaTime * 0.8f);
+	const APawn* P = Cast<APawn>(GetOwner());
+	if (!P || !P->IsLocallyControlled() || !P->IsPlayerControlled())
+	{
+		return;
+	}
+	if (!bBound)
+	{
+		BindInput();
+	}
+	const int32 W = WeaponInHand();
+	if (bTrigger && W != INDEX_NONE && !bDown && !bReloading && GetWorld()->GetTimeSeconds() >= NextShot && (Guns[W].bAuto || !bFiredThisPress))
+	{
+		FireLocal();
+	}
+}
+
+void ULabCombatComponent::BindInput()
+{
+	APawn* P = Cast<APawn>(GetOwner());
+	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+	UEnhancedInputComponent* In = P ? Cast<UEnhancedInputComponent>(P->InputComponent) : nullptr;
+	if (!PC || !In)
+	{
+		return;
+	}
+	bBound = true;
+	Context = NewObject<UInputMappingContext>(this, TEXT("IMC_LabCombat"));
+	FireAction = NewObject<UInputAction>(this, TEXT("IA_LabFire"));
+	ReloadAction = NewObject<UInputAction>(this, TEXT("IA_LabReload"));
+	Context->MapKey(FireAction, EKeys::LeftMouseButton);
+	Context->MapKey(ReloadAction, EKeys::R);
+	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
+	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
+	In->BindAction(ReloadAction, ETriggerEvent::Started, this, &ULabCombatComponent::Reload);
+	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+	{
+		S->AddMappingContext(Context, 2);
+	}
+	// -LabFire=S: hold the trigger for 1.5 s after S seconds (test runs); -LabFire=S -LabReload: reload 3 s later
+	float FireAfter = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabFire="), FireAfter))
+	{
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		float Pitch = 0.f;     // -LabPitch=-20: look that far down first (to see the bullet holes)
+		if (FParse::Value(FCommandLine::Get(), TEXT("LabPitch="), Pitch))
+		{
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Pitch](float)
+			{
+				APawn* P = Self.IsValid() ? Cast<APawn>(Self->GetOwner()) : nullptr;
+				if (P && P->GetController())
+				{
+					P->GetController()->SetControlRotation(FRotator(Pitch, P->GetControlRotation().Yaw, 0.f));
+				}
+				return false;
+			}), FireAfter - 2.f);
+		}
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid()) Self->TriggerDown();
+			return false;
+		}), FireAfter);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid()) Self->TriggerUp();
+			return false;
+		}), FireAfter + 1.5f);
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabReload")))
+		{
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+			{
+				if (Self.IsValid()) Self->Reload();
+				return false;
+			}), FireAfter + 3.f);
+		}
+	}
+}
+
+void ULabCombatComponent::TriggerDown()
+{
+	bTrigger = true;
+	bFiredThisPress = false;
+}
+
+void ULabCombatComponent::FireLocal()
+{
+	const int32 W = WeaponInHand();
+	const FGun& G = Guns[W];
+	bFiredThisPress = true;
+	NextShot = GetWorld()->GetTimeSeconds() + G.Interval;
+	if (Mag[W] <= 0)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DrySound, Muzzle(W), 0.6f);
+		NextShot += 0.25f;
+		if (Reserve[W] > 0)
+		{
+			Reload();
+		}
+		return;
+	}
+	APawn* P = Cast<APawn>(GetOwner());
+	APlayerController* PC = Cast<APlayerController>(P->GetController());
+	FVector Eye;
+	FRotator View;
+	PC->GetPlayerViewPoint(Eye, View);
+	const FVector From = Muzzle(W);
+	PlayShotFx(W, From, From, FVector::ZeroVector, 0, true);   // flash and bang now; the hit comes from the server
+	// recoil: the view kicks up and a little sideways
+	PC->SetControlRotation(PC->GetControlRotation() + FRotator(G.Recoil * FMath::FRandRange(0.8f, 1.2f), G.Recoil * FMath::FRandRange(-0.35f, 0.35f), 0.f));
+	ServerFire(W, Eye, View.Vector());
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		--Mag[W];              // shown at once; the server's count replicates back
+	}
+}
+
+void ULabCombatComponent::ServerFire_Implementation(int32 Weapon, FVector_NetQuantize Start, FVector_NetQuantizeNormal Dir)
+{
+	// trust boundary: only the gun in the hand, at its own rate, from near the player
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Weapon != WeaponInHand() || bDown || bReloading || Now < ServerNextShot
+		|| FVector::Dist(Start, GetOwner()->GetActorLocation()) > 800.f)
+	{
+		return;
+	}
+	ServerNextShot = Now + Guns[Weapon].Interval * 0.8f;   // a little slack for network jitter
+	Fire(Weapon, Start, Dir);
+}
+
+void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector& InDir)
+{
+	if (!Mag.IsValidIndex(Weapon) || Mag[Weapon] <= 0)
+	{
+		return;
+	}
+	--Mag[Weapon];
+	const FGun& G = Guns[Weapon];
+	const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	const float Spread = L && L->IsAiming() ? G.AimSpread : G.HipSpread;
+	const FVector Dir = FMath::VRandCone(InDir.GetSafeNormal(), FMath::DegreesToRadians(Spread));
+	FCollisionQueryParams Q(TEXT("LabShot"), false, GetOwner());
+	if (L && L->GetBody())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+	}
+	// what the view points at, then the bullet's real path from the muzzle to that point
+	FHitResult H;
+	FVector Target = Start + Dir * Range;
+	if (GetWorld()->LineTraceSingleByChannel(H, Start, Target, ECC_Visibility, Q))
+	{
+		Target = H.ImpactPoint;
+	}
+	const FVector From = Muzzle(Weapon);
+	const FVector Path = (Target - From).GetSafeNormal();
+	const bool bHit = GetWorld()->LineTraceSingleByChannel(H, From, Target + Path * 10.f, ECC_Visibility, Q);
+	uint8 Surface = 0;
+	static int32 Logged = 0;
+	if (Logged++ < 4)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] shot %d: hit %s (%s) at %.0f m"), Weapon, bHit && H.GetActor() ? *H.GetActor()->GetName() : TEXT("-"),
+			bHit && H.GetComponent() ? *H.GetComponent()->GetName() : TEXT("-"), bHit ? H.Distance / 100.f : 0.f);
+	}
+	if (bHit)
+	{
+		AActor* A = H.GetActor();
+		ULabCombatComponent* Victim = A ? A->FindComponentByClass<ULabCombatComponent>() : nullptr;
+		if (!Victim && A && A->GetOwner())
+		{
+			Victim = A->GetOwner()->FindComponentByClass<ULabCombatComponent>();   // the MetaHuman body of a player
+		}
+		Surface = Victim || Cast<USkeletalMeshComponent>(H.GetComponent()) ? 2 : 1;
+		if (Victim && Victim != this)
+		{
+			// shortcut: head = the top 25 cm of the capsule; per-bone hits once the bodies get hit boxes (M2 step 3)
+			const ACharacter* VC = Cast<ACharacter>(Victim->GetOwner());
+			const float Top = VC ? VC->GetActorLocation().Z + VC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 1e9f;
+			Victim->ApplyHit(G.Damage, H.ImpactPoint.Z > Top - 25.f, Path, GetOwner());
+		}
+		if (UPrimitiveComponent* C = H.GetComponent(); C && C->IsSimulatingPhysics())
+		{
+			C->AddImpulseAtLocation(Path * 4000.f, H.ImpactPoint);
+		}
+	}
+	MulticastShot(Weapon, From, bHit ? H.ImpactPoint : Target, bHit ? H.ImpactNormal : -Path, Surface);
+}
+
+void ULabCombatComponent::MulticastShot_Implementation(int32 Weapon, FVector_NetQuantize From, FVector_NetQuantize To, FVector_NetQuantizeNormal Normal, uint8 Surface)
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	// the shooter already saw the flash and heard the shot (FireLocal)
+	PlayShotFx(Weapon, From, To, Normal, Surface, !(P && P->IsLocallyControlled() && P->IsPlayerControlled()));
+}
+
+void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle)
+{
+	UWorld* W = GetWorld();
+	if (!W || W->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (bMuzzle)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, Weapon == 0 ? 1.f : 0.8f,
+			FMath::FRandRange(0.95f, 1.05f), 0.f, ShotAttenuation);
+		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
+		AActor* O = GetOwner();
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(O);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(Weapon == 0 ? 800.f : 500.f);
+		Light->SetAttenuationRadius(700.f);
+		Light->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
+		Light->SetCastShadows(false);
+		Light->RegisterComponent();
+		Light->SetWorldLocation(From);
+		UStaticMeshComponent* Star = nullptr;
+		if (FlashMesh && FlashMaterial)
+		{
+			Star = NewObject<UStaticMeshComponent>(O);
+			Star->SetStaticMesh(FlashMesh);
+			Star->SetMaterial(0, FlashMaterial);
+			Star->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Star->SetCastShadow(false);
+			Star->RegisterComponent();
+			FVector Cam = From + FVector(0, 0, 100.f);
+			if (APlayerController* PC = W->GetFirstPlayerController())
+			{
+				FRotator R;
+				PC->GetPlayerViewPoint(Cam, R);
+			}
+			const FMatrix M = FRotationMatrix::MakeFromZ((Cam - From).GetSafeNormal());
+			Star->SetWorldTransform(FTransform(FQuat(M.Rotator()) * FQuat(FVector::UpVector, FMath::FRandRange(0.f, PI)), From,
+				FVector(Weapon == 0 ? 0.32f : 0.22f)));
+		}
+		TWeakObjectPtr<UPointLightComponent> WL(Light);
+		TWeakObjectPtr<UStaticMeshComponent> WS(Star);
+		FTimerHandle T;
+		W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateLambda([WL, WS]()
+		{
+			if (WL.IsValid()) WL->DestroyComponent();
+			if (WS.IsValid()) WS->DestroyComponent();
+		}), 0.05f, false);
+	}
+	if (Surface == 1)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, StoneSound, To, 0.5f, FMath::FRandRange(0.85f, 1.15f));
+		if (HoleMaterial)
+		{
+			// a bullet hole with its chipped ring, ~14 cm across with the chips, for a minute (5 cm was invisible beyond a few metres)
+			UDecalComponent* D = UGameplayStatics::SpawnDecalAtLocation(this, HoleMaterial, FVector(5.f, 7.f, 7.f), To,
+				(-Normal).Rotation() + FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f)), 60.f);
+			if (D)
+			{
+				D->SetFadeScreenSize(0.f);
+				if (FParse::Param(FCommandLine::Get(), TEXT("LabBigHoles")))
+				{
+					D->DecalSize = FVector(10.f, 40.f, 40.f);     // test: are decals drawn at all?
+				}
+			}
+			static int32 Logged = 0;
+			if (Logged++ < 2)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[lab] bullet hole %s at %s normal %s"), D ? TEXT("spawned") : TEXT("FAILED"), *To.ToString(), *Normal.ToString());
+			}
+		}
+	}
+	else if (Surface == 2)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, FleshSound, To, 0.7f);
+	}
+}
+
+void ULabCombatComponent::Reload()
+{
+	const int32 W = WeaponInHand();
+	if (W == INDEX_NONE || bReloading || bDown || Mag[W] >= Guns[W].MagSize || Reserve[W] <= 0)
+	{
+		return;
+	}
+	UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);
+	ServerReload();
+}
+
+void ULabCombatComponent::ServerReload_Implementation()
+{
+	const int32 W = WeaponInHand();
+	if (W == INDEX_NONE || bReloading || bDown || Mag[W] >= Guns[W].MagSize || Reserve[W] <= 0)
+	{
+		return;
+	}
+	bReloading = true;
+	GetWorld()->GetTimerManager().SetTimer(ReloadTimer, this, &ULabCombatComponent::FinishReload, Guns[W].ReloadTime, false);
+}
+
+void ULabCombatComponent::FinishReload()
+{
+	bReloading = false;
+	const int32 W = WeaponInHand();
+	if (W == INDEX_NONE)
+	{
+		return;     // put away during the reload: nothing changes
+	}
+	const int32 Take = FMath::Min(Guns[W].MagSize - Mag[W], Reserve[W]);
+	Mag[W] += Take;
+	Reserve[W] -= Take;
+}
+
+void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir, AActor* By)
+{
+	if (bDown || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	Health = FMath::Max(0.f, Health - Damage * (bHead ? 3.f : 1.f));
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s for %.0f%s, health %.0f"), *GetOwner()->GetName(), By ? *By->GetName() : TEXT("-"),
+		Damage, bHead ? TEXT(" (head)") : TEXT(""), Health);
+	ClientHurt(-Dir);
+	if (Health <= 0.f)
+	{
+		bDown = true;
+		bTrigger = false;
+		OnRep_Down();
+	}
+}
+
+void ULabCombatComponent::ClientHurt_Implementation(FVector_NetQuantizeNormal Dir)
+{
+	Hurt = 1.f;
+}
+
+void ULabCombatComponent::OnRep_Down()
+{
+	ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C || !bDown)
+	{
+		return;
+	}
+	// down: the (hidden) mannequin goes limp and Pieter, who copies its bones, falls with it
+	C->GetCharacterMovement()->DisableMovement();
+	C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	USkeletalMeshComponent* M = C->GetMesh();
+	M->SetCollisionProfileName(TEXT("Ragdoll"));
+	M->SetAllBodiesSimulatePhysics(true);
+	M->SetSimulatePhysics(true);
+	M->WakeAllRigidBodies();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s is down"), *C->GetName());
+}

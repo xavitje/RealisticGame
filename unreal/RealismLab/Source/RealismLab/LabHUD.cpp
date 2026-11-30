@@ -2,7 +2,10 @@
 
 #include "Engine/Canvas.h"
 #include "GameFramework/Pawn.h"
+#include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
 
 void ALabHUD::DrawHUD()
 {
@@ -15,9 +18,44 @@ void ALabHUD::DrawHUD()
 		bLogged = true;
 		UE_LOG(LogTemp, Warning, TEXT("[lab] HUD drawing (pawn %s, player component %d)"), P ? *P->GetName() : TEXT("-"), L != nullptr);
 	}
-	if (!L || L->GetGearInHand() == INDEX_NONE || !Canvas)
+	if (!Canvas)
 	{
 		return;
+	}
+	const ULabCombatComponent* K = P ? P->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	if (K && K->GetHurt() > 0.f)
+	{
+		// hit: a red edge that fades in about a second
+		const FLinearColor Red(0.6f, 0.f, 0.f, 0.35f * K->GetHurt());
+		const float E = Canvas->ClipY * 0.06f;
+		DrawRect(Red, 0, 0, Canvas->ClipX, E);
+		DrawRect(Red, 0, Canvas->ClipY - E, Canvas->ClipX, E);
+		DrawRect(Red, 0, E, E, Canvas->ClipY - 2 * E);
+		DrawRect(Red, Canvas->ClipX - E, E, E, Canvas->ClipY - 2 * E);
+	}
+	if (K && K->IsDown())
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		float W, H;
+		const FString T = TEXT("NEERGESCHOTEN");
+		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
+		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
+		return;
+	}
+	if (!L || L->GetGearInHand() == INDEX_NONE)
+	{
+		return;
+	}
+	if (K && K->GetMag() >= 0)
+	{
+		// ammo, bottom right: magazine / reserve (small, like a real HUD-less game would allow)
+		const float Sc = Canvas->ClipY / 1080.f * 1.4f;
+		const FString T = K->IsReloading() ? TEXT("herladen...") : FString::Printf(TEXT("%d / %d"), K->GetMag(), K->GetReserve());
+		float W, H;
+		GetTextSize(T, W, H, GEngine->GetMediumFont(), Sc);
+		const float X = Canvas->ClipX - W - 40.f * Sc, Y = Canvas->ClipY - H - 30.f * Sc;
+		DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 2, Y + 2, GEngine->GetMediumFont(), Sc);
+		DrawText(T, K->GetMag() == 0 ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor(1.f, 1.f, 1.f, 0.9f), X, Y, GEngine->GetMediumFont(), Sc);
 	}
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
 	const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
