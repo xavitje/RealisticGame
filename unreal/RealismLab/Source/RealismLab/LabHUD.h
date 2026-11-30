@@ -27,4 +27,6 @@ protected:
 private:
 	UPROPERTY() TObjectPtr<ULabMenuWidget> StartMenu;
 	UPROPERTY() TObjectPtr<ULabMenuWidget> PauseMenu;
+	bool bWorldReady = false;       // the start cover is gone once streaming has settled
+	double QuietSince = 0.0;
 };

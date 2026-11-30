@@ -3,6 +3,7 @@
 #include "Engine/Canvas.h"
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
+#include "ContentStreaming.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
@@ -45,6 +46,24 @@ void ALabHUD::TogglePause()
 void ALabHUD::DrawHUD()
 {
 	Super::DrawHUD();
+	if (Canvas && !bWorldReady)
+	{
+		// Rafi 30-11: "ik heb het idee dat soms niet alles goed inlaadt": a dark cover until the meshes and textures of
+		// what the camera sees have streamed in (nothing wanted for 2 s), at most 45 s
+		const double Now = GetWorld()->GetRealTimeSeconds();
+		const int32 Wanting = IStreamingManager::Get().GetNumWantingResources();
+		if (Wanting > 0)
+		{
+			QuietSince = Now;
+		}
+		bWorldReady = (Now - QuietSince > 2.0 && Now > 6.0) || Now > 45.0;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.94f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		const FString T = FString::Printf(TEXT("THE LONG WAY OUT\n\nde wijk laden...  (%d)"), Wanting);
+		float W, H;
+		GetTextSize(T, W, H, GEngine->GetLargeFont(), 1.6f);
+		DrawText(T, FLinearColor(0.8f, 0.78f, 0.74f), (Canvas->ClipX - W) * 0.5f, (Canvas->ClipY - H) * 0.5f, GEngine->GetLargeFont(), 1.6f);
+		return;
+	}
 	if ((StartMenu && StartMenu->IsOpen()) || (PauseMenu && PauseMenu->IsOpen()))
 	{
 		return;       // no crosshair over a menu
@@ -76,7 +95,8 @@ void ALabHUD::DrawHUD()
 	{
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		float W, H;
-		const FString T = K->IsBeingRevived() ? TEXT("je wordt geholpen...") : TEXT("NEERGESCHOTEN - wacht op hulp (E)");
+		const FString T = K->IsBeingRevived() ? TEXT("je wordt geholpen...")
+		                                      : TEXT("NEERGESCHOTEN - wacht op hulp, of Enter: opnieuw beginnen");
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;

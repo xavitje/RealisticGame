@@ -86,6 +86,33 @@ void ULabCombatComponent::BeginPlay()
 	ShotSounds = {LoadFx<USoundBase>(TEXT("S_RifleShot")), LoadFx<USoundBase>(TEXT("S_PistolShot"))};
 	ReloadSounds = {LoadFx<USoundBase>(TEXT("S_RifleReload")), LoadFx<USoundBase>(TEXT("S_PistolReload"))};
 	DrySound = LoadFx<USoundBase>(TEXT("S_DryFire"));
+	auto Wav = [](const FString& Path) -> USoundBase*
+	{
+		const FString Name = FPaths::GetBaseFilename(Path);
+		return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/FreeWeaponSFX/Wav/%s.%s"), *Path, *Name));
+	};
+	for (int32 i = 1; i <= 3; ++i)
+	{
+		RifleShots.Add(Wav(FString::Printf(TEXT("AssaultRifle/Gunshots/sfx_wpn_ar_gunshot_%02d"), i)));
+		PistolShots.Add(Wav(FString::Printf(TEXT("Handgun/Gunshots/sfx_wpn_hgn_gunshot_%02d"), i)));
+	}
+	for (int32 i = 1; i <= 2; ++i)
+	{
+		RifleTails.Add(Wav(FString::Printf(TEXT("AssaultRifle/Gunshots/sfx_wpn_ar_tail_%02d"), i)));
+		PistolTails.Add(Wav(FString::Printf(TEXT("Handgun/Gunshots/sfx_wpn_hgn_tail_%02d"), i)));
+	}
+	for (const TCHAR* N : {TEXT("01_magOut"), TEXT("02_magDraw"), TEXT("03_magIn"), TEXT("04_charge")})
+	{
+		RifleReloadSteps.Add(Wav(FString::Printf(TEXT("AssaultRifle/Reload/sfx_wpn_ar_reload_%s"), N)));
+	}
+	for (const TCHAR* N : {TEXT("01_slideLock"), TEXT("02_magOut"), TEXT("03_magDraw"), TEXT("04_magIn"), TEXT("05_charge")})
+	{
+		PistolReloadSteps.Add(Wav(FString::Printf(TEXT("Handgun/Reload/sfx_wpn_hgn_reload_%s"), N)));
+	}
+	RifleShots.RemoveAll([](const TObjectPtr<USoundBase>& S) { return !S; });
+	PistolShots.RemoveAll([](const TObjectPtr<USoundBase>& S) { return !S; });
+	UE_LOG(LogTemp, Warning, TEXT("[lab] weapon sounds: rifle %d shots %d tails %d reload steps, pistol %d/%d/%d"), RifleShots.Num(),
+	       RifleTails.Num(), RifleReloadSteps.Num(), PistolShots.Num(), PistolTails.Num(), PistolReloadSteps.Num());
 	StoneSound = LoadFx<USoundBase>(TEXT("S_ImpactStone"));
 	FleshSound = LoadFx<USoundBase>(TEXT("S_ImpactFlesh"));
 	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
@@ -196,6 +223,9 @@ void ULabCombatComponent::BindInput()
 	Context->MapKey(FireAction, EKeys::LeftMouseButton);
 	Context->MapKey(ReloadAction, EKeys::R);
 	Context->MapKey(CoverAction, EKeys::Q);
+	RespawnAction = NewObject<UInputAction>(this, TEXT("IA_LabRespawn"));
+	Context->MapKey(RespawnAction, EKeys::Enter);
+	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
 	In->BindAction(CoverAction, ETriggerEvent::Started, this, &ULabCombatComponent::ToggleCover);
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
 	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
@@ -242,6 +272,47 @@ void ULabCombatComponent::BindInput()
 			}), 1.f);
 			return false;
 		}), CoverAfter);
+	}
+	float WalkerAt = 0.f;      // test: -LabShootWalker=S shoots at the nearest passer-by after S seconds
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabShootWalker="), WalkerAt))
+	{
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			APawn* P = Self.IsValid() ? Cast<APawn>(Self->GetOwner()) : nullptr;
+			if (!P)
+			{
+				return false;
+			}
+			USkeletalMeshComponent* Best = nullptr;
+			float BestD = 4000.f;
+			for (TActorIterator<AActor> It(P->GetWorld()); It; ++It)
+			{
+				if (!It->Tags.Contains(FName("leven")))
+				{
+					continue;
+				}
+				for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(*It))
+				{
+					const float D = FVector::Dist(S->GetComponentLocation(), P->GetActorLocation());
+					if (S->GetName() == TEXT("Body") && D < BestD)
+					{
+						Best = S;
+						BestD = D;
+					}
+				}
+			}
+			if (Best)
+			{
+				const FVector Eye = P->GetPawnViewLocation();
+				const FVector Target = Best->GetSocketLocation(TEXT("spine_03"));
+				P->GetController()->SetControlRotation((Target - Eye).Rotation());
+				UE_LOG(LogTemp, Warning, TEXT("[lab] test: shooting at %s (%.0f m), collision %s"), *Best->GetOwner()->GetName(), BestD / 100.f,
+				       *Best->GetCollisionProfileName().ToString());
+				Self->Fire(0, Eye, (Target - Eye).GetSafeNormal());
+			}
+			return false;
+		}), WalkerAt);
 	}
 	// -LabFire=S: hold the trigger for 1.5 s after S seconds (test runs); -LabFire=S -LabReload: reload 3 s later
 	float FireAfter = 0.f;
@@ -394,6 +465,11 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 			const float Top = VC ? VC->GetActorLocation().Z + VC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 1e9f;
 			Victim->ApplyHit(G.Damage, H.ImpactPoint.Z > Top - 25.f, Path, GetOwner());
 		}
+		// a passer-by (the Wijk's walking people, tag "leven"): he falls, on every player's screen
+		if (!Victim && A && A->Tags.Contains(FName("leven")) && Cast<USkeletalMeshComponent>(H.GetComponent()))
+		{
+			MulticastPasserbyHit(A, H.ImpactPoint, Path);
+		}
 		if (UPrimitiveComponent* C = H.GetComponent(); C && C->IsSimulatingPhysics())
 		{
 			C->AddImpulseAtLocation(Path * 4000.f, H.ImpactPoint);
@@ -426,8 +502,17 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 			LN->NoteShot();            // the others see him bring the gun up when he fires from the hip
 		}
 		// suppressed: a sharp, much softer crack that carries a third as far, and hardly any flash
-		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, bCan ? 0.3f : Weapon == 0 ? 1.f : 0.8f,
-			FMath::FRandRange(0.95f, 1.05f) * (bCan ? 1.35f : 1.f), 0.f, bCan ? SuppressedAttenuation.Get() : ShotAttenuation.Get());
+		const TArray<TObjectPtr<USoundBase>>& Shots = Weapon == 0 ? RifleShots : PistolShots;
+		const TArray<TObjectPtr<USoundBase>>& Tails = Weapon == 0 ? RifleTails : PistolTails;
+		USoundBase* Shot = Shots.Num() ? Shots[FMath::RandRange(0, Shots.Num() - 1)].Get() : ShotSounds[Weapon].Get();
+		UGameplayStatics::PlaySoundAtLocation(this, Shot, From, FRotator::ZeroRotator, bCan ? 0.3f : 1.f,
+			FMath::FRandRange(0.97f, 1.03f) * (bCan ? 1.35f : 1.f), 0.f, bCan ? SuppressedAttenuation.Get() : ShotAttenuation.Get());
+		if (!bCan && Tails.Num() && Tails[0])
+		{
+			// the echo off the canal houses, carrying further than the crack itself
+			UGameplayStatics::PlaySoundAtLocation(this, Tails[FMath::RandRange(0, Tails.Num() - 1)], From, FRotator::ZeroRotator, 0.8f,
+				1.f, 0.f, ShotAttenuation);
+		}
 		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
 		AActor* O = GetOwner();
 		UPointLightComponent* Light = NewObject<UPointLightComponent>(O);
@@ -502,7 +587,7 @@ void ULabCombatComponent::Reload()
 	{
 		return;
 	}
-	UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);
+	PlayReloadSounds(W);
 	PlayAction(ReloadClips[W], 1.f);
 	ServerReload();
 }
@@ -703,6 +788,33 @@ void ULabCombatComponent::PlayAction(UAnimSequenceBase* Clip, float Weight) cons
 	}
 }
 
+void ULabCombatComponent::PlayReloadSounds(int32 Weapon)
+{
+	// the recorded steps at their moments in the reload (rifle 2.2 s, pistol 1.6 s), from the hands
+	const TArray<TObjectPtr<USoundBase>>& Steps = Weapon == 0 ? RifleReloadSteps : PistolReloadSteps;
+	static const float RifleAt[] = {0.15f, 0.55f, 1.15f, 1.75f};
+	static const float PistolAt[] = {0.05f, 0.2f, 0.5f, 0.95f, 1.3f};
+	const float* At = Weapon == 0 ? RifleAt : PistolAt;
+	if (!Steps.Num() || !Steps[0])
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[Weapon], GetOwner()->GetActorLocation(), 0.8f);
+		return;
+	}
+	for (int32 i = 0; i < Steps.Num(); ++i)
+	{
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		TWeakObjectPtr<USoundBase> S(Steps[i]);
+		FTimerHandle T;
+		GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateLambda([Self, S]()
+		{
+			if (Self.IsValid() && S.IsValid())
+			{
+				UGameplayStatics::PlaySoundAtLocation(Self.Get(), S.Get(), Self->GetOwner()->GetActorLocation() + FVector(0.f, 0.f, 40.f), 0.9f);
+			}
+		}), At[i], false);
+	}
+}
+
 void ULabCombatComponent::OnRep_Reloading()
 {
 	// the other players see the reload (the reloading player started it himself already)
@@ -711,7 +823,7 @@ void ULabCombatComponent::OnRep_Reloading()
 	if (bReloading && W != INDEX_NONE && !(P && P->IsLocallyControlled() && Cast<APlayerController>(P->GetController())))
 	{
 		PlayAction(ReloadClips[W], 1.f);
-		UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);
+		PlayReloadSounds(W);
 	}
 }
 
@@ -848,4 +960,67 @@ void ULabCombatComponent::KeepCover()
 			bWant ? C->Crouch() : C->UnCrouch();              // ...and the capsule (its crouch key does both)
 		}
 	}
+}
+
+void ULabCombatComponent::MulticastPasserbyHit_Implementation(AActor* Person, FVector_NetQuantize At, FVector_NetQuantizeNormal Dir)
+{
+	if (!Person)
+	{
+		return;
+	}
+	// the body goes limp (clothes, face and hair follow it through their leader pose) and stops walking: the walk is
+	// a Level Sequence moving the actor, the body leaves it by simulating
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Person))
+	{
+		if (S->GetName() == TEXT("Body") && !S->IsSimulatingPhysics() && S->GetPhysicsAsset())
+		{
+			S->SetCollisionProfileName(TEXT("Ragdoll"));
+			S->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			S->SetAllBodiesSimulatePhysics(true);
+			S->SetSimulatePhysics(true);
+			S->WakeAllRigidBodies();
+			S->AddImpulseAtLocation(Dir * 3000.f, At);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] passer-by %s shot"), *Person->GetName());
+}
+
+void ULabCombatComponent::RequestRespawn()
+{
+	// Enter while down, or "Opnieuw beginnen" in the pause menu
+	ServerRespawn();
+}
+
+void ULabCombatComponent::ServerRespawn_Implementation()
+{
+	ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C)
+	{
+		return;
+	}
+	GetWorld()->GetTimerManager().ClearTimer(ReviveTimer);
+	bReviving = false;
+	Health = 100.f;
+	for (int32 W = 0; W < Mag.Num(); ++W)
+	{
+		Mag[W] = Guns[W].MagSize;
+		Reserve[W] = Guns[W].Spare;
+	}
+	if (bDown)
+	{
+		bDown = false;
+		OnRep_Down();                    // stand up (the mannequin back in the capsule)
+	}
+	// back at the start point (the first PlayerStart; a little to the side per player like at the start of the game)
+	FVector At = C->GetActorLocation();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->GetClass()->GetName() == TEXT("PlayerStart"))
+		{
+			At = It->GetActorLocation() + It->GetActorRightVector() * FMath::FRandRange(-150.f, 150.f);
+			break;
+		}
+	}
+	C->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s starts again at %s"), *C->GetName(), *At.ToString());
 }

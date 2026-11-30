@@ -43,6 +43,8 @@ public:
 	void Fire(int32 Weapon, const FVector& Start, const FVector& Dir);
 	/** Server: a car at Velocity (cm/s) ran into him: knocked over above ~12 km/h, else shoved aside. */
 	void HitByVehicle(const FVector& Velocity, AActor* Car);
+	/** Rafi 30-11: start again at the start point (down with nobody to help, or stuck): full health and ammo. */
+	void RequestRespawn();
 	/** R (players) or an empty magazine (enemies). */
 	void Reload();
 	/** Server: someone (By) starts helping this downed player up; done after ReviveTime if he stays close. */
@@ -70,9 +72,12 @@ private:
 	UFUNCTION(Server, Reliable) void ServerSetCover(bool bOn, FVector_NetQuantize At, FVector_NetQuantizeNormal Normal, bool bLow);
 	void PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle);
 	void FinishReload();
+	void PlayReloadSounds(int32 Weapon);
 
 	UFUNCTION(Server, Reliable) void ServerFire(int32 Weapon, FVector_NetQuantize Start, FVector_NetQuantizeNormal Dir);
 	UFUNCTION(Server, Reliable) void ServerReload();
+	UFUNCTION(Server, Reliable) void ServerRespawn();
+	UFUNCTION(NetMulticast, Reliable) void MulticastPasserbyHit(AActor* Person, FVector_NetQuantize At, FVector_NetQuantizeNormal Dir);
 	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(int32 Weapon, FVector_NetQuantize From, FVector_NetQuantize To, FVector_NetQuantizeNormal Normal, uint8 Surface);
 	UFUNCTION(Client, Unreliable) void ClientHurt(FVector_NetQuantizeNormal Dir);
 	UFUNCTION() void OnRep_Down();
@@ -93,7 +98,16 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> FireAction;
 	UPROPERTY() TObjectPtr<UInputAction> ReloadAction;
 	UPROPERTY() TObjectPtr<UInputAction> CoverAction;
-	UPROPERTY() TArray<TObjectPtr<USoundBase>> ShotSounds;
+	UPROPERTY() TObjectPtr<UInputAction> RespawnAction;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> ShotSounds;           // per weapon (fallback: our own synthesized ones)
+	// Rafi 30-11: real recordings (Fab "Free Weapon Sound Effects", SoundLab1, Standard License): per weapon three shot
+	// variations, two tails (the street's echo), and the reload steps
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> RifleShots;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> PistolShots;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> RifleTails;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> PistolTails;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> RifleReloadSteps;
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> PistolReloadSteps;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> ReloadSounds;
 	UPROPERTY() TObjectPtr<USoundBase> DrySound;
 	UPROPERTY() TObjectPtr<USoundBase> StoneSound;

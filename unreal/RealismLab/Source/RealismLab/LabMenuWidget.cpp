@@ -15,6 +15,7 @@
 #include "Misc/ConfigCacheIni.h"
 #include "GameFramework/Pawn.h"
 #include "LabPlayerComponent.h"
+#include "LabCombatComponent.h"
 
 namespace
 {
@@ -92,6 +93,7 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 			RefreshLoadout();
 			UVerticalBoxSlot* G = Col->AddChildToVerticalBox(Label(WidgetTree, FText::GetEmpty(), 8, Grey));
 			G->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+			AddButton(Col, FText::FromString(TEXT("Opnieuw beginnen (terug naar de start)")), TEXT("OnRespawn"));
 			AddButton(Col, FText::FromString(TEXT("Naar het startmenu")), TEXT("OnToStart"));
 			AddButton(Col, FText::FromString(TEXT("Afsluiten")), TEXT("OnQuit"));
 			UVerticalBoxSlot* K = Col->AddChildToVerticalBox(Label(WidgetTree, FText::FromString(
@@ -261,4 +263,14 @@ void ULabMenuWidget::OnSuppressor()
 		L->ToggleSuppressor();
 		RefreshLoadout();
 	}
+}
+
+void ULabMenuWidget::OnRespawn()
+{
+	const APlayerController* PC = GetOwningPlayer();
+	if (ULabCombatComponent* K = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabCombatComponent>() : nullptr)
+	{
+		K->RequestRespawn();
+	}
+	Close();
 }
