@@ -93,6 +93,7 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 			RefreshLoadout();
 			UVerticalBoxSlot* G = Col->AddChildToVerticalBox(Label(WidgetTree, FText::GetEmpty(), 8, Grey));
 			G->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+			AddButton(Col, FText::FromString(TEXT("Vijanden oproepen (4, verderop in de straat)")), TEXT("OnEnemies"));
 			AddButton(Col, FText::FromString(TEXT("Opnieuw beginnen (terug naar de start)")), TEXT("OnRespawn"));
 			AddButton(Col, FText::FromString(TEXT("Naar het startmenu")), TEXT("OnToStart"));
 			AddButton(Col, FText::FromString(TEXT("Afsluiten")), TEXT("OnQuit"));
@@ -271,6 +272,16 @@ void ULabMenuWidget::OnRespawn()
 	if (ULabCombatComponent* K = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabCombatComponent>() : nullptr)
 	{
 		K->RequestRespawn();
+	}
+	Close();
+}
+
+void ULabMenuWidget::OnEnemies()
+{
+	const APlayerController* PC = GetOwningPlayer();
+	if (ULabCombatComponent* K = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabCombatComponent>() : nullptr)
+	{
+		K->RequestEnemies();
 	}
 	Close();
 }

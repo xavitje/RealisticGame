@@ -47,6 +47,7 @@ private:
 	UFUNCTION() void OnQuit();
 	UFUNCTION() void OnSight();
 	UFUNCTION() void OnRespawn();
+	UFUNCTION() void OnEnemies();
 	UFUNCTION() void OnSuppressor();
 	void RefreshLoadout();
 	class ULabPlayerComponent* Player() const;

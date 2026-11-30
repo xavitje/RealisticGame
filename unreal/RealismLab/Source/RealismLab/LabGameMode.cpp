@@ -59,11 +59,14 @@ void ALabGameMode::StartPlay()
 	UE_LOG(LogTemp, Warning, TEXT("[lab] loot bag at %s (start %s)"), *At.ToString(), *S.GetLocation().ToString());
 }
 
-void ALabGameMode::SpawnEnemies(const FTransform& Start)
+void ALabGameMode::SpawnEnemies(const FTransform& Start, int32 N)
 {
-	// M2 test: -LabEnemies=N armed men 25-40 m down the street from the start, facing it (later: placed per mission)
-	int32 N = 0;
-	FParse::Value(FCommandLine::Get(), TEXT("LabEnemies="), N);
+	// -LabEnemies=N at the start (tests), or the pause menu's "Vijanden" ahead of the player (later: placed per mission)
+	if (N < 0)
+	{
+		N = 0;
+		FParse::Value(FCommandLine::Get(), TEXT("LabEnemies="), N);
+	}
 	const TCHAR* Bodies[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Henk"), TEXT("Sem"), TEXT("Youssef")};
 	for (int32 i = 0; i < FMath::Min(N, 15); ++i)
 	{

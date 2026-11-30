@@ -52,8 +52,9 @@ namespace
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(-6.f, 0.f, -4.f))},
 		// flashlight in a loop on the left of the belt, beam down
-		// Rafi 30-11: held like a gun it looked wrong: no hold pose, the arm just carries it (Low = nullptr)
-		{nullptr,
+		// the pistol's poses (Rafi 30-11: without a pose he did not hold it at all, and aiming did nothing); the left hand
+		// stays off it (PlaceHands)
+		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
@@ -630,7 +631,7 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	{
 		case 0: Hip = FVector(30.f, 9.f, -3.5f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
 		case 1: Hip = FVector(30.f, 4.f, -6.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
-		default: Hip = FVector(30.f, 12.f, -11.f); Aim = FVector(32.f, 6.f, -6.f); break;     // lamp: lower right, in view
+		default: Hip = FVector(32.f, 7.f, -7.f); Aim = FVector(34.f, 3.f, -4.f); break;       // lamp: in front of the hand, beam ahead
 	}
 	const FVector At = FMath::Lerp(Hip, Aim, A);
 	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
@@ -766,7 +767,7 @@ void ULabPlayerComponent::OnRep_Lamp()
 		Beam = NewObject<USpotLightComponent>(GetOwner(), TEXT("LampBeam"));
 		Beam->SetupAttachment(Gear[2].Mesh);
 		Beam->SetIntensityUnits(ELightUnits::Lumens);
-		Beam->SetIntensity(1200.f);
+		Beam->SetIntensity(6000.f);      // a strong tactical torch (~1000 lm real) reads as one in daylight too
 		Beam->SetInnerConeAngle(9.f);
 		Beam->SetOuterConeAngle(22.f);
 		Beam->SetAttenuationRadius(3000.f);
@@ -817,6 +818,14 @@ void ULabPlayerComponent::ToggleGear(int32 Index)
 	InHand = Want;      // locally at once; the server replicates it to the others
 	PlaceGear();
 	OnRep_Lamp();
+	if (bFirstPerson && FPArms)
+	{
+		// Rafi 30-11: the torch never showed in first person: it was hidden with the body when first person began
+		for (int32 i = 0; i < Gear.Num(); ++i)
+		{
+			Gear[i].Mesh->SetVisibility(i == InHand, true);
+		}
+	}
 	UpdateStrafe();
 }
 

@@ -45,6 +45,8 @@ public:
 	void HitByVehicle(const FVector& Velocity, AActor* Car);
 	/** Rafi 30-11: start again at the start point (down with nobody to help, or stuck): full health and ammo. */
 	void RequestRespawn();
+	/** Pause menu: four enemies down the street ahead (server). */
+	void RequestEnemies();
 	/** R (players) or an empty magazine (enemies). */
 	void Reload();
 	/** Server: someone (By) starts helping this downed player up; done after ReviveTime if he stays close. */
@@ -77,6 +79,7 @@ private:
 	UFUNCTION(Server, Reliable) void ServerFire(int32 Weapon, FVector_NetQuantize Start, FVector_NetQuantizeNormal Dir);
 	UFUNCTION(Server, Reliable) void ServerReload();
 	UFUNCTION(Server, Reliable) void ServerRespawn();
+	UFUNCTION(Server, Reliable) void ServerEnemies();
 	UFUNCTION(NetMulticast, Reliable) void MulticastPasserbyHit(AActor* Person, FVector_NetQuantize At, FVector_NetQuantizeNormal Dir);
 	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(int32 Weapon, FVector_NetQuantize From, FVector_NetQuantize To, FVector_NetQuantizeNormal Normal, uint8 Surface);
 	UFUNCTION(Client, Unreliable) void ClientHurt(FVector_NetQuantizeNormal Dir);

@@ -104,6 +104,11 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		return;
 	}
 	const float Now = GetWorld()->GetTimeSeconds();
+	// Rafi 30-11: "vijanden schoten je neer voordat de game was ingeladen": they wait 15 s after the game began
+	if (Now < 15.f)
+	{
+		return;
+	}
 	FVector Aim;
 	APawn* T = nullptr;
 	if (Now >= NextLook)
@@ -221,7 +226,7 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		K->Reload();
 		return;
 	}
-	if (Now < NextShot || Now - SeenSince < 0.6f || K->IsReloading())
+	if (Now < NextShot || Now - SeenSince < 1.3f || K->IsReloading())       // ~1.3 s to react after spotting someone
 	{
 		return;
 	}

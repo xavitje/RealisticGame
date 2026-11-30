@@ -17,6 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "LabPlayerComponent.h"
 #include "PasserbySubsystem.h"
+#include "LabGameMode.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
@@ -742,9 +743,9 @@ void ULabCombatComponent::OnRep_Down()
 	USkeletalMeshComponent* M = C->GetMesh();
 	if (!bDown)
 	{
-		if (!M->IsSimulatingPhysics())
+		if (M->GetAttachParent() == C->GetCapsuleComponent() && !M->IsSimulatingPhysics())
 		{
-			return;
+			return;          // standing already
 		}
 		// back up: the capsule goes to where the body lies, the mannequin back into it, animation takes over again
 		const FVector Pelvis = M->GetSocketLocation(TEXT("pelvis"));
@@ -1037,4 +1038,21 @@ void ULabCombatComponent::ServerRespawn_Implementation()
 	}
 	C->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s starts again at %s"), *C->GetName(), *At.ToString());
+}
+
+void ULabCombatComponent::RequestEnemies()
+{
+	ServerEnemies();
+}
+
+void ULabCombatComponent::ServerEnemies_Implementation()
+{
+	if (ALabGameMode* GM = GetWorld()->GetAuthGameMode<ALabGameMode>())
+	{
+		const APawn* P = Cast<APawn>(GetOwner());
+		// ahead of where he looks, on his level (the spawn adjusts if something stands there)
+		// not straight ahead in the open: 45-60 m away, 35 degrees to one side (Rafi 30-11: "je maakt geen kans")
+		const FRotator Yaw(0.f, P->GetControlRotation().Yaw + (FMath::RandBool() ? 35.f : -35.f), 0.f);
+		GM->SpawnEnemies(FTransform(Yaw, P->GetActorLocation() + Yaw.Vector() * 2000.f + FVector(0.f, 0.f, 10.f)), 4);
+	}
 }
