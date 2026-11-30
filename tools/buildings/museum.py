@@ -1169,8 +1169,8 @@ def shop(b, m, rng):
     for y in np.arange(7.5, 13.0, 1.0):
         props.append(("boekenkasten:1", L - T - 0.25, y, z, -90.0, 2.0))
     # three-tier display tables with what a museum shop sells: books, replicas of the pieces, mugs, bears, bags
-    goods = {"boeken": [("boekenstapel", 0.22)], "mokken": [("mok", 0.1), ("kantoor90:45", None), ("kantoor90:47", None)],
-             "knuffels": [("knuffels:2", 0.3)], "tassen": [("tas:1-3", 0.38)],
+    goods = {"boeken": [("boekenstapel", 0.14), ("boekenstapel", 0.1)], "mokken": [("mok", 0.1), ("kantoor90:45", None), ("kantoor90:47", None)],
+             "knuffels": [("knuffels:2", 0.3)], "tassen": [("tas:1-3", 0.2), ("boekenstapel", 0.14), ("mok", 0.1)],
              "replica": [("kat_beeld", 0.28), ("griekse_kruik:1", 0.22), ("ramses", 0.3), ("alexander", 0.26),
                          ("kat_gayer_anderson", 0.2), ("jupiter", 0.26)]}
     tables = [((42.5, 4.5), "boeken", "replica"), ((42.5, 8.0), "knuffels", "mokken"), ((46.5, 4.5), "replica", "boeken"),
@@ -1178,13 +1178,13 @@ def shop(b, m, rng):
               ((59.5, 7.2), "replica", "tassen")]
     for (x, y), low, high in tables:
         props.append(("uitstaltafel", x, y, z, rng.choice((0.0, 45.0)), 1.0))
-        for k, (r, zt, kind) in enumerate([(0.42, 0.23, low)] * 4 + [(0.3, 0.615, high)] * 4 + [(0.0, 1.0, high)]):
-            a = math.radians(45 + 90 * k + (45 if 4 <= k < 8 else 0))
+        for k, (r, zt, kind) in enumerate([(0.45, 0.23, low)] * 8 + [(0.3, 0.615, high)] * 4 + [(0.0, 1.0, high)]):
+            a = math.radians(22.5 + 45 * k if k < 8 else 90 * k)
             n, h = rng.choice(goods[kind])
             props.append((n, x + r * math.cos(a), y + r * math.sin(a), z + zt, rng.uniform(0, 360) if kind != "replica"
                           else math.degrees(math.atan2(math.cos(a), -math.sin(a))), h))      # replicas face out
     props += [("kassa:0", 56.75, 9.4, z, 0.0, 0.95), ("kassa:1", 56.2, 9.7, z + 0.95, 0.0, 0.4),
-              ("tas:1-3", 57.6, 9.3, z + 0.95, 20.0, 0.35), ("mok", 55.9, 9.2, z + 0.95, 0.0, 0.1),
+              ("tas:1-3", 57.6, 9.3, z + 0.95, 20.0, 0.2), ("mok", 55.9, 9.2, z + 0.95, 0.0, 0.1),
               ("knuffels:2", 58.0, 9.6, z + 0.95, 200.0, 0.25)]
     sign(b, m, RX1 - T - IW / 2, 5.45, -1, 0, z + 4.5, "MUSEUMWINKEL", size=0.24)
     sign(b, m, L - T - 0.02, 4.2, -1, 0, z + 3.5, "UITGANG", size=0.2, mat=m.white, plate=m.green)
@@ -1508,14 +1508,14 @@ def offices(b, m, rng):
             props.append((f"filing_cabinets:{j}", xx, DP - T - 0.45, z, 0.0, 1.35))
         props += [("kantoor90:53,133", x0 + 0.5, DP - T - 0.5, z, 0.0, 1.1), ("kantoor90:134,136", x0 + 1.6, DP - T - 0.5, z,
                                                                                   0.0, None),
-                  ("whiteboards:5", x0 + 0.5, 94.0, z, 90.0, 1.85), ("klok", x1 - IW / 2 - 0.03, 94.0, z + 2.5, 90.0, 0.32)]
+                  ("whiteboards:5", x0 + 0.5, 94.0, z, 90.0, 1.85), ("klok", x1 - IW / 2 - 0.03, 94.0, z + 2.5, -90.0, 0.32)]
         for x in np.linspace(x0 + 1.5, x1 - 1.5, 2):
             for y in (92.0, 96.0):
                 props += [("kantoor90:139", x + 0.8, y - 0.6, z, 0.0, None),
                           (rng.choice(("kantoor90:45", "kantoor90:46", "kantoor90:48")), x + 0.45, y - 0.2, z + 0.75,
                            rng.uniform(0, 360), None),
-                          (rng.choice(("kantoor90:0-2", "kantoor90:24", "kantoor90:21", "boekenstapel")), x - 0.75,
-                           y + 0.1, z + 0.75, rng.uniform(-20, 20), None if rng.random() < 0.7 else 0.15)]
+                          (n0 := rng.choice(("kantoor90:0-2", "kantoor90:24", "kantoor90:21", "boekenstapel")), x - 0.75,
+                           y + 0.1, z + 0.75, rng.uniform(-20, 20), 0.12 if n0 == "boekenstapel" else None)]
         props.append(("office:25", (x0 + x1) / 2, YB1 + IW / 2 + 0.02, z + 1.2, 90.0, 0.6))
         lamp(b, m, (x0 + x1) / 2, 94.0, ZC1, "panel")
     # director: carpet, big desk, bookcase, a painting, the safe
@@ -1530,10 +1530,18 @@ def offices(b, m, rng):
               ("office:22", 30.6, 95.8, z + 0.78, 110.0, None), ("office:2", 36.9, 92.0, z, 0.0, 0.8),
               ("monstera", 27.2, DP - T - 0.6, z, 0.0, 1.4), ("monstera", 37.2, 90.4, z, 0.0, 1.2),
               ("kantoor90:131", 33.6, 96.2, z + 0.78, 160.0, None), ("kantoor90:0-2", 30.4, 96.1, z + 0.78, 10.0, None),
-              ("boekenkasten:0", 26.5, 94.2, z, 90.0, 1.2), ("klok", 32.0, DP - T - 0.03, z + 2.6, 180.0, 0.35)]
+              ("boekenkasten:0", 26.5, 94.2, z, 90.0, 1.2), ("klok", 32.0, DP - T - 0.03, z + 2.6, 0.0, 0.35)]
+    # meeting corner and more cabinets in the big director's room
+    props += [("office:27", 30.5, 91.4, z, 90.0, 0.75)] + [("office:3", 30.5 + dx, 91.4 + dy, z, yw, 0.98) for dx, dy, yw in
+                                                          ((-0.5, -0.75, 180.0), (0.5, -0.75, 180.0), (-0.5, 0.75, 0.0),
+                                                           (0.5, 0.75, 0.0))]
+    props += [("boekenkasten:1", x, DP - T - 0.25, z, 0.0, 2.0) for x in (33.8, 34.8, 35.8)]
+    props += [("filing_cabinets:0", 37.6, 96.6, z, -90.0, 1.35), ("whiteboards:7", 36.6, 89.9, z, 180.0, 2.0),
+              ("kantoor90:0-2", 30.2, 91.4, z + 0.75, 30.0, None), ("mok", 30.9, 91.2, z + 0.75, 0.0, 0.1)]
     lamp(b, m, 29.0, 92.5, ZC1)
     lamp(b, m, 35.0, 92.5, ZC1)
     painting(b, m, 37.9, 94.0, -1, 0, z + 2.2, 1.6, 1.2, rng)
+    painting(b, m, 33.5, YB1 + IW / 2 + 0.02, 0, 1, z + 2.2, 1.4, 1.0, rng)
     b.box("Safe", (36.8, 98.6, z), (37.8, DP - T, z + 1.3), m.steel, bevel=0.02)
     b.box("Safe_dial", (37.2, 98.56, z + 0.8), (37.4, 98.6, z + 1.0), m.gold)
     lamp(b, m, 32.0, 94.5, ZC1)
