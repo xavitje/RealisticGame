@@ -589,8 +589,8 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	FVector Hip, Aim;
 	switch (InHand)
 	{
-		case 0: Hip = FVector(34.f, 13.f, -6.f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
-		case 1: Hip = FVector(32.f, 0.f, -4.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
+		case 0: Hip = FVector(30.f, 9.f, -3.5f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
+		case 1: Hip = FVector(30.f, 4.f, -6.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
 		default: Hip = FVector(34.f, 15.f, -18.f); Aim = Hip; break;                          // lamp
 	}
 	const FVector At = FMath::Lerp(Hip, Aim, A);
@@ -606,7 +606,17 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	{
 		G.Mesh->AttachToComponent(CamRoot, FAttachmentTransformRules::KeepWorldTransform);
 	}
-	G.Mesh->SetRelativeLocationAndRotation(At - Sight, FQuat::Identity);
+	// Rafi 30-11 evening: not aiming = at rest, "rust modus": the gun lowered and turned in a little (muzzle down-left),
+	// both hands on it, out of the way; right mouse brings it up to the eye
+	FRotator RestRot(0.f, 0.f, 0.f);
+	switch (InHand)
+	{
+		case 0: RestRot = FRotator(-12.f, -10.f, -6.f); break;    // rifle: low ready
+		case 1: RestRot = FRotator(-25.f, -8.f, 0.f); break;      // pistol: low ready, two hands
+		default: RestRot = FRotator(-15.f, 0.f, 0.f); break;      // lamp: beam ahead and down
+	}
+	const FQuat R = FQuat::Slerp(RestRot.Quaternion(), FQuat::Identity, A);
+	G.Mesh->SetRelativeLocationAndRotation(At - R.RotateVector(Sight), R);
 	// (Rafi 30-11: through the real holographic sight now, its reticle glows in the window; no HUD overlay)
 }
 

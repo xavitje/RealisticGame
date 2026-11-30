@@ -76,6 +76,23 @@ APawn* ALabEnemyController::FindTarget(FVector& OutAimPoint) const
 	return Best;
 }
 
+bool ALabEnemyController::SafeToWalk(const FVector& Dir) const
+{
+	// Rafi 30-11: enemies followed a player into the canal. Look 80 cm ahead: is there ground no more than ~45 cm below
+	// the feet (a kerb, a step)? A quay edge drops 1-2 m to the water.
+	const ACharacter* Me = Cast<ACharacter>(GetPawn());
+	if (!Me)
+	{
+		return false;
+	}
+	const float Feet = Me->GetActorLocation().Z - Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Ahead = Me->GetActorLocation() + Dir.GetSafeNormal2D() * 80.f;
+	FCollisionQueryParams Q(TEXT("LabEnemyStep"), false, Me);
+	FHitResult H;
+	return GetWorld()->LineTraceSingleByChannel(H, Ahead + FVector(0.f, 0.f, 50.f), FVector(Ahead.X, Ahead.Y, Feet - 120.f), ECC_Visibility, Q)
+		&& H.ImpactPoint.Z > Feet - 45.f;
+}
+
 void ALabEnemyController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -128,7 +145,14 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 			const FVector To = LastSeen - Me->GetActorLocation();
 			if (To.Size2D() > 150.f)
 			{
-				Me->AddMovementInput(FVector(To.X, To.Y, 0.f).GetSafeNormal(), 0.5f);
+				if (SafeToWalk(To))
+				{
+					Me->AddMovementInput(FVector(To.X, To.Y, 0.f).GetSafeNormal(), 0.5f);
+				}
+				else
+				{
+					bHasLastSeen = false;     // he went where we cannot follow (the canal): wait at the edge
+				}
 			}
 			else
 			{
@@ -155,6 +179,11 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		if (To.Size2D() > 60.f)
 		{
 			SetCrouched(false);
+			if (!SafeToWalk(To))
+			{
+				bHasCover = false;     // the way there goes over an edge
+				return;
+			}
 			Me->AddMovementInput(FVector(To.X, To.Y, 0.f).GetSafeNormal(), 1.f);    // run for it, no shooting
 			return;
 		}
@@ -182,7 +211,10 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 	}
 	else if (Dist > HoldRange)
 	{
-		Me->AddMovementInput((Chest - Me->GetActorLocation()).GetSafeNormal2D(), 0.4f);    // closing in at a walk
+		if (SafeToWalk(Chest - Me->GetActorLocation()))
+		{
+			Me->AddMovementInput((Chest - Me->GetActorLocation()).GetSafeNormal2D(), 0.4f);    // closing in at a walk
+		}
 	}
 	if (K->GetMag() == 0)
 	{

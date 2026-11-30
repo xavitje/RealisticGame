@@ -29,6 +29,7 @@ private:
 	bool FindCover(const FVector& Threat, FVector& Out) const;
 	bool IsCovered(const FVector& At, const FVector& Threat) const;
 	void SetCrouched(bool bOn);
+	bool SafeToWalk(const FVector& Dir) const;
 
 	TWeakObjectPtr<APawn> Target;
 	FVector LastSeen = FVector::ZeroVector;
