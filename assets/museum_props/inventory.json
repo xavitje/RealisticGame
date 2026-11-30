@@ -8826,5 +8826,135 @@
    ],
    "faces": 24
   }
+ ],
+ "tshirt_monalisa": [
+  {
+   "i": 0,
+   "name": "Object_4",
+   "size": [
+    6.543,
+    2.725,
+    6.196
+   ],
+   "faces": 5466
+  }
+ ],
+ "kassa_pos": [
+  {
+   "i": 0,
+   "name": "Barcode_Scanner_0",
+   "size": [
+    0.153,
+    0.38,
+    0.182
+   ],
+   "faces": 640
+  },
+  {
+   "i": 1,
+   "name": "Card_Reader_1",
+   "size": [
+    0.272,
+    0.397,
+    0.037
+   ],
+   "faces": 164
+  },
+  {
+   "i": 2,
+   "name": "POS_Terminal_2",
+   "size": [
+    0.874,
+    1.096,
+    0.962
+   ],
+   "faces": 6105
+  },
+  {
+   "i": 3,
+   "name": "Receipt_Printer_3",
+   "size": [
+    0.285,
+    0.374,
+    0.263
+   ],
+   "faces": 1713
+  }
+ ],
+ "pinautomaat": [
+  {
+   "i": 0,
+   "name": "Terminal001_Material #2100454184_0",
+   "size": [
+    0.104,
+    0.264,
+    0.132
+   ],
+   "faces": 15104
+  },
+  {
+   "i": 1,
+   "name": "Terminal001_Material #2100454185_0",
+   "size": [
+    0.106,
+    0.262,
+    0.132
+   ],
+   "faces": 23340
+  }
+ ],
+ "kunstboeken": [
+  {
+   "i": 0,
+   "name": "Object_2",
+   "size": [
+    0.375,
+    0.281,
+    0.1
+   ],
+   "faces": 30000
+  }
+ ],
+ "tijdschriften": [
+  {
+   "i": 0,
+   "name": "G_3DGeom_40",
+   "size": [
+    2.0,
+    2.093,
+    0.24
+   ],
+   "faces": 1125
+  },
+  {
+   "i": 1,
+   "name": "G_3DGeom_41",
+   "size": [
+    2.273,
+    2.071,
+    0.269
+   ],
+   "faces": 1070
+  },
+  {
+   "i": 2,
+   "name": "G_3DGeom_42",
+   "size": [
+    2.145,
+    1.86,
+    0.229
+   ],
+   "faces": 1070
+  },
+  {
+   "i": 3,
+   "name": "G_3DGeom_43",
+   "size": [
+    2.137,
+    1.994,
+    0.2
+   ],
+   "faces": 1000
+  }
  ]
 }
