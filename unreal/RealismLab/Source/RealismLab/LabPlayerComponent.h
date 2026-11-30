@@ -156,5 +156,6 @@ private:
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
 	bool bDownView = false;     // first person but down: watching from third person
-	float SightAlpha = 0.f;     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
+	float SightAlpha = 0.f;
+	float ReloadAlpha = 0.f;    // first person: 0 .. 1 how far the gun is tipped over for a reload     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };

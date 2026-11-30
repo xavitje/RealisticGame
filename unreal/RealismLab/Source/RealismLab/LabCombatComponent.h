@@ -32,6 +32,8 @@ public:
 	/** Rounds in the magazine / in reserve of the gun in the hand (-1: no gun in the hand). */
 	int32 GetMag() const;
 	int32 GetReserve() const;
+	/** Full magazine size of the gun in the hand (-1: none). */
+	int32 GetMagSize() const;
 	/** 0..1, how recently we were hit (for the HUD's red edge). */
 	float GetHurt() const { return Hurt; }
 

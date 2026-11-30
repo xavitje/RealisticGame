@@ -94,12 +94,27 @@ void ALabHUD::DrawHUD()
 	{
 		// ammo, bottom right: magazine / reserve (small, like a real HUD-less game would allow)
 		const float Sc = Canvas->ClipY / 1080.f * 1.4f;
-		const FString T = K->IsReloading() ? TEXT("herladen...") : FString::Printf(TEXT("%d / %d"), K->GetMag(), K->GetReserve());
+		// Rafi 30-11: also how many magazines are left: rounds in the gun, then one small bar per spare magazine
+		const FString T = K->IsReloading() ? TEXT("herladen...") : FString::Printf(TEXT("%d"), K->GetMag());
 		float W, H;
 		GetTextSize(T, W, H, GEngine->GetMediumFont(), Sc);
-		const float X = Canvas->ClipX - W - 40.f * Sc, Y = Canvas->ClipY - H - 30.f * Sc;
+		const int32 Size = FMath::Max(1, K->GetMagSize());
+		const int32 Mags = (K->GetReserve() + Size - 1) / Size;          // a part-full last one counts as a magazine
+		const float BarW = 6.f * Sc, BarH = 16.f * Sc, Gap = 4.f * Sc;
+		const float BarsW = Mags * (BarW + Gap);
+		const float X = Canvas->ClipX - W - BarsW - 52.f * Sc, Y = Canvas->ClipY - H - 30.f * Sc;
 		DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 2, Y + 2, GEngine->GetMediumFont(), Sc);
 		DrawText(T, K->GetMag() == 0 ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor(1.f, 1.f, 1.f, 0.9f), X, Y, GEngine->GetMediumFont(), Sc);
+		for (int32 i = 0; i < Mags; ++i)
+		{
+			const float BX = X + W + 12.f * Sc + i * (BarW + Gap), BY = Y + (H - BarH) * 0.5f;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), BX + 1, BY + 1, BarW, BarH);
+			DrawRect(Mags == 1 ? FLinearColor(1.f, 0.6f, 0.2f, 0.9f) : FLinearColor(1.f, 1.f, 1.f, 0.85f), BX, BY, BarW, BarH);
+		}
+		if (Mags == 0 && K->GetMag() >= 0)
+		{
+			DrawText(TEXT("geen magazijnen meer"), FLinearColor(1.f, 0.3f, 0.2f, 0.9f), X + W + 12.f * Sc, Y + H * 0.2f, GEngine->GetSmallFont(), Sc);
+		}
 	}
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
 	if (L->GetScopeAlpha() > 0.9f)

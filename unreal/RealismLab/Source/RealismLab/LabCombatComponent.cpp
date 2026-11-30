@@ -132,6 +132,12 @@ int32 ULabCombatComponent::GetReserve() const
 	return W == INDEX_NONE || !Reserve.IsValidIndex(W) ? -1 : Reserve[W];
 }
 
+int32 ULabCombatComponent::GetMagSize() const
+{
+	const int32 W = WeaponInHand();
+	return W == INDEX_NONE ? -1 : Guns[W].MagSize;
+}
+
 FVector ULabCombatComponent::Muzzle(int32 Weapon) const
 {
 	// the front end of the gun in the hand: its bounds, pushed out along the way the player looks
