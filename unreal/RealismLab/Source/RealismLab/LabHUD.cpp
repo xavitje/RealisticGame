@@ -102,6 +102,24 @@ void ALabHUD::DrawHUD()
 		DrawText(T, K->GetMag() == 0 ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor(1.f, 1.f, 1.f, 0.9f), X, Y, GEngine->GetMediumFont(), Sc);
 	}
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
+	if (L->GetScopeAlpha() > 0.9f)
+	{
+		// Rafi 30-11: a red dot, not a sniper scope: the world stays visible around a small reflex window with a dark
+		// housing (thick at the bottom) and a red dot in the middle
+		const float Cx = Canvas->ClipX * 0.5f, Cy = Canvas->ClipY * 0.5f;
+		const float W = Canvas->ClipY * 0.30f, H = Canvas->ClipY * 0.22f;     // the glass
+		const FLinearColor Frame(0.03f, 0.03f, 0.03f, 1.f);
+		const float T = 10.f * S;
+		DrawRect(FLinearColor(0.35f, 0.5f, 0.6f, 0.06f), Cx - W * 0.5f, Cy - H * 0.5f, W, H);       // a hint of coated glass
+		DrawRect(Frame, Cx - W * 0.5f - T, Cy - H * 0.5f - T, W + 2 * T, T);                       // top
+		DrawRect(Frame, Cx - W * 0.5f - T, Cy - H * 0.5f, T, H);                                     // left
+		DrawRect(Frame, Cx + W * 0.5f, Cy - H * 0.5f, T, H);                                         // right
+		DrawRect(Frame, Cx - W * 0.5f - T * 2.f, Cy + H * 0.5f, W + 4 * T, Canvas->ClipY * 0.5f);   // body and mount below
+		const float D = 4.f * S;
+		DrawRect(FLinearColor(1.f, 0.15f, 0.05f, 0.35f), Cx - D, Cy - D, 2 * D, 2 * D);               // glow
+		DrawRect(FLinearColor(1.f, 0.2f, 0.05f, 1.f), Cx - D * 0.5f, Cy - D * 0.5f, D, D);            // dot
+		return;
+	}
 	const FVector2D C(Canvas->ClipX * 0.5f, Canvas->ClipY * 0.5f);
 	const FLinearColor White(1.f, 1.f, 1.f, 0.85f);
 	const FLinearColor Shadow(0.f, 0.f, 0.f, 0.5f);

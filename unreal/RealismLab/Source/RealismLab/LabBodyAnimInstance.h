@@ -6,7 +6,24 @@
 #include "AnimNodes/AnimNode_CopyPoseFromMesh.h"
 #include "AnimNodes/AnimNode_LayeredBoneBlend.h"
 #include "AnimNodes/AnimNode_ApplyAdditive.h"
+#include "Animation/AnimNodeSpaceConversions.h"
+#include "BoneControllers/AnimNode_TwoBoneIK.h"
 #include "LabBodyAnimInstance.generated.h"
+
+/** Pieter's own bone lengths on a pose copied from the mannequin (see FLabBodyProxy::Evaluate); a node, so the hand
+ *  IK after it works with the right arm lengths. */
+USTRUCT()
+struct FAnimNode_LabRefLengths : public FAnimNode_Base
+{
+	GENERATED_BODY()
+
+	FPoseLink Source;
+	float PitchDeg = 0.f, PitchW = 0.f;      // aim up/down: the upper body bends (before the IK, so the hands follow)
+	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override { Source.Initialize(Context); }
+	virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override { Source.CacheBones(Context); }
+	virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override { Source.Update(Context); }
+	virtual void Evaluate_AnyThread(FPoseContext& Output) override;
+};
 
 /** The anim graph of LabBodyAnimInstance, built in code: the driver's bone rotations on Pieter's own bone lengths,
  *  upper body from a held-weapon pose (low ready) and an aim pose on top. */
@@ -41,7 +58,14 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	UAnimSequenceBase* WantAdd = nullptr;
 	bool bRestartAdd = false;
 	float AddTime = 0.f, AddLen = 0.f, AddPeak = 0.f;
-	float AimPitch = 0.f;        // degrees, the view's up/down: the upper body bends with it while aiming
+	float AimPitch = 0.f;
+	bool bPitchAlways = false;   // first person: the upper body follows the view up/down also when not aiming
+	// hands onto the gun (Rafi 30-11: "handen houden de wapens niet goed vast"): two-bone IK per arm, targets in world space
+	FAnimNode_LabRefLengths Lengths;
+	FAnimNode_ConvertLocalToComponentSpace ToCS;
+	FAnimNode_TwoBoneIK IKR;
+	FAnimNode_TwoBoneIK IKL;
+	FAnimNode_ConvertComponentToLocalSpace ToLocal;        // degrees, the view's up/down: the upper body bends with it while aiming
 	UAnimSequenceBase* WantLow = nullptr;
 	UAnimSequenceBase* WantAim = nullptr;
 	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding
@@ -66,7 +90,10 @@ public:
 	void SetHoldPoses(UAnimSequenceBase* Low, UAnimSequenceBase* AimPose);
 	void SetAiming(bool bAiming);
 	/** The view's pitch (degrees, + up): while aiming the upper body bends so the gun follows it. */
-	void SetAimPitch(float Degrees);
+	void SetAimPitch(float Degrees, bool bAlways = false);
+	/** Hands on the gun: wrist targets and elbow pole points in world space; Alpha 0 = the animation's own hand. */
+	void SetHandTargets(float AlphaR, const FVector& R, const FVector& PoleR, float AlphaL, const FVector& L, const FVector& PoleL,
+	                    bool bComponentSpace = false);
 	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */
 	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 

@@ -117,6 +117,7 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		// changes, and looking through the sights it rolled sideways, 30-11)
 		// aiming in third person: our own camera over the right shoulder (the sample's aim camera kept Pieter's head
 		// in front of the crosshair, 30-11)
+		BuildFirstPersonArms();
 		ShoulderCam = GetWorld()->SpawnActor<ACameraActor>(P);
 		ShoulderCam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		ShoulderCam->GetCameraComponent()->SetFieldOfView(75.f);
@@ -324,7 +325,28 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			PlaceShoulderCam();
 		}
 	}
-	if (FirstCam && bFirstPerson && C)
+	if (C && bFirstPerson && C->IsLocallyControlled())
+	{
+		// Rafi 30-11: down in first person the camera sat inside his own clothes: third person while down
+		const ULabCombatComponent* K = C->FindComponentByClass<ULabCombatComponent>();
+		APlayerController* PC = Cast<APlayerController>(C->GetController());
+		const bool bDownNow = K && K->IsDown();
+		if (PC && bDownNow != bDownView)
+		{
+			bDownView = bDownNow;
+			if (bDownNow)
+			{
+				bFirstPerson = false;      // the third-person view and the whole body, for as long as he is down
+				ApplyView();
+				bFirstPerson = true;
+			}
+			else
+			{
+				ApplyView();
+			}
+		}
+	}
+	if (FirstCam && bFirstPerson && C && !bDownView)
 	{
 		// eyes: a steady point above the capsule plus a tenth of the head's own movement (Rafi 29-11: glued to the head
 		// bone the view shook with every step, even standing); looking where the player looks
@@ -334,18 +356,12 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		const FVector Steady(C->GetActorLocation().X, C->GetActorLocation().Y, Head.Z);
 		const FVector Target = FMath::Lerp(Steady + Yaw.RotateVector(FVector(12.f, 0.f, 0.f)), Head, 0.1f);
 		EyeZ = EyeZ == 0.f ? Target.Z : FMath::FInterpTo(EyeZ, Target.Z, DeltaTime, 4.f);    // smooth the bob
-		FVector Eye(Target.X, Target.Y, EyeZ);
-		// aiming: the eye goes behind the gun's sights (top of the gun, rear third) in ~0.15 s (M2: the sights sat low
-		// right of the crosshair); shortcut: the sight point from the mesh bounds, per-weapon sight sockets later
-		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming && Gear.IsValidIndex(InHand) ? 1.f : 0.f, DeltaTime, 7.f);
-		if (SightAlpha > 0.f && Gear.IsValidIndex(InHand) && Gear[InHand].Mesh->GetStaticMesh())
-		{
-			const UStaticMeshComponent* M = Gear[InHand].Mesh;
-			const FBox B = M->GetStaticMesh()->GetBoundingBox();
-			const FVector SightLocal(B.Min.X + 0.3f * (B.Max.X - B.Min.X), B.GetCenter().Y, B.Max.Z);
-			const FVector Sight = M->GetComponentTransform().TransformPosition(SightLocal) - V.Vector() * 18.f - FVector(0.f, 0.f, 3.f);   // the scope's axis, ~3 cm below its top
-			Eye = FMath::Lerp(Eye, Sight, FMath::SmoothStep(0.f, 1.f, SightAlpha));
-		}
+		const FVector Eye(Target.X, Target.Y, EyeZ);
+		// Rafi 30-11: the camera stays at the eyes; aiming zooms in (the rifle: through its scope, ALabHUD draws the
+		// scope picture), and the gun is held in front of the camera (PlaceViewModel), not by the body's hands
+		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming && Gear.IsValidIndex(InHand) ? 1.f : 0.f, DeltaTime, 6.f);
+		const float Zoom = InHand == 0 ? 62.f : InHand == 1 ? 70.f : 85.f;      // red dot: a little zoom (1.4x), pistol less
+		FirstCam->GetCameraComponent()->SetFieldOfView(FMath::Lerp(85.f, Zoom, FMath::SmoothStep(0.f, 1.f, SightAlpha)));
 		FirstCam->SetActorLocationAndRotation(Eye, V);
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugCam")))
 		{
@@ -372,12 +388,43 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
 	}
+	if (FPArms && FParse::Param(FCommandLine::Get(), TEXT("LabDebugArms")))
+	{
+		static double LastA = 0.0;
+		if (FPlatformTime::Seconds() - LastA > 3.0)
+		{
+			LastA = FPlatformTime::Seconds();
+			const FTransform Cam = FirstCam->GetActorTransform();
+			UE_LOG(LogTemp, Warning, TEXT("[arms] visible %d, hand_r in view %s, hand_l %s, gun %s, anim %s"), FPArms->IsVisible(),
+			       *Cam.InverseTransformPosition(FPArms->GetSocketLocation(TEXT("hand_r"))).ToString(),
+			       *Cam.InverseTransformPosition(FPArms->GetSocketLocation(TEXT("hand_l"))).ToString(),
+			       Gear.IsValidIndex(InHand) ? *Cam.InverseTransformPosition(Gear[InHand].Mesh->GetComponentLocation()).ToString() : TEXT("-"),
+			       FPArms->GetAnimInstance() ? *FPArms->GetAnimInstance()->GetClass()->GetName() : TEXT("none"));
+		}
+	}
+	if (FPArms && bFirstPerson && !bDownView && FPArms->IsVisible() != Gear.IsValidIndex(InHand))
+	{
+		// first-person arms only with something in the hands (empty, they would hang in their rest pose)
+		FPArms->SetVisibility(Gear.IsValidIndex(InHand));
+		if (FPSleeves)
+		{
+			FPSleeves->SetVisibility(Gear.IsValidIndex(InHand));
+		}
+	}
+	if (C && Visible && !Gear.IsValidIndex(InHand))
+	{
+		if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
+		{
+			A->SetHandTargets(0.f, FVector::ZeroVector, FVector::ZeroVector, 0.f, FVector::ZeroVector, FVector::ZeroVector);
+		}
+	}
 	if (!C || !Gear.IsValidIndex(InHand) || !Visible)
 	{
 		return;
 	}
 	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
 	{
+		// first person: always (Rafi 30-11: looking up, the pistol flew away from the hands)
 		A->SetAimPitch(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch));
 	}
 	// the item in the hand, placed by the hands of the aim pose (Rafi 29-11: it floated beside open hands): the grip in
@@ -401,14 +448,170 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const FRotator View = bFirstPerson ? FRotator(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f)
 	                                   : FRotator(0.f, C->GetActorRotation().Yaw, 0.f);
 	FVector Fwd = View.Vector();
-	// first person, aiming: the gun exactly along the view, so the sights sit on the crosshair (the aim clip held it
-	// ~10 degrees left; the hands are mostly out of view there)
-	if (FVector::DotProduct(L - R, Fwd) > 15.f && !(bFirstPerson && bAiming))
+	const bool bView = bFirstPerson && FirstCam && Cast<APlayerController>(C->GetController());
+	if (bView)
 	{
-		Fwd = (L - R).GetSafeNormal();
+		PlaceViewModel(G);
 	}
-	const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
-	G.Mesh->SetWorldLocationAndRotation(Palm - Q.RotateVector(G.HandOffset.GetLocation()), Q);
+	else
+	{
+		// third person: the grip in the right palm, the barrel along the body's facing: level while aiming (tilted
+		// with the view), pointing down-forward at low ready. (Not along right->left hand any more: the left hand is
+		// now put on the gun by IK, 30-11.)
+		Fwd = FRotator(bAiming ? FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch) : -20.f, C->GetActorRotation().Yaw, 0.f).Vector();
+		const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
+		if (G.Mesh->GetAttachParent() != Visible)
+		{
+			G.Mesh->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, TEXT("hand_r"));   // back from the camera
+		}
+		G.Mesh->SetWorldLocationAndRotation(Palm - Q.RotateVector(G.HandOffset.GetLocation()), Q);
+	}
+	PlaceHands(G, bView);
+}
+
+void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)
+{
+	// Rafi 30-11: "handen houden de wapens niet goed vast": wrists onto grip points of the gun (from its bounds, per
+	// item), elbows down and out. First person both hands (the gun hangs from the camera); third person the left hand
+	// (the gun hangs from the right palm). Shortcut: grip points from the mesh bounds; grip sockets per weapon later.
+	USkeletalMeshComponent* Rig = bViewModel && FPArms ? FPArms.Get() : Visible.Get();
+	ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Rig->GetAnimInstance());
+	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
+	if (!A || !SM)
+	{
+		return;
+	}
+	const FBox B = SM->GetBoundingBox();
+	auto At = [&](float FX, float FZ, float DY)
+	{
+		const FVector Local(B.Min.X + FX * (B.Max.X - B.Min.X), B.GetCenter().Y + DY, B.Min.Z + FZ * (B.Max.Z - B.Min.Z));
+		return G.Mesh->GetComponentTransform().TransformPosition(Local);
+	};
+	const FQuat Q = G.Mesh->GetComponentQuat();
+	FVector GripR, GripL;
+	float AlphaL = 1.f;
+	switch (InHand)
+	{
+		case 0: GripR = At(0.30f, 0.30f, 0.f); GripL = At(0.62f, 0.45f, 0.f); break;    // rifle: pistol grip, handguard
+		case 1: GripR = At(0.22f, 0.30f, 0.f); GripL = At(0.25f, 0.20f, -2.f); break;   // pistol: both round the grip
+		default: GripR = At(0.30f, 0.50f, 0.f); GripL = GripR; AlphaL = 0.f; break;    // lamp: one hand
+	}
+	// the wrist sits behind and under the grip point
+	const FVector WristR = GripR + Q.RotateVector(InHand == 1 ? FVector(-8.f, 1.f, -7.f) : FVector(-7.f, 2.f, -3.f));
+	// pistol: the support hand under and round the grip (Rafi 30-11: a finger in front of the sights)
+	const FVector WristL = GripL + Q.RotateVector(InHand == 0 ? FVector(-3.f, -4.f, -6.f) : FVector(-6.f, -5.f, -10.f));
+	const FVector ShR = Rig->GetSocketLocation(TEXT("upperarm_r")), ShL = Rig->GetSocketLocation(TEXT("upperarm_l"));
+	const FVector PoleR = ShR + Q.RotateVector(FVector(-20.f, 30.f, -40.f));
+	const FVector PoleL = ShL + Q.RotateVector(FVector(-10.f, -35.f, -40.f));
+	// down (ragdoll) or reloading (the left hand fetches a magazine): the animation's own hands
+	const ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
+	const bool bFree = K && (K->IsDown() || K->IsReloading());
+	if (bViewModel && FPArms)
+	{
+		// the first-person arms: targets in their own component space, both hands on the gun (not while reloading the left)
+		const FTransform T = FPArms->GetComponentTransform();
+		A->SetHoldPoses(LowPoses.IsValidIndex(InHand) ? LowPoses[InHand].Get() : nullptr, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+		A->SetAiming(bAiming);
+		A->SetHandTargets(1.f, T.InverseTransformPosition(WristR), T.InverseTransformPosition(PoleR),
+		                  bFree ? 0.f : AlphaL, T.InverseTransformPosition(WristL), T.InverseTransformPosition(PoleL), true);
+		return;
+	}
+	A->SetHandTargets(0.f, WristR, PoleR, bFree ? 0.f : AlphaL, WristL, PoleL);
+}
+
+void ULabPlayerComponent::BuildFirstPersonArms()
+{
+	if (!FirstCam || !Visible || !Body)
+	{
+		return;
+	}
+	USceneComponent* Root = FirstCam->GetRootComponent();
+	auto Copy = [&](USkeletalMeshComponent* Src, const TCHAR* Name)
+	{
+		USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(FirstCam, Name);
+		M->SetSkeletalMeshAsset(Src->GetSkeletalMeshAsset());
+		for (int32 i = 0; i < Src->GetNumMaterials(); ++i)
+		{
+			M->SetMaterial(i, Src->GetMaterial(i));
+		}
+		M->SetupAttachment(Root);
+		M->SetCastShadow(false);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->bOnlyOwnerSee = false;
+		M->RegisterComponent();
+		// only the arms: no head, no legs (hiding a bone hides everything below it)
+		for (const TCHAR* Bone : {TEXT("neck_01"), TEXT("thigh_l"), TEXT("thigh_r")})
+		{
+			M->HideBoneByName(Bone, PBO_None);
+		}
+		return M;
+	};
+	FPArms = Copy(Visible, TEXT("FPArms"));
+	FPArms->SetAnimInstanceClass(ULabBodyAnimInstance::StaticClass());     // no driver: hold/aim pose + hand IK only
+	FPArms->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Body))
+	{
+		if (S->GetName() == TEXT("SkeletalMesh"))     // the outfit: sleeves over the arms
+		{
+			FPSleeves = Copy(S, TEXT("FPSleeves"));
+			FPSleeves->SetLeaderPoseComponent(FPArms, true);
+			FPSleeves->HideBoneByName(TEXT("hand_r"), PBO_None);
+			FPSleeves->HideBoneByName(TEXT("hand_l"), PBO_None);
+		}
+	}
+	// the rig's eyes at the camera: the MetaHuman faces +Y (yaw -90), the head bone ~10 cm behind and 6 cm under the eyes
+	const FQuat Rot = FRotator(0.f, -90.f, 0.f).Quaternion();
+	const FVector Head = FPArms->GetSocketTransform(TEXT("head"), RTS_Component).GetLocation();
+	// shoulders ~12 cm further forward than a real body, so the arms reach the guns held out in front (at +18 the
+	// shoulders showed at the bottom of the picture)
+	FPArms->SetRelativeLocationAndRotation(FVector(2.f, 0.f, -6.f) - Rot.RotateVector(Head), Rot);
+	if (FPSleeves)
+	{
+		FPSleeves->SetRelativeTransform(FPArms->GetRelativeTransform());
+	}
+	FPArms->SetVisibility(false, true);
+	if (FPSleeves)
+	{
+		FPSleeves->SetVisibility(false);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] first-person arms: head at %s, sleeves %d, mesh %s"), *Head.ToString(), FPSleeves != nullptr,
+	       FPArms->GetSkeletalMeshAsset() ? *FPArms->GetSkeletalMeshAsset()->GetName() : TEXT("none"));
+}
+
+void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
+{
+	// further out than a hand's length so the hands show at the bottom of the picture; first person (Rafi 30-11: "de wapens zitten te veel in de weg"; "het pistool altijd onder de crosshair"): the item
+	// hangs in front of the camera, along the view. The sight point (top, rear third of the mesh) sits at a fixed spot in
+	// view space: pistol just under the crosshair, on it when aiming; rifle low right, on the crosshair when aiming
+	// lamp low right.
+	const float A = FMath::SmoothStep(0.f, 1.f, SightAlpha);
+	FVector Hip, Aim;
+	switch (InHand)
+	{
+		case 0: Hip = FVector(36.f, 12.f, -10.f); Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
+		case 1: Hip = FVector(34.f, 0.f, -7.f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
+		default: Hip = FVector(34.f, 15.f, -18.f); Aim = Hip; break;                          // lamp
+	}
+	const FVector At = FMath::Lerp(Hip, Aim, A);
+	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
+	const FBox B = SM ? SM->GetBoundingBox() : FBox(FVector(-10.f), FVector(10.f));
+	// the rifle: the centre of its holographic sight's window (tools/props/gear.py prints it); others: top, rear third
+	const FVector Sight = (InHand == 0 ? FVector(-5.15f, -0.35f, 14.52f)
+	                                   : FVector(B.Min.X + 0.3f * (B.Max.X - B.Min.X), B.GetCenter().Y, B.Max.Z)) * G.Mesh->GetRelativeScale3D();
+	// held BY the camera (attached), so it moves with the view in the same frame (Rafi 30-11: turning fast, the
+	// sight fell behind the crosshair: the camera showed last frame's place while the gun was set to this frame's)
+	USceneComponent* CamRoot = FirstCam->GetRootComponent();
+	if (G.Mesh->GetAttachParent() != CamRoot)
+	{
+		G.Mesh->AttachToComponent(CamRoot, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	G.Mesh->SetRelativeLocationAndRotation(At - Sight, FQuat::Identity);
+	// (Rafi 30-11: through the real holographic sight now, its reticle glows in the window; no HUD overlay)
+}
+
+float ULabPlayerComponent::GetScopeAlpha() const
+{
+	return 0.f;      // the rifle's own holographic sight is looked through (HUD overlay only for a future magnifier)
 }
 
 void ULabPlayerComponent::ToggleGear(int32 Index)
@@ -620,6 +823,14 @@ void ULabPlayerComponent::PlaceShoulderCam()
 
 void ULabPlayerComponent::ApplyView()
 {
+	for (FLabGear& G : Gear)
+	{
+		G.Mesh->SetVisibility(true);
+	}
+	if (FirstCam)
+	{
+		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
+	}
 	ACharacter* C = Owner();
 	// third person is the sample's own camera rig (never switched off); first person views through FirstCam
 	if (APlayerController* PC = Cast<APlayerController>(C->GetController()))
@@ -638,9 +849,40 @@ void ULabPlayerComponent::ApplyView()
 			PC->SetViewTarget(C);
 		}
 	}
+	// first person: the whole body hidden from the own camera (it casts its shadow still), the camera's own arms shown
+	const bool bArms = bFirstPerson && FPArms;
+	if (Body)
+	{
+		for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Body))
+		{
+			// hidden-in-game, not visibility: the passer-by budget switches hair on and off by distance with visibility
+			// (Rafi 30-11: the hair came back in first person)
+			P->SetCastHiddenShadow(true);
+			P->SetHiddenInGame(bArms);
+		}
+	}
 	for (UPrimitiveComponent* P : HeadParts)
 	{
 		P->SetVisibility(!bFirstPerson);
+	}
+	for (int32 i = 0; i < Gear.Num(); ++i)
+	{
+		if (i != InHand)
+		{
+			Gear[i].Mesh->SetVisibility(!bArms);       // holstered gear is on the hidden body
+		}
+	}
+	if (Belt)
+	{
+		Belt->SetVisibility(!bArms);
+	}
+	if (FPArms)
+	{
+		FPArms->SetVisibility(bArms);
+		if (FPSleeves)
+		{
+			FPSleeves->SetVisibility(bArms);
+		}
 	}
 }
 

@@ -45,6 +45,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
 	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsAiming() const { return bAiming; }
+	/** First person with the rifle: 0 .. 1 how far into the red dot sight (the HUD draws it). */
+	float GetScopeAlpha() const;
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
@@ -73,6 +75,9 @@ private:
 	void SpawnBody();
 	void BindInput();
 	void ApplyView();
+	void PlaceViewModel(FLabGear& G);
+	void BuildFirstPersonArms();
+	void PlaceHands(FLabGear& G, bool bViewModel);
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
@@ -96,6 +101,10 @@ private:
 	UPROPERTY() TObjectPtr<class ACameraActor> FirstCam;
 	/** Third person while aiming: over the right shoulder (PlaceShoulderCam every tick). */
 	UPROPERTY() TObjectPtr<class ACameraActor> ShoulderCam;
+	/** First person (Rafi 30-11, like fps shooters): own arms + sleeves hanging from the camera, holding the gun that
+	 *  hangs from the camera too; the full body is hidden from the own camera (its shadow stays). */
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> FPArms;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> FPSleeves;
 	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
 	/** Upper-body pose per gear item while it is in the hand (null: none). */
@@ -117,5 +126,6 @@ private:
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
+	bool bDownView = false;     // first person but down: watching from third person
 	float SightAlpha = 0.f;     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };
