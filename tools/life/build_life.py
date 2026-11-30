@@ -211,6 +211,10 @@ def lean(sm):
     ses = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     try:
         bs = ses.get_lod_build_settings(sm, 0)
+        if bs.get_editor_property("distance_field_resolution_scale") == 0.0:
+            # already lean: setting the build settings again rebuilt the mesh and left stray stretched triangles in
+            # every reused car (M2 30-11: a fresh import measured right, each later life build stretched the cars)
+            return
         bs.set_editor_property("distance_field_resolution_scale", 0.0)
         ses.set_lod_build_settings(sm, 0, bs)
         eal.save_loaded_asset(sm)
