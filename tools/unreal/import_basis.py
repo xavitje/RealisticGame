@@ -95,10 +95,15 @@ def main():
 
 
 def see_through(mat):
+    """Translucent (or additive ...) material: Nanite cannot draw it. The glTF importer sets the blend mode as an
+    override on the material instance, so look at the overrides before the parent."""
+    ok = (unreal.BlendMode.BLEND_OPAQUE, unreal.BlendMode.BLEND_MASKED)
     while isinstance(mat, unreal.MaterialInstance):
+        ov = mat.get_editor_property("base_property_overrides")
+        if ov and ov.get_editor_property("override_blend_mode"):
+            return ov.get_editor_property("blend_mode") not in ok
         mat = mat.get_editor_property("parent")
-    return bool(mat) and mat.get_editor_property("blend_mode") not in (unreal.BlendMode.BLEND_OPAQUE,
-                                                                       unreal.BlendMode.BLEND_MASKED)
+    return bool(mat) and mat.get_editor_property("blend_mode") not in ok
 
 
 def props(src):
