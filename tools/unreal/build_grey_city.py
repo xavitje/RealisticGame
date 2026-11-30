@@ -151,16 +151,30 @@ def museum_extras(eas, info):
     with a code)."""
     if not (info.get("props") or info.get("doors")):
         return
-    n = 0
+    n, groups = 0, {}
     for p in info.get("props", []):
-        sms = [a for a in eal.list_assets(f"/Game/Stad/Props/{p['name']}", recursive=True)
-               if isinstance(unreal.load_asset(a), unreal.StaticMesh)]
-        for a in sms:
+        groups.setdefault(p["name"], []).append(p)
+    inst_cls = getattr(unreal, "PropInstances", None)   # C++ (PropInstances.h): one instanced-mesh actor per prop mesh
+    for name, ps in groups.items():
+        sms = [unreal.load_asset(a) for a in eal.list_assets(f"/Game/Stad/Props/{name}", recursive=True)]
+        sms = [a for a in sms if isinstance(a, unreal.StaticMesh)]
+        for sm in sms:
             # shortcut: glTF->UE axis turn not checked in a shot yet; if props face sideways, add 90 to the yaw here
-            act = eas.spawn_actor_from_object(unreal.load_asset(a), bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"]))
-            act.set_actor_scale3d(unreal.Vector(p["height"], p["height"], p["height"]))
-            act.set_actor_label(f"Prop_{p['name']}_{n}")
-        n += bool(sms)
+            tfs = [unreal.Transform(bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"]),
+                                    unreal.Vector(p["height"], p["height"], p["height"])) for p in ps]
+            if inst_cls is not None and len(ps) > 1:
+                act = eas.spawn_actor_from_class(inst_cls, unreal.Vector(0, 0, 0))
+                comp = act.get_editor_property("instances")
+                comp.set_static_mesh(sm)
+                for t in tfs:
+                    comp.add_instance(t, True)
+                act.set_actor_label(f"Props_{name}_x{len(ps)}")
+                continue
+            for k, t in enumerate(tfs):
+                act = eas.spawn_actor_from_object(sm, t.translation, t.rotation.rotator())
+                act.set_actor_scale3d(t.scale3d)
+                act.set_actor_label(f"Prop_{name}_{k}")
+        n += len(ps) if sms else 0
     door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
     for k, d in enumerate(info.get("doors", [])):
         leaf = unreal.load_asset(f"/Game/Stad/Meshes/SM_{d['mesh']}")
