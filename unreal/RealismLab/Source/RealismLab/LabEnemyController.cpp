@@ -2,6 +2,8 @@
 
 #include "EngineUtils.h"
 #include "Engine/OverlapResult.h"
+#include "Components/StaticMeshComponent.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "GameFramework/Character.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
@@ -242,7 +244,8 @@ bool ALabEnemyController::FindCover(const FVector& Threat, FVector& Out) const
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
 	TArray<FOverlapResult> Near;
-	GetWorld()->OverlapMultiByObjectType(Near, Pos, FQuat::Identity, Obj, FCollisionShape::MakeSphere(900.f), Q);
+	GetWorld()->OverlapMultiByObjectType(Near, Pos, FQuat::Identity, Obj, FCollisionShape::MakeSphere(1500.f), Q);
+	const float Feet = Pos.Z - Cast<ACharacter>(Me)->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	float Best = 1e9f;
 	int32 NObst = 0, NFree = 0;
 	for (const FOverlapResult& O : Near)
@@ -252,11 +255,16 @@ bool ALabEnemyController::FindCover(const FVector& Threat, FVector& Out) const
 		{
 			continue;
 		}
-		const FBoxSphereBounds B = P->Bounds;
-		const float Size = FMath::Max(B.BoxExtent.X, B.BoxExtent.Y);
-		if (Size < 15.f || Size > 400.f || B.BoxExtent.Z < 40.f)
+		// the collision shape, not the drawn one (a tree's crown is 10 m wide, its trunk capsule 50 cm)
+		FBoxSphereBounds B = P->Bounds;
+		if (UStaticMeshComponent* SM = const_cast<UStaticMeshComponent*>(Cast<UStaticMeshComponent>(P)); SM && SM->GetBodySetup() && SM->GetBodySetup()->AggGeom.GetElementCount() > 0)
 		{
-			continue;               // a kerb or a whole house: no use
+			B = FBoxSphereBounds(SM->GetBodySetup()->AggGeom.CalcAABB(SM->GetComponentTransform()));
+		}
+		const float Size = FMath::Max(B.BoxExtent.X, B.BoxExtent.Y);
+		if (Size < 15.f || Size > 400.f || B.BoxExtent.Z < 40.f || B.Origin.Z + B.BoxExtent.Z < Feet + 90.f)
+		{
+			continue;               // a kerb, a whole house, or something lower than a crouching man (a boat in the canal)
 		}
 		++NObst;
 		const FVector C(B.Origin.X, B.Origin.Y, Pos.Z);
@@ -264,15 +272,23 @@ bool ALabEnemyController::FindCover(const FVector& Threat, FVector& Out) const
 		const float R = FMath::Abs(Away.X) * B.BoxExtent.X + FMath::Abs(Away.Y) * B.BoxExtent.Y;
 		const FVector Spot = C + Away * (R + 55.f);
 		const float D = FVector::Dist2D(Spot, Pos);
-		if (D >= Best || FVector::Dist2D(Spot, Threat) < 800.f)
+		if (D >= Best || D > 1500.f || FVector::Dist2D(Spot, Threat) < 800.f)
 		{
 			continue;
 		}
 		// room to stand there, ground under it, and really hidden
-		if (GetWorld()->OverlapAnyTestByChannel(Spot, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 60.f), Q)
-			|| !GetWorld()->LineTraceTestByChannel(Spot, Spot - FVector(0.f, 0.f, 200.f), ECC_Visibility, Q))
+		FHitResult G;
+		const bool bBlocked = GetWorld()->OverlapAnyTestByChannel(Spot + FVector(0.f, 0.f, 25.f), FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(30.f, 60.f), Q);
+		const bool bGround = GetWorld()->LineTraceSingleByChannel(G, Spot + FVector(0.f, 0.f, 50.f), Spot - FVector(0.f, 0.f, 250.f), ECC_Visibility, Q);
+		if (bBlocked || !bGround || FMath::Abs(G.ImpactPoint.Z - Feet) > 40.f)
 		{
-			continue;
+			static int32 Why = 0;
+			if (Why++ < 8)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[lab] cover spot behind %s rejected: blocked %d, ground %d (%.0f cm from the feet, hit %s)"),
+				       *O.GetActor()->GetName(), bBlocked, bGround, bGround ? G.ImpactPoint.Z - Feet : 0.f, bGround && G.GetActor() ? *G.GetActor()->GetName() : TEXT("-"));
+			}
+			continue;               // no room, or not on the same street level (the canal)
 		}
 		++NFree;
 		{

@@ -1612,3 +1612,19 @@ leven-sequence 2,6 ms), GPU 13 ms. Zonder vijanden 63.
 Fps-analyse 30-11 middag: zonder vijanden 62 fps (game thread 16,0 ms: animatie 4,5, end-of-frame 4,4, leven-sequence 2,5 ms), 10 vijanden kosten ±2,3 ms. Botsing van de verborgen mannequin staat nu uit tot de ragdoll (fysica 1,25 → 0,3 ms). Mensen tot 70 m tekenen en body-postprocess uit hielpen niet meetbaar. De echte winst zit in de wijk zelf (voorbijgangers via de Level Sequence, 585 skeletal-mesh-ticks).
 Open: fps met veel vijanden, first-person vizier niet precies in het midden, kogelgaten op
 kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pieter, gracht = ragdoll zakt naar de bodem.
+
+**30-11 middag/avond (na Rafi's test):**
+- Bovenlijf verdween bij schieten: schiet/treffer-clips zijn additief → nu via ApplyAdditive.
+- Naam: The Long Way Out (DefaultGame.ini ProjectName/ProjectDisplayedTitle, startmenu).
+- First person zoals fps-shooters: eigen armen (kopie van Pieters Body + mouwen, hoofd/benen verborgen) en het wapen
+  hangen aan de camera (FirstCam); handen met two-bone IK in component space op grip-punten uit de mesh-bounds; het hele
+  lichaam is voor de eigen camera verborgen (SetHiddenInGame + schaduw). Neer = third person. Pistool zit onder het
+  richtkruis; geweer: Rafi's holografisch vizier (assets/fab/holographicpacked.fbx, vervangt de ACOG in gear.py, glas als
+  cut-out) waar je bij richten echt doorheen kijkt (dot-punt in gear.py-uitvoer → PlaceViewModel).
+- Vijanden zoeken dekking: obstakels binnen 15 m (botsvorm, niet de getekende bounds: boomkroon), plek erachter gezien
+  vanaf de speler, zelfde straatniveau (boten/gracht uit), vrij, en echt gedekt (objecttype-trace zoals kogels). Test
+  met -LabGod (spelers gaan niet neer). Werkt bij bomen; auto's staan in de test-straat te ver weg.
+- Museumdeuren (stad-thread) in main; E: helpen → deur/codepaneel → oppakken.
+- Open: handen staan nog laag in beeld (linkerhand onder het geweer buiten beeld), vizier kiezen + silencer + Rafi's
+  pistol-9mm-custom (volgende mijlpaal), vijanden lopen een speler na de gracht in, fps voorbijgangers.
+- NOOIT `taskkill //IM UnrealEditor.exe`: de stad-thread draait een eigen editor; Unreal-vensters afspreken via de coordinator.

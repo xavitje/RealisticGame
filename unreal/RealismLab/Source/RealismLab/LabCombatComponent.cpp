@@ -516,6 +516,11 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	{
 		return;
 	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabGod")) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+	{
+		ClientHurt(-Dir);       // test: players feel the hit but do not go down (watch the enemies at work)
+		return;
+	}
 	Health = FMath::Max(0.f, Health - Damage * (bHead ? 3.f : 1.f));
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s for %.0f%s, health %.0f"), *GetOwner()->GetName(), By ? *By->GetName() : TEXT("-"),
 		Damage, bHead ? TEXT(" (head)") : TEXT(""), Health);
