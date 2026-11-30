@@ -81,6 +81,14 @@ void ULabCombatComponent::BeginPlay()
 	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
 	FlashMaterial = LoadFx<UMaterialInterface>(TEXT("M_MuzzleFlash"));
 	FlashMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+	auto Clip = [](const TCHAR* N)
+	{
+		return LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Pieter/Action/%s_Pieter.%s_Pieter"), N, N));
+	};
+	FireClips = {Clip(TEXT("MM_Rifle_Fire")), Clip(TEXT("MM_Pistol_Fire"))};
+	ReloadClips = {Clip(TEXT("MM_Rifle_Reload")), Clip(TEXT("MM_Pistol_Reload"))};
+	FrontHits = {Clip(TEXT("MM_HitReact_Front_Lgt_01")), Clip(TEXT("MM_HitReact_Front_Lgt_02")), Clip(TEXT("MM_HitReact_Front_Med_01"))};
+	BackHit = Clip(TEXT("MM_HitReact_Back_Med_01"));
 	// a shot carries far through the streets (heard ~150 m away, full loudness within 5 m)
 	ShotAttenuation = NewObject<USoundAttenuation>(this);
 	ShotAttenuation->Attenuation.bAttenuate = true;
@@ -338,6 +346,7 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 	}
 	if (bMuzzle)
 	{
+		PlayAction(FireClips[Weapon], 0.7f);
 		UGameplayStatics::PlaySoundAtLocation(this, ShotSounds[Weapon], From, FRotator::ZeroRotator, Weapon == 0 ? 1.f : 0.8f,
 			FMath::FRandRange(0.95f, 1.05f), 0.f, ShotAttenuation);
 		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
@@ -415,6 +424,7 @@ void ULabCombatComponent::Reload()
 		return;
 	}
 	UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);
+	PlayAction(ReloadClips[W], 1.f);
 	ServerReload();
 }
 
@@ -426,6 +436,7 @@ void ULabCombatComponent::ServerReload_Implementation()
 		return;
 	}
 	bReloading = true;
+	OnRep_Reloading();      // the host sees others reload too (OnRep runs on clients only)
 	GetWorld()->GetTimerManager().SetTimer(ReloadTimer, this, &ULabCombatComponent::FinishReload, Guns[W].ReloadTime, false);
 }
 
@@ -452,6 +463,7 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s for %.0f%s, health %.0f"), *GetOwner()->GetName(), By ? *By->GetName() : TEXT("-"),
 		Damage, bHead ? TEXT(" (head)") : TEXT(""), Health);
 	ClientHurt(-Dir);
+	MulticastFlinch(Dir);
 	if (Health <= 0.f)
 	{
 		bDown = true;
@@ -546,4 +558,35 @@ void ULabCombatComponent::OnRep_Down()
 	M->SetSimulatePhysics(true);
 	M->WakeAllRigidBodies();
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s is down"), *C->GetName());
+}
+
+void ULabCombatComponent::PlayAction(UAnimSequenceBase* Clip, float Weight) const
+{
+	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>())
+	{
+		L->PlayAction(Clip, Weight);
+	}
+}
+
+void ULabCombatComponent::OnRep_Reloading()
+{
+	// the other players see the reload (the reloading player started it himself already)
+	const APawn* P = Cast<APawn>(GetOwner());
+	const int32 W = WeaponInHand();
+	if (bReloading && W != INDEX_NONE && !(P && P->IsLocallyControlled() && P->IsPlayerControlled()))
+	{
+		PlayAction(ReloadClips[W], 1.f);
+		UGameplayStatics::PlaySoundAtLocation(this, ReloadSounds[W], GetOwner()->GetActorLocation(), 0.8f);
+	}
+}
+
+void ULabCombatComponent::MulticastFlinch_Implementation(FVector_NetQuantizeNormal Dir)
+{
+	if (bDown || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	// hit from the front (bullet travelling against his facing) or from behind
+	const bool bFromBehind = FVector::DotProduct(Dir, GetOwner()->GetActorForwardVector()) > 0.f;
+	PlayAction(bFromBehind ? BackHit.Get() : FrontHits[FMath::RandRange(0, FrontHits.Num() - 1)].Get(), 0.9f);
 }

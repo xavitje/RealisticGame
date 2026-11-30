@@ -28,6 +28,11 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	FAnimNode_SequencePlayer_Standalone Aim;     // layer 1: raised to the eye (right mouse)
 	FAnimNode_LayeredBoneBlend Blend;            // low ready over the driver, local space (turns with the pelvis)
 	FAnimNode_LayeredBoneBlend AimBlend;         // aim over that, mesh space: the gun points where the body faces
+	FAnimNode_SequencePlayer_Standalone Act;     // one-shot upper-body action: fire kick, reload, hit reaction
+	FAnimNode_LayeredBoneBlend ActBlend;
+	UAnimSequenceBase* WantAct = nullptr;
+	bool bRestartAct = false;
+	float ActTime = 0.f, ActLen = 0.f, ActPeak = 0.f;
 	UAnimSequenceBase* WantLow = nullptr;
 	UAnimSequenceBase* WantAim = nullptr;
 	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding
@@ -51,6 +56,8 @@ public:
 	/** Low = held pose, Aim = raised pose; nullptr Low: nothing in the hands (blends back to the driver's arms). */
 	void SetHoldPoses(UAnimSequenceBase* Low, UAnimSequenceBase* AimPose);
 	void SetAiming(bool bAiming);
+	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */
+	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FLabBodyProxy(this); }

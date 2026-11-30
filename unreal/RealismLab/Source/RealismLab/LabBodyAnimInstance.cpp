@@ -33,13 +33,21 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		AimBlend.LayerSetup.SetNum(1);
 		AimBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
 		AimBlend.bMeshSpaceRotationBlend = true;
+		ActBlend.BasePose.SetLinkNode(&AimBlend);
+		ActBlend.BlendPoses.SetNum(1);
+		ActBlend.BlendPoses[0].SetLinkNode(&Act);
+		ActBlend.BlendWeights = {0.f};
+		ActBlend.LayerSetup.SetNum(1);
+		ActBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
+		ActBlend.bMeshSpaceRotationBlend = true;
+		Act.SetLoopAnimation(false);
 		Low.SetLoopAnimation(true);
 		Low.SetPlayRate(0.f);              // the walk-with-rifle clip, frozen: a steady low-ready pose
 		Aim.SetLoopAnimation(true);
 		bLinked = true;
 	}
 	FAnimationInitializeContext Ctx(this);
-	AimBlend.Initialize_AnyThread(Ctx);
+	ActBlend.Initialize_AnyThread(Ctx);
 }
 
 void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -58,23 +66,35 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	Aiming = FMath::FInterpConstantTo(Aiming, TargetAim, DeltaSeconds, AimSpeed);
 	Blend.BlendWeights[0] = Low.GetSequence() ? Hold : 0.f;
 	AimBlend.BlendWeights[0] = Aim.GetSequence() ? Hold * Aiming : 0.f;
+	if (bRestartAct && WantAct)
+	{
+		bRestartAct = false;
+		Act.SetSequence(WantAct);
+		Act.SetAccumulatedTime(0.f);
+		ActTime = 0.f;
+		ActLen = WantAct->GetPlayLength();
+	}
+	ActTime += DeltaSeconds;
+	// in over 0.05 s, out over the last 0.2 s of the clip
+	const float In = FMath::Clamp(ActTime / 0.05f, 0.f, 1.f), Out = FMath::Clamp((ActLen - ActTime) / 0.2f, 0.f, 1.f);
+	ActBlend.BlendWeights[0] = Act.GetSequence() ? ActPeak * In * Out : 0.f;
 }
 
 void FLabBodyProxy::UpdateAnimationNode(const FAnimationUpdateContext& InContext)
 {
-	AimBlend.Update_AnyThread(InContext);
+	ActBlend.Update_AnyThread(InContext);
 }
 
 void FLabBodyProxy::CacheBones()
 {
 	FAnimInstanceProxy::CacheBones();
 	FAnimationCacheBonesContext Ctx(this);
-	AimBlend.CacheBones_AnyThread(Ctx);
+	ActBlend.CacheBones_AnyThread(Ctx);
 }
 
 bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 {
-	AimBlend.Evaluate_AnyThread(Output);
+	ActBlend.Evaluate_AnyThread(Output);
 	// Rafi 29-11: with the mannequin's bone lengths Pieter's torso collapsed ("kleiner, middenlijf in elkaar"): keep
 	// the copied rotations but give every bone below the pelvis-root pair Pieter's own length (his reference pose).
 	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.
@@ -109,4 +129,14 @@ void ULabBodyAnimInstance::SetHoldPoses(UAnimSequenceBase* LowPose, UAnimSequenc
 void ULabBodyAnimInstance::SetAiming(bool bAiming)
 {
 	Proxy().TargetAim = bAiming ? 1.f : 0.f;
+}
+
+void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
+{
+	if (Clip)
+	{
+		Proxy().WantAct = Clip;
+		Proxy().bRestartAct = true;
+		Proxy().ActPeak = Weight;
+	}
 }

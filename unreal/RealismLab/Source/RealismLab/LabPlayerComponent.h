@@ -50,6 +50,8 @@ public:
 	AActor* GetBody() const { return Body; }
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
+	/** One-shot upper-body clip on the visible body (fire kick, reload, hit reaction). */
+	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 

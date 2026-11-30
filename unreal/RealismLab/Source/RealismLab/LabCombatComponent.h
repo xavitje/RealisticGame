@@ -9,6 +9,7 @@ class USoundBase;
 class USoundAttenuation;
 class UMaterialInterface;
 class UStaticMesh;
+class UAnimSequenceBase;
 
 /**
  * Game M2 "Vuurgevechten": health and shooting for a player (and later the enemies). Left mouse fires the gun in the
@@ -66,10 +67,13 @@ private:
 	UFUNCTION(NetMulticast, Unreliable) void MulticastShot(int32 Weapon, FVector_NetQuantize From, FVector_NetQuantize To, FVector_NetQuantizeNormal Normal, uint8 Surface);
 	UFUNCTION(Client, Unreliable) void ClientHurt(FVector_NetQuantizeNormal Dir);
 	UFUNCTION() void OnRep_Down();
+	UFUNCTION() void OnRep_Reloading();
+	UFUNCTION(NetMulticast, Unreliable) void MulticastFlinch(FVector_NetQuantizeNormal Dir);
+	void PlayAction(UAnimSequenceBase* Clip, float Weight) const;
 
 	UPROPERTY(Replicated) float Health = 100.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Down) bool bDown = false;
-	UPROPERTY(Replicated) bool bReloading = false;
+	UPROPERTY(ReplicatedUsing = OnRep_Reloading) bool bReloading = false;
 	UPROPERTY(Replicated) bool bReviving = false;
 	UPROPERTY(Replicated) TArray<int32> Mag;        // per weapon (0 rifle, 1 pistol)
 	UPROPERTY(Replicated) TArray<int32> Reserve;
@@ -86,6 +90,10 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> HoleMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> FlashMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> FlashMesh;
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> FireClips;      // per weapon
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> ReloadClips;
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> FrontHits;
+	UPROPERTY() TObjectPtr<UAnimSequenceBase> BackHit;
 
 	bool bBound = false;
 	bool bTrigger = false;

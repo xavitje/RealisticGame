@@ -525,6 +525,14 @@ bool ULabPlayerComponent::GetSampleFlag(const TCHAR* Prefix) const
 	return false;
 }
 
+void ULabPlayerComponent::PlayAction(UAnimSequenceBase* Clip, float Weight)
+{
+	if (ULabBodyAnimInstance* A = Visible ? Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()) : nullptr)
+	{
+		A->PlayAction(Clip, Weight);
+	}
+}
+
 void ULabPlayerComponent::SetAimingAI(bool bOn)
 {
 	const bool bWant = bOn && Gear.IsValidIndex(InHand);
