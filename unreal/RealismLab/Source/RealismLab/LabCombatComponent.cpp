@@ -5,6 +5,8 @@
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "EngineUtils.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Character.h"
@@ -140,6 +142,10 @@ void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	Hurt = FMath::Max(0.f, Hurt - DeltaTime * 0.8f);
 	const APawn* P = Cast<APawn>(GetOwner());
+	if (bInCover && P && (P->IsLocallyControlled() || P->HasAuthority()))
+	{
+		KeepCover();
+	}
 	if (!P || !P->IsLocallyControlled() || !P->IsPlayerControlled())
 	{
 		return;
@@ -168,14 +174,56 @@ void ULabCombatComponent::BindInput()
 	Context = NewObject<UInputMappingContext>(this, TEXT("IMC_LabCombat"));
 	FireAction = NewObject<UInputAction>(this, TEXT("IA_LabFire"));
 	ReloadAction = NewObject<UInputAction>(this, TEXT("IA_LabReload"));
+	CoverAction = NewObject<UInputAction>(this, TEXT("IA_LabCover"));
 	Context->MapKey(FireAction, EKeys::LeftMouseButton);
 	Context->MapKey(ReloadAction, EKeys::R);
+	Context->MapKey(CoverAction, EKeys::Q);
+	In->BindAction(CoverAction, ETriggerEvent::Started, this, &ULabCombatComponent::ToggleCover);
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
 	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
 	In->BindAction(ReloadAction, ETriggerEvent::Started, this, &ULabCombatComponent::Reload);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 2);
+	}
+	float CoverAfter = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabCover="), CoverAfter))
+	{
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			APawn* P = Self.IsValid() ? Cast<APawn>(Self->GetOwner()) : nullptr;
+			if (!P)
+			{
+				return false;
+			}
+			// test: first stand 1 m beside the nearest parked car, facing it (a car is the typical cover in the street)
+			AActor* Best = nullptr;
+			float BestD = 1e12f;
+			for (TActorIterator<AStaticMeshActor> It(P->GetWorld()); It; ++It)
+			{
+				const UStaticMesh* M = It->GetStaticMeshComponent()->GetStaticMesh();
+				const float D = FVector::DistSquared(It->GetActorLocation(), P->GetActorLocation());
+				if (M && M->GetName().EndsWith(TEXT("_full")) && D < BestD)
+				{
+					Best = *It;
+					BestD = D;
+				}
+			}
+			if (Best)
+			{
+				const FVector Side = Best->GetActorRightVector() * (FVector::DotProduct(P->GetActorLocation() - Best->GetActorLocation(), Best->GetActorRightVector()) > 0.f ? 1.f : -1.f);
+				const FVector At = Best->GetActorLocation() + Side * 200.f;
+				P->SetActorLocation(FVector(At.X, At.Y, P->GetActorLocation().Z), false, nullptr, ETeleportType::TeleportPhysics);
+				P->GetController()->SetControlRotation((-Side).Rotation() + FRotator(-10.f, 0.f, 0.f));
+			}
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+			{
+				if (Self.IsValid()) Self->ToggleCover();
+				return false;
+			}), 1.f);
+			return false;
+		}), CoverAfter);
 	}
 	// -LabFire=S: hold the trigger for 1.5 s after S seconds (test runs); -LabFire=S -LabReload: reload 3 s later
 	float FireAfter = 0.f;
@@ -626,4 +674,128 @@ void ULabCombatComponent::MulticastFlinch_Implementation(FVector_NetQuantizeNorm
 	// hit from the front (bullet travelling against his facing) or from behind
 	const bool bFromBehind = FVector::DotProduct(Dir, GetOwner()->GetActorForwardVector()) > 0.f;
 	PlayAction(bFromBehind ? BackHit.Get() : FrontHits[FMath::RandRange(0, FrontHits.Num() - 1)].Get(), 0.9f);
+}
+
+void ULabCombatComponent::ToggleCover()
+{
+	ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C || bDown)
+	{
+		return;
+	}
+	if (bInCover)
+	{
+		LeaveCover();
+		return;
+	}
+	// something upright within 1.5 m where the player looks, at waist height
+	const FVector Look = FRotator(0.f, C->GetControlRotation().Yaw, 0.f).Vector();
+	const FVector From = C->GetActorLocation();
+	FCollisionQueryParams Q(TEXT("LabCover"), false, C);
+	if (const ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+	}
+	FHitResult H;
+	if (!GetWorld()->LineTraceSingleByChannel(H, From, From + Look * 150.f, ECC_Visibility, Q) || FMath::Abs(H.ImpactNormal.Z) > 0.3f)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] cover: nothing to hide behind"));
+		return;
+	}
+	const FVector N = FVector(H.ImpactNormal.X, H.ImpactNormal.Y, 0.f).GetSafeNormal();
+	// how high is it: from above, down onto it, just behind its face
+	const float Feet = From.Z - C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FHitResult Top;
+	const FVector Over = H.ImpactPoint - N * 15.f;
+	const float Height = GetWorld()->LineTraceSingleByChannel(Top, FVector(Over.X, Over.Y, Feet + 220.f), FVector(Over.X, Over.Y, Feet), ECC_Visibility, Q)
+		? Top.ImpactPoint.Z - Feet : 220.f;
+	if (Height < 60.f)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] cover: too low (%.0f cm)"), Height);
+		return;
+	}
+	bInCover = true;
+	bLowCover = Height < 150.f;      // a car (~145 cm) is low cover: crouch behind it
+	CoverNormal = N;
+	const FVector At(H.ImpactPoint.X + N.X * 45.f, H.ImpactPoint.Y + N.Y * 45.f, From.Z);
+	C->SetActorLocation(At, true);
+	LastCoverPos = C->GetActorLocation();
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		ServerSetCover(true, LastCoverPos, N, bLowCover);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[lab] cover: %s, %.0f cm high"), bLowCover ? TEXT("low, crouched") : TEXT("wall"), Height);
+}
+
+void ULabCombatComponent::ServerSetCover_Implementation(bool bOn, FVector_NetQuantize At, FVector_NetQuantizeNormal Normal, bool bLow)
+{
+	bInCover = bOn;
+	CoverNormal = Normal;
+	bLowCover = bLow;
+	if (bOn && FVector::Dist(At, GetOwner()->GetActorLocation()) < 200.f)     // trust boundary: only a short snap
+	{
+		GetOwner()->SetActorLocation(At, true);
+		LastCoverPos = GetOwner()->GetActorLocation();
+	}
+}
+
+void ULabCombatComponent::LeaveCover()
+{
+	bInCover = false;
+	ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	if (bCoverCrouched && L)
+	{
+		L->SetSampleFlag(TEXT("WantsToCrouch"), false);
+		Cast<ACharacter>(GetOwner())->UnCrouch();
+	}
+	bCoverCrouched = false;
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		ServerSetCover(false, FVector::ZeroVector, FVector::ZeroVector, false);
+	}
+}
+
+void ULabCombatComponent::KeepCover()
+{
+	ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C || bDown)
+	{
+		bInCover = false;
+		return;
+	}
+	const bool bLocal = C->IsLocallyControlled();
+	// walking away from the wall leaves cover
+	if (bLocal && FVector::DotProduct(C->GetLastMovementInputVector().GetSafeNormal2D(), CoverNormal) > 0.6f)
+	{
+		LeaveCover();
+		return;
+	}
+	// along the wall only as far as it goes: past its end, back to the last spot that still had cover
+	FCollisionQueryParams Q(TEXT("LabCoverKeep"), false, C);
+	if (const ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+	}
+	const FVector Pos = C->GetActorLocation();
+	const FVector Low = Pos - FVector(0.f, 0.f, C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() * 0.4f);
+	if (GetWorld()->LineTraceTestByChannel(Low, Low - CoverNormal * 100.f, ECC_Visibility, Q))
+	{
+		LastCoverPos = Pos;
+	}
+	else
+	{
+		C->SetActorLocation(FVector(LastCoverPos.X, LastCoverPos.Y, Pos.Z));
+	}
+	// behind something low: crouched, up while aiming over it
+	if (bLocal && bLowCover)
+	{
+		ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>();
+		const bool bWant = !(L && L->IsAiming());
+		if (L && bWant != bCoverCrouched)
+		{
+			bCoverCrouched = bWant;
+			L->SetSampleFlag(TEXT("WantsToCrouch"), bWant);   // the sample's animation state...
+			bWant ? C->Crouch() : C->UnCrouch();              // ...and the capsule (its crouch key does both)
+		}
+	}
 }

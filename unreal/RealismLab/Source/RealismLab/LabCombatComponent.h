@@ -28,6 +28,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lab") float GetHealth() const { return Health; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsDown() const { return bDown; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsReloading() const { return bReloading; }
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsInCover() const { return bInCover; }
 	/** Rounds in the magazine / in reserve of the gun in the hand (-1: no gun in the hand). */
 	int32 GetMag() const;
 	int32 GetReserve() const;
@@ -61,6 +62,10 @@ private:
 	void TriggerDown();
 	void TriggerUp() { bTrigger = false; }
 	void FireLocal();
+	void ToggleCover();
+	void LeaveCover();
+	void KeepCover();                     // every tick in cover: stay at the wall, stop at its end, crouch/stand
+	UFUNCTION(Server, Reliable) void ServerSetCover(bool bOn, FVector_NetQuantize At, FVector_NetQuantizeNormal Normal, bool bLow);
 	void PlayShotFx(int32 Weapon, const FVector& From, const FVector& To, const FVector& Normal, uint8 Surface, bool bMuzzle);
 	void FinishReload();
 
@@ -85,6 +90,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<UInputAction> FireAction;
 	UPROPERTY() TObjectPtr<UInputAction> ReloadAction;
+	UPROPERTY() TObjectPtr<UInputAction> CoverAction;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> ShotSounds;
 	UPROPERTY() TArray<TObjectPtr<USoundBase>> ReloadSounds;
 	UPROPERTY() TObjectPtr<USoundBase> DrySound;
@@ -106,6 +112,12 @@ private:
 	float ServerNextShot = 0.f;
 	float Hurt = 0.f;
 	FTimerHandle ReloadTimer;
+	// cover (Q): against a wall or behind something low (crouched; standing up to aim over it)
+	bool bInCover = false;
+	bool bLowCover = false;
+	bool bCoverCrouched = false;
+	FVector CoverNormal = FVector::ZeroVector;
+	FVector LastCoverPos = FVector::ZeroVector;
 	FTimerHandle ReviveTimer;
 	TWeakObjectPtr<AActor> Reviver;
 	FVector MeshRelLoc = FVector::ZeroVector;      // the mannequin's place in the capsule, back after getting up

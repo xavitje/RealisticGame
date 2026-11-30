@@ -46,6 +46,11 @@ void ALabHUD::DrawHUD()
 	{
 		return;
 	}
+	if (K && K->IsInCover())
+	{
+		const float Sc = Canvas->ClipY / 1080.f * 1.1f;
+		DrawText(TEXT("dekking (Q: los)"), FLinearColor(1.f, 1.f, 1.f, 0.7f), 40.f * Sc, Canvas->ClipY - 60.f * Sc, GEngine->GetMediumFont(), Sc);
+	}
 	if (K && K->GetMag() >= 0)
 	{
 		// ammo, bottom right: magazine / reserve (small, like a real HUD-less game would allow)

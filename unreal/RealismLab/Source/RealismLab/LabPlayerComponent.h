@@ -50,6 +50,8 @@ public:
 	AActor* GetBody() const { return Body; }
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
+	/** CharacterInputState.<Prefix>... of the Game Animation Sample (WantsToCrouch, WantsToAim, ...). */
+	void SetSampleFlag(const TCHAR* Prefix, bool bOn);
 	/** One-shot upper-body clip on the visible body (fire kick, reload, hit reaction). */
 	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
@@ -82,7 +84,6 @@ private:
 	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
 	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
 	void TestArgs();
-	void SetSampleFlag(const TCHAR* Prefix, bool bOn);   // CharacterInputState.<Prefix>... of the sample
 	void UpdateStrafe();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
 
 	UPROPERTY() TArray<FLabGear> Gear;
