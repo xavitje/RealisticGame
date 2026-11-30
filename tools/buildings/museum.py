@@ -1168,21 +1168,30 @@ def shop(b, m, rng):
         props.append(("boekenkasten:1", x, T + 0.25, z, 180.0, 2.0))
     for y in np.arange(7.5, 13.0, 1.0):
         props.append(("boekenkasten:1", L - T - 0.25, y, z, -90.0, 2.0))
-    for x in (42.5, 46.5):
-        for y in (4.5, 8.0):
-            b.box("Book_table", (x - 1.0, y - 0.6, z), (x + 1.0, y + 0.6, z + 0.85), m.wood)
-            for i in range(6):
-                for j in range(3):
-                    b.box("Book", (x - 0.9 + i * 0.3, y - 0.5 + j * 0.35, z + 0.85),
-                          (x - 0.65 + i * 0.3, y - 0.22 + j * 0.35, z + 0.85 + rng.uniform(0.03, 0.18)), rng.choice(m.goods))
-    props += [("kassa:0", 56.75, 9.4, z, 0.0, 0.95), ("kassa:1", 56.2, 9.7, z + 0.95, 0.0, 0.4)]
-    for x, y in ((59.0, 4.0), (59.0, 7.5)):
-        shelf(b, m, x - 1.0, x + 1.0, y - 0.35, y + 0.35, z, 1.5, rng, n=3)
+    # three-tier display tables with what a museum shop sells: books, replicas of the pieces, mugs, bears, bags
+    goods = {"boeken": [("boekenstapel", 0.22)], "mokken": [("mok", 0.1), ("kantoor90:45", None), ("kantoor90:47", None)],
+             "knuffels": [("knuffels:2", 0.3)], "tassen": [("tas:1-3", 0.38)],
+             "replica": [("kat_beeld", 0.28), ("griekse_kruik:1", 0.22), ("ramses", 0.3), ("alexander", 0.26),
+                         ("kat_gayer_anderson", 0.2), ("jupiter", 0.26)]}
+    tables = [((42.5, 4.5), "boeken", "replica"), ((42.5, 8.0), "knuffels", "mokken"), ((46.5, 4.5), "replica", "boeken"),
+              ((46.5, 8.0), "tassen", "boeken"), ((53.0, 5.0), "mokken", "replica"), ((59.5, 4.0), "boeken", "knuffels"),
+              ((59.5, 7.2), "replica", "tassen")]
+    for (x, y), low, high in tables:
+        props.append(("uitstaltafel", x, y, z, rng.choice((0.0, 45.0)), 1.0))
+        for k, (r, zt, kind) in enumerate([(0.42, 0.23, low)] * 4 + [(0.3, 0.615, high)] * 4 + [(0.0, 1.0, high)]):
+            a = math.radians(45 + 90 * k + (45 if 4 <= k < 8 else 0))
+            n, h = rng.choice(goods[kind])
+            props.append((n, x + r * math.cos(a), y + r * math.sin(a), z + zt, rng.uniform(0, 360) if kind != "replica"
+                          else math.degrees(math.atan2(math.cos(a), -math.sin(a))), h))      # replicas face out
+    props += [("kassa:0", 56.75, 9.4, z, 0.0, 0.95), ("kassa:1", 56.2, 9.7, z + 0.95, 0.0, 0.4),
+              ("tas:1-3", 57.6, 9.3, z + 0.95, 20.0, 0.35), ("mok", 55.9, 9.2, z + 0.95, 0.0, 0.1),
+              ("knuffels:2", 58.0, 9.6, z + 0.95, 200.0, 0.25)]
     sign(b, m, RX1 - T - IW / 2, 5.45, -1, 0, z + 4.5, "MUSEUMWINKEL", size=0.24)
     sign(b, m, L - T - 0.02, 4.2, -1, 0, z + 3.5, "UITGANG", size=0.2, mat=m.white, plate=m.green)
-    for x in (44.5, 58.0):
-        lamp(b, m, x, 5.5, ZC0)
-    return props + [("monstera", 40.4, 10.3, z, 0.0, 1.3)]
+    for x in (42.5, 46.5, 53.0, 59.5):
+        lamp(b, m, x, 6.0, ZC0)
+    return props + [("monstera", 40.4, 10.3, z, 0.0, 1.3), ("monstera", 62.8, 1.2, z, 90.0, 1.4),
+                    ("brandblusser", 62.95, 5.6, z, -90.0, 0.6)]
 
 
 def by_len(name, ln):
@@ -1374,6 +1383,17 @@ def staff(b, m, rng):
     for k, y in enumerate((92.2, 93.0)):                                          # filing cabinets by the window
         props.append((f"filing_cabinets:{k}", 56.6, y + 0.3, z, 90.0, 1.35))
     props.append(("office:25", 56.0 + IW / 2 + 0.02, 95.5, z + 1.2, 0.0, 0.6))     # pin board: plans, rosters
+    yn = DP - T                                                                   # north wall of the room
+    props += [("kluisjes", 58.1, yn - 0.25, z, 0.0, 1.9), ("kantoor90:4,11", 56.6, yn - 0.3, z, 0.0, 1.3),
+              ("klok", 60.6, yn - 0.03, z + 2.6, 0.0, 0.35), ("whiteboards:8", 61.2, yn - 0.4, z, 0.0, 1.85),
+              ("brandblusser", 56.35, 94.2, z, 90.0, 0.6), ("kantoor90:139", 60.4, 98.6, z, 0.0, None),
+              # paperwork desk: an old pc, the phone, binders
+              ("office:27", 59.0, 97.6, z, 90.0, 0.75), ("office:3", 59.0, 96.85, z, 180.0, 0.98),
+              ("kantoor90:37", 58.6, 97.8, zd - 0.01, 180.0, None), ("kantoor90:31", 58.6, 97.4, zd - 0.01, 180.0, None),
+              ("kantoor90:131", 59.6, 97.7, zd - 0.01, 170.0, None), ("kantoor90:0-2", 59.4, 98.0, zd - 0.01, 0.0, None),
+              ("kantoor90:45", 59.9, 97.4, zd - 0.01, 30.0, None)]
+    for k, y in enumerate((93.6, 93.8, 94.0, 98.0)):                              # radios charging, mugs
+        props.append(("portofoon", L - T - 0.45, y, zd, -90.0, None) if k < 3 else ("kantoor90:46", L - T - 0.9, y, zd, 0.0, None))
     b.box("Key_cabinet", (56.15, 97.0, z + 1.2), (56.3, 98.4, z + 2.2), m.steel)
     b.box("Sec_window", (56.0 - IW / 2 - 0.01, 92.0, z + 1.0), (56.0 + IW / 2 + 0.01, 92.05, z + 1.01), m.iron)
     sign(b, m, 59.5, YB + IW / 2, 0, 1, z + 2.6, "BEVEILIGING", size=0.14, mat=m.white)
@@ -1486,6 +1506,16 @@ def offices(b, m, rng):
                            rng.uniform(-30, 30), None)]
         for j, xx in enumerate((x1 - 0.5, x1 - 1.2)):
             props.append((f"filing_cabinets:{j}", xx, DP - T - 0.45, z, 0.0, 1.35))
+        props += [("kantoor90:53,133", x0 + 0.5, DP - T - 0.5, z, 0.0, 1.1), ("kantoor90:134,136", x0 + 1.6, DP - T - 0.5, z,
+                                                                                  0.0, None),
+                  ("whiteboards:5", x0 + 0.5, 94.0, z, 90.0, 1.85), ("klok", x1 - IW / 2 - 0.03, 94.0, z + 2.5, 90.0, 0.32)]
+        for x in np.linspace(x0 + 1.5, x1 - 1.5, 2):
+            for y in (92.0, 96.0):
+                props += [("kantoor90:139", x + 0.8, y - 0.6, z, 0.0, None),
+                          (rng.choice(("kantoor90:45", "kantoor90:46", "kantoor90:48")), x + 0.45, y - 0.2, z + 0.75,
+                           rng.uniform(0, 360), None),
+                          (rng.choice(("kantoor90:0-2", "kantoor90:24", "kantoor90:21", "boekenstapel")), x - 0.75,
+                           y + 0.1, z + 0.75, rng.uniform(-20, 20), None if rng.random() < 0.7 else 0.15)]
         props.append(("office:25", (x0 + x1) / 2, YB1 + IW / 2 + 0.02, z + 1.2, 90.0, 0.6))
         lamp(b, m, (x0 + x1) / 2, 94.0, ZC1, "panel")
     # director: carpet, big desk, bookcase, a painting, the safe
@@ -1497,7 +1527,12 @@ def offices(b, m, rng):
     for y in (90.8, 91.8, 92.8):
         props.append(("boekenkasten:1", 26.5, y, z, 90.0, 2.0))
     props += [("office:19", 31.4, 95.9, z + 0.78, 180.0, 0.42), ("office:17", 33.4, 95.8, z + 0.78, 160.0, 0.6),
-              ("office:22", 30.6, 95.8, z + 0.78, 110.0, None), ("office:2", 36.9, 92.0, z, 0.0, 0.8)]
+              ("office:22", 30.6, 95.8, z + 0.78, 110.0, None), ("office:2", 36.9, 92.0, z, 0.0, 0.8),
+              ("monstera", 27.2, DP - T - 0.6, z, 0.0, 1.4), ("monstera", 37.2, 90.4, z, 0.0, 1.2),
+              ("kantoor90:131", 33.6, 96.2, z + 0.78, 160.0, None), ("kantoor90:0-2", 30.4, 96.1, z + 0.78, 10.0, None),
+              ("boekenkasten:0", 26.5, 94.2, z, 90.0, 1.2), ("klok", 32.0, DP - T - 0.03, z + 2.6, 180.0, 0.35)]
+    lamp(b, m, 29.0, 92.5, ZC1)
+    lamp(b, m, 35.0, 92.5, ZC1)
     painting(b, m, 37.9, 94.0, -1, 0, z + 2.2, 1.6, 1.2, rng)
     b.box("Safe", (36.8, 98.6, z), (37.8, DP - T, z + 1.3), m.steel, bevel=0.02)
     b.box("Safe_dial", (37.2, 98.56, z + 0.8), (37.4, 98.6, z + 1.0), m.gold)
@@ -1802,8 +1837,8 @@ def export(b, m, extra):
                                   pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"])))
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
-    inv = json.loads((ROOT / "assets" / "museum_props" / "inventory.json").read_text())
-    nat = {n: inv[n.partition(":")[0]][int(n.partition(":")[2] or 0)]["size"][2] for n, *_ in extra["props"] if ":" in n}
+    import museum_props                                    # natural height of props placed at their own size
+    nat = {n: museum_props.load(n)[2].z - museum_props.load(n)[1].z for n, *_, h in extra["props"] if not h}
     info["props"] = [dict(name=n.replace(":", "_").replace(",", "_"), file=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta),
                           height=h or nat[n])
                      for n, x, y, z, yaw, h in extra["props"]]
@@ -1916,6 +1951,9 @@ def main():
         "depot": ((49.8, 91.9, PL + 1.7), (39.0, 98.0, PL + 1.2), 16),
         "beveiliging": ((56.8, 92.3, PL + 1.7), (63.5, 96.0, PL + 1.6), 16),
         "kantoor": ((26.8, 90.0, F1 + 1.7), (35.0, 97.0, F1 + 0.9), 16),
+        "winkel2": ((62.5, 10.3, PL + 1.7), (45.0, 4.0, PL + 0.9), 16),
+        "beveiliging2": ((62.0, 92.2, PL + 1.7), (57.0, 99.0, PL + 1.2), 16),
+        "kantoor2": ((14.2, 89.8, F1 + 1.7), (19.0, 97.5, F1 + 0.9), 16),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     if want:

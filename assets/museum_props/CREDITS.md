@@ -49,3 +49,17 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `boekenkasten.glb` | [Wooden Bookcases with Books](https://sketchfab.com/3d-models/d0618ac16b2a4a87b9b6c7d5e6765626) | Matthew Collings | CC Attribution |
 | `kassa.glb` | [Cash Register](https://sketchfab.com/3d-models/1efcbed7fd124a89a9265c693d91b655) | bretzel44 | CC Attribution |
 | `beveiligingscamera.glb` | [Security Camera (with Animations & Textures)](https://sketchfab.com/3d-models/631834aba23f43a482e4de7120d68d19) | TampaJoey | CC Attribution |
+| `uitstaltafel.glb` | [Three Tier Square Table](https://sketchfab.com/3d-models/51c6d48c491b43c1bf2a84a8d0f1e3cc) | HQ3DMOD | CC Attribution |
+| `winkelrek.glb` | [Wooden Retail Display Stand](https://sketchfab.com/3d-models/1c2973f635094006af136ca0c7284a75) | 3dvirtualcad | CC Attribution |
+| `boeken_set.glb` | [Antique Book Set](https://sketchfab.com/3d-models/a7e1164cca004a65ab53ce0e8553586c) | FrodoUndead | CC Attribution |
+| `boekenstapel.glb` | [Book Stack](https://sketchfab.com/3d-models/90944ea5739248f6b707d6c2b0955c3b) | Paubr | CC Attribution |
+| `knuffels.glb` | [Teddy bears](https://sketchfab.com/3d-models/e84b12b4ac20402aaf4d40f2219cd0e2) | hectopod | CC Attribution |
+| `mok.glb` | [Coffee Mug (School Project)](https://sketchfab.com/3d-models/5f5ccee1514c440887c072fae8e0d699) | Ole Gunnar Isager | CC Attribution |
+| `tas.glb` | [Tote Bag](https://sketchfab.com/3d-models/0b088d83e5f9458d88ab923e126f519e) | Jeremy E. Grayson | CC Attribution |
+| `kantoor90.glb` | [90s Retro Office Pack](https://sketchfab.com/3d-models/dadca97505214b9481d35e22c48e18df) | MadeByYeshe | CC Attribution |
+| `kluisjes.glb` | [Locker](https://sketchfab.com/3d-models/41f55ae53fca41c3b861cebe5244b5dd) | neverfollow81 | CC Attribution |
+| `portofoon.glb` | [Portable Radio – Walkie Talkie (Dual Band)](https://sketchfab.com/3d-models/0b44c0e7c01c4ba883d748640c022d8e) | KrylatovKim | CC Attribution |
+| `brandblusser.glb` | [Fire Extinguisher](https://sketchfab.com/3d-models/5676b179b3b744c0aaae53a3dcea2300) | Loïc | CC Attribution |
+| `klok.glb` | [Wall Clock](https://sketchfab.com/3d-models/2e964ac0242e4b1789adfd9549c653dc) | FelipeMSX | CC Attribution |
+| `whiteboards.glb` | [Whiteboards +](https://sketchfab.com/3d-models/7d8f4a0e7bfd4e44ad468b3a2075c4f8) | Michael V | CC Attribution |
+| `waterkoeler.glb` | [Water cooler](https://sketchfab.com/3d-models/4b88c4c4e94c497ca39f831f374e89fc) | tboiston | CC Attribution |
