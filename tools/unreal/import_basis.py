@@ -63,6 +63,17 @@ def main():
             raise RuntimeError(f"import failed {stem}")
         slots = list(sm.get_editor_property("static_materials"))
         bad = []
+        if stem.endswith("_glas"):                      # see-through: clear glass, no Nanite (it cannot draw glass)
+            clear = bl.master_glass_clear()
+            for s in slots:
+                s.set_editor_property("material_interface", clear)
+            sm.set_editor_property("static_materials", slots)
+            ns = sm.get_editor_property("nanite_settings")
+            ns.set_editor_property("enabled", False)
+            sm.set_editor_property("nanite_settings", ns)
+            eal.save_loaded_asset(sm)
+            unreal.log_warning(f"[ue] {stem}: {len(slots)} glass slots")
+            continue
         for s in slots:
             nm = str(s.material_slot_name)
             base = nm[:-4] if nm[-4:-3] == "_" and nm[-3:].isdigit() else nm
@@ -110,10 +121,9 @@ def props(src):
             raise RuntimeError(f"no mesh from {t.filename}")
         for p in meshes:
             sm = unreal.load_asset(p)
-            if any(see_through(sl.material_interface) for sl in sm.get_editor_property("static_materials")):
-                continue                     # Nanite cannot draw glass: the vitrines stay normal meshes
-            ns = sm.get_editor_property("nanite_settings")
-            ns.set_editor_property("enabled", True)
+            ns = sm.get_editor_property("nanite_settings")      # Nanite cannot draw glass: those stay normal meshes
+            ns.set_editor_property("enabled", not any(see_through(sl.material_interface)
+                                                      for sl in sm.get_editor_property("static_materials")))
             sm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(sm)
         unreal.log_warning(f"[ue] prop {pathlib.Path(t.filename).stem}: {meshes}")

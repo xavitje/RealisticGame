@@ -44,7 +44,7 @@ CAMS = {
     "politie_slagboom": ((-849.5, 441.8, 1.7), (-853.9, 449.9, 1.2), 24.0),     # barrier before the gate
     "museum_ingang": ((-671.8, 111.5, 1.7), (-658.9, 117.9, 9.0), 20.0),         # museum front from the quay
     "museum_laadperron": ((-634.5, 227.7, 1.7), (-646.0, 217.0, 3.5), 24.0),     # museum loading dock at the back
-    "museum_hal": ((-656.3, 137.7, 3.3), (-651.2, 177.4, 6.6), 18.0),           # main hall: café under the pyramid
+    "museum_hal": ((-661.2, 135.3, 3.3), (-649.2, 177.1, 6.6), 18.0),           # main hall (beside Apollo): café, pyramid
     "museum_galerij": ((-673.3, 135.4, 9.3), (-647.8, 171.9, 3.6), 18.0),       # from the first-floor gallery
     "museum_cafe": ((-645.8, 156.5, 3.3), (-652.4, 167.5, 4.1), 20.0),
     "museum_dienstdeur": ((-643.1, 223.7, 1.7), (-655.3, 218.3, 1.6), 24.0),    # staff door with keypad
@@ -252,6 +252,11 @@ def stage_level():
         info = json.loads(pol.read_text(encoding="utf-8"))
         eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
                                     unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
+        gl = unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}_glas")
+        if gl:                                          # its glass: see-through, no shadow, so daylight comes in
+            ga = eas.spawn_actor_from_object(gl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+            ga.set_actor_label(f"{bname.capitalize()}_glas")
+            ga.static_mesh_component.set_editor_property("cast_shadow", False)
         unreal.log(f"[ue] {bname} placed")
         museum_extras(eas, info)
         if not info.get("cars"):

@@ -1988,8 +1988,11 @@ def export(b, m, extra):
     objs = [o for o in b.objs if o.type in ("MESH", "CURVE", "FONT") and o.name in bpy.data.objects]
     out = ROOT / "unreal" / "export" / "museum"
     out.mkdir(parents=True, exist_ok=True)
-    real = export_ue.realize_all({"museum": objs})
-    real["museum"] = [(me, to_city @ mw) for me, mw in real["museum"]]
+    glass = [o for o in objs if o.type == "MESH" and o.data.materials and all(mt == m.glass for mt in o.data.materials)]
+    objs = [o for o in objs if o not in glass]          # glass: its own see-through mesh (Nanite draws no glass)
+    real = export_ue.realize_all({"museum": objs, "museum_glas": glass})
+    for k in real:
+        real[k] = [(me, to_city @ mw) for me, mw in real[k]]
     info = dict(yaw_deg=math.degrees(theta), lamps=[], materials={}, triangles={}, cars=[])
     px, py, ps = PYR[0], PYR[1], PYR[2] / 2 + 1.0
     for x in range(int(CX0) + 3, int(CX1) - 1, 8):      # hall lamps (Unreal point lights): ground floor, not in the pyramid
@@ -2016,6 +2019,8 @@ def export(b, m, extra):
             break
         q *= 1.6
     info["triangles"]["museum"] = export_ue.export_group("museum", real["museum"], out, rename)
+    info["triangles"]["museum_glas"] = export_ue.export_group("museum_glas", real["museum_glas"], out, None)
+    info["materials"][m.glass.name] = export_ue.material_info(m.glass)
     # the door leaves: own meshes in their own frame, placed (and moved) in Unreal by MuseumDoor actors
     leaves = door_leaves(m, extra["doors"])
     for stem, lobjs in leaves.items():
