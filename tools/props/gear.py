@@ -97,6 +97,56 @@ def upright(ob):
     ob.data.update()
 
 
+HOLO = FAB / "holographicpacked.fbx"     # Rafi 30-11 (Fab): holographic sight instead of the rifle's ACOG scope
+HOLO_ON_RIFLE = False                     # 30-11 evening: the rifle is bare, its sights are parts (tools/props/attachments.py)
+
+
+def holo_sight():
+    """Rafi 30-11: "lijkt te veel op sniper ... meer red dot": the rifle's ACOG goes, a holographic sight sits on the
+    rail where it stood. In the rifle's own units (Y = barrel, muzzle +Y, Z up); the sight's window faces -X in its file,
+    the battery cap +X, so +X turns to +Y (forward). Its red dot glows (emission); the window glass is a cut-out."""
+    from mathutils import Matrix
+    acog = bpy.data.objects.get("acog")
+    assert acog, "rifle: no acog object to replace"
+    rail_z = min((acog.matrix_world @ Vector(v)).z for v in acog.bound_box)
+    ys = [(acog.matrix_world @ Vector(v)).y for v in acog.bound_box]
+    xs = [(acog.matrix_world @ Vector(v)).x for v in acog.bound_box]
+    bpy.data.objects.remove(acog)
+    before = set(bpy.context.scene.objects)
+    bpy.ops.import_scene.fbx(filepath=str(HOLO))
+    holo = [o for o in bpy.context.scene.objects if o not in before and o.type == "MESH"][0]
+    for o in [o for o in bpy.context.scene.objects if o not in before and o.type != "MESH"]:
+        bpy.data.objects.remove(o)
+    unit = 0.84 / 6.786                       # metres per rifle unit (the rifle is 0.84 m long, 6.786 units)
+    holo.data.transform(holo.matrix_world)
+    holo.matrix_world = Matrix.Identity(4)
+    lo_z = min(v.co.z for v in holo.data.vertices)
+    holo.data.transform(Matrix.Translation((0.0, 0.0, -lo_z)))                     # base on z = 0
+    holo.data.transform(Matrix.Rotation(1.5708, 4, "Z"))                           # window to the back (-Y)
+    holo.data.transform(Matrix.Scale(1.0 / unit, 4))
+    holo.data.transform(Matrix.Translation(((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, rail_z)))
+    for slot in holo.material_slots:
+        m = slot.material
+        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        tex = [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image and "BaseColor" in n.image.name]
+        for inp in ("Base Color", "Metallic", "Roughness", "Normal", "Alpha"):
+            for link in list(b.inputs[inp].links):
+                m.node_tree.links.remove(link)
+        if tex:
+            m.node_tree.links.new(tex[0].outputs["Color"], b.inputs["Base Color"])
+            gt = m.node_tree.nodes.new("ShaderNodeMath")
+            gt.operation = "GREATER_THAN"
+            gt.inputs[1].default_value = 0.5
+            m.node_tree.links.new(tex[0].outputs["Alpha"], gt.inputs[0])
+            m.node_tree.links.new(gt.outputs["Value"], b.inputs["Alpha"])
+        b.inputs["Metallic"].default_value = 0.5
+        b.inputs["Roughness"].default_value = 0.45
+        if m.name.startswith("Red Dot"):
+            b.inputs["Emission Color"].default_value = (1.0, 0.05, 0.02, 1.0)
+            b.inputs["Emission Strength"].default_value = 30.0
+    return holo
+
+
 def build(name, src, tex, length):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if src.suffix == ".blend":
@@ -109,6 +159,8 @@ def build(name, src, tex, length):
         bpy.ops.import_scene.gltf(filepath=str(src))
     else:
         bpy.ops.import_scene.fbx(filepath=str(src))
+    if name == "rifle" and HOLO_ON_RIFLE:
+        holo_sight()
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     assert meshes, f"{name}: no meshes in {src.name}"
     for o in list(bpy.context.scene.objects):
@@ -173,5 +225,9 @@ def build(name, src, tex, length):
           f"{len(ob.data.materials)} materials")
 
 
-for n, (src, tex, length) in GEAR.items():
-    build(n, src, tex, length)
+import sys
+ONLY = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else list(GEAR)      # "-- rifle"; "--" alone: nothing
+if __name__ == "__main__":
+    for n, (src, tex, length) in GEAR.items():
+        if n in ONLY:
+            build(n, src, tex, length)

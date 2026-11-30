@@ -6,15 +6,17 @@ import unreal
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 tasks = []
-for src in sorted((ROOT / "assets" / "props" / "gear").glob("*.glb")):
+# the gear, and the weapon parts (sights, suppressor: tools/props/attachments.py) into /Game/Lab/Parts
+for src in sorted((ROOT / "assets" / "props" / "gear").glob("*.glb")) + sorted((ROOT / "assets" / "props" / "parts").glob("*.glb")):
     t = unreal.AssetImportTask()
-    t.filename, t.destination_path = str(src), "/Game/Lab/Gear/" + src.stem
+    t.filename, t.destination_path = str(src), ("/Game/Lab/Parts/" if src.parent.name == "parts" else "/Game/Lab/Gear/") + src.stem
     t.automated, t.replace_existing, t.save = True, True, True
     tasks.append(t)
 # a reimport kept the first import's materials (without textures: white gear, Rafi 29-11): start clean
-if unreal.EditorAssetLibrary.does_directory_exist("/Game/Lab/Gear"):
-    unreal.EditorAssetLibrary.delete_directory("/Game/Lab/Gear")
-assert len(tasks) == 3, f"expected rifle, pistol and flashlight, found {len(tasks)}"
+for folder in ("/Game/Lab/Gear", "/Game/Lab/Parts"):
+    if unreal.EditorAssetLibrary.does_directory_exist(folder):
+        unreal.EditorAssetLibrary.delete_directory(folder)
+assert len(tasks) == 6, f"expected rifle, pistol, flashlight + 3 parts, found {len(tasks)}"
 unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
 for t in tasks:
     meshes = [p for p in t.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]

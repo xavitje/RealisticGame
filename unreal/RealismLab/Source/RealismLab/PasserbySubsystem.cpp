@@ -29,6 +29,18 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		{
 			continue;
 		}
+		AddPerson(A);
+	}
+	for (const FPerson& P : People)
+	{
+		Faces += P.bFace;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[passerby] %d people, %d faces on the body's pose"), People.Num(), Faces);
+}
+
+void UPasserbySubsystem::AddPerson(AActor* A)
+{
+	{
 		FPerson P;
 		P.Actor = A;
 		USkeletalMeshComponent* Body = nullptr;
@@ -38,10 +50,10 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 			if (C->GetName() == TEXT("Body")) Body = C;
 			if (C->GetName() == TEXT("Face")) Face = C;
 		}
-		if (Body && Face)
+		if (Body && Face && !Face->LeaderPoseComponent.IsValid())
 		{
 			Face->SetLeaderPoseComponent(Body, true);
-			++Faces;
+			P.bFace = true;
 		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
@@ -49,7 +61,6 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		}
 		People.Add(MoveTemp(P));
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[passerby] %d people, %d faces on the body's pose"), People.Num(), Faces);
 }
 
 void UPasserbySubsystem::Tick(float DeltaTime)
@@ -120,4 +131,51 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 		Show(P.Hair, M < HairM);
 		Show(P.Small, M < SmallGroomM);
 	}
+}
+
+AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To, FVector& OutAt) const
+{
+	const FVector Dir = (To - From).GetSafeNormal();
+	const float Len = FVector::Dist(From, To);
+	float Best = Len;
+	AActor* Hit = nullptr;
+	for (const FPerson& P : People)
+	{
+		AActor* A = P.Actor.Get();
+		if (!A || A->GetActorLocation().Z < -1e5f)
+		{
+			continue;
+		}
+		// quick reject: more than 2 m from the line
+		const FVector Mid = A->GetActorLocation();
+		const float Along0 = FVector::DotProduct(Mid - From, Dir);
+		if (Along0 < -200.f || Along0 > Len + 200.f || FVector::Dist(From + Dir * Along0, Mid) > 250.f)
+		{
+			continue;
+		}
+		const USkeletalMeshComponent* Body = nullptr;
+		for (const USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(A))
+		{
+			if (S->GetName() == TEXT("Body"))
+			{
+				Body = S;
+			}
+		}
+		if (!Body || Body->IsSimulatingPhysics())
+		{
+			continue;          // already down
+		}
+		for (const TCHAR* Bone : {TEXT("head"), TEXT("spine_03"), TEXT("pelvis"), TEXT("thigh_l"), TEXT("thigh_r")})
+		{
+			const FVector B = Body->GetSocketLocation(Bone);
+			const float Along = FVector::DotProduct(B - From, Dir);
+			if (Along > 0.f && Along < Best && FVector::Dist(From + Dir * Along, B) < (FCString::Strcmp(Bone, TEXT("head")) == 0 ? 13.f : 22.f))
+			{
+				Best = Along;
+				Hit = A;
+				OutAt = From + Dir * Along;
+			}
+		}
+	}
+	return Hit;
 }

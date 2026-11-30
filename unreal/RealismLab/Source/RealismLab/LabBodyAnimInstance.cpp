@@ -4,7 +4,8 @@
 
 namespace
 {
-	constexpr float BlendSpeed = 6.f;     // per second: ±0.2 s to raise or lower the weapon
+	constexpr float HoldSpeed = 5.f;      // per second: ±0.2 s to take an item in the hands or put it away
+	constexpr float AimSpeed = 7.f;       // ±0.15 s to raise the weapon to the eye
 }
 
 void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
@@ -12,63 +13,123 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 	FAnimInstanceProxy::Initialize(InAnimInstance);
 	if (!bLinked)
 	{
-		// base: the whole body from the driver; layer 0: from spine_01 up, the hold pose
+		// base: the whole body from the driver; layers from spine_01 up: low ready, then the aim pose on top
 		Blend.BasePose.SetLinkNode(&Copy);
 		Copy.bCopyCurves = true;
 		Blend.BlendPoses.SetNum(1);
-		Blend.BlendPoses[0].SetLinkNode(&Hold);
+		Blend.BlendPoses[0].SetLinkNode(&Low);
 		Blend.BlendWeights = {0.f};
 		Blend.LayerSetup.SetNum(1);
 		Blend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
 		// local-space blend: the upper body turns with the pelvis at once (Rafi 29-11: in mesh space the spine stayed
 		// behind for a moment when he turned, "knikje in het middel")
 		Blend.bMeshSpaceRotationBlend = false;
-		Hold.SetLoopAnimation(true);
+		// aiming: mesh space, so the rifle points straight ahead whatever the legs do (30-11: in local space the aim
+		// clip's own hip turn was lost and the rifle pointed 45 degrees left)
+		AimBlend.BasePose.SetLinkNode(&Blend);
+		AimBlend.BlendPoses.SetNum(1);
+		AimBlend.BlendPoses[0].SetLinkNode(&Aim);
+		AimBlend.BlendWeights = {0.f};
+		AimBlend.LayerSetup.SetNum(1);
+		AimBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
+		AimBlend.bMeshSpaceRotationBlend = true;
+		ActBlend.BasePose.SetLinkNode(&AimBlend);
+		ActBlend.BlendPoses.SetNum(1);
+		ActBlend.BlendPoses[0].SetLinkNode(&Act);
+		ActBlend.BlendWeights = {0.f};
+		ActBlend.LayerSetup.SetNum(1);
+		ActBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
+		ActBlend.bMeshSpaceRotationBlend = true;
+		Act.SetLoopAnimation(false);
+		AddApply.Base.SetLinkNode(&ActBlend);
+		AddApply.Additive.SetLinkNode(&Add);
+		AddApply.Alpha = 0.f;
+		Add.SetLoopAnimation(false);
+		Lengths.Source.SetLinkNode(&AddApply);
+		ToCS.LocalPose.SetLinkNode(&Lengths);
+		IKR.ComponentPose.SetLinkNode(&ToCS);
+		IKL.ComponentPose.SetLinkNode(&IKR);
+		ToLocal.ComponentPose.SetLinkNode(&IKL);
+		for (FAnimNode_TwoBoneIK* K : {&IKR, &IKL})
+		{
+			K->EffectorLocationSpace = BCS_WorldSpace;
+			K->JointTargetLocationSpace = BCS_WorldSpace;
+			K->bAllowStretching = false;
+			K->Alpha = 0.f;
+		}
+		IKR.IKBone.BoneName = TEXT("hand_r");
+		IKL.IKBone.BoneName = TEXT("hand_l");
+		Low.SetLoopAnimation(true);
+		Low.SetPlayRate(0.f);              // the walk-with-rifle clip, frozen: a steady low-ready pose
+		Aim.SetLoopAnimation(true);
 		bLinked = true;
 	}
 	FAnimationInitializeContext Ctx(this);
-	Blend.Initialize_AnyThread(Ctx);
+	ToLocal.Initialize_AnyThread(Ctx);
 }
 
 void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 {
 	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
 	Copy.PreUpdate(InAnimInstance);           // reads the driver's bones on the game thread
-	if (WantHold && WantHold != Hold.GetSequence())
+	if (WantLow && WantLow != Low.GetSequence())
 	{
-		Hold.SetSequence(WantHold);
+		Low.SetSequence(WantLow);
 	}
-	Weight = FMath::FInterpConstantTo(Weight, TargetWeight, DeltaSeconds, BlendSpeed);
-	Blend.BlendWeights[0] = Hold.GetSequence() ? Weight : 0.f;
+	if (WantAim && WantAim != Aim.GetSequence())
+	{
+		Aim.SetSequence(WantAim);
+	}
+	Hold = FMath::FInterpConstantTo(Hold, TargetHold, DeltaSeconds, HoldSpeed);
+	Aiming = FMath::FInterpConstantTo(Aiming, TargetAim, DeltaSeconds, AimSpeed);
+	Blend.BlendWeights[0] = Low.GetSequence() ? Hold : 0.f;
+	AimBlend.BlendWeights[0] = Aim.GetSequence() ? Hold * Aiming : 0.f;
+	if (bRestartAct && WantAct)
+	{
+		bRestartAct = false;
+		Act.SetSequence(WantAct);
+		Act.SetAccumulatedTime(0.f);
+		ActTime = 0.f;
+		ActLen = WantAct->GetPlayLength();
+	}
+	ActTime += DeltaSeconds;
+	// in over 0.05 s, out over the last 0.2 s of the clip
+	const float In = FMath::Clamp(ActTime / 0.05f, 0.f, 1.f), Out = FMath::Clamp((ActLen - ActTime) / 0.2f, 0.f, 1.f);
+	ActBlend.BlendWeights[0] = Act.GetSequence() ? ActPeak * In * Out : 0.f;
+	if (bRestartAdd && WantAdd)
+	{
+		bRestartAdd = false;
+		Add.SetSequence(WantAdd);
+		Add.SetAccumulatedTime(0.f);
+		AddTime = 0.f;
+		AddLen = WantAdd->GetPlayLength();
+	}
+	AddTime += DeltaSeconds;
+	Lengths.PitchDeg = AimPitch;
+	Lengths.PitchW = Hold * (bPitchAlways ? 1.f : Aiming);
+	AddApply.Alpha = Add.GetSequence() && AddTime < AddLen ? AddPeak * FMath::Clamp((AddLen - AddTime) / 0.1f, 0.f, 1.f) : 0.f;
 }
 
 void FLabBodyProxy::UpdateAnimationNode(const FAnimationUpdateContext& InContext)
 {
-	Blend.Update_AnyThread(InContext);
+	ToLocal.Update_AnyThread(InContext);
 }
 
 void FLabBodyProxy::CacheBones()
 {
 	FAnimInstanceProxy::CacheBones();
 	FAnimationCacheBonesContext Ctx(this);
-	Blend.CacheBones_AnyThread(Ctx);
+	ToLocal.CacheBones_AnyThread(Ctx);
 }
 
 bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 {
-	Blend.Evaluate_AnyThread(Output);
+	ToLocal.Evaluate_AnyThread(Output);
 	// Rafi 29-11: with the mannequin's bone lengths Pieter's torso collapsed ("kleiner, middenlijf in elkaar"): keep
 	// the copied rotations but give every bone below the pelvis-root pair Pieter's own length (his reference pose).
 	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.
 	// (An IK Retargeter node did this properly but crashed when built in code, 29-11; shortcut until it runs.)
-	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
-	for (FCompactPoseBoneIndex I : Output.Pose.ForEachBoneIndex())
-	{
-		if (I.GetInt() > 1)
-		{
-			Output.Pose[I].SetTranslation(Bones.GetRefPoseTransform(I).GetTranslation());
-		}
-	}
+	// (the bone lengths are set in FAnimNode_LabRefLengths, before the hand IK)
 	return true;
 }
 
@@ -78,11 +139,88 @@ void ULabBodyAnimInstance::SetDriver(USkeletalMeshComponent* Driver)
 	Proxy().Copy.bUseAttachedParent = false;
 }
 
-void ULabBodyAnimInstance::SetHoldPose(UAnimSequenceBase* Pose)
+void ULabBodyAnimInstance::SetHoldPoses(UAnimSequenceBase* LowPose, UAnimSequenceBase* AimPose)
 {
-	if (Pose)
+	if (LowPose)
 	{
-		Proxy().WantHold = Pose;
+		Proxy().WantLow = LowPose;
+		Proxy().WantAim = AimPose;
 	}
-	Proxy().TargetWeight = Pose ? 1.f : 0.f;
+	Proxy().TargetHold = LowPose ? 1.f : 0.f;
+}
+
+void ULabBodyAnimInstance::SetAiming(bool bAiming)
+{
+	Proxy().TargetAim = bAiming ? 1.f : 0.f;
+}
+
+void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
+{
+	if (Clip && Clip->IsValidAdditive())
+	{
+		Proxy().WantAdd = Clip;
+		Proxy().bRestartAdd = true;
+		Proxy().AddPeak = Weight;
+	}
+	else if (Clip)
+	{
+		Proxy().WantAct = Clip;
+		Proxy().bRestartAct = true;
+		Proxy().ActPeak = Weight;
+	}
+}
+
+void ULabBodyAnimInstance::SetAimPitch(float Degrees, bool bAlways)
+{
+	Proxy().AimPitch = FMath::Clamp(Degrees, -70.f, 70.f);
+	Proxy().bPitchAlways = bAlways;
+}
+
+void FAnimNode_LabRefLengths::Evaluate_AnyThread(FPoseContext& Output)
+{
+	Source.Evaluate(Output);
+	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	for (FCompactPoseBoneIndex I : Output.Pose.ForEachBoneIndex())
+	{
+		if (I.GetInt() > 1)
+		{
+			Output.Pose[I].SetTranslation(Bones.GetRefPoseTransform(I).GetTranslation());
+		}
+	}	// aim up/down (M2: the gun stayed level when looking up or down; first person looked over the sights): turn
+	// spine_03 about the body's left-right axis (component X; MetaHuman faces +Y), arms, head and gun go along
+	// (PitchDeg/PitchW set by the proxy each frame)
+	const int32 SpineMesh = Bones.GetPoseBoneIndexForBoneName(TEXT("spine_03"));
+	if (PitchW > 0.01f && SpineMesh != INDEX_NONE && FMath::Abs(PitchDeg) > 0.5f)
+	{
+		const FCompactPoseBoneIndex Spine = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(SpineMesh));
+		if (Spine != INDEX_NONE)
+		{
+			FQuat Parent = FQuat::Identity;     // component-space rotation of spine_03's parent
+			for (FCompactPoseBoneIndex I = Output.Pose.GetParentBoneIndex(Spine); I != INDEX_NONE; I = Output.Pose.GetParentBoneIndex(I))
+			{
+				Parent = Output.Pose[I].GetRotation() * Parent;
+			}
+			const FQuat Bend(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-PitchDeg * PitchW));
+			Output.Pose[Spine].SetRotation(Parent.Inverse() * Bend * Parent * Output.Pose[Spine].GetRotation());
+		}
+	}
+}
+
+void ULabBodyAnimInstance::SetHandTargets(float AlphaR, const FVector& R, const FVector& PoleR, float AlphaL, const FVector& L, const FVector& PoleL,
+                                          bool bComponentSpace)
+{
+	FLabBodyProxy& P = Proxy();
+	// component space for the first-person arms: they and the gun hang from the camera, so the targets do not move
+	// when the view turns (world-space targets lagged a frame behind: the hands flew off the pistol, Rafi 30-11)
+	for (FAnimNode_TwoBoneIK* K : {&P.IKR, &P.IKL})
+	{
+		K->EffectorLocationSpace = bComponentSpace ? BCS_ComponentSpace : BCS_WorldSpace;
+		K->JointTargetLocationSpace = bComponentSpace ? BCS_ComponentSpace : BCS_WorldSpace;
+	}
+	P.IKR.Alpha = AlphaR;
+	P.IKR.EffectorLocation = R;
+	P.IKR.JointTargetLocation = PoleR;
+	P.IKL.Alpha = AlphaL;
+	P.IKL.EffectorLocation = L;
+	P.IKL.JointTargetLocation = PoleL;
 }

@@ -12,6 +12,24 @@ class UInputMappingContext;
 class UMaterialInterface;
 class UAnimSequenceBase;
 
+/** Rafi 30-11: the player chooses the rifle's sight and a suppressor (pause menu, "Uitrusting"); replicated. */
+UENUM()
+enum class ELabSight : uint8
+{
+	Iron,      // the rifle's own front sight post
+	Holo,      // holographic sight (Rafi's Fab model), default
+	Scope,     // ACOG-style magnifying scope (~3.5x)
+};
+
+USTRUCT()
+struct FLabLoadout
+{
+	GENERATED_BODY()
+
+	UPROPERTY() ELabSight RifleSight = ELabSight::Holo;
+	UPROPERTY() bool bSuppressor = false;
+};
+
 /** One piece of gear the player carries visibly on the body (plan: GTA-style, no inventory grid). */
 USTRUCT()
 struct FLabGear
@@ -44,11 +62,34 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lab") void ToggleGear(int32 Index);
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsFirstPerson() const { return bFirstPerson; }
 	UFUNCTION(BlueprintPure, Category = "Lab") int32 GetGearInHand() const { return InHand; }
+	UFUNCTION(BlueprintPure, Category = "Lab") bool IsAiming() const { return bAiming; }
+	/** First person with the rifle: 0 .. 1 how far into the red dot sight (the HUD draws it). */
+	float GetScopeAlpha() const;
+	const FLabLoadout& GetLoadout() const { return Loadout; }
+	/** Pause menu: next sight (iron -> holo -> scope), suppressor on/off. Saved for the next game too. */
+	void CycleSight();
+	void ToggleSuppressor();
+	/** The torch (item 3): left mouse switches it on/off while in the hand; the others see the beam too. */
+	void SetLamp(bool bOn);
+	bool IsLampOn() const { return bLampOn; }
+	/** A shot: the first-person gun kicks back and up (pistol harder). */
+	void Kick(float Strength) { KickAlpha = FMath::Min(1.f, KickAlpha + Strength); }
+	/** A shot without aiming (every client): the gun comes up from rest, points ahead for a moment, then sinks back. */
+	void NoteShot();
+	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
+	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
+	AActor* GetBody() const { return Body; }
+	/** Server, enemies: raise the gun (aim pose, faces its focus). */
+	void SetAimingAI(bool bOn);
+	/** CharacterInputState.<Prefix>... of the Game Animation Sample (WantsToCrouch, WantsToAim, ...). */
+	void SetSampleFlag(const TCHAR* Prefix, bool bOn);
+	/** One-shot upper-body clip on the visible body (fire kick, reload, hit reaction). */
+	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 	/** E: pick up the nearest loose item (actor tagged "lab_pickup") within reach, or put down what is on the back. */
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
 	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
-	UPROPERTY(EditAnywhere, Category = "Lab") TSubclassOf<AActor> BodyClass;
+	UPROPERTY(EditAnywhere, Replicated, Category = "Lab") TSubclassOf<AActor> BodyClass;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -63,14 +104,21 @@ private:
 	void SpawnBody();
 	void BindInput();
 	void ApplyView();
+	void PlaceViewModel(FLabGear& G);
+	void BuildFirstPersonArms();
+	void PlaceHands(FLabGear& G, bool bViewModel);
+	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
+	void Pause();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
 	UFUNCTION(Server, Reliable) void ServerInteract();
+	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
+	UFUNCTION() void OnRep_Aiming();
+	bool GetSampleFlag(const TCHAR* Prefix) const;
 	UFUNCTION() void OnRep_InHand() { PlaceGear(); }
 	UFUNCTION() void OnRestarted(APawn* Pawn);   // possessed by a local player: camera and input
 	void TestArgs();
-	void SetSampleFlag(const TCHAR* Prefix, bool bOn);   // CharacterInputState.<Prefix>... of the sample
 	void UpdateStrafe();                       // -LabGear=2 -LabFirst -LabShot=30 -LabShotFile=... (tools/unreal/game_shots.sh)
 
 	UPROPERTY() TArray<FLabGear> Gear;
@@ -80,21 +128,48 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;
 	/** First person: a camera actor at Pieter's eyes, made the view target (the sample's own camera stays on). */
 	UPROPERTY() TObjectPtr<class ACameraActor> FirstCam;
+	/** Third person while aiming: over the right shoulder (PlaceShoulderCam every tick). */
+	UPROPERTY() TObjectPtr<class ACameraActor> ShoulderCam;
+	/** First person (Rafi 30-11, like fps shooters): own arms + sleeves hanging from the camera, holding the gun that
+	 *  hangs from the camera too; the full body is hidden from the own camera (its shadow stays). */
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> FPArms;
+	UPROPERTY() TObjectPtr<USkeletalMeshComponent> FPSleeves;
 	/** What the player sees: the MetaHuman's Body (runs ULabBodyAnimInstance), or the driver if there is no body. */
 	UPROPERTY() TObjectPtr<USkeletalMeshComponent> Visible;
 	/** Upper-body pose per gear item while it is in the hand (null: none). */
-	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> HoldPoses;
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> HoldPoses;     // aim pose per item
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> LowPoses;      // low-ready pose per item
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<UInputAction> ViewAction;
 	UPROPERTY() TObjectPtr<UInputAction> HolsterAction;
 	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
+	UPROPERTY() TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
+	/** Right mouse with an item in the hand: aim pose and the small crosshair (replicated for the other players). */
+	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
+	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
+	UPROPERTY(ReplicatedUsing = OnRep_Lamp) bool bLampOn = false;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> Beam;
+	UFUNCTION() void OnRep_Lamp();
+	UFUNCTION(Server, Reliable) void ServerSetLamp(bool bOn);
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> SightPart;      // on the rifle, at the identity: the parts share its frame
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> MuzzlePart;
+	UFUNCTION() void OnRep_Loadout() { ApplyLoadout(); }
+	UFUNCTION(Server, Reliable) void ServerSetLoadout(FLabLoadout L);
+	void ApplyLoadout();
+	void SetLoadout(const FLabLoadout& L);
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
+	bool bDownView = false;     // first person but down: watching from third person
+	float SightAlpha = 0.f;
+	float ReloadAlpha = 0.f;
+	float KickAlpha = 0.f;
+	float ReadyAlpha = 0.f;     // first person: 0 at rest .. 1 held up ahead (after a shot without aiming)
+	double ShotUntil = 0.0;     // world time: held up and ahead until then      // first person: recoil of the last shots, dies away in ~0.15 s    // first person: 0 .. 1 how far the gun is tipped over for a reload     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };

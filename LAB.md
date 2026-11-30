@@ -1578,3 +1578,69 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
   het veld in CharacterInputState echt vindt is nog niet gecontroleerd (eerst loggen). Test: `LABSHOT=135 sh
   tools/unreal/game_shots.sh cam120 -LabFirst -LabLook=120` (draait na 100 s, terug na 115 s).
 - Ook open: knikje in het middel bij draaien (vermoedelijk de root-offset van de sample bij turn-in-place).
+
+## Game M2 – Vuurgevechten (30-11-2026, plan: Claude Doc "M2 – Vuurgevechten")
+
+Wat erin zit (alles in C++ in `unreal/RealismLab/Source/RealismLab`):
+- **Richten** (rechtermuis, alleen met iets in de hand): `ULabBodyAnimInstance` heeft drie lagen vanaf spine_01: lage
+  houding (bevroren loopframe met geweer, lokaal), richtpose (mesh space, anders wees het geweer 45° naar links) en een
+  actielaag (schot, herladen, wegschrikken). Bij richten in third person een eigen schoudercamera (`PlaceShoulderCam`,
+  de sample-camera hield Pieters hoofd voor het richtkruis) en strafe (hij kijkt waar je mikt). Richtkruis in `ALabHUD`.
+- **Schieten** (`ULabCombatComponent`, op BP_LabPlayer via `tools/unreal/add_combat.py`): linkermuis (geweer automatisch,
+  pistool per klik), R herladen, munitie rechtsonder. De server traceert elk schot (van het zicht, dan van de loop naar
+  dat punt; op objecttype: het visibility-kanaal ging door capsules heen), schade geweer 35 / pistool 25, hoofd x3.
+  Schutter ziet flits/geluid/terugslag meteen. Geluiden + kogelgat + mondingsvuur zelf gemaakt: `tools/props/combat_fx.py`
+  → `tools/unreal/import_combat_fx.py` (/Game/Lab/Fx). Animaties (UE5-mannequin, geretarget): `tools/unreal/retarget_actions.py`.
+- **Geraakt / neer / oppeppen**: rode rand, wegschrikken; bij 0 leven ragdoll (de verborgen mannequin gaat slap, Pieter
+  kopieert hem). Teamgenoot drukt E bij hem: na 4 s weer op met 30 leven.
+- **Vijanden** (`ALabEnemyController`, `-LabEnemies=N`, max 15): BP_LabPlayer met een ander MetaHuman-lichaam
+  (Bram/Daan/Henk/Sem/Youssef), zoeken de dichtstbijzijnde zichtbare speler (45 m), salvo's van 3-5, spreiding groeit met
+  afstand en krimpt als ze je langer zien; lopen naar waar ze je het laatst zagen.
+- **Aangereden worden** (`ULabTrafficSubsystem`): rijdende auto's (sequence) raken mensen op de server; vanaf 12 km/u
+  omver als ragdoll met de vaart van de auto, langzamer opzij geduwd.
+- **Dekking** (Q): tegen een muur of achter iets lagers (< 150 cm, auto) gehurkt; richten = opstaan; stopt aan het eind
+  van de dekking; weglopen = los.
+- **Menu's** (`ULabMenuWidget`, UMG in C++): startmenu (Spelen / Online hosten (`open Wijk?listen?LabNoMenu`) / Meedoen
+  met IP (opgeslagen in GameUserSettings) / Afsluiten), pauzemenu op Esc met toetsenoverzicht (pauzeert alleen solo).
+
+Testargumenten erbij: -LabAim -LabFire=S [-LabPitch=-20] [-LabReload] -LabEnemies=N -LabReviveAfter=S -LabCarTest=S
+-LabCover=S -LabMenu -LabPauseMenu -LabNoMenu -LabBigHoles. Fps: `python tools/unreal/measure_game.py --args "-LabNoMenu
+-LabEnemies=10 -LabGear=1"`; online: `NET_SERVER_ARGS=... NET_CLIENT_ARGS=... python tools/unreal/net_test.py 4`.
+
+Metingen: 10 vijanden 55,5 fps (1 % laag 46) bij 1440p DLSS Q; game thread 17,9 ms (animatie 5 ms, end-of-frame 4,9 ms,
+leven-sequence 2,6 ms), GPU 13 ms. Zonder vijanden 63.
+Fps-analyse 30-11 middag: zonder vijanden 62 fps (game thread 16,0 ms: animatie 4,5, end-of-frame 4,4, leven-sequence 2,5 ms), 10 vijanden kosten ±2,3 ms. Botsing van de verborgen mannequin staat nu uit tot de ragdoll (fysica 1,25 → 0,3 ms). Mensen tot 70 m tekenen en body-postprocess uit hielpen niet meetbaar. De echte winst zit in de wijk zelf (voorbijgangers via de Level Sequence, 585 skeletal-mesh-ticks).
+Open: fps met veel vijanden, first-person vizier niet precies in het midden, kogelgaten op
+kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pieter, gracht = ragdoll zakt naar de bodem.
+
+**30-11 middag/avond (na Rafi's test):**
+- Bovenlijf verdween bij schieten: schiet/treffer-clips zijn additief → nu via ApplyAdditive.
+- Naam: The Long Way Out (DefaultGame.ini ProjectName/ProjectDisplayedTitle, startmenu).
+- First person zoals fps-shooters: eigen armen (kopie van Pieters Body + mouwen, hoofd/benen verborgen) en het wapen
+  hangen aan de camera (FirstCam); handen met two-bone IK in component space op grip-punten uit de mesh-bounds; het hele
+  lichaam is voor de eigen camera verborgen (SetHiddenInGame + schaduw). Neer = third person. Pistool zit onder het
+  richtkruis; geweer: Rafi's holografisch vizier (assets/fab/holographicpacked.fbx, vervangt de ACOG in gear.py, glas als
+  cut-out) waar je bij richten echt doorheen kijkt (dot-punt in gear.py-uitvoer → PlaceViewModel).
+- Vijanden zoeken dekking: obstakels binnen 15 m (botsvorm, niet de getekende bounds: boomkroon), plek erachter gezien
+  vanaf de speler, zelfde straatniveau (boten/gracht uit), vrij, en echt gedekt (objecttype-trace zoals kogels). Test
+  met -LabGod (spelers gaan niet neer). Werkt bij bomen; auto's staan in de test-straat te ver weg.
+- Museumdeuren (stad-thread) in main; E: helpen → deur/codepaneel → oppakken.
+- Open: handen staan nog laag in beeld (linkerhand onder het geweer buiten beeld), vizier kiezen + silencer + Rafi's
+  pistol-9mm-custom (volgende mijlpaal), vijanden lopen een speler na de gracht in, fps voorbijgangers.
+- NOOIT `taskkill //IM UnrealEditor.exe`: de stad-thread draait een eigen editor; Unreal-vensters afspreken via de coordinator.
+
+**30-11 avond (Rafi speelt zelf):**
+- Rusthouding first person (low ready), heupvuur brengt het wapen even naar voren, terugslag op het view-model, herladen =
+  wapen kantelt (handen blijven erop), linkerhand onder de handguard (vast punt 9,0,3.5 cm in het geweer).
+- Camera: na het verplaatsen van FirstCam `PlayerCameraManager->UpdateCamera(0)`, anders loopt het wapen een beeld voor
+  op het kruis bij draaien. First->third laat de kijkrichting staan.
+- Wapenonderdelen: `tools/props/attachments.py` (kaal geweer + sight_holo/sight_acog/suppressor in het frame van het
+  geweer; gear.py heeft holo_sight weer, HOLO_ON_RIFLE=False). Keuze in het pauzemenu (Uitrusting), GameUserSettings
+  [LabLoadout], gerepliceerd (FLabLoadout). Kijker = HUD-kijkerbeeld, holo/ijzer = echt 3D.
+- Geluiden: Fab "Free Weapon Sound Effects" (SoundLab1, Standard License) in Content/FreeWeaponSFX (niet in git; uit
+  D:\GameAnimationSample gekopieerd). Geen gedempte opnames: demper = zachter + hogere toon.
+- Opnieuw beginnen (Enter als je neer ligt / pauzemenu), laadscherm (MoviePlayer, Lowland Games) + HUD-dekking tot
+  streaming rustig is, voorbijgangers raken via UPasserbySubsystem::RayHitPerson (hun body heeft geen collision) en
+  dan ragdoll, zaklamp met spotlight (linkermuis), boten deinen (ULabWaterSubsystem), HUD-magazijnstreepjes.
+- Open: echte gracht-water/zwemmen, Rafi's pistol-9mm-custom (pak is een losse onderdelenset), instellingenmenu (later,
+  eerst bedenken), fps voorbijgangers, misvormde voorbijganger (vermoedelijk streaming/LOD bij de start).
