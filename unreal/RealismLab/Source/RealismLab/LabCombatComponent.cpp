@@ -64,6 +64,7 @@ void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ULabCombatComponent, Health);
 	DOREPLIFETIME(ULabCombatComponent, bDown);
+	DOREPLIFETIME(ULabCombatComponent, DownPush);
 	DOREPLIFETIME(ULabCombatComponent, bReloading);
 	DOREPLIFETIME(ULabCombatComponent, bReviving);
 	DOREPLIFETIME(ULabCombatComponent, Mag);
@@ -466,15 +467,47 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	MulticastFlinch(Dir);
 	if (Health <= 0.f)
 	{
-		bDown = true;
-		bTrigger = false;
-		OnRep_Down();
-		float After = 0.f;
-		if (FParse::Value(FCommandLine::Get(), TEXT("LabReviveAfter="), After) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+		DownPush = Dir.GetSafeNormal() * 150.f;
+		GoDown();
+	}
+}
+
+void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
+{
+	if (bDown || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	const float Kmh = Velocity.Size() * 0.036f;
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s at %.0f km/h"), *GetOwner()->GetName(), Car ? *Car->GetName() : TEXT("a car"), Kmh);
+	ClientHurt(-Velocity.GetSafeNormal());
+	if (Kmh < 12.f)      // a car at 15-20 km/h knocks an adult over (the Wijk's cars drive about that)
+	{
+		// creeping: a shove out of the way and a bruise
+		Health = FMath::Max(1.f, Health - Kmh);
+		if (ACharacter* C = Cast<ACharacter>(GetOwner()))
 		{
-			FTimerHandle T;     // test: as if a team mate helps him up
-			GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]() { StartRevive(nullptr); }), After, false);
+			C->LaunchCharacter(Velocity * 1.2f + FVector(0.f, 0.f, 150.f), true, true);
 		}
+		MulticastFlinch(Velocity);
+		return;
+	}
+	// faster: thrown over the bonnet, down at once (badly hurt; a team mate can still help him up)
+	Health = 0.f;
+	DownPush = Velocity * 1.1f + FVector(0.f, 0.f, 250.f + Velocity.Size() * 0.2f);
+	GoDown();
+}
+
+void ULabCombatComponent::GoDown()
+{
+	bDown = true;
+	bTrigger = false;
+	OnRep_Down();
+	float After = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabReviveAfter="), After) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+	{
+		FTimerHandle T;     // test: as if a team mate helps him up
+		GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]() { StartRevive(nullptr); }), After, false);
 	}
 }
 
@@ -557,6 +590,10 @@ void ULabCombatComponent::OnRep_Down()
 	M->SetAllBodiesSimulatePhysics(true);
 	M->SetSimulatePhysics(true);
 	M->WakeAllRigidBodies();
+	if (!DownPush.IsNearlyZero())
+	{
+		M->AddImpulseToAllBodiesBelow(DownPush, NAME_None, true);    // velocity change: same for light and heavy bones
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s is down"), *C->GetName());
 }
 

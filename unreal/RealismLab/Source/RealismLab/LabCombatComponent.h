@@ -38,6 +38,8 @@ public:
 	void ApplyHit(float Damage, bool bHead, const FVector& Dir, AActor* By);
 	/** Server: fire weapon 0 (rifle) or 1 (pistol) from Start along Dir (players: the view; enemies: their eyes). */
 	void Fire(int32 Weapon, const FVector& Start, const FVector& Dir);
+	/** Server: a car at Velocity (cm/s) ran into him: knocked over above ~12 km/h, else shoved aside. */
+	void HitByVehicle(const FVector& Velocity, AActor* Car);
 	/** R (players) or an empty magazine (enemies). */
 	void Reload();
 	/** Server: someone (By) starts helping this downed player up; done after ReviveTime if he stays close. */
@@ -73,6 +75,8 @@ private:
 
 	UPROPERTY(Replicated) float Health = 100.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Down) bool bDown = false;
+	/** The push the body gets as it goes down (velocity change, cm/s): a bullet's nudge or a car's blow. */
+	UPROPERTY(Replicated) FVector_NetQuantize10 DownPush = FVector::ZeroVector;
 	UPROPERTY(ReplicatedUsing = OnRep_Reloading) bool bReloading = false;
 	UPROPERTY(Replicated) bool bReviving = false;
 	UPROPERTY(Replicated) TArray<int32> Mag;        // per weapon (0 rifle, 1 pistol)
@@ -108,4 +112,5 @@ private:
 	FRotator MeshRelRot = FRotator::ZeroRotator;
 	FName MeshProfile;
 	void FinishRevive();
+	void GoDown();
 };
