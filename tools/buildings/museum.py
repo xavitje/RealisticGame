@@ -736,6 +736,17 @@ def export(b, m, extra):
     real = export_ue.realize_all({"museum": objs})
     real["museum"] = [(me, to_city @ mw) for me, mw in real["museum"]]
     info = dict(yaw_deg=math.degrees(theta), lamps=[], materials={}, triangles={}, cars=[])
+    px, py, ps = PYR[0], PYR[1], PYR[2] / 2 + 1.0
+    for x in range(int(CX0) + 3, int(CX1) - 1, 8):      # hall lamps (Unreal point lights): ground floor, not in the pyramid
+        for y in range(int(CY0) + 3, int(CY1) - 1, 8):
+            if not (abs(x - px) < ps and abs(y - py) < ps):
+                info["lamps"].append([round(v, 3) for v in (to_city @ Vector((x, y, F1 - 1.2)))[:3]])
+    for x in range(int(CX0) + 2, int(CX1), 8):          # first-floor galleries, both long sides
+        for y in (CY0 + GD / 2, CY1 - GD / 2):
+            info["lamps"].append([round(v, 3) for v in (to_city @ Vector((x, y, F1 + 3.0)))[:3]])
+    for y in range(int(CY0) + 6, int(CY1) - 4, 8):
+        for x in (CX0 + GD / 2, CX1 - GD / 2):
+            info["lamps"].append([round(v, 3) for v in (to_city @ Vector((x, y, F1 + 3.0)))[:3]])
     used = sorted({mt.name for me, _ in real["museum"] for mt in me.materials if mt})
     infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
     q = 0.02

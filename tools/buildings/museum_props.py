@@ -68,8 +68,8 @@ def for_unreal(name, out_dir):
         c = o.copy()
         c.data = o.data.copy()
         c.data.transform(m @ o.matrix_world)
+        c.parent = None                  # first: unparenting after would put the parent's scale/turn back
         c.matrix_world = Matrix.Identity(4)
-        c.parent = None
         bpy.context.scene.collection.objects.link(c)
         parts.append(c)
     for c in parts:

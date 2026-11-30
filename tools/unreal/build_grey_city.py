@@ -181,7 +181,17 @@ def museum_extras(eas, info):
             a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
             a.set_editor_property("open_angle", -95.0)        # inwards
             a.set_editor_property("needs_code", True)
-    unreal.log_warning(f"[ue] museum: {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
+    for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
+        li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
+        lc = li.point_light_component
+        lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
+        lc.set_editor_property("intensity", 6000.0)
+        lc.set_editor_property("use_temperature", True)
+        lc.set_editor_property("temperature", 3200.0)
+        lc.set_editor_property("attenuation_radius", 1400.0)
+        lc.set_editor_property("cast_shadows", False)
+        li.set_actor_label(f"Museum_Lamp_{k}")
+    unreal.log_warning(f"[ue] museum: {len(info.get('lamps', []))} lamps, {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
 
 
 def stage_level():
