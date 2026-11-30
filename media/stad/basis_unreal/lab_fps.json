@@ -17,41 +17,56 @@
  "basis_woonkamer": {
   "avg_fps": 8.1,
   "low1_fps": 8.0,
-  "avg_ms": 122.9
+  "avg_ms": 123.18
  },
  "haven": {
-  "avg_fps": 11.1,
+  "avg_fps": 8.0,
   "low1_fps": 8.0,
-  "avg_ms": 90.15
+  "avg_ms": 125.0
+ },
+ "museum_ingang": {
+  "avg_fps": 16.0,
+  "low1_fps": 8.0,
+  "avg_ms": 62.41
+ },
+ "museum_laadperron": {
+  "avg_fps": 113.5,
+  "low1_fps": 88.2,
+  "avg_ms": 8.81
  },
  "museum_plein": {
-  "avg_fps": 48.4,
-  "low1_fps": 27.7,
-  "avg_ms": 20.66
+  "avg_fps": 52.2,
+  "low1_fps": 41.9,
+  "avg_ms": 19.16
  },
  "politie_binnenplaats": {
-  "avg_fps": 109.7,
-  "low1_fps": 77.6,
-  "avg_ms": 9.12
+  "avg_fps": 117.0,
+  "low1_fps": 89.6,
+  "avg_ms": 8.55
+ },
+ "politie_klok": {
+  "avg_fps": 119.3,
+  "low1_fps": 102.9,
+  "avg_ms": 8.38
  },
  "politie_straat": {
-  "avg_fps": 112.3,
-  "low1_fps": 84.8,
-  "avg_ms": 8.91
+  "avg_fps": 118.0,
+  "low1_fps": 97.7,
+  "avg_ms": 8.48
  },
  "stad_overzicht": {
-  "avg_fps": 118.0,
-  "low1_fps": 99.3,
-  "avg_ms": 8.47
+  "avg_fps": 119.7,
+  "low1_fps": 106.4,
+  "avg_ms": 8.36
  },
  "stadshart": {
-  "avg_fps": 115.3,
-  "low1_fps": 87.9,
-  "avg_ms": 8.67
+  "avg_fps": 119.0,
+  "low1_fps": 103.7,
+  "avg_ms": 8.4
  },
  "tuinstad": {
-  "avg_fps": 111.9,
-  "low1_fps": 82.6,
-  "avg_ms": 8.94
+  "avg_fps": 118.2,
+  "low1_fps": 99.6,
+  "avg_ms": 8.46
  }
 }
