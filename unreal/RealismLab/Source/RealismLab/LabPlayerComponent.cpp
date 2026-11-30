@@ -113,7 +113,8 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		FirstCam = GetWorld()->SpawnActor<ACameraActor>(P);
 		FirstCam->GetCameraComponent()->SetConstraintAspectRatio(false);
 		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
-		FirstCam->AttachToComponent(Visible ? Visible.Get() : C->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, TEXT("head"));
+		// not attached: placed every tick after the bones (attached to the head it turned with the head's late pose
+		// changes, and looking through the sights it rolled sideways, 30-11)
 		// aiming in third person: our own camera over the right shoulder (the sample's aim camera kept Pieter's head
 		// in front of the crosshair, 30-11)
 		ShoulderCam = GetWorld()->SpawnActor<ACameraActor>(P);
@@ -333,7 +334,19 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		const FVector Steady(C->GetActorLocation().X, C->GetActorLocation().Y, Head.Z);
 		const FVector Target = FMath::Lerp(Steady + Yaw.RotateVector(FVector(12.f, 0.f, 0.f)), Head, 0.1f);
 		EyeZ = EyeZ == 0.f ? Target.Z : FMath::FInterpTo(EyeZ, Target.Z, DeltaTime, 4.f);    // smooth the bob
-		FirstCam->SetActorLocationAndRotation(FVector(Target.X, Target.Y, EyeZ), V);
+		FVector Eye(Target.X, Target.Y, EyeZ);
+		// aiming: the eye goes behind the gun's sights (top of the gun, rear third) in ~0.15 s (M2: the sights sat low
+		// right of the crosshair); shortcut: the sight point from the mesh bounds, per-weapon sight sockets later
+		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming && Gear.IsValidIndex(InHand) ? 1.f : 0.f, DeltaTime, 7.f);
+		if (SightAlpha > 0.f && Gear.IsValidIndex(InHand) && Gear[InHand].Mesh->GetStaticMesh())
+		{
+			const UStaticMeshComponent* M = Gear[InHand].Mesh;
+			const FBox B = M->GetStaticMesh()->GetBoundingBox();
+			const FVector SightLocal(B.Min.X + 0.3f * (B.Max.X - B.Min.X), B.GetCenter().Y, B.Max.Z);
+			const FVector Sight = M->GetComponentTransform().TransformPosition(SightLocal) - V.Vector() * 18.f - FVector(0.f, 0.f, 3.f);   // the scope's axis, ~3 cm below its top
+			Eye = FMath::Lerp(Eye, Sight, FMath::SmoothStep(0.f, 1.f, SightAlpha));
+		}
+		FirstCam->SetActorLocationAndRotation(Eye, V);
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugCam")))
 		{
 			// shake test: how far the eye moves up/down and sideways (relative to the capsule) per frame
@@ -348,6 +361,8 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (FPlatformTime::Seconds() - Last > 2.0)
 		{
 			Last = FPlatformTime::Seconds();
+			UE_LOG(LogTemp, Warning, TEXT("[yaw] pitch control %.0f cam %s sight %.2f"), C->GetControlRotation().Pitch,
+			       FirstCam ? *FirstCam->GetActorRotation().ToString() : TEXT("-"), SightAlpha);
 			UE_LOG(LogTemp, Warning, TEXT("[yaw] fp %d control %.0f actor %.0f driver-root %.0f body-pelvis %.0f"), bFirstPerson,
 			       C->GetControlRotation().Yaw, C->GetActorRotation().Yaw,
 			       C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw, Visible ? Visible->GetSocketRotation(TEXT("pelvis")).Yaw : 0.f);
@@ -360,6 +375,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (!C || !Gear.IsValidIndex(InHand) || !Visible)
 	{
 		return;
+	}
+	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
+	{
+		A->SetAimPitch(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch));
 	}
 	// the item in the hand, placed by the hands of the aim pose (Rafi 29-11: it floated beside open hands): the grip in
 	// the right palm, the barrel along right hand -> left hand when the left hand is ahead (rifle), else along the
@@ -382,7 +401,9 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	const FRotator View = bFirstPerson ? FRotator(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f)
 	                                   : FRotator(0.f, C->GetActorRotation().Yaw, 0.f);
 	FVector Fwd = View.Vector();
-	if (FVector::DotProduct(L - R, Fwd) > 15.f)
+	// first person, aiming: the gun exactly along the view, so the sights sit on the crosshair (the aim clip held it
+	// ~10 degrees left; the hands are mostly out of view there)
+	if (FVector::DotProduct(L - R, Fwd) > 15.f && !(bFirstPerson && bAiming))
 	{
 		Fwd = (L - R).GetSafeNormal();
 	}

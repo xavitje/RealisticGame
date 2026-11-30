@@ -114,6 +114,24 @@ bool FLabBodyProxy::Evaluate(FPoseContext& Output)
 	// The pelvis keeps the driver's translation: it carries the walk's up-and-down and the crouch.
 	// (An IK Retargeter node did this properly but crashed when built in code, 29-11; shortcut until it runs.)
 	const FBoneContainer& Bones = Output.Pose.GetBoneContainer();
+	// aim up/down (M2: the gun stayed level when looking up or down; first person looked over the sights): turn
+	// spine_03 about the body's left-right axis (component X; MetaHuman faces +Y), arms, head and gun go along
+	const float PitchW = Hold * Aiming;
+	const int32 SpineMesh = Bones.GetPoseBoneIndexForBoneName(TEXT("spine_03"));
+	if (PitchW > 0.01f && SpineMesh != INDEX_NONE && FMath::Abs(AimPitch) > 0.5f)
+	{
+		const FCompactPoseBoneIndex Spine = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(SpineMesh));
+		if (Spine != INDEX_NONE)
+		{
+			FQuat Parent = FQuat::Identity;     // component-space rotation of spine_03's parent
+			for (FCompactPoseBoneIndex I = Output.Pose.GetParentBoneIndex(Spine); I != INDEX_NONE; I = Output.Pose.GetParentBoneIndex(I))
+			{
+				Parent = Output.Pose[I].GetRotation() * Parent;
+			}
+			const FQuat Bend(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-AimPitch * PitchW));
+			Output.Pose[Spine].SetRotation(Parent.Inverse() * Bend * Parent * Output.Pose[Spine].GetRotation());
+		}
+	}
 	for (FCompactPoseBoneIndex I : Output.Pose.ForEachBoneIndex())
 	{
 		if (I.GetInt() > 1)
@@ -159,4 +177,9 @@ void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
 		Proxy().bRestartAct = true;
 		Proxy().ActPeak = Weight;
 	}
+}
+
+void ULabBodyAnimInstance::SetAimPitch(float Degrees)
+{
+	Proxy().AimPitch = FMath::Clamp(Degrees, -70.f, 70.f);
 }

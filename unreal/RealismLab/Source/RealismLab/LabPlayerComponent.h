@@ -117,4 +117,5 @@ private:
 	bool bFirstPerson = false;
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
+	float SightAlpha = 0.f;     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };

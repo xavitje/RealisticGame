@@ -41,6 +41,7 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	UAnimSequenceBase* WantAdd = nullptr;
 	bool bRestartAdd = false;
 	float AddTime = 0.f, AddLen = 0.f, AddPeak = 0.f;
+	float AimPitch = 0.f;        // degrees, the view's up/down: the upper body bends with it while aiming
 	UAnimSequenceBase* WantLow = nullptr;
 	UAnimSequenceBase* WantAim = nullptr;
 	float Hold = 0.f, TargetHold = 0.f;          // 0 nothing in the hands .. 1 holding
@@ -64,6 +65,8 @@ public:
 	/** Low = held pose, Aim = raised pose; nullptr Low: nothing in the hands (blends back to the driver's arms). */
 	void SetHoldPoses(UAnimSequenceBase* Low, UAnimSequenceBase* AimPose);
 	void SetAiming(bool bAiming);
+	/** The view's pitch (degrees, + up): while aiming the upper body bends so the gun follows it. */
+	void SetAimPitch(float Degrees);
 	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */
 	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 
