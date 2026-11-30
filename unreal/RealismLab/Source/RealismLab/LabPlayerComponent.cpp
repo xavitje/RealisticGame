@@ -43,10 +43,11 @@ namespace
 	// Rafi's props (tools/props/gear.py: X = barrel/beam forward). Offsets from the bone's position in actor axes,
 	// pinned to the bone at BeginPlay (Rafi 29-11: offsets from the capsule centre left them floating).
 	const FGearSpec GearSpecs[] = {
-		// rifle slung across the back, muzzle up over the right shoulder
+		// rifle slung across the back, muzzle up over the right shoulder: steep, its middle on the spine, flat on the back
+	// (Rafi 30-11: "wapen op mn rug klopt niet": at 35 degrees it stuck out sideways, a hand's width off the back)
 		{TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Walk_Fwd_Pieter.MF_Rifle_Walk_Fwd_Pieter"),
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Idle_ADS_Pieter.MF_Rifle_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
-		 FTransform(FRotator(35.f, 90.f, 0.f), FVector(-24.f, -4.f, -4.f)), FTransform(FRotator::ZeroRotator, FVector(-20.f, 0.f, -6.f))},
+		 FTransform(FRotator(55.f, 90.f, 0.f), FVector(-17.f, 0.f, -6.f)), FTransform(FRotator::ZeroRotator, FVector(-20.f, 0.f, -6.f))},
 		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
 		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
@@ -311,7 +312,13 @@ void ULabPlayerComponent::PlaceGear()
 		const FName Bone = bHand ? FName(TEXT("hand_r")) : G.HolsterBone;
 		const FTransform& O = bHand ? G.HandOffset : G.HolsterOffset;
 		G.Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
-		G.Mesh->SetWorldLocationAndRotation(M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation()), Q * O.GetRotation());
+		FVector At = M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation());
+		if (!bHand && i == 0 && G.Mesh->GetStaticMesh())
+		{
+			// the rifle's offset is for its middle (the mesh origin sits at the grip)
+			At -= (Q * O.GetRotation()).RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * G.Mesh->GetRelativeScale3D());
+		}
+		G.Mesh->SetWorldLocationAndRotation(At, Q * O.GetRotation());
 		G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
 	}
 }
@@ -326,6 +333,23 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabAim")) && Gear.IsValidIndex(InHand) && !GetSampleFlag(TEXT("WantsToAim")))
 		{
 			SetSampleFlag(TEXT("WantsToAim"), true);    // test: as if right mouse is held (the sample's aim camera too)
+		}
+		// Rafi 1-12: looking far up/back the view went over the top (upside down) and the body bent back through itself:
+		// the view's pitch kept between 70 down and 65 up
+		if (APlayerController* PCP = Cast<APlayerController>(C->GetController()))
+		{
+			FRotator CR = PCP->GetControlRotation();
+			const float P = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch), -70.f, 65.f);
+			if (!FMath::IsNearlyEqual(P, FRotator::NormalizeAxis(CR.Pitch)))
+			{
+				CR.Pitch = P;
+				PCP->SetControlRotation(CR);
+			}
+			if (PCP->PlayerCameraManager)
+			{
+				PCP->PlayerCameraManager->ViewPitchMin = -70.f;
+				PCP->PlayerCameraManager->ViewPitchMax = 65.f;
+			}
 		}
 		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim"));
 		if (bWant != bAiming)
@@ -456,7 +480,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
 	{
 		A->SetAiming(bAiming || GetWorld()->GetTimeSeconds() < ShotUntil);
-		A->SetAimPitch(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch));
+		A->SetAimPitch(FMath::Clamp(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch), -60.f, 60.f));   // no bending through himself
 	}
 	// the item in the hand, placed by the hands of the aim pose (Rafi 29-11: it floated beside open hands): the grip in
 	// the right palm, the barrel along right hand -> left hand when the left hand is ahead (rifle), else along the
@@ -472,13 +496,6 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		       *(Visible->GetBoneSpaceTransforms().IsValidIndex(Visible->GetBoneIndex(TEXT("index_02_r"))) ? Visible->GetBoneSpaceTransforms()[Visible->GetBoneIndex(TEXT("index_02_r"))].Rotator().ToString() : FString(TEXT("?"))),
 		       Visible->GetAnimInstance() ? *Visible->GetAnimInstance()->GetClass()->GetName() : TEXT("none"));
 	}
-	const FVector R = Visible->GetSocketLocation(TEXT("hand_r"));
-	const FVector L = Visible->GetSocketLocation(TEXT("hand_l"));
-	const FVector Palm = (R + Visible->GetSocketLocation(TEXT("middle_metacarpal_r"))) * 0.5f;
-	// third person: along the body (Rafi 29-11: "het wapen draait mee" with the camera); first person: along the view
-	const FRotator View = bFirstPerson ? FRotator(C->GetBaseAimRotation().Pitch, C->GetBaseAimRotation().Yaw, 0.f)
-	                                   : FRotator(0.f, C->GetActorRotation().Yaw, 0.f);
-	FVector Fwd = View.Vector();
 	const bool bView = bFirstPerson && FirstCam && Cast<APlayerController>(C->GetController());
 	if (bView)
 	{
@@ -486,19 +503,16 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	else
 	{
-		// third person: the grip in the right palm, the barrel along the body's facing: level while aiming (tilted
-		// with the view), pointing down-forward at low ready. (Not along right->left hand any more: the left hand is
-		// now put on the gun by IK, 30-11.)
+		// third person the same hold as first person (Rafi 30-11: "in first person kloppen de wapens wel, in third person
+		// niet ... pistool draait wel en handen niet"): the gun in front of the body's eyes, both hands put on it by IK,
+		// instead of hanging from the right palm while the hands followed the clip.
 		// the yaw of the body you SEE (the sample turns the mesh's root after the capsule; Rafi 30-11: pressing S the gun
 		// flipped round at once and the body after it). The mannequin's root faces +Y: +90 degrees.
+		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 6.f);
 		const float SeenYaw = bAiming ? C->GetActorRotation().Yaw : C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw + 90.f;
-		Fwd = FRotator(bAiming ? FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch) : -20.f, SeenYaw, 0.f).Vector();
-		const FQuat Q = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
-		if (G.Mesh->GetAttachParent() != Visible)
-		{
-			G.Mesh->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, TEXT("hand_r"));   // back from the camera
-		}
-		G.Mesh->SetWorldLocationAndRotation(Palm - Q.RotateVector(G.HandOffset.GetLocation()), Q);
+		const FQuat EyeQ = FRotator(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch), SeenYaw, 0.f).Quaternion();
+		const FTransform Eye(EyeQ, Visible->GetSocketLocation(TEXT("head")) + FRotator(0.f, SeenYaw, 0.f).RotateVector(FVector(12.f, 0.f, 6.f)));
+		PlaceViewModel(G, &Eye);
 	}
 	PlaceHands(G, bView);
 }
@@ -557,7 +571,8 @@ void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)
 		                  K && K->IsDown() ? 0.f : AlphaL, T.InverseTransformPosition(WristL), T.InverseTransformPosition(PoleL), true);
 		return;
 	}
-	A->SetHandTargets(0.f, WristR, PoleR, bFree ? 0.f : AlphaL, WristL, PoleL);
+	// third person too both hands on the gun (it no longer hangs from the right palm); none while down
+	A->SetHandTargets(K && K->IsDown() ? 0.f : 1.f, WristR, PoleR, bFree ? 0.f : AlphaL, WristL, PoleL);
 }
 
 void ULabPlayerComponent::BuildFirstPersonArms()
@@ -619,7 +634,7 @@ void ULabPlayerComponent::BuildFirstPersonArms()
 	       FPArms->GetSkeletalMeshAsset() ? *FPArms->GetSkeletalMeshAsset()->GetName() : TEXT("none"));
 }
 
-void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
+void ULabPlayerComponent::PlaceViewModel(FLabGear& G, const FTransform* Eye)
 {
 	// further out than a hand's length so the hands show at the bottom of the picture; first person (Rafi 30-11: "de wapens zitten te veel in de weg"; "het pistool altijd onder de crosshair"): the item
 	// hangs in front of the camera, along the view. The sight point (top, rear third of the mesh) sits at a fixed spot in
@@ -651,10 +666,10 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	                                   : FVector(B.Min.X + 0.3f * (B.Max.X - B.Min.X), B.GetCenter().Y, B.Max.Z)) * G.Mesh->GetRelativeScale3D();
 	// held BY the camera (attached), so it moves with the view in the same frame (Rafi 30-11: turning fast, the
 	// sight fell behind the crosshair: the camera showed last frame's place while the gun was set to this frame's)
-	USceneComponent* CamRoot = FirstCam->GetRootComponent();
-	if (G.Mesh->GetAttachParent() != CamRoot)
+	USceneComponent* Parent = Eye ? Visible.Get() : FirstCam->GetRootComponent();
+	if (G.Mesh->GetAttachParent() != Parent)
 	{
-		G.Mesh->AttachToComponent(CamRoot, FAttachmentTransformRules::KeepWorldTransform);
+		G.Mesh->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform);
 	}
 	// Rafi 30-11 evening: not aiming = at rest, "rust modus": the gun lowered and turned in a little (muzzle down-left),
 	// both hands on it, out of the way; right mouse brings it up to the eye
@@ -684,6 +699,17 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 		const float Up = InHand == 1 ? 9.f : 3.5f;
 		R = R * FRotator(Up * KickAlpha, 0.f, 0.f).Quaternion();
 		Dip += FVector(-(InHand == 1 ? 3.f : 2.5f) * KickAlpha, 0.f, 0.4f * KickAlpha);
+	}
+	if (Eye)
+	{
+		// third person: lower at rest than the first-person view (there it only has to stay out of the picture)
+		// (there the gun at the eye line read as aiming all the time): at rest the gun at the chest, muzzle further down
+		const float Rest = 1.f - FMath::Max(A, ReadyAlpha);
+		const FVector Low = FVector(-6.f, -3.f, -24.f) * Rest;
+		const FQuat RT = FQuat::Slerp(FQuat::Identity, FRotator(-15.f, -5.f, 0.f).Quaternion(), Rest) * R;
+		G.Mesh->SetWorldLocationAndRotation(Eye->TransformPosition(At + Dip + Low - RT.RotateVector(Sight)), Eye->GetRotation() * RT);
+		G.Mesh->SetVisibility(true, true);
+		return;
 	}
 	G.Mesh->SetRelativeLocationAndRotation(At + Dip - R.RotateVector(Sight), R);
 	// the scope picture covers everything when fully up: the rifle out of the way then
@@ -1177,6 +1203,23 @@ void ULabPlayerComponent::TestArgs()
 			if (Self.IsValid()) Self->ToggleView();
 			return false;
 		}), 115.f);
+	}
+	// -LabTurn=150: test shots from the side/front in third person: the camera turned round the body after 60 s
+	float Turn = 0.f;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabTurn="), Turn))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Turn](float)
+		{
+			if (Self.IsValid() && Self->Owner())
+			{
+				if (AController* K = Self->Owner()->GetController())
+				{
+					K->SetControlRotation(K->GetControlRotation() + FRotator(0.f, Turn, 0.f));   // the camera goes round, the body stays
+				}
+			}
+			return false;
+		}), 60.f);
 	}
 	float InteractAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))

@@ -104,7 +104,8 @@ private:
 	void SpawnBody();
 	void BindInput();
 	void ApplyView();
-	void PlaceViewModel(FLabGear& G);
+	/** Eye = null: first person, held by the camera; else third person, held in front of the body's eyes (world). */
+	void PlaceViewModel(FLabGear& G, const FTransform* Eye = nullptr);
 	void BuildFirstPersonArms();
 	void PlaceHands(FLabGear& G, bool bViewModel);
 	void PlaceShoulderCam();
