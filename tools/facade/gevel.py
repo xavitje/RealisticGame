@@ -779,7 +779,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             out += chimney(f"Chimney_{tag}", ox, cx, 4.5, zr - 0.3, Hb + 0.42 + 3.2 + 0.8, wall_m, mats["blue"], coll)
         else:
             zr = Hb + ridge * (1 - abs(cx - W / 2) / (W / 2))
-            out += chimney(f"Chimney_{tag}", ox, cx, 4.0, zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
+            out += chimney(f"Chimney_{tag}", ox, cx, 4.0, Hb if hollow else zr - 0.3, Hb + ridge + 0.9, wall_m, mats["blue"], coll)
     if s.get("dormer") and s["gable"] == "lijst" and lod < 2 and has_body:
         out += dormer(f"Dormer_{tag}", ox, W / 2, Hb + 0.42, frame_m, mats["roof_dark"], mats, coll, rng, lod)
     if lod == 0:
