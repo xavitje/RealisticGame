@@ -21,6 +21,9 @@ public:
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 	/** M2: a MetaHuman spawned during play (an enemy's or another player's body): its grooms by distance too. */
 	void AddPerson(AActor* Actor);
+	/** M2 (Rafi 30-11: "ik kan de npc's niet neerschieten"): their bodies have no collision (hundreds of them), so a
+	 *  bullet asks here: the passer-by whose head, chest or hips lie within ~22 cm of the segment, nearest to From. */
+	AActor* RayHitPerson(const FVector& From, const FVector& To, FVector& OutAt) const;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

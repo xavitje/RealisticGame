@@ -1628,3 +1628,19 @@ kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pie
 - Open: handen staan nog laag in beeld (linkerhand onder het geweer buiten beeld), vizier kiezen + silencer + Rafi's
   pistol-9mm-custom (volgende mijlpaal), vijanden lopen een speler na de gracht in, fps voorbijgangers.
 - NOOIT `taskkill //IM UnrealEditor.exe`: de stad-thread draait een eigen editor; Unreal-vensters afspreken via de coordinator.
+
+**30-11 avond (Rafi speelt zelf):**
+- Rusthouding first person (low ready), heupvuur brengt het wapen even naar voren, terugslag op het view-model, herladen =
+  wapen kantelt (handen blijven erop), linkerhand onder de handguard (vast punt 9,0,3.5 cm in het geweer).
+- Camera: na het verplaatsen van FirstCam `PlayerCameraManager->UpdateCamera(0)`, anders loopt het wapen een beeld voor
+  op het kruis bij draaien. First->third laat de kijkrichting staan.
+- Wapenonderdelen: `tools/props/attachments.py` (kaal geweer + sight_holo/sight_acog/suppressor in het frame van het
+  geweer; gear.py heeft holo_sight weer, HOLO_ON_RIFLE=False). Keuze in het pauzemenu (Uitrusting), GameUserSettings
+  [LabLoadout], gerepliceerd (FLabLoadout). Kijker = HUD-kijkerbeeld, holo/ijzer = echt 3D.
+- Geluiden: Fab "Free Weapon Sound Effects" (SoundLab1, Standard License) in Content/FreeWeaponSFX (niet in git; uit
+  D:\GameAnimationSample gekopieerd). Geen gedempte opnames: demper = zachter + hogere toon.
+- Opnieuw beginnen (Enter als je neer ligt / pauzemenu), laadscherm (MoviePlayer, Lowland Games) + HUD-dekking tot
+  streaming rustig is, voorbijgangers raken via UPasserbySubsystem::RayHitPerson (hun body heeft geen collision) en
+  dan ragdoll, zaklamp met spotlight (linkermuis), boten deinen (ULabWaterSubsystem), HUD-magazijnstreepjes.
+- Open: echte gracht-water/zwemmen, Rafi's pistol-9mm-custom (pak is een losse onderdelenset), instellingenmenu (later,
+  eerst bedenken), fps voorbijgangers, misvormde voorbijganger (vermoedelijk streaming/LOD bij de start).

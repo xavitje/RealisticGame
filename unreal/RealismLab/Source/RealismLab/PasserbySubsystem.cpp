@@ -132,3 +132,50 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 		Show(P.Small, M < SmallGroomM);
 	}
 }
+
+AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To, FVector& OutAt) const
+{
+	const FVector Dir = (To - From).GetSafeNormal();
+	const float Len = FVector::Dist(From, To);
+	float Best = Len;
+	AActor* Hit = nullptr;
+	for (const FPerson& P : People)
+	{
+		AActor* A = P.Actor.Get();
+		if (!A || A->GetActorLocation().Z < -1e5f)
+		{
+			continue;
+		}
+		// quick reject: more than 2 m from the line
+		const FVector Mid = A->GetActorLocation();
+		const float Along0 = FVector::DotProduct(Mid - From, Dir);
+		if (Along0 < -200.f || Along0 > Len + 200.f || FVector::Dist(From + Dir * Along0, Mid) > 250.f)
+		{
+			continue;
+		}
+		const USkeletalMeshComponent* Body = nullptr;
+		for (const USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(A))
+		{
+			if (S->GetName() == TEXT("Body"))
+			{
+				Body = S;
+			}
+		}
+		if (!Body || Body->IsSimulatingPhysics())
+		{
+			continue;          // already down
+		}
+		for (const TCHAR* Bone : {TEXT("head"), TEXT("spine_03"), TEXT("pelvis"), TEXT("thigh_l"), TEXT("thigh_r")})
+		{
+			const FVector B = Body->GetSocketLocation(Bone);
+			const float Along = FVector::DotProduct(B - From, Dir);
+			if (Along > 0.f && Along < Best && FVector::Dist(From + Dir * Along, B) < (FCString::Strcmp(Bone, TEXT("head")) == 0 ? 13.f : 22.f))
+			{
+				Best = Along;
+				Hit = A;
+				OutAt = From + Dir * Along;
+			}
+		}
+	}
+	return Hit;
+}

@@ -69,6 +69,9 @@ public:
 	/** Pause menu: next sight (iron -> holo -> scope), suppressor on/off. Saved for the next game too. */
 	void CycleSight();
 	void ToggleSuppressor();
+	/** The torch (item 3): left mouse switches it on/off while in the hand; the others see the beam too. */
+	void SetLamp(bool bOn);
+	bool IsLampOn() const { return bLampOn; }
 	/** A shot: the first-person gun kicks back and up (pistol harder). */
 	void Kick(float Strength) { KickAlpha = FMath::Min(1.f, KickAlpha + Strength); }
 	/** A shot without aiming (every client): the gun comes up from rest, points ahead for a moment, then sinks back. */
@@ -150,6 +153,10 @@ private:
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
+	UPROPERTY(ReplicatedUsing = OnRep_Lamp) bool bLampOn = false;
+	UPROPERTY() TObjectPtr<class USpotLightComponent> Beam;
+	UFUNCTION() void OnRep_Lamp();
+	UFUNCTION(Server, Reliable) void ServerSetLamp(bool bOn);
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> SightPart;      // on the rifle, at the identity: the parts share its frame
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> MuzzlePart;
 	UFUNCTION() void OnRep_Loadout() { ApplyLoadout(); }

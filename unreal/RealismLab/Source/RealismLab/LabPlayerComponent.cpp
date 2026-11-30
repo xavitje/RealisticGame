@@ -3,6 +3,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
 #include "PasserbySubsystem.h"
@@ -51,7 +52,8 @@ namespace
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(0.f, 9.f, -20.f)), FTransform(FRotator::ZeroRotator, FVector(-6.f, 0.f, -4.f))},
 		// flashlight in a loop on the left of the belt, beam down
-		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
+		// Rafi 30-11: held like a gun it looked wrong: no hold pose, the arm just carries it (Low = nullptr)
+		{nullptr,
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/flashlight/flashlight/StaticMeshes/flashlight.flashlight"), TEXT("pelvis"),
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
@@ -75,6 +77,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
+	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
 	DOREPLIFETIME_CONDITION(ULabPlayerComponent, BodyClass, COND_InitialOnly);
 }
 
@@ -265,7 +268,7 @@ void ULabPlayerComponent::BuildGear()
 		G.HandOffset = S.Hand;
 		Gear.Add(G);
 		HoldPoses.Add(LoadObject<UAnimSequenceBase>(nullptr, S.Hold));
-		LowPoses.Add(LoadObject<UAnimSequenceBase>(nullptr, S.Low));
+		LowPoses.Add(S.Low ? LoadObject<UAnimSequenceBase>(nullptr, S.Low) : nullptr);
 	}
 	// the black duty belt of the museum heist props; its glTF materials came in white: black leather in code
 	// (shortcut: flat colour, until the belt textures are fixed)
@@ -545,7 +548,9 @@ void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)
 	{
 		// the first-person arms: targets in their own component space, both hands on the gun (not while reloading the left)
 		const FTransform T = FPArms->GetComponentTransform();
-		A->SetHoldPoses(LowPoses.IsValidIndex(InHand) ? LowPoses[InHand].Get() : nullptr, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+		// (the torch has no hold pose of its own: the camera arms use the pistol's, its left hand is free)
+		UAnimSequenceBase* ArmsLow = LowPoses.IsValidIndex(InHand) && LowPoses[InHand] ? LowPoses[InHand].Get() : (LowPoses.IsValidIndex(1) ? LowPoses[1].Get() : nullptr);
+		A->SetHoldPoses(ArmsLow, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
 		A->SetAiming(bAiming);
 		A->SetHandTargets(1.f, T.InverseTransformPosition(WristR), T.InverseTransformPosition(PoleR),
 		                  K && K->IsDown() ? 0.f : AlphaL, T.InverseTransformPosition(WristL), T.InverseTransformPosition(PoleL), true);
@@ -625,7 +630,7 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G)
 	{
 		case 0: Hip = FVector(30.f, 9.f, -3.5f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
 		case 1: Hip = FVector(30.f, 4.f, -6.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
-		default: Hip = FVector(34.f, 15.f, -18.f); Aim = Hip; break;                          // lamp
+		default: Hip = FVector(30.f, 12.f, -11.f); Aim = FVector(32.f, 6.f, -6.f); break;     // lamp: lower right, in view
 	}
 	const FVector At = FMath::Lerp(Hip, Aim, A);
 	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
@@ -733,6 +738,47 @@ void ULabPlayerComponent::ToggleSuppressor()
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
+void ULabPlayerComponent::SetLamp(bool bOn)
+{
+	bLampOn = bOn;
+	OnRep_Lamp();
+	if (GetOwnerRole() < ROLE_Authority)
+	{
+		ServerSetLamp(bOn);
+	}
+}
+
+void ULabPlayerComponent::ServerSetLamp_Implementation(bool bOn)
+{
+	bLampOn = bOn;
+	OnRep_Lamp();
+}
+
+void ULabPlayerComponent::OnRep_Lamp()
+{
+	if (!Gear.IsValidIndex(2) || !Gear[2].Mesh)
+	{
+		return;
+	}
+	if (!Beam)
+	{
+		// a torch: a narrow bright cone with a soft edge, ~30 m, casting shadows (it is the light you search with)
+		Beam = NewObject<USpotLightComponent>(GetOwner(), TEXT("LampBeam"));
+		Beam->SetupAttachment(Gear[2].Mesh);
+		Beam->SetIntensityUnits(ELightUnits::Lumens);
+		Beam->SetIntensity(1200.f);
+		Beam->SetInnerConeAngle(9.f);
+		Beam->SetOuterConeAngle(22.f);
+		Beam->SetAttenuationRadius(3000.f);
+		Beam->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+		Beam->SetCastShadows(true);
+		Beam->RegisterComponent();
+		const FBox B = Gear[2].Mesh->GetStaticMesh() ? Gear[2].Mesh->GetStaticMesh()->GetBoundingBox() : FBox(FVector(-7.f), FVector(7.f));
+		Beam->SetRelativeLocationAndRotation(FVector(B.Max.X + 1.f, B.GetCenter().Y, B.GetCenter().Z), FRotator::ZeroRotator);   // the lens: +X
+	}
+	Beam->SetVisibility(bLampOn && InHand == 2);
+}
+
 void ULabPlayerComponent::ApplyLoadout()
 {
 	// the parts hang on the rifle at the identity: they were exported in the rifle's own frame (tools/props/attachments.py)
@@ -770,6 +816,7 @@ void ULabPlayerComponent::ToggleGear(int32 Index)
 	}
 	InHand = Want;      // locally at once; the server replicates it to the others
 	PlaceGear();
+	OnRep_Lamp();
 	UpdateStrafe();
 }
 

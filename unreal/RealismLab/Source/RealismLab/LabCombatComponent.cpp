@@ -16,6 +16,7 @@
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "LabPlayerComponent.h"
+#include "PasserbySubsystem.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
@@ -285,7 +286,7 @@ void ULabCombatComponent::BindInput()
 				return false;
 			}
 			USkeletalMeshComponent* Best = nullptr;
-			float BestD = 4000.f;
+			float BestD = 8000.f;
 			for (TActorIterator<AActor> It(P->GetWorld()); It; ++It)
 			{
 				if (!It->Tags.Contains(FName("leven")))
@@ -355,6 +356,12 @@ void ULabCombatComponent::BindInput()
 
 void ULabCombatComponent::TriggerDown()
 {
+	// the torch in the hand: left mouse switches it
+	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>(); L && L->GetGearInHand() == 2)
+	{
+		L->SetLamp(!L->IsLampOn());
+		return;
+	}
 	bTrigger = true;
 	bFiredThisPress = false;
 }
@@ -465,14 +472,21 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 			const float Top = VC ? VC->GetActorLocation().Z + VC->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 1e9f;
 			Victim->ApplyHit(G.Damage, H.ImpactPoint.Z > Top - 25.f, Path, GetOwner());
 		}
-		// a passer-by (the Wijk's walking people, tag "leven"): he falls, on every player's screen
-		if (!Victim && A && A->Tags.Contains(FName("leven")) && Cast<USkeletalMeshComponent>(H.GetComponent()))
-		{
-			MulticastPasserbyHit(A, H.ImpactPoint, Path);
-		}
 		if (UPrimitiveComponent* C = H.GetComponent(); C && C->IsSimulatingPhysics())
 		{
 			C->AddImpulseAtLocation(Path * 4000.f, H.ImpactPoint);
+		}
+	}
+	// passers-by have no collision of their own: test the bullet's path against them up to whatever it hit
+	if (UPasserbySubsystem* PS = GetWorld()->GetSubsystem<UPasserbySubsystem>())
+	{
+		FVector At;
+		const FVector End = bHit ? H.ImpactPoint : Target;
+		if (AActor* Person = PS->RayHitPerson(From, End, At))
+		{
+			MulticastPasserbyHit(Person, At, Path);
+			MulticastShot(Weapon, From, At, -Path, 2);
+			return;
 		}
 	}
 	MulticastShot(Weapon, From, bHit ? H.ImpactPoint : Target, bHit ? H.ImpactNormal : -Path, Surface);
@@ -972,7 +986,7 @@ void ULabCombatComponent::MulticastPasserbyHit_Implementation(AActor* Person, FV
 	// a Level Sequence moving the actor, the body leaves it by simulating
 	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Person))
 	{
-		if (S->GetName() == TEXT("Body") && !S->IsSimulatingPhysics() && S->GetPhysicsAsset())
+		if (S->GetName() == TEXT("Body") && !S->IsSimulatingPhysics() && S->GetPhysicsAsset())    // (Ragdoll profile gives it collision)
 		{
 			S->SetCollisionProfileName(TEXT("Ragdoll"));
 			S->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
