@@ -1502,12 +1502,12 @@ def staff(b, m, rng):
     # canteen in the SW corner hall (beside the staff stair)
     # real tables and chairs (Rafi 01-12: the box chairs had odd legs); a plastered wall closes off the staff stair
     b.box("Stair_partition", (3.9, 89.0, z), (4.1, DP - T, ZC0), m.wall)
-    for x, y in ((7.0, 90.6), (10.4, 90.6), (7.0, 94.0), (10.4, 94.0)):
+    for x, y in [(x, y) for x in (5.6, 8.4, 11.2) for y in (89.0, 92.2, 95.4)]:     # Rafi 01-12: more tables
         props.append(("wooden_table_02", x, y, z, 0.0, 0.76))
         for dx in (-0.27, 0.27):
             props += [("dining_chair_02", x + dx, y + 0.55, z, 0.0, 0.92),
                       ("dining_chair_02", x + dx, y - 0.55, z, 180.0, 0.92)]
-    props += [("mok", 7.2, 90.5, z + 0.76, 30.0, 0.1), ("mok", 10.1, 94.15, z + 0.76, -60.0, 0.1),
+    props += [("mok", 5.8, 89.0, z + 0.76, 30.0, 0.1), ("mok", 8.2, 95.5, z + 0.76, -60.0, 0.1),
               ("wall_clock", 4.13, 92.3, z + 2.2, 90.0, 0.32), ("metal_trash_can", 4.5, 96.6, z, 0.0, 0.7),
               ("potted_plant_01", 13.0, 88.2, z, 0.0, 1.3)]
     # kitchen run against the back wall (Sketchfab models: cabinets with sink and wall units, a fridge beside it)
@@ -2061,9 +2061,9 @@ def export(b, m, extra):
                                   # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
                                   code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
     # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
-    info["cards"] = [dict(pos=city((10.8, 94.1, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
+    info["cards"] = [dict(pos=city((11.5, 92.3, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
     # beside it a note with a code on it (game: tag lab_note, E shows the code of the nearest pin door; M1 01-12)
-    info["notes"] = [dict(pos=city((10.5, 93.9, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
+    info["notes"] = [dict(pos=city((11.0, 92.1, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     import museum_props                                    # natural height of props placed at their own size
