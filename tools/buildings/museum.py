@@ -1512,8 +1512,14 @@ def staff(b, m, rng):
               ("potted_plant_01", 13.0, 88.2, z, 0.0, 1.3)]
     # kitchen run against the back wall (Sketchfab models: cabinets with sink and wall units, a fridge beside it)
     props += [("keukenblok:0-1", 7.6, DP - T - 0.35, z, 0.0, None),
-              ("keukenapparatuur:2", 10.0, DP - T - 0.47, z, 0.0, None),
-              ("koffiemachine", 6.4, DP - T - 0.35, z + 0.9, 0.0, 0.45)]
+              ("keukenapparatuur:5", 10.0, DP - T - 0.47, z, 0.0, None),
+              ("koffiemachine", 6.4, DP - T - 0.35, z + 0.9, 0.0, 0.45),
+              ("vintage_microwave", 8.6, DP - T - 0.3, z + 0.9, 0.0, 0.3),
+              ("sofa_02", 13.0, 97.0, z, -90.0, None), ("modern_coffee_table_01", 12.0, 97.0, z, 90.0, None)]
+    # wooden wainscot so the tall room is not all white plaster (Rafi 01-12: "veel te wit")
+    for lo, hi in (((4.1, 89.0, z), (4.13, DP - T, z + 1.2)), ((4.1, YI1 + IW / 2, z), (WI0, YI1 + IW / 2 + 0.03, z + 1.2)),
+                   ((WI0 - 0.03, YI1, z), (WI0, DP - T, z + 1.2))):
+        b.box("Wainscot", lo, hi, m.wood)
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
     # depot: pallet racking (two rows), crates and pallets on the floor
     for y0 in (93.2, 97.2):

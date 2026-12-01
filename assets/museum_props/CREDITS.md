@@ -86,4 +86,12 @@ dining_table, dining_chair_02, electric_stove, metal_office_desk, old_bed_frame,
 steel_frame_shelves_01, tool_cart, metal_tool_chest, drill_press_01, wooden_crate_01, wooden_crate_02,
 wooden_military_crate, Barrel_01, portable_generator, television_02, vintage_microwave, vintage_electric_kettle,
 desk_lamp_arm_01, classic_laptop, vintage_radio_transceiver, binder_notebook, metal_toolbox, plastic_crate_01,
-binoculars, ammo_box, medical_box, cardboard_box_01 (https://polyhaven.com/a/<name>).
+binoculars, ammo_box, medical_box, cardboard_box_01, and for the museum canteen wooden_table_02, metal_trash_can,
+wall_clock, potted_plant_01 (https://polyhaven.com/a/<name>).
+
+# Museum canteen kitchen (Sketchfab, CC Attribution)
+
+| file | model | author | license |
+|---|---|---|---|
+| `keukenblok.glb` | [Kitchen Set 3D model 5](https://sketchfab.com/3d-models/50cc5fd2149540ec952adbd11b160acc) (island removed) | OscarLomas3D | CC Attribution |
+| `keukenapparatuur.glb` | [Kitchen Appliances](https://sketchfab.com/3d-models/0b01a398fe1649aaacd6ebdf85bf5d6c) | nkilstrup | CC Attribution |
