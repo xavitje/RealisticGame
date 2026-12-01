@@ -1511,7 +1511,7 @@ def staff(b, m, rng):
               ("wall_clock", 4.13, 92.3, z + 2.2, 90.0, 0.32), ("metal_trash_can", 4.5, 96.6, z, 0.0, 0.7),
               ("potted_plant_01", 13.0, 88.2, z, 0.0, 1.3)]
     # kitchen run against the back wall (Sketchfab models: cabinets with sink and wall units, a fridge beside it)
-    props += [("keukenblok:0-1", 7.6, DP - T - 0.35, z, 0.0, None),
+    props += [("keukenblok:2", 7.6, DP - T - 0.35, z, 0.0, None),
               ("keukenapparatuur:5", 10.0, DP - T - 0.47, z, 0.0, None),
               ("koffiemachine", 6.4, DP - T - 0.35, z + 0.9, 0.0, 0.45),
               ("vintage_microwave", 8.6, DP - T - 0.3, z + 0.9, 0.0, 0.3),
