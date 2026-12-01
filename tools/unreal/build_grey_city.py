@@ -338,16 +338,22 @@ _frames = [0]
 
 
 def room_exposure(eas, bname, yaw_deg, r, priority):
-    """A box (museum.py exposure_rooms) where the camera exposes for that room: the level's manual EV100 13.3 is a
-    sunny street, so lamp-lit rooms were black in -game (Rafi 01-12). Manual exposure bias = 13.3 - the room's EV."""
+    """A box (museum.py / basis.py exposure_rooms) where the camera exposure is fixed at the room's EV100: the street's
+    EV100 13.3 left lamp-lit rooms black in -game (Rafi 01-12). Fixed by itself (histogram with min = max, as luminance
+    0.125 * 2^EV like build_life.exposure), not as a bias, so it holds in the Wijk too, whose auto exposure (12.2-17)
+    would keep a bias from going darker than 12.2."""
     v = eas.spawn_actor_from_class(unreal.PostProcessVolume, bl.ue(r["centre"]), unreal.Rotator(0, 0, -yaw_deg))
     v.set_actor_label(f"{bname}_exposure_{r['name']}")
     v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
     v.set_editor_property("priority", priority)
     v.set_editor_property("blend_radius", 100.0)
     s = v.settings
-    s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 13.3 - r["ev100"])
+    lum = 0.125 * 2.0 ** r["ev100"]
+    for k, val in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
+                       auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.0,
+                       auto_exposure_min_brightness=lum, auto_exposure_max_brightness=lum).items():
+        s.set_editor_property(f"override_{k}", True)
+        s.set_editor_property(k, val)
     v.set_editor_property("settings", s)
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
@@ -391,13 +397,18 @@ def nanite_usage():
                     m = cp[-1]
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
-    bad = []
+    bad, done = [], []
     for p, m in base.items():
+        # only touch a material that lacks the flag: re-saving shared Wijk masters (M_Simple, M_Scan, ...) every run
+        # costs the Wijk a shader rebuild at its next start (M1, 01-12)
+        if m.get_editor_property("used_with_nanite"):
+            continue
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        done.append(p)
         if not eal.save_loaded_asset(m, False):
             bad.append(p)
     assert not bad, f"could not save {bad}"
-    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(base)} master materials")
+    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(done)} of {len(base)} master materials: {done}")
 
 
 def _save_then_shoot(dt):
