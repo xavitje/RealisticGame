@@ -249,6 +249,8 @@ def stage_level():
             lc.set_editor_property("temperature", 2700.0)
             lc.set_editor_property("attenuation_radius", 900.0)
             li.set_actor_label(f"Basis_Lamp_{k}")
+        for k, r in enumerate(info.get("exposure_rooms", [])):
+            room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
         unreal.log("[ue] crew base placed")
     for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
         pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
