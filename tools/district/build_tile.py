@@ -33,6 +33,7 @@ import build_shed as bs  # noqa: E402
 
 
 # stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
+FLOAT = ("Leaves_floating", "Twig_", "Bottle_", "Scum_")   # build_real_street floating_leaves() / debris()
 PORTIEK_BRICK = [(0.86, 0.62, 0.50), (0.78, 0.60, 0.56), (0.62, 0.42, 0.36), (0.70, 0.50, 0.40)]
 
 
@@ -188,10 +189,14 @@ def main():
             o.modifiers["Dice"].show_viewport = False
     statics = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and o.users_collection
                and not o.name.startswith(("LeafCard", "Water"))]
-    realized = export_ue.realize_all({f"tile_{a.tile}": statics})
+    # 1-12 (swimming): leaves and debris floating on the water go in their own mesh without collision; in the tile
+    # mesh (complex-as-simple collision) they carried the player over the canals
+    floating = [o for o in statics if o.name.startswith(FLOAT)]
+    statics = [o for o in statics if not o.name.startswith(FLOAT)]
+    realized = export_ue.realize_all({f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating})
     # v2: Nanite takes at most 64 material sections per mesh; v1 tiles had ~107 (one per house) and silently rendered
     # WITHOUT Nanite. Merge materials that look alike (same scan/master, colours rounded), coarser until <= 60.
-    used = sorted({m.name for me, _ in realized[f"tile_{a.tile}"] for m in me.materials if m})
+    used = sorted({m.name for g in realized.values() for me, _ in g for m in me.materials if m})
     infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
     q = 0.02
     while True:
@@ -204,6 +209,7 @@ def main():
             break
         q *= 1.6
     tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out, rename)
+    export_ue.export_group(f"tile_{a.tile}_float", realized[f"tile_{a.tile}_float"], out, rename)   # 0 = no water here
     print(f"[tile] {a.tile}: {len(used)} materials merged into {len(canon)} (colour step {q:.2f})", flush=True)
     rng2 = random.Random(ix * 31 + iy)
     info = dict(tile=a.tile, bounds=tile["bounds"], fronts=n_front, buildings=len(tile["buildings"]), triangles=tris,

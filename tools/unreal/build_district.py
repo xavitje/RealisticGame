@@ -115,8 +115,9 @@ def stage_assets():
         sm.set_editor_property("static_materials", slots)
         # walkable: the player collides with the real triangles (streets, quays, fronts, bridges)
         bsu = sm.get_editor_property("body_setup")
-        if bsu:
-            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
+            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
+                                    if f.stem.endswith("_float") else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
                if x.material_interface is None or x.material_interface.get_name() == "WorldGridMaterial"]
