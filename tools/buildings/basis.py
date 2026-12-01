@@ -230,7 +230,8 @@ def furnish(ox, m, coll):
     """Rooms with real free models (Poly Haven, CC0: assets/museum_props, Rafi 01-12 "echte modellen"); only what
     has no free model yet stays built here (counter, fridge, bath, mattress, the planning board).
     The models are not part of the house mesh: PROPS -> basis.json "props", placed in Unreal like the museum's.
-    Yaw 0 = the model's front to -y (the street)."""
+    Yaw 0 = the model's front to -y (the street). steel_frame_shelves_01 comes 10x too big from Poly Haven: its
+    height is given."""
     o = []
     PROPS.clear()
 
@@ -247,7 +248,7 @@ def furnish(ox, m, coll):
     p("metal_toolbox", IN0 + 0.45, 2.4, k + 0.96, 90.0)
     p("drill_press_01", IN0 + 0.4, 4.4, k, 90.0)
     for y in (1.6, 3.9):
-        p("steel_frame_shelves_01", IN1 - 0.3, y, k, -90.0)
+        p("steel_frame_shelves_01", IN1 - 0.3, y, k, -90.0, 2.14)
     p("metal_tool_chest", IN1 - 0.4, 5.1, k, -90.0)
     p("wooden_crate_01", 5.2, 9.3, k)
     p("wooden_crate_02", 5.6, 10.6, k, 180.0)
@@ -297,7 +298,7 @@ def furnish(ox, m, coll):
         b(nm, (5.28, y0 + 0.1, lv + 0.3), (6.12, y0 + 2.0, lv + 0.48), m.bed)
         p("painted_wooden_nightstand", 4.65, y0 + 1.9, lv)
     # 3e back: storage for the gear
-    p("steel_frame_shelves_01", IN0 + 0.3, 9.6, e3, 90.0)
+    p("steel_frame_shelves_01", IN0 + 0.3, 9.6, e3, 90.0, 2.14)
     p("wooden_military_crate", 1.0, 11.0, e3)
     p("ammo_box", IN0 + 0.3, 9.3, e3 + 1.05, 90.0)
     p("medical_box", IN0 + 0.3, 9.9, e3 + 1.05, 90.0)
