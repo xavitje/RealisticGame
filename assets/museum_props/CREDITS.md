@@ -87,7 +87,7 @@ steel_frame_shelves_01, tool_cart, metal_tool_chest, drill_press_01, wooden_crat
 wooden_military_crate, Barrel_01, portable_generator, television_02, vintage_microwave, vintage_electric_kettle,
 desk_lamp_arm_01, classic_laptop, vintage_radio_transceiver, binder_notebook, metal_toolbox, plastic_crate_01,
 binoculars, ammo_box, medical_box, cardboard_box_01, and for the museum canteen wooden_table_02, metal_trash_can,
-wall_clock, potted_plant_01 (https://polyhaven.com/a/<name>).
+wall_clock, potted_plant_01, industrial_wall_lamp (https://polyhaven.com/a/<name>).
 
 # Museum canteen kitchen (Sketchfab, CC Attribution)
 

@@ -575,6 +575,9 @@ def build(coll, mats, rng):
         props.append(("keypad", dr["keypad_pos"][0], dr["keypad_pos"][1] - 0.05, dr["keypad_pos"][2] - 0.12, 0.0, 0.25))     # keys (prop front, -y) face the corridor side
     kp = sdoor["keypad_pos"]
     props.append(("keypad", kp[0], kp[1] + 0.05, kp[2] - 0.12, math.degrees(math.atan2(fb.d.y, fb.d.x)), 0.25))   # keys face outward (M1 01-12: was backwards)
+    # a wall lamp over the staff entrance: the back of the museum was pitch dark at the keypad (5/255, 01-12)
+    props.append(("industrial_wall_lamp", kp[0], kp[1] + 0.02, kp[2] + 0.95, math.degrees(math.atan2(fb.d.y, fb.d.x)), 0.35))
+    LAMPS.append((kp[0], kp[1] + 0.6, kp[2] + 1.0))
     props.append(("pallets", 32.0, DP + 1.6, DOOR_Z0, 0.0, 0.6))      # on the platform between the doors
     return b, m, dict(doors=doors + idoors, props=props)
 
