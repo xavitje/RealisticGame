@@ -116,6 +116,15 @@ private:
 	void ToggleMap();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
 	UFUNCTION(Server, Reliable) void ServerInteract();
+public:
+	/** Rafi 1-12: the code typed on a museum door's keypad (ULabKeypadWidget). */
+	UFUNCTION(Server, Reliable) void ServerEnterCode(class AMuseumDoor* Door, const FString& Typed);
+	/** The highest access card the player carries (0 = none); museum staff doors want a level. */
+	int32 GetCardLevel() const { return CardLevel; }
+private:
+	UFUNCTION(Client, Reliable) void ClientOpenKeypad(class AMuseumDoor* Door);
+	UFUNCTION(Client, Reliable) void ClientCodeResult(bool bOk);
+	UFUNCTION(Client, Reliable) void ClientNotice(const FString& Text);
 	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
 	UFUNCTION() void OnRep_Aiming();
 	bool GetSampleFlag(const TCHAR* Prefix) const;
@@ -156,6 +165,7 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
+	UPROPERTY(Replicated) int32 CardLevel = 0;
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
 	UPROPERTY(ReplicatedUsing = OnRep_Lamp) bool bLampOn = false;
 	UPROPERTY() TObjectPtr<class USpotLightComponent> Beam;

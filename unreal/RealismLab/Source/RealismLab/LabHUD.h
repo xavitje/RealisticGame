@@ -24,6 +24,11 @@ public:
 	void TogglePause();
 	/** M: the whole map open/closed. */
 	void ToggleMap() { bMapOpen = !bMapOpen; }
+	/** A short line in the lower middle of the screen for a few seconds ("Pasje nodig (niveau 1)"). */
+	void ShowNotice(const FString& Text, float Seconds = 3.f);
+	/** Rafi 1-12: the keypad of a museum door on screen, and the server's answer to the code. */
+	void OpenKeypad(class AMuseumDoor* Door);
+	void KeypadResult(bool bOk);
 
 protected:
 	virtual void BeginPlay() override;
@@ -31,6 +36,9 @@ protected:
 private:
 	UPROPERTY() TObjectPtr<ULabMenuWidget> StartMenu;
 	UPROPERTY() TObjectPtr<ULabMenuWidget> PauseMenu;
+	UPROPERTY() TObjectPtr<class ULabKeypadWidget> Keypad;
+	FString Notice;
+	double NoticeUntil = 0.0;
 	void DrawMap(bool bFull);
 	UPROPERTY() TObjectPtr<class UTexture2D> MapTex;
 	bool bMapOpen = false;

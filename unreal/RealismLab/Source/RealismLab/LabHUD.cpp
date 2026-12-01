@@ -3,6 +3,8 @@
 #include "Engine/Canvas.h"
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
+#include "LabKeypadWidget.h"
+#include "MuseumDoor.h"
 #include "ContentStreaming.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
@@ -105,6 +107,20 @@ void ALabHUD::DrawHUD()
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;
+	}
+	if (!Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil)
+	{
+		float W, H;
+		const float NS = Canvas->ClipY / 1080.f * 1.3f;
+		GetTextSize(Notice, W, H, GEngine->GetMediumFont(), NS);
+		const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.72f;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 14.f, Y - 8.f, W + 28.f, H + 16.f);
+		DrawText(Notice, FLinearColor(1.f, 1.f, 1.f, 0.95f), X, Y, GEngine->GetMediumFont(), NS);
+	}
+	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetCardLevel() > 0)
+	{
+		const float CS = Canvas->ClipY / 1080.f;
+		DrawText(FString::Printf(TEXT("Pasje: niveau %d"), LP->GetCardLevel()), FLinearColor(0.75f, 0.9f, 1.f, 0.85f), 28.f * CS, Canvas->ClipY - 50.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
 	}
 	DrawMap(bMapOpen);
 	if (bMapOpen)
@@ -327,4 +343,32 @@ void ALabHUD::DrawMap(bool bFull)
 	Row(C8(46, 74, 52), TEXT("Bomen"), true);
 	LY += 20.f * S;
 	DrawText(TEXT("M: sluiten"), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
+}
+
+void ALabHUD::ShowNotice(const FString& Text, float Seconds)
+{
+	Notice = Text;
+	NoticeUntil = GetWorld()->GetRealTimeSeconds() + Seconds;
+}
+
+void ALabHUD::OpenKeypad(AMuseumDoor* Door)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+	if (!Keypad)
+	{
+		Keypad = CreateWidget<ULabKeypadWidget>(PC, ULabKeypadWidget::StaticClass());
+	}
+	Keypad->Open(Door);
+}
+
+void ALabHUD::KeypadResult(bool bOk)
+{
+	if (Keypad && Keypad->IsOpen())
+	{
+		Keypad->Result(bOk);
+	}
 }
