@@ -22,9 +22,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_level as bl  # noqa: E402
 
-NAME = "grachtengordel_oost"
+# LAB_TILES=stad: the city tiles of tools/city/city_scene.py (stad stap 3) into /Game/StadTegels (stage 1 only; the
+# city goes into /Game/Maps/Wereld with build_world_city.py, not into a map of its own)
+NAME = os.environ.get("LAB_TILES") or "grachtengordel_oost"
 EXP = ROOT / "unreal" / "export" / NAME
-G = "/Game/Wijk"
+G = "/Game/StadTegels" if NAME == "stad" else "/Game/Wijk"
 MAP = "/Game/Maps/Wijk"
 eal = unreal.EditorAssetLibrary
 # cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district
@@ -198,7 +200,9 @@ def _save_then_shoot(dt):
     unreal.log(f"[ue] shoot registered, {len(shoot.cams)} cameras")
 
 
-if "district" in sys.argv:
+if os.environ.get("LAB_DISTRICT_LIB"):
+    pass                                         # imported by build_world_city.py for tiles()
+elif "district" in sys.argv:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
 else:
