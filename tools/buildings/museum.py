@@ -1500,13 +1500,20 @@ def staff(b, m, rng):
     lamp(b, m, 17.0, 95.0, ZC0, "panel")
     lamp(b, m, 22.6, 97.5, ZC0, "panel")
     # canteen in the SW corner hall (beside the staff stair)
-    for x, y in ((7.0, 90.0), (10.5, 90.0), (7.0, 94.0), (10.5, 94.0)):
-        table(b, m, x, y, z, 1.6, 0.9, top=m.white, chairs=4)
-    b.box("Kitchen", (5.0, DP - T - 0.65, z), (12.5, DP - T, z + 0.9), m.white)
-    b.box("Kitchen_top", (5.0, DP - T - 0.7, z + 0.9), (12.5, DP - T, z + 0.94), m.steel)
-    b.box("Fridge", (12.6, DP - T - 0.7, z), (13.4, DP - T, z + 1.9), m.steel)
-    b.box("Kitchen_cupboard", (5.0, DP - T - 0.35, z + 1.5), (12.5, DP - T, z + 2.2), m.white)
-    props.append(("koffiemachine", 8.5, DP - T - 0.35, z + 0.94, 180.0, 0.45))
+    # real tables and chairs (Rafi 01-12: the box chairs had odd legs); a plastered wall closes off the staff stair
+    b.box("Stair_partition", (3.9, 89.0, z), (4.1, DP - T, ZC0), m.wall)
+    for x, y in ((7.0, 90.6), (10.4, 90.6), (7.0, 94.0), (10.4, 94.0)):
+        props.append(("wooden_table_02", x, y, z, 0.0, 0.76))
+        for dx in (-0.27, 0.27):
+            props += [("dining_chair_02", x + dx, y + 0.55, z, 0.0, 0.92),
+                      ("dining_chair_02", x + dx, y - 0.55, z, 180.0, 0.92)]
+    props += [("mok", 7.2, 90.5, z + 0.76, 30.0, 0.1), ("mok", 10.1, 94.15, z + 0.76, -60.0, 0.1),
+              ("wall_clock", 4.13, 92.3, z + 2.2, 90.0, 0.32), ("metal_trash_can", 4.5, 96.6, z, 0.0, 0.7),
+              ("potted_plant_01", 13.0, 88.2, z, 0.0, 1.3)]
+    # kitchen run against the back wall (Sketchfab models: cabinets with sink and wall units, a fridge beside it)
+    props += [("keukenblok:0-1", 7.6, DP - T - 0.35, z, 0.0, None),
+              ("keukenapparatuur:2", 10.0, DP - T - 0.47, z, 0.0, None),
+              ("koffiemachine", 6.4, DP - T - 0.35, z + 0.9, 0.0, 0.45)]
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
     # depot: pallet racking (two rows), crates and pallets on the floor
     for y0 in (93.2, 97.2):
@@ -2048,7 +2055,9 @@ def export(b, m, extra):
                                   # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
                                   code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
     # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
-    info["cards"] = [dict(pos=city((10.8, 94.1, PL + 0.75)), yaw=20.0 + math.degrees(theta), level=1)]
+    info["cards"] = [dict(pos=city((10.8, 94.1, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
+    # beside it a note with a code on it (game: tag lab_note, E shows the code of the nearest pin door; M1 01-12)
+    info["notes"] = [dict(pos=city((10.5, 93.9, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     import museum_props                                    # natural height of props placed at their own size
@@ -2169,6 +2178,7 @@ def main():
         "winkel3": ((40.6, 1.2, PL + 1.7), (58.0, 8.5, PL + 0.9), 16),
         "beveiliging2": ((62.0, 92.2, PL + 1.7), (57.0, 99.0, PL + 1.2), 16),
         "kantoor2": ((14.2, 89.8, F1 + 1.7), (19.0, 97.5, F1 + 0.9), 16),
+        "kantine": ((13.0, 87.2, PL + 1.7), (6.5, 97.0, PL + 0.9), 16),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     if want:

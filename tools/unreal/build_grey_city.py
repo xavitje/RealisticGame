@@ -222,6 +222,18 @@ def museum_extras(eas, info):
         bl.G = g0
         a.tags = [unreal.Name("lab_card"), unreal.Name(f"lab_card_level_{c['level']}")]
         a.set_actor_label(f"Museum_pas_{k}_niveau{c['level']}")
+    for k, c in enumerate(info.get("notes", [])):      # a paper note with a pin code (A6), E shows the code
+        a = eas.spawn_actor_from_object(cube, bl.ue((c["pos"][0], c["pos"][1], c["pos"][2] + 0.0005)),
+                                        unreal.Rotator(0, 0, -c["yaw"]))
+        a.set_actor_scale3d(unreal.Vector(0.148, 0.105, 0.001))
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        g0, bl.G = bl.G, "/Game/Stad"
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        a.static_mesh_component.set_material(0, bl.instance("Museum_briefje", simple, dict(Color=(0.92, 0.9, 0.82),
+                                                                                           Roughness=0.8, Metallic=0.0)))
+        bl.G = g0
+        a.tags = [unreal.Name("lab_note")]
+        a.set_actor_label(f"Museum_briefje_{k}")
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
