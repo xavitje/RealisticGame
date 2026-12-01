@@ -34,6 +34,16 @@ ALabKeypadView::ALabKeypadView()
 	Cam = CreateDefaultSubobject<UCameraComponent>(TEXT("Cam"));
 	Cam->SetupAttachment(GetRootComponent());
 	Cam->SetFieldOfView(40.f);
+	// a fixed exposure for the close-up (1-12: switching to this view the wall came out white, 205/255): EV100 10, a
+	// shaded wall by day, written as luminance like build_life.exposure (0.125 * 2^EV cd/m2)
+	FPostProcessSettings& PP = Cam->PostProcessSettings;
+	PP.bOverride_AutoExposureMethod = PP.bOverride_AutoExposureMinBrightness = PP.bOverride_AutoExposureMaxBrightness = true;
+	PP.bOverride_AutoExposureBias = PP.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	PP.AutoExposureMethod = AEM_Histogram;
+	PP.AutoExposureApplyPhysicalCameraExposure = false;
+	PP.AutoExposureBias = 0.f;
+	PP.AutoExposureMinBrightness = PP.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, 10.f);
+	Cam->PostProcessBlendWeight = 1.f;
 	bReplicates = false;
 }
 
