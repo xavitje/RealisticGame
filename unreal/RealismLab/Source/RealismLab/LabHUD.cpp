@@ -231,7 +231,7 @@ void ALabHUD::DrawMap(bool bFull)
 	const FVector2D Mine = MapUV(Me->GetActorLocation());
 	if (bFull)
 	{
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		DrawRect(FLinearColor(0.01f, 0.012f, 0.016f, 0.88f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		Size = Canvas->ClipY * 0.88f;
 		X = (Canvas->ClipX - Size) * 0.5f - 120.f * S;
 		Y = (Canvas->ClipY - Size) * 0.5f;
@@ -246,9 +246,13 @@ void ALabHUD::DrawMap(bool bFull)
 		UL = 150.f / MapSizeM;
 		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
 		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 3.f * S, Y - 3.f * S, Size + 6.f * S, Size + 6.f * S);
 	}
-	DrawTexture(MapTex, X, Y, Size, Size, U0, V0, UL, UL, FLinearColor(1.f, 1.f, 1.f, bFull ? 1.f : 0.92f), BLEND_Translucent);
+	// design B "tactisch" (Rafi 1-12): a thin cyan frame round a dark map
+	const FLinearColor Cyan = FLinearColor(FColor(60, 130, 160));
+	const float Fr = 2.f * S;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), X - Fr - 2.f * S, Y - Fr - 2.f * S, Size + 2.f * Fr + 4.f * S, Size + 2.f * Fr + 4.f * S);
+	DrawRect(Cyan, X - Fr, Y - Fr, Size + 2.f * Fr, Size + 2.f * Fr);
+	DrawTexture(MapTex, X, Y, Size, Size, U0, V0, UL, UL, FLinearColor(1.f, 1.f, 1.f, 1.f), BLEND_Opaque);
 	auto OnScreen = [&](const FVector2D& UV, FVector2D& Out)
 	{
 		Out = FVector2D(X + (UV.X - U0) / UL * Size, Y + (UV.Y - V0) / UL * Size);
@@ -293,7 +297,7 @@ void ALabHUD::DrawMap(bool bFull)
 	FCanvasTriangleItem Arrow(Tip, L, R, GWhiteTexture);
 	Arrow.SetColor(FLinearColor(1.f, 1.f, 1.f, 1.f));
 	Canvas->DrawItem(Arrow);
-	DrawText(TEXT("N"), FLinearColor(1.f, 1.f, 1.f, 0.9f), X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
+	DrawText(TEXT("N"), Cyan, X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
 	if (!bFull)
 	{
 		DrawText(TEXT("M: kaart"), FLinearColor(1.f, 1.f, 1.f, 0.7f), X, Y + Size + 6.f * S, Font, S);
@@ -302,7 +306,7 @@ void ALabHUD::DrawMap(bool bFull)
 	// legend, right of the map
 	const float LX = X + Size + 30.f * S;
 	float LY = Y + 10.f * S;
-	DrawText(TEXT("Kaart"), FLinearColor(1.f, 1.f, 1.f), LX, LY, GEngine->GetLargeFont(), S);
+	DrawText(TEXT("KAART"), Cyan, LX, LY, GEngine->GetLargeFont(), S);
 	LY += 50.f * S;
 	auto Row = [&](const FLinearColor& Col, const TCHAR* Text, bool bDot)
 	{
@@ -314,13 +318,13 @@ void ALabHUD::DrawMap(bool bFull)
 	};
 	Row(FLinearColor(1.f, 1.f, 1.f), TEXT("Jij (pijl: kijkrichting)"), false);
 	Row(Others, TEXT("Andere spelers"), true);
-	// the picture's own colours (tools/life/make_map.py COL), in linear space
+	// the picture's own colours (tools/life/map_styles.py tactisch)
 	auto C8 = [](int32 R8, int32 G8, int32 B8) { return FLinearColor(FColor(R8, G8, B8)); };
-	Row(C8(122, 92, 80), TEXT("Gebouwen"), false);
-	Row(C8(150, 146, 138), TEXT("Straten"), false);
-	Row(C8(214, 206, 186), TEXT("Stoepen en kades"), false);
-	Row(C8(70, 112, 138), TEXT("Water"), false);
-	Row(C8(96, 128, 78), TEXT("Bomen"), true);
+	Row(C8(52, 58, 66), TEXT("Gebouwen"), false);
+	Row(C8(78, 86, 94), TEXT("Straten"), false);
+	Row(C8(44, 50, 56), TEXT("Stoepen en kades"), false);
+	Row(C8(18, 44, 58), TEXT("Water"), false);
+	Row(C8(46, 74, 52), TEXT("Bomen"), true);
 	LY += 20.f * S;
 	DrawText(TEXT("M: sluiten"), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
 }

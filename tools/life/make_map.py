@@ -96,3 +96,9 @@ img.save(OUT / "wijk_map.png")
 info = dict(area=AREA, px=PX, left_m=X0, top_m=Y1, size_m=size)
 (OUT / "wijk_map.json").write_text(json.dumps(info, indent=1))
 print("[map]", info, len(longest), "street names")
+# Rafi 1-12 picked design B ("tactisch", tools/life/map_styles.py) out of four mockups: that replaces the picture above
+import sys  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+from map_styles import tactisch  # noqa: E402
+tactisch().save(OUT / "wijk_map.png")
+print("[map] style: tactisch")
