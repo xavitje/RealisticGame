@@ -55,6 +55,20 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 			Face->SetLeaderPoseComponent(Body, true);
 			P.bFace = true;
 		}
+		// fps 1-12 (game thread 18 ms: animation 4.3, end-of-frame updates 4.9): out of sight no pose at all, and the
+		// further LODs (passers-by are LOD 2+) evaluate every 2nd/3rd frame, interpolated in between
+		if (Body && !FParse::Param(FCommandLine::Get(), TEXT("LabFullAnim")))
+		{
+			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			Body->bEnableUpdateRateOptimizations = true;
+			if (FAnimUpdateRateParameters* U = Body->AnimUpdateRateParams)
+			{
+				U->bShouldUseLodMap = true;
+				U->LODToFrameSkipMap = {{0, 0}, {1, 1}, {2, 1}, {3, 2}};
+				U->MaxEvalRateForInterpolation = 4;
+				U->BaseNonRenderedUpdateRate = 8;
+			}
+		}
 		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugPeople")) && true)
 		{
 			for (USkeletalMeshComponent* C : TInlineComponentArray<USkeletalMeshComponent*>(A))

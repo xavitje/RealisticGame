@@ -29,6 +29,8 @@ private:
 		float Size = 1.f;      // big boats move less
 	};
 	TArray<FBoat> Boats;
+	TArray<int32> Near;          // only the boats near a camera rock (521 moving every frame cost ~2 ms, 1-12)
+	float NextNear = 0.f;
 	bool bGathered = false;
 	float Time = 0.f;
 };
