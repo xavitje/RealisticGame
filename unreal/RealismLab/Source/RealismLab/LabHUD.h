@@ -37,8 +37,11 @@ private:
 	UPROPERTY() TObjectPtr<ULabMenuWidget> StartMenu;
 	UPROPERTY() TObjectPtr<ULabMenuWidget> PauseMenu;
 	UPROPERTY() TObjectPtr<class ULabKeypadWidget> Keypad;
+	UPROPERTY() TObjectPtr<class ALabKeypadView> KeypadView;
 	FString Notice;
 	double NoticeUntil = 0.0;
+	FString CachedPrompt;
+	double NextPromptAt = 0.0;
 	void DrawMap(bool bFull);
 	UPROPERTY() TObjectPtr<class UTexture2D> MapTex;
 	bool bMapOpen = false;

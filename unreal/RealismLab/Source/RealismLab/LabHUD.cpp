@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
 #include "LabKeypadWidget.h"
+#include "LabKeypadView.h"
 #include "MuseumDoor.h"
 #include "ContentStreaming.h"
 #include "GameFramework/Pawn.h"
@@ -108,7 +109,29 @@ void ALabHUD::DrawHUD()
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;
 	}
-	if (!Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil)
+	// what E does here, just under the crosshair's height (Rafi 1-12); a notice takes its place while it shows
+	const bool bNotice = !Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil;
+	if (const ULabPlayerComponent* LPP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LPP && !bNotice
+		&& !(KeypadView && !KeypadView->IsActorBeingDestroyed() && GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() == KeypadView))
+	{
+		// five times a second is plenty (it looks through every actor near you)
+		if (GetWorld()->GetRealTimeSeconds() >= NextPromptAt)
+		{
+			NextPromptAt = GetWorld()->GetRealTimeSeconds() + 0.2;
+			CachedPrompt = LPP->GetInteractPrompt();
+		}
+		const FString& Prompt = CachedPrompt;
+		if (!Prompt.IsEmpty())
+		{
+			float W, H;
+			const float PS = Canvas->ClipY / 1080.f * 1.15f;
+			GetTextSize(Prompt, W, H, GEngine->GetMediumFont(), PS);
+			const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.62f;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), X - 12.f, Y - 6.f, W + 24.f, H + 12.f);
+			DrawText(Prompt, FLinearColor(1.f, 1.f, 1.f, 0.92f), X, Y, GEngine->GetMediumFont(), PS);
+		}
+	}
+	if (bNotice)
 	{
 		float W, H;
 		const float NS = Canvas->ClipY / 1080.f * 1.3f;
@@ -358,7 +381,23 @@ void ALabHUD::OpenKeypad(AMuseumDoor* Door)
 	{
 		return;
 	}
-	if (!Keypad)
+	// Rafi 1-12: no popup: the view goes to the real keypad on the wall and you press its keys there
+	if (!KeypadView || KeypadView->IsActorBeingDestroyed())
+	{
+		FActorSpawnParameters SP;
+		SP.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		KeypadView = GetWorld()->SpawnActor<ALabKeypadView>(SP);
+	}
+	if (KeypadView && KeypadView->Begin(PC, Door))
+	{
+		return;
+	}
+	if (KeypadView)
+	{
+		KeypadView->Destroy();
+		KeypadView = nullptr;
+	}
+	if (!Keypad)        // no keypad prop at this door: the keypad on screen
 	{
 		Keypad = CreateWidget<ULabKeypadWidget>(PC, ULabKeypadWidget::StaticClass());
 	}
@@ -367,6 +406,10 @@ void ALabHUD::OpenKeypad(AMuseumDoor* Door)
 
 void ALabHUD::KeypadResult(bool bOk)
 {
+	if (KeypadView && !KeypadView->IsActorBeingDestroyed())
+	{
+		KeypadView->Result(bOk);
+	}
 	if (Keypad && Keypad->IsOpen())
 	{
 		Keypad->Result(bOk);

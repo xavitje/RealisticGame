@@ -874,6 +874,74 @@ void ULabPlayerComponent::Interact()
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
+FString ULabPlayerComponent::GetInteractPrompt() const
+{
+	const ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C)
+	{
+		return FString();
+	}
+	constexpr float Reach = 250.f;       // as ServerInteract
+	const ULabCombatComponent* Mine = C->FindComponentByClass<ULabCombatComponent>();
+	if (Mine && Mine->IsDown())
+	{
+		return FString();
+	}
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			return TEXT("E: helpen");
+		}
+	}
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		const AMuseumDoor* D = *It;
+		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
+		{
+			continue;
+		}
+		if (D->IsOpen())
+		{
+			return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik dicht") : TEXT("E: deur dichtdoen");
+		}
+		if (D->GetCardLevel() > CardLevel)
+		{
+			return FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel());
+		}
+		if (D->NeedsCode())
+		{
+			return CardLevel > 0 ? TEXT("E: pas scannen") : TEXT("E: code intypen");
+		}
+		if (D->GetCardLevel() > 0)
+		{
+			return TEXT("E: pas scannen");
+		}
+		return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik open") : TEXT("E: deur openen");
+	}
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		if (It->Tags.Contains(FName("lab_note")))
+		{
+			return TEXT("E: briefje lezen");
+		}
+		if (It->Tags.Contains(FName("lab_card")))
+		{
+			return TEXT("E: pasje oppakken");
+		}
+		if (!Carried && It->Tags.Contains(FName("lab_pickup")) && !It->GetAttachParentActor())
+		{
+			return TEXT("E: tas oppakken");
+		}
+	}
+	return Carried ? TEXT("E: tas neerzetten") : FString();
+}
+
 void ULabPlayerComponent::ServerEnterCode_Implementation(AMuseumDoor* Door, const FString& Typed)
 {
 	const ACharacter* C = Owner();
@@ -953,6 +1021,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		}
 		if (!D->IsOpen() && D->NeedsCode())
 		{
+			// Rafi 1-12: a guard's card opens the keypad doors too (swiped over the reader); otherwise type the code
+			if (CardLevel > 0 && D->EnterCode(D->Code))
+			{
+				ClientNotice(TEXT("Pas gescand - de deur gaat open"));
+				return;
+			}
 			ClientOpenKeypad(D);
 			return;
 		}
@@ -960,6 +1034,24 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		{
 			return;
 		}
+	}
+	// a note with the staff code (tag lab_note): it reads the code of the nearest keypad door
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_note")) || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		const AMuseumDoor* Near = nullptr;
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		{
+			if (D->NeedsCode() && (!Near || FVector::Dist(D->GetActorLocation(), It->GetActorLocation()) < FVector::Dist(Near->GetActorLocation(), It->GetActorLocation())))
+			{
+				Near = *D;
+			}
+		}
+		ClientNotice(Near ? FString::Printf(TEXT("Op het briefje staat: %s"), *Near->Code) : FString(TEXT("Een leeg briefje")));
+		return;
 	}
 	// an access card lying somewhere (tag lab_card, its level in a tag lab_card_level_N, else 1): taken at once
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)

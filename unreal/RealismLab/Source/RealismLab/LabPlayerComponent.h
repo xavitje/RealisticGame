@@ -121,6 +121,9 @@ public:
 	UFUNCTION(Server, Reliable) void ServerEnterCode(class AMuseumDoor* Door, const FString& Typed);
 	/** The highest access card the player carries (0 = none); museum staff doors want a level. */
 	int32 GetCardLevel() const { return CardLevel; }
+	/** Rafi 1-12 ("je moet E spammen tot de deur opengaat"): what E would do right now, for the line on screen
+	 *  ("E: deur openen", "E: code intypen", "E: pas scannen", ...); empty when nothing is within reach. */
+	FString GetInteractPrompt() const;
 private:
 	UFUNCTION(Client, Reliable) void ClientOpenKeypad(class AMuseumDoor* Door);
 	UFUNCTION(Client, Reliable) void ClientCodeResult(bool bOk);
