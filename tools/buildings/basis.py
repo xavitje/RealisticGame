@@ -477,6 +477,7 @@ def main():
         "woonkamer": ((ox + 6.3, 5.2, LEVEL[1] + 1.65), (ox + 1.2, 0.6, LEVEL[1] + 1.2), 18),
         "keuken": ((ox + 5.6, 8.5, LEVEL[1] + 1.65), (ox + 0.6, 11.4, LEVEL[1] + 1.0), 18),
         "planbordkamer": ((ox + 1.0, 5.0, LEVEL[2] + 1.65), (ox + 6.8, 1.8, LEVEL[2] + 1.4), 18),
+        "slaapkamer": ((ox + 1.0, 8.6, LEVEL[2] + 1.65), (ox + 5.7, 10.4, LEVEL[2] + 0.5), 18),
         "werkplaats": ((ox + 5.8, 7.0, LEVEL[0] + 1.65), (ox + 0.4, 2.0, LEVEL[0] + 0.9), 18),
         "trap": ((ox + 4.1, 9.8, LEVEL[1] + 1.65), (ox + 4.1, 5.6, LEVEL[2] + 0.6), 18),
         "zolder": ((ox + 3.5, 9.8, LEVEL[5] + 1.7), (ox + 3.3, 0.0, LEVEL[5] + 1.3), 18),
