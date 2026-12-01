@@ -162,6 +162,14 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 	// the camera ~32 cm in front of the keypad, looking at it: the view glides there from the player's eyes
 	const FVector Mid = (KeyAt[1] + KeyAt[10]) * 0.5f;
 	SetActorLocationAndRotation(Mid + Face * 32.f, (-Face).Rotation());
+	{
+		FHitResult H;
+		FCollisionQueryParams Q(TEXT("KeypadView"), true);
+		if (PC->GetPawn()) Q.AddIgnoredActor(PC->GetPawn());
+		const bool bHit = GetWorld()->LineTraceSingleByChannel(H, GetActorLocation(), Mid, ECC_Visibility, Q);
+		UE_LOG(LogTemp, Warning, TEXT("[keypad] mid %s cam %s, mesh scale %s, between: %s"), *Mid.ToString(), *GetActorLocation().ToString(),
+			*T.GetScale3D().ToString(), bHit && H.GetActor() ? *FString::Printf(TEXT("%s at %.0f cm"), *H.GetActor()->GetName(), H.Distance) : TEXT("nothing"));
+	}
 	PC->SetViewTargetWithBlend(this, 0.35f, VTBlend_EaseInOut, 2.f);
 	Input = CreateWidget<ULabKeypadInput>(PC, ULabKeypadInput::StaticClass());
 	Input->View = this;
