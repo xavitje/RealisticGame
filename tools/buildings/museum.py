@@ -2056,6 +2056,14 @@ def export(b, m, extra):
         c = to_city @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
         info["exposure_rooms"].append(dict(name=name, centre=[round(v, 3) for v in c], size=[x1 - x0, y1 - y0, z1 - z0],
                                            ev100=ev))
+    # the staff entrance at the back lies in the facade's shadow: 5/255 at the keypad with the city's daylight EV
+    # (01-12), so a local zone exposes it like a shaded doorway
+    for d in extra["doors"]:
+        k = d.get("keypad_pos")
+        if k and k[1] > DP - 0.5:
+            c = to_city @ Vector((k[0], k[1] + 2.0, k[2] + 0.8))
+            info["exposure_rooms"].append(dict(name="dienstingang", centre=[round(v, 3) for v in c], size=[6.0, 4.0, 4.5],
+                                               ev100=9.0))
     info["doors"] = []
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
