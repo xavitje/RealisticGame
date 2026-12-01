@@ -340,6 +340,11 @@ def export(a, house, inside, ox):
     real["basis_deur"] = [(me, Matrix.Rotation(theta, 4, "Z") @ Matrix.Translation(-hinge) @ mw) for me, mw in real["basis_deur"]]
     lamps = [list(to_city @ o.location) for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("L_")]
     info = dict(hinge=list(to_city @ hinge), yaw_deg=math.degrees(theta), lamps=lamps, materials={}, triangles={})
+    # the whole house (kelder to zolder) as one lamp-lit room: in -game the street's EV100 13.3 made it black (Rafi 01-12)
+    z0, z1 = LEVEL[0] - 0.3, sum(FLOORS) + 6.0
+    c = to_city @ Vector((ox + W / 2, D / 2 + 0.15, (z0 + z1) / 2))
+    info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W - 0.3, D - 0.3, z1 - z0],
+                                   ev100=9.5)]
     for g in ("basis", "basis_deur"):
         used = sorted({mt.name for me, _ in real[g] for mt in me.materials if mt})
         infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}

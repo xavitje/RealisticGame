@@ -4,6 +4,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "EngineUtils.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 
 TStatId ULabWaterSubsystem::GetStatId() const
 {
@@ -43,8 +45,42 @@ void ULabWaterSubsystem::Tick(float DeltaTime)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[lab] water: %d moored boats rocking"), Boats.Num());
 	}
-	for (const FBoat& B : Boats)
+	if (Time >= NextNear)
 	{
+		// twice a second: which boats are within 70 m of a local camera (a 2 cm swell is not seen further away)
+		NextNear = Time + 0.5f;
+		TArray<FVector> Eyes;
+		for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (It->Get() && It->Get()->PlayerCameraManager)
+			{
+				Eyes.Add(It->Get()->PlayerCameraManager->GetCameraLocation());
+			}
+		}
+		TArray<int32> Now;
+		for (int32 i = 0; i < Boats.Num(); ++i)
+		{
+			for (const FVector& E : Eyes)
+			{
+				if (Boats[i].Actor.IsValid() && FVector::DistSquared(E, Boats[i].Rest.GetLocation()) < FMath::Square(7000.f))
+				{
+					Now.Add(i);
+					break;
+				}
+			}
+		}
+		for (int32 i : Near)
+		{
+			if (!Now.Contains(i) && Boats[i].Actor.IsValid())
+			{
+				Boats[i].Actor->SetActorTransform(Boats[i].Rest);    // out of range: back at rest
+			}
+		}
+		Near = MoveTemp(Now);
+	}
+	for (int32 i : Near)
+	{
+		const FBoat& B = Boats[i];
 		AStaticMeshActor* A = B.Actor.Get();
 		if (!A)
 		{

@@ -55,6 +55,29 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 			Face->SetLeaderPoseComponent(Body, true);
 			P.bFace = true;
 		}
+		// fps 1-12 (game thread 18 ms: animation 4.3, end-of-frame updates 4.9): out of sight no pose at all, and the
+		// further LODs (passers-by are LOD 2+) evaluate every 2nd/3rd frame, interpolated in between
+		if (Body && !FParse::Param(FCommandLine::Get(), TEXT("LabFullAnim")))
+		{
+			Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+			Body->bEnableUpdateRateOptimizations = true;
+			if (FAnimUpdateRateParameters* U = Body->AnimUpdateRateParams)
+			{
+				U->bShouldUseLodMap = true;
+				U->LODToFrameSkipMap = {{0, 0}, {1, 1}, {2, 1}, {3, 2}};
+				U->MaxEvalRateForInterpolation = 4;
+				U->BaseNonRenderedUpdateRate = 8;
+			}
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugPeople")) && true)
+		{
+			for (USkeletalMeshComponent* C : TInlineComponentArray<USkeletalMeshComponent*>(A))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[passerby] %s.%s mesh %s leader %s lods %d"), *A->GetName(), *C->GetName(),
+					C->GetSkeletalMeshAsset() ? *C->GetSkeletalMeshAsset()->GetName() : TEXT("-"),
+					C->LeaderPoseComponent.IsValid() ? *C->LeaderPoseComponent->GetName() : TEXT("-"), C->GetNumLODs());
+			}
+		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
 			(G->GetName() == TEXT("Hair") ? P.Hair : P.Small).Add(G);

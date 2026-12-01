@@ -1148,6 +1148,8 @@ void ULabPlayerComponent::BindInput()
 	HolsterAction = NewAction(TEXT("IA_LabHolster"));
 	InteractAction = NewAction(TEXT("IA_LabInteract"));
 	PauseAction = NewAction(TEXT("IA_LabPause"));
+	MapAction = NewAction(TEXT("IA_LabMap"));
+	Context->MapKey(MapAction, EKeys::M);
 	Context->MapKey(InteractAction, EKeys::E);
 	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, EKeys::V);
@@ -1164,9 +1166,19 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(HolsterAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Holster);
 	In->BindAction(InteractAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Interact);
 	In->BindAction(PauseAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Pause);
+	In->BindAction(MapAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMap);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
+	}
+}
+
+void ULabPlayerComponent::ToggleMap()
+{
+	APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->ToggleMap();
 	}
 }
 
@@ -1220,6 +1232,75 @@ void ULabPlayerComponent::TestArgs()
 			}
 			return false;
 		}), 60.f);
+	}
+	// -LabNear=Lotte: test shots of one kind of passer-by (before a -LabShot=75): after 72 s the player stands 3 m from the nearest BP_Lotte who stands still, looking at her
+	FString Near;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabNear="), Near))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		float NearCm = 300.f;     // -LabNearDist=1200: from further away (the body's lower LODs)
+		FParse::Value(FCommandLine::Get(), TEXT("LabNearDist="), NearCm);
+		// at 70 s note where everyone of that kind is, at 72 s go to the nearest one who stood still (a walker walks off)
+		TSharedRef<int32> Tick = MakeShared<int32>(0);
+		TSharedRef<TMap<TWeakObjectPtr<AActor>, FVector>> Was = MakeShared<TMap<TWeakObjectPtr<AActor>, FVector>>();
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Near, NearCm, Tick, Was](float)
+		{
+			APawn* Me = Self.IsValid() ? Self->Owner() : nullptr;
+			if (!Me || !Me->GetController())
+			{
+				return true;
+			}
+			if (++*Tick < 70)
+			{
+				return true;
+			}
+			auto Pelvis = [](AActor* A)
+			{
+				for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(A))
+				{
+					if (S->GetName() == TEXT("Body"))
+					{
+						return S->GetSocketLocation(TEXT("pelvis"));    // the sequence moves the Body, not always the actor
+					}
+				}
+				return A->GetActorLocation();
+			};
+			const FString Prefix = FString::Printf(TEXT("BP_%s_C"), *Near);
+			AActor* Best = nullptr;
+			float BestD = 1e12f;
+			for (TActorIterator<AActor> It(Me->GetWorld()); It; ++It)
+			{
+				if (It->GetClass()->GetName() != Prefix)
+				{
+					continue;
+				}
+				const FVector P = Pelvis(*It);
+				if (*Tick == 70)
+				{
+					Was->Add(*It, P);
+					continue;
+				}
+				const FVector* Before = Was->Find(*It);
+				const float D = FVector::Dist(P, Me->GetActorLocation());
+				if (Before && FVector::Dist2D(*Before, P) < 30.f && D < BestD)
+				{
+					Best = *It;
+					BestD = D;
+				}
+			}
+			if (*Tick < 72)
+			{
+				return true;
+			}
+			if (Best)
+			{
+				const FVector Fwd = Best->GetActorForwardVector().GetSafeNormal2D();
+				Me->SetActorLocation(Pelvis(Best) + Fwd * NearCm + FVector(0.f, 0.f, 20.f), false, nullptr, ETeleportType::TeleportPhysics);
+				Me->GetController()->SetControlRotation((-Fwd).Rotation());
+				UE_LOG(LogTemp, Warning, TEXT("[lab] near %s"), *Best->GetName());
+			}
+			return false;
+		}), 1.f);
 	}
 	float InteractAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))
