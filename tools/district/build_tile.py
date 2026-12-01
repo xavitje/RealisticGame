@@ -94,7 +94,7 @@ def main():
             for f in b["fronts"]:
                 (ax, ay), (bx, by) = f["a"], f["b"]
                 H = max(p[2] for w in b["walls"] for p in w)
-                objs = hal.build(math.hypot(bx - ax, by - ay), H, 1000 * ix + iy + bi, gmats, coll)
+                objs = hal.build(math.hypot(bx - ax, by - ay), H, 1000 * ix + iy + bi, gmats, coll, shop=b.get("shop", False))
                 brs.place(objs, f, 0.0)
                 n_front += 1
             brs.bag_building(b, hal.cladding(rng), roof_m, flat_m, coll, [], street0=True)

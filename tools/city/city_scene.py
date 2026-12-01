@@ -46,6 +46,13 @@ TYPES = {
     "pakhuis_1880": ((7.0, 8.4), 20.0, 1.0, "pakhuis"),     # a row of gabled warehouses (one gevel each)
     "bedrijfshal": (None, None, 0.0, "hal"),
 }
+# key buildings made by the plot generators: id -> (building type, storeys)
+KEY_GEN = dict(kleding=("winkelpand_1900", 4), telefoon=("winkelpand_1900", 4), restaurant=("winkelpand_1900", 3),
+               gereedschap=("winkelpand_1900", 4), heler=("winkelpand_1900", 3), kapper=("winkelpand_1900", 3),
+               snackbar=("winkelpand_1900", 3), cafe_gordel=("winkelpand_1900", 3), warenhuis=("winkelpand_1900", 6),
+               hotel=("woonblok_19e", 6), politiepost=("portiekblok_30", 2), school=("portiekblok_30", 3),
+               havenkantoor=("pakhuis_1880", 3), supermarkt=("bedrijfshal", 1), bouwmarkt=("bedrijfshal", 1))
+KEY_OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "veerpont", "jachthaven")
 ASPHALT = ("hoofdweg", "ring", "snelweg")                 # always asphalt; plain streets are asphalt outside the old town
 NEW_TOWN = ("tuinstad", "bedrijven", "haven")
 
@@ -255,6 +262,29 @@ def main():
                 bld["fronts"] = sorted(bld["fronts"], key=to_road)[:1]
             buildings.append(bld)
             foot.append(q)
+    # stap 4a: key buildings that the generators can make (shops, hotel, department store, school, police post,
+    # supermarket, DIY store, harbour office) stand on their own plot; the rest gets its own model (KEY_OWN)
+    blocks_poly = unary_union([Polygon(b["poly"]).buffer(0) for b in c["blocks"]])
+    for kb in c["buildings"]:
+        if kb["id"] not in KEY_GEN:
+            continue
+        btype, n = KEY_GEN[kb["id"]]
+        q = shapely.orient_polygons(keys[kb["id"]].buffer(0))
+        ftype = TYPES[btype][3]
+        bld = building(f"key_{kb['id']}", q, 6.5 if ftype == "hal" else eave_of(n))   # a shop hall is 6.5 m high
+        fr = []
+        for f in fronts_of(q, q.exterior, ftype):
+            (ax, ay), (bx, by) = f["a"], f["b"]
+            L = math.dist(f["a"], f["b"])
+            out = Point((ax + bx) / 2 + (by - ay) / L * 4, (ay + by) / 2 - (bx - ax) / L * 4)
+            if not blocks_poly.contains(out) and not unary_union(foot).contains(out):   # only walls on the street
+                fr.append(f)
+        if ftype == "hal":
+            fr = sorted(fr, key=lambda f: -f["width"])[:1]
+        bld.update(fronts=fr, type=btype, district=kb["district"], key=kb["id"], shop=kb["kind"] in ("winkel", "speelbaar")
+                   or kb["id"] == "warenhuis")
+        buildings.append(bld)
+        foot.append(q)
     blds = unary_union(foot)
 
     # ground: everything that is not water, the Wijk core or a real building's own floor; sidewalks 2.2 m round every
