@@ -159,7 +159,7 @@ def stage_level():
             w.set_actor_scale3d(unreal.Vector(100, 100, 1))
             w.static_mesh_component.set_material(0, unreal.load_asset("/Game/Wijk/Materials/M_Water"))
     bl.setup_light(eas, 38.0, -125.0)
-    ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue((-14.5, 70.0, 1.0)))   # on the Reguliersgracht quay, 3 m from its edge (-11 stood over the water)
+    ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue((-12.6, 70.0, 1.0)))   # Reguliersgracht quay, 1 m from the water (-11 stood over the water, the busje drives at -14.9)
     ps.set_actor_rotation(unreal.Rotator(0, 0, 90), False)
     for name, (loc, tgt, focal) in CAMS.items():
         cam = eas.spawn_actor_from_class(unreal.CineCameraActor, bl.ue(loc))
