@@ -306,6 +306,7 @@ def stage_level():
             w.set_actor_scale3d(unreal.Vector(100, 100, 1))
             w.static_mesh_component.set_material(0, water)
     bl.setup_light(eas, 38.0, -125.0)
+    eye_exposure(eas)
     ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue(START))
     ps.set_actor_rotation(unreal.Rotator(0, 0, -90), False)          # yaw -90 = north in the stadsplan frame
     for name, (loc, tgt, focal) in CAMS.items():
@@ -323,18 +324,50 @@ def stage_level():
 _frames = [0]
 
 
+def eye_exposure(eas):
+    """setup_light gives the map a manual EV100 13.3 (sunny street): indoors the museum shop was nearly black in -game
+    (Rafi 01-12). Let the eye adapt like a real one between EV100 7 (lamp-lit room) and 13.3; in the sun the histogram
+    reaches 13.3 anyway, so the street looks the same."""
+    for v in eas.get_all_level_actors():
+        if not isinstance(v, unreal.PostProcessVolume):
+            continue
+        s = v.settings
+        for k, val in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
+                       ("auto_exposure_apply_physical_camera_exposure", False), ("auto_exposure_bias", 0.0),
+                       ("auto_exposure_min_brightness", 7.0), ("auto_exposure_max_brightness", 13.3)):
+            s.set_editor_property(f"override_{k}", True)
+            s.set_editor_property(k, val)
+        v.set_editor_property("settings", s)
+
+
 def nanite_usage():
     """Set and save the Nanite usage flag on every master material the level draws. The editor sets a missing flag
     only in memory; -game then draws those meshes with the default material (log: "missing usage flag Nanite")."""
     eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    base = {}
+    mel = unreal.MaterialEditingLibrary
+    base, copies, moved = {}, {}, set()
     for a in eas.get_all_level_actors():
         for c in a.get_components_by_class(unreal.StaticMeshComponent):
             for m in c.get_materials():
+                prev = None
                 while isinstance(m, unreal.MaterialInstance):
-                    m = m.get_editor_property("parent")
-                if isinstance(m, unreal.Material) and m.get_path_name().startswith("/Game/"):
-                    base[m.get_path_name()] = m
+                    prev, m = m, m.get_editor_property("parent")
+                if not isinstance(m, unreal.Material):
+                    continue
+                if not m.get_path_name().startswith("/Game/"):
+                    # the glTF importer's masters (/InterchangeAssets/gltf/M_Default...) are plugin content: give our
+                    # props a copy in /Game that can carry the flag (Rafi 01-12: 153 museum props drew the default)
+                    if not (prev and prev.get_path_name().startswith("/Game/Stad/")):
+                        continue
+                    dst = f"/Game/Stad/Materials/Ext_{m.get_name()}"
+                    if dst not in copies:
+                        copies[dst] = unreal.load_asset(dst) or eal.duplicate_asset(m.get_path_name(), dst)
+                    mel.set_material_instance_parent(prev, copies[dst])
+                    eal.save_loaded_asset(prev, False)
+                    moved.add(prev.get_path_name())
+                    m = copies[dst]
+                base[m.get_path_name()] = m
+    unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad = []
     for p, m in base.items():
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
