@@ -24,6 +24,8 @@ public:
 	/** M2 (Rafi 30-11: "ik kan de npc's niet neerschieten"): their bodies have no collision (hundreds of them), so a
 	 *  bullet asks here: the passer-by whose head, chest or hips lie within ~22 cm of the segment, nearest to From. */
 	AActor* RayHitPerson(const FVector& From, const FVector& To, FVector& OutAt) const;
+	/** Rafi 1-12 (cars stop for people): where the passers-by within R of At stand (actor locations). */
+	void PeopleNear(const FVector& At, float R, TArray<FVector>& Out) const;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

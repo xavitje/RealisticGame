@@ -79,6 +79,7 @@ public:
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
+	USkeletalMeshComponent* GetVisible() const { return Visible; }
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
 	/** CharacterInputState.<Prefix>... of the Game Animation Sample (WantsToCrouch, WantsToAim, ...). */

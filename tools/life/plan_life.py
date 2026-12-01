@@ -5,7 +5,8 @@ Unreal (tools/life/build_life.py) only places and animates what this file decide
 - the same person (character) never twice in a row on a lane, and never two copies within CLONE_GAP of each other
 - cars drive closed loops through the street network; loops share no street, and a time simulation shifts start
   times until no two cars come within 4 m of each other at any moment of the loop
-- parked cars: one row on the water side of canal streets, clear of trees, lamps, bollards and crossings
+- parked cars: one row on the water side of canal streets, clear of trees, lamps, bollards and crossings, with gaps
+- nothing parks or drives outside the built district (Rafi 1-12: cars driving off the end of the map)
 - birds where they really are: pigeons on wide pavements, ducks and coots along the quay walls, gulls over the water
 
   python tools/life/plan_life.py [--area grachtengordel_oost] [--seed 8]
@@ -211,11 +212,17 @@ def plan_drivers(cycles, rng, lanes_geom):
     return cars
 
 
-def plan_parked(edges, water, obstacles, walk, lanes_geom, rng):
+CAR_LEN = {n: json.loads((ROOT / "assets" / "life" / "cars" / n / "car.json").read_text())["size"][0] for n in set(CARS)}
+
+
+def plan_parked(edges, water, obstacles, walk, lanes_geom, built, rng):
+    """Rafi 1-12: "teveel auto's ... allemaal lijnen helemaal vol" and vans over each other: each car its own length
+    plus a real gap (0.8-2.5 m), whole stretches left free, and only where the district is built (no rows running
+    off the end of the map)."""
     tree = STRtree(obstacles)
     walk_in = walk.buffer(-0.2)
     from shapely.prepared import prep
-    water_p, walk_p = prep(water), prep(walk_in)
+    water_p, walk_p, built_p = prep(water), prep(walk_in), prep(built)
     out = []
     for e in edges:
         if e["bridge"] or e["width"] < 6.0:          # narrower: no room to pass a parked row
@@ -233,18 +240,23 @@ def plan_parked(edges, water, obstacles, walk, lanes_geom, rng):
         for off in sides:
             d = 7.0                                # keep clear of the junction
             while d < off.length - 7.0:
-                p = off.interpolate(d)
-                q = off.interpolate(min(d + 1.0, off.length))
-                yaw = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
+                if rng.random() < 0.08:            # now and then a long free stretch (loading place, bikes, nothing)
+                    d += rng.uniform(12.0, 30.0)
+                    continue
                 car = rng.choice(CARS)
-                fp = srotate(box(-2.45, -0.98, 2.45, 0.98), yaw, origin=(0, 0))
+                half = CAR_LEN[car] / 2
+                p = off.interpolate(d + half)
+                q = off.interpolate(min(d + half + 1.0, off.length))
+                yaw = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
+                fp = srotate(box(-half, -0.98, half, 0.98), yaw, origin=(0, 0))
                 fp = stranslate(fp, p.x, p.y)
                 hit = [obstacles[i] for i in tree.query(fp.buffer(0.35))]
-                if rng.random() < 0.85 and not any(fp.buffer(0.35).intersects(h) for h in hit) \
-                        and not water_p.intersects(fp) and not walk_p.intersects(fp)                         and lanes_geom.distance(fp) > 0.6:      # walkers pass with a shoulder's clearance
+                if d + 2 * half < off.length - 7.0 and rng.random() < 0.6 and built_p.contains(p)                         and not any(fp.buffer(0.35).intersects(h) for h in hit)                         and not water_p.intersects(fp) and not walk_p.intersects(fp) and lanes_geom.distance(fp) > 0.6:
                     out.append(dict(car=car, x=round(p.x, 2), y=round(p.y, 2), yaw=round(yaw + rng.choice((0, 180)), 1),
                                     paint=rng.randrange(8)))
-                d += 5.6
+                    d += 2 * half + rng.uniform(0.8, 2.5)
+                else:
+                    d += rng.uniform(3.0, 6.0)         # a free space
     return out
 
 
@@ -356,10 +368,13 @@ def main():
     tick = lambda what: print(f"  {what}: {time.time() - t0:.0f} s", flush=True)
     walkers = plan_walkers(lanes, rng, PEOPLE); tick("walkers")
     standers = plan_standers(lanes, walk, rng, PEOPLE, walkers, lanes_geom); tick("standers")
+    # where the district is really built (the map ends in an empty plane): nothing parks or drives outside it
+    built = unary_union([Polygon([p[:2] for p in f]).buffer(0) for b in s["buildings"] for f in (b.get("roof") or []) if len(f) > 2]).buffer(30.0)
     nodes, edges = road_graph(s["roads"])
-    cycles = find_cycles(nodes, edges, rng, N_CARS_DRIVE); tick("cycles")
+    cycles = find_cycles(nodes, edges, rng, N_CARS_DRIVE)
+    cycles = [cy for cy in cycles if all(built.contains(Point(x, y)) for x, y in cy["pts"])]; tick("cycles")
     drivers = plan_drivers(cycles, rng, lanes_geom); tick("drivers")
-    parked = plan_parked(edges, water, obstacles, walk, lanes_geom, rng); tick("parked")
+    parked = plan_parked(edges, water, obstacles, walk, lanes_geom, built, rng); tick("parked")
     car_lines = unary_union([LineString(c["loop"]) for c in drivers])
     parked_geom = MultiPoint([(c["x"], c["y"]) for c in parked]).buffer(2.4)
     birds = plan_birds(walk, water, lanes_geom, lanes, car_lines, parked_geom, rng); tick("birds")
@@ -367,7 +382,7 @@ def main():
     # self-checks (the illusion list): standers off the lanes, parked cars not on top of each other
     close = [st for st in standers if lanes_geom.distance(Point(st["x"], st["y"])) < 0.45]
     assert not close, f"{len(close)} standing people on a walking lane"
-    fps = [stranslate(srotate(box(-2.3, -0.9, 2.3, 0.9), c["yaw"], origin=(0, 0)), c["x"], c["y"]) for c in parked]
+    fps = [stranslate(srotate(box(-CAR_LEN[c["car"]] / 2, -0.9, CAR_LEN[c["car"]] / 2, 0.9), c["yaw"], origin=(0, 0)), c["x"], c["y"]) for c in parked]
     overl = sum(1 for i in range(len(fps)) for j in range(i + 1, min(i + 4, len(fps))) if fps[i].intersects(fps[j]))
     assert overl == 0, f"{overl} parked cars overlap"
     cl = unary_union([LineString(c["loop"]) for c in drivers])

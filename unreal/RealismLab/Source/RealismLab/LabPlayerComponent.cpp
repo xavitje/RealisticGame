@@ -339,7 +339,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (APlayerController* PCP = Cast<APlayerController>(C->GetController()))
 		{
 			FRotator CR = PCP->GetControlRotation();
-			const float P = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch), -70.f, 65.f);
+			// Rafi 1-12 again ("wapen door mn lichaam, en over mn hoofd"): third person tighter, 40 down and 40 up; further
+			// the camera went over the head and the gun into the chest or over the head
+			const float Lo = bFirstPerson ? -70.f : -40.f, Hi = bFirstPerson ? 65.f : 40.f;
+			const float P = FMath::Clamp(FRotator::NormalizeAxis(CR.Pitch), Lo, Hi);
 			if (!FMath::IsNearlyEqual(P, FRotator::NormalizeAxis(CR.Pitch)))
 			{
 				CR.Pitch = P;
@@ -347,8 +350,8 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			}
 			if (PCP->PlayerCameraManager)
 			{
-				PCP->PlayerCameraManager->ViewPitchMin = -70.f;
-				PCP->PlayerCameraManager->ViewPitchMax = 65.f;
+				PCP->PlayerCameraManager->ViewPitchMin = Lo;
+				PCP->PlayerCameraManager->ViewPitchMax = Hi;
 			}
 		}
 		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim"));
@@ -510,7 +513,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// flipped round at once and the body after it). The mannequin's root faces +Y: +90 degrees.
 		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 6.f);
 		const float SeenYaw = bAiming ? C->GetActorRotation().Yaw : C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw + 90.f;
-		const FQuat EyeQ = FRotator(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch), SeenYaw, 0.f).Quaternion();
+		// Rafi 1-12: the gun went over the head looking up and into the chest looking down: in third person it follows
+		// the view's pitch only to 30 degrees, and at rest only half of that
+		const float GunPitch = FMath::Clamp(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch), -30.f, 30.f) * (bAiming ? 1.f : 0.5f);
+		const FQuat EyeQ = FRotator(GunPitch, SeenYaw, 0.f).Quaternion();
 		const FTransform Eye(EyeQ, Visible->GetSocketLocation(TEXT("head")) + FRotator(0.f, SeenYaw, 0.f).RotateVector(FVector(12.f, 0.f, 6.f)));
 		PlaceViewModel(G, &Eye);
 	}
@@ -1221,13 +1227,15 @@ void ULabPlayerComponent::TestArgs()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabTurn="), Turn))
 	{
 		TWeakObjectPtr<ULabPlayerComponent> Self(this);
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Turn](float)
+		float TurnPitch = 0.f;    // -LabTurnPitch=-80: and look that far down (the pitch limits clamp it)
+		FParse::Value(FCommandLine::Get(), TEXT("LabTurnPitch="), TurnPitch);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Turn, TurnPitch](float)
 		{
 			if (Self.IsValid() && Self->Owner())
 			{
 				if (AController* K = Self->Owner()->GetController())
 				{
-					K->SetControlRotation(K->GetControlRotation() + FRotator(0.f, Turn, 0.f));   // the camera goes round, the body stays
+					K->SetControlRotation(K->GetControlRotation() + FRotator(TurnPitch, Turn, 0.f));   // the camera goes round, the body stays
 				}
 			}
 			return false;

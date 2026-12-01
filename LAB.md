@@ -1644,3 +1644,14 @@ kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pie
   dan ragdoll, zaklamp met spotlight (linkermuis), boten deinen (ULabWaterSubsystem), HUD-magazijnstreepjes.
 - Open: echte gracht-water/zwemmen, Rafi's pistol-9mm-custom (pak is een losse onderdelenset), instellingenmenu (later,
   eerst bedenken), fps voorbijgangers, misvormde voorbijganger (vermoedelijk streaming/LOD bij de start).
+
+**1-12 (Rafi test, fixes):** opnieuw beginnen na aanrijding (animatie opnieuw gestart, `InitAnim`), kijkhoek third person
+±40° en het wapen volgt die maar tot 30°, geparkeerde auto's 1348 → 555 met echte lengte en gaten en alleen waar de wijk
+gebouwd is, rijdende auto's op een eigen klok door de sequence (`ULabTrafficSubsystem`): ze remmen en stoppen voor
+mensen en spelers, kogelgaten blijven aan bewegende auto's hangen. Minimap + kaart op M (ontwerp B "tactisch").
+
+**Later (Rafi 1-12, niet deze fase, wel in de game):**
+- Elke auto stelen, geparkeerd en rijdend; in een rijdende auto zit een npc-bestuurder die je eruit haalt.
+- Autoglas breekt echt (physics/Chaos-fractuur) bij inslaan of schieten.
+- Deuken in auto's bij botsingen (vertex-offset/morph of Chaos-vervorming).
+- Instellingenmenu (eerst samen bedenken).

@@ -572,8 +572,19 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 		if (HoleMaterial)
 		{
 			// a bullet hole with its chipped ring, ~14 cm across with the chips, for a minute (5 cm was invisible beyond a few metres)
-			UDecalComponent* D = UGameplayStatics::SpawnDecalAtLocation(this, HoleMaterial, FVector(5.f, 7.f, 7.f), To,
-				(-Normal).Rotation() + FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f)), 60.f);
+			// Rafi 1-12 "kogelschoten visueel" on cars: on something that moves (a driving car) the hole rides along with it
+			FHitResult On;
+			FCollisionQueryParams OQ(TEXT("LabHoleOn"), false);
+			USceneComponent* Moving = nullptr;
+			if (GetWorld()->LineTraceSingleByChannel(On, To + Normal * 5.f, To - Normal * 5.f, ECC_Visibility, OQ) && On.GetComponent()
+				&& On.GetComponent()->Mobility == EComponentMobility::Movable)
+			{
+				Moving = On.GetComponent();
+			}
+			const FRotator HoleRot = (-Normal).Rotation() + FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f));
+			UDecalComponent* D = Moving
+				? UGameplayStatics::SpawnDecalAttached(HoleMaterial, FVector(5.f, 7.f, 7.f), Moving, NAME_None, To, HoleRot, EAttachLocation::KeepWorldPosition, 120.f)
+				: UGameplayStatics::SpawnDecalAtLocation(this, HoleMaterial, FVector(5.f, 7.f, 7.f), To, HoleRot, 60.f);
 			if (D)
 			{
 				D->SetFadeScreenSize(0.f);
@@ -692,6 +703,11 @@ void ULabCombatComponent::GoDown()
 		FTimerHandle T;     // test: as if a team mate helps him up
 		GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]() { StartRevive(nullptr); }), After, false);
 	}
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabRespawnAfter="), After) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+	{
+		FTimerHandle T;     // test: Enter ("opnieuw beginnen") after a while
+		GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]() { ServerRespawn(); }), After, false);
+	}
 }
 
 void ULabCombatComponent::ClientHurt_Implementation(FVector_NetQuantizeNormal Dir)
@@ -770,6 +786,11 @@ void ULabCombatComponent::OnRep_Down()
 		C->SetActorLocation(Stand, false, nullptr, ETeleportType::TeleportPhysics);
 		M->AttachToComponent(C->GetCapsuleComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		M->SetRelativeLocationAndRotation(MeshRelLoc, MeshRelRot);
+		// Rafi 1-12 "mn charachter resette niet echt, ik lig een soort half": with physics off the bones kept the ragdoll's
+		// last pose (the animation never wrote them again); no physics blend, and the animation starts over
+		M->SetPhysicsBlendWeight(0.f);
+		M->bBlendPhysics = false;
+		M->InitAnim(true);
 		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 		return;
 	}
@@ -1038,6 +1059,21 @@ void ULabCombatComponent::ServerRespawn_Implementation()
 	}
 	C->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s starts again at %s"), *C->GetName(), *At.ToString());
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugDown")))
+	{
+		FTimerHandle T;
+		GetWorld()->GetTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			const ACharacter* Ch = Cast<ACharacter>(GetOwner());
+			const USkeletalMeshComponent* M = Ch->GetMesh();
+			const ULabPlayerComponent* LP = Ch->FindComponentByClass<ULabPlayerComponent>();
+			const USkeletalMeshComponent* V = LP ? LP->GetVisible() : nullptr;
+			UE_LOG(LogTemp, Warning, TEXT("[down] driver sim %d blend %.2f parent %s pelvis %s | visible %s sim %d pelvis %s | actor %s"),
+				M->IsSimulatingPhysics(), M->Bodies.Num() ? M->Bodies[0]->PhysicsBlendWeight : -1.f, M->GetAttachParent() ? *M->GetAttachParent()->GetName() : TEXT("-"),
+				*M->GetSocketLocation(TEXT("pelvis")).ToString(), V ? *V->GetName() : TEXT("-"), V ? V->IsSimulatingPhysics() : -1,
+				V ? *V->GetSocketLocation(TEXT("pelvis")).ToString() : TEXT("-"), *Ch->GetActorLocation().ToString());
+		}), 3.f, false);
+	}
 }
 
 void ULabCombatComponent::RequestEnemies()

@@ -6,6 +6,91 @@
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
+#include "LevelSequence.h"
+#include "LevelSequenceActor.h"
+#include "LevelSequencePlayer.h"
+#include "MovieScene.h"
+#include "Channels/MovieSceneDoubleChannel.h"
+#include "Sections/MovieScene3DTransformSection.h"
+#include "Tracks/MovieScene3DTransformTrack.h"
+#include "PasserbySubsystem.h"
+
+namespace
+{
+	/** The section's 9 channels (location, rotation roll/pitch/yaw, scale) at time T (seconds), starting from Out: a
+	 *  channel without keys (a wheel only turns) keeps Out's value. */
+	bool EvalTransform(const UMovieScene3DTransformSection* S, double Resolution, double T, FTransform& Out)
+	{
+		const TArrayView<FMovieSceneDoubleChannel*> Ch = S->GetChannelProxy().GetChannels<FMovieSceneDoubleChannel>();
+		if (Ch.Num() < 6)
+		{
+			return false;
+		}
+		const FFrameTime F = FFrameTime::FromDecimal(T * Resolution);
+		const FVector L = Out.GetLocation(), Sc = Out.GetScale3D();
+		const FRotator R = Out.Rotator();
+		double V[9] = {L.X, L.Y, L.Z, R.Roll, R.Pitch, R.Yaw, Sc.X, Sc.Y, Sc.Z};
+		for (int32 i = 0; i < FMath::Min(9, Ch.Num()); ++i)
+		{
+			if (Ch[i]->GetNumKeys() > 0)
+			{
+				Ch[i]->Evaluate(F, V[i]);
+			}
+		}
+		Out = FTransform(FRotator(V[4], V[5], V[3]), FVector(V[0], V[1], V[2]), FVector(V[6], V[7], V[8]));
+		return true;
+	}
+}
+
+void ULabTrafficSubsystem::GatherTracks(UWorld* W)
+{
+	// the life sequence and, per driving car and its wheels, the transform section that moves it
+	for (TActorIterator<ALevelSequenceActor> It(W); It; ++It)
+	{
+		ULevelSequence* Seq = It->GetSequence();
+		ULevelSequencePlayer* Player = It->GetSequencePlayer();
+		UMovieScene* MS = Seq ? Seq->GetMovieScene() : nullptr;
+		if (!MS || !Player)
+		{
+			continue;
+		}
+		TickResolution = MS->GetTickResolution().AsDecimal();
+		const double Now = Player->GetCurrentTime().AsSeconds();
+		auto SectionOf = [&](AActor* A) -> UMovieScene3DTransformSection*
+		{
+			for (const FMovieSceneObjectBindingID& Id : Player->GetObjectBindings(A))
+			{
+				if (const UMovieScene3DTransformTrack* T = MS->FindTrack<UMovieScene3DTransformTrack>(Id.GetGuid()); T && T->GetAllSections().Num())
+				{
+					return Cast<UMovieScene3DTransformSection>(T->GetAllSections()[0]);
+				}
+			}
+			return nullptr;
+		};
+		int32 Found = 0;
+		for (FCar& C : Cars)
+		{
+			AStaticMeshActor* A = C.Actor.Get();
+			if (!A || C.Track.IsValid())
+			{
+				continue;
+			}
+			C.Track = SectionOf(A);
+			C.Clock = Now;
+			TArray<AActor*> Kids;
+			A->GetAttachedActors(Kids);
+			for (AActor* K : Kids)
+			{
+				if (UMovieScene3DTransformSection* WS = SectionOf(K))
+				{
+					C.Wheels.Emplace(K, WS);
+				}
+			}
+			Found += C.Track.IsValid();
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[lab] traffic: %d of %d cars on their own clock (sequence at %.1f s)"), Found, Cars.Num(), Now);
+	}
+}
 
 TStatId ULabTrafficSubsystem::GetStatId() const
 {
@@ -40,6 +125,77 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[lab] traffic: %d driving cars"), Cars.Num());
+		GatherTracks(W);
+	}
+	// brake for whoever stands in the lane ahead: from the front bumper 9 m on, 1.7 m either side of the middle
+	const UPasserbySubsystem* PB = W->GetSubsystem<UPasserbySubsystem>();
+	for (FCar& C : Cars)
+	{
+		AStaticMeshActor* A = C.Actor.Get();
+		UMovieScene3DTransformSection* S = C.Track.Get();
+		if (!A || !S || TickResolution <= 0.0)
+		{
+			continue;
+		}
+		// where the car is on ITS clock: the sequence has already moved the actor to where it would be without braking
+		FTransform T = A->GetActorTransform();
+		EvalTransform(S, TickResolution, C.Clock, T);
+		const float Front = C.LocalBox.Max.X - 30.f;
+		bool bBlocked = false;
+		auto Ahead = [&](const FVector& P)
+		{
+			const FVector L = T.InverseTransformPosition(P);
+			return L.X > Front - 50.f && L.X < Front + 900.f && FMath::Abs(L.Y) < 170.f && FMath::Abs(L.Z) < 250.f;
+		};
+		for (TActorIterator<APawn> It(W); It && !bBlocked; ++It)
+		{
+			const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+			bBlocked = (!K || !K->IsDown()) && Ahead(It->GetActorLocation());
+		}
+		if (PB && !bBlocked)
+		{
+			TArray<FVector> Near;
+			PB->PeopleNear(T.GetLocation(), Front + 1000.f, Near);
+			for (const FVector& P : Near)
+			{
+				if (Ahead(P))
+				{
+					bBlocked = true;
+					break;
+				}
+			}
+		}
+		if (bBlocked != C.bWasBlocked && FParse::Param(FCommandLine::Get(), TEXT("LabDebugTraffic")))
+		{
+			FString Who;
+			for (TActorIterator<APawn> It(W); It; ++It)
+			{
+				Who += FString::Printf(TEXT(" %s local %s;"), *It->GetName(), *T.InverseTransformPosition(It->GetActorLocation()).ToString());
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[traffic] %s %s, rate %.2f, clock %.1f, front %.0f:%s"), *A->GetName(), bBlocked ? TEXT("brakes") : TEXT("drives on"), C.Rate, C.Clock, Front, *Who);
+		}
+		C.bWasBlocked = bBlocked;
+		// ~4 m/s2 braking from 18 km/h (stops in ~1.3 s), pulling away a little slower
+		C.Rate = FMath::FInterpConstantTo(C.Rate, bBlocked ? 0.f : 1.f, DeltaTime, bBlocked ? 0.8f : 0.5f);
+		C.Clock += DeltaTime * C.Rate;
+		FTransform X = T;
+		if (EvalTransform(S, TickResolution, C.Clock, X))
+		{
+			A->SetActorTransform(X, false, nullptr, ETeleportType::None);
+		}
+		for (const auto& Wh : C.Wheels)
+		{
+			AActor* WA = Wh.Key.Get();
+			if (!WA || !WA->GetRootComponent() || !Wh.Value.IsValid())
+			{
+				continue;
+			}
+			FTransform WX = WA->GetRootComponent()->GetRelativeTransform();
+			if (EvalTransform(Wh.Value.Get(), TickResolution, C.Clock, WX))
+			{
+				WA->SetActorRelativeTransform(WX);
+			}
+		}
 	}
 	TArray<TPair<APawn*, ULabCombatComponent*>> People;
 	for (TActorIterator<APawn> It(W); It; ++It)

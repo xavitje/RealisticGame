@@ -202,3 +202,14 @@ AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To,
 	}
 	return Hit;
 }
+
+void UPasserbySubsystem::PeopleNear(const FVector& At, float R, TArray<FVector>& Out) const
+{
+	for (const FPerson& P : People)
+	{
+		if (const AActor* A = P.Actor.Get(); A && FVector::DistSquared2D(A->GetActorLocation(), At) < R * R)
+		{
+			Out.Add(A->GetActorLocation());
+		}
+	}
+}
