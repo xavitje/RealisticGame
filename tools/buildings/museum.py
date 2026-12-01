@@ -1518,7 +1518,7 @@ def staff(b, m, rng):
               ("sofa_02", 13.0, 97.0, z, -90.0, None), ("modern_coffee_table_01", 12.0, 97.0, z, 90.0, None)]
     # wooden wainscot so the tall room is not all white plaster (Rafi 01-12: "veel te wit")
     for lo, hi in (((4.1, 89.0, z), (4.13, DP - T, z + 1.2)), ((4.1, YI1 + IW / 2, z), (WI0, YI1 + IW / 2 + 0.03, z + 1.2)),
-                   ((WI0 - 0.03, YI1, z), (WI0, DP - T, z + 1.2))):
+                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, DP - T, z + 1.2))):
         b.box("Wainscot", lo, hi, m.wood)
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
     # depot: pallet racking (two rows), crates and pallets on the floor
