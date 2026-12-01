@@ -8960,26 +8960,6 @@
  "keukenblok": [
   {
    "i": 0,
-   "name": "Cabinets_0",
-   "size": [
-    3.57,
-    3.198,
-    2.657
-   ],
-   "faces": 2880
-  },
-  {
-   "i": 1,
-   "name": "Glass_1",
-   "size": [
-    3.547,
-    0.011,
-    1.101
-   ],
-   "faces": 120
-  },
-  {
-   "i": 2,
    "name": "KitchenObj_2",
    "size": [
     1.621,
@@ -8987,6 +8967,26 @@
     0.582
    ],
    "faces": 8256
+  },
+  {
+   "i": 1,
+   "name": "Object_4",
+   "size": [
+    2.997,
+    1.203,
+    0.9
+   ],
+   "faces": 266
+  },
+  {
+   "i": 2,
+   "name": "Sketchfab_model",
+   "size": [
+    3.57,
+    0.602,
+    2.657
+   ],
+   "faces": 2734
   }
  ],
  "keukenapparatuur": [
