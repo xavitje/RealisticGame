@@ -6,6 +6,10 @@ Stage 1 (headless):  python tools/unreal/run_ue.py stad_grijs_assets "Grijze sta
 Stage 2 (editor):    python tools/unreal/run_ue.py stad_grijs "Grijze stad" "map" --task stad_grijs --front
                      -> /Game/Maps/StadGrijs (no World Partition: everything always loaded): grey layers + the 85 Wijk
                         tiles and trees + water + light + PlayerStart at the crew base + cameras; saved, then shoot.py
+Sublevel (editor):   python tools/unreal/run_ue.py stad_sub "Stad sublevel" "map" --task stad_sub
+                     -> /Game/Maps/Stad_Sub for the one game world (M1 hangs it in the Wijk as a Level Instance): the same
+                        city without what the Wijk map already has (tiles, trees, its water, light, PlayerStart, cameras,
+                        level PostProcess); the room exposure volumes stay. Same coordinates. StadGrijs is untouched.
 Reuses build_level.py (import, materials, light) and the Wijk tiles of build_district.py.
 """
 import json
@@ -24,7 +28,8 @@ EXP = ROOT / "unreal" / "export" / "stad_grijs"
 WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
 SRC = ROOT / "assets" / "city" / "grijs"
 G = "/Game/StadGrijs"
-MAP = "/Game/Maps/StadGrijs"
+SUB = "stad_sub" in sys.argv
+MAP = "/Game/Maps/Stad_Sub" if SUB else "/Game/Maps/StadGrijs"
 eal = unreal.EditorAssetLibrary
 FLAT = ("grond", "wegen", "open")      # the single-sided ground layers (z 0-0.04 m) under the whole city
 # cameras (stadsplan frame, m): location, target, focal length
@@ -291,7 +296,7 @@ def stage_level():
                 lb.set_actor_label(f"Politie_zwaailicht_{k}")
             bl.G = g0
     n_t = n_tree = 0
-    for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
+    for p in [] if SUB else sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))
         sm = unreal.load_asset(f"/Game/Wijk/Meshes/SM_tile_{t['tile']}")
         if sm:
@@ -306,9 +311,14 @@ def stage_level():
     water = unreal.load_asset("/Game/Wijk/Materials/M_Water")
     for ix in range(-10, 10):              # water: 100 m planes under the whole city, seen through the gaps in the ground
         for iy in range(-10, 10):
+            if SUB and -6 <= ix < 6 and -6 <= iy < 6:
+                continue                   # the Wijk map lays these same planes itself (build_district.py)
             w = eas.spawn_actor_from_object(plane, unreal.Vector(ix * 10000 + 5000, -(iy * 10000 + 5000), -107.0), unreal.Rotator())
             w.set_actor_scale3d(unreal.Vector(100, 100, 1))
             w.static_mesh_component.set_material(0, water)
+    if SUB:                                # light, exposure, start and cameras come from the Wijk map
+        unreal.log(f"[ue] city sublevel built: {n} grey layers")
+        return
     bl.setup_light(eas, 38.0, -125.0)
     ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue(START))
     ps.set_actor_rotation(unreal.Rotator(0, 0, -90), False)          # yaw -90 = north in the stadsplan frame
@@ -398,10 +408,13 @@ def _save_then_shoot(dt):
     nanite_usage()
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     unreal.log(f"[ue] grey city level saved: {MAP}")
+    if SUB:
+        unreal.SystemLibrary.quit_editor()
+        return
     import shoot  # noqa: F401  (screenshots + fps per Cam_*, then quits)
 
 
-if "stad_grijs" in sys.argv:
+if "stad_grijs" in sys.argv or SUB:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
 else:
