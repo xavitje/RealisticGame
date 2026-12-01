@@ -267,7 +267,12 @@ def main():
     asphalt = unary_union([g for r, g in road_geo if r["kind"] in ASPHALT or
                            district(LineString(r["line"]).interpolate(0.5, normalized=True)) in NEW_TOWN]).intersection(land)
     # park lawns (the paths through a park are its roads); squares stay paved
+    # + the courtyards of the housing blocks: gardens with a few trees (they read as bare paving from the air)
+    yards = unary_union([Polygon(b["poly"]).buffer(0) for b in c["blocks"] if b["type"] not in ("bedrijfshal", "pakhuis_1880")])
+    yards = yards.difference(blds.buffer(0.5)).difference(key_union).difference(roads).difference(water)
+    yards = unary_union([q for q in polys(yards.buffer(-1.0)) if q.area > 120])
     grass = unary_union([multi(pk["poly"]) for pk in c["parks"]]).difference(roads).difference(water).difference(blds)
+    grass = grass.union(yards)
     # bridges: where a road crosses water (+3 m onto the quays), as separate bridge roads
     roads_out = []
     for r, g in road_geo:
@@ -305,6 +310,12 @@ def main():
                 p = ll.interpolate(i * 28 + (14.0 if sgn > 0 else 0.0))     # staggered on the two sides
                 if land.contains(p) and not blds.contains(p) and not wijk.contains(p):
                     lamps.append((round(p.x, 2), round(p.y, 2)))
+    for q in polys(yards.buffer(-2.5)):                   # a garden tree per ~180 m2 of courtyard
+        minx, miny, maxx, maxy = q.bounds
+        for _ in range(int(q.area / 180)):
+            p = Point(rng.uniform(minx, maxx), rng.uniform(miny, maxy))
+            if q.contains(p):
+                trees.append((round(p.x, 2), round(p.y, 2)))
     for pk in c["parks"]:                                 # park trees in loose groups
         g = multi(pk["poly"]).difference(roads).difference(water)
         minx, miny, maxx, maxy = g.bounds
