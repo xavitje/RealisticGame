@@ -2032,6 +2032,14 @@ def export(b, m, extra):
 
     def city(p_):
         return [round(v, 3) for v in (to_city @ Vector(p_))[:3]]
+    # exposure per room for Unreal: the level is a manual EV100 13.3 (sunny street) and lamp-lit rooms were black in
+    # -game (Rafi 01-12). The whole building like a daylit interior, the glass-roofed hall nearly like outside.
+    info["exposure_rooms"] = []
+    for name, (x0, y0, z0), (x1, y1, z1), ev in (("binnen", (0.0, 0.0, -4.0), (L, DP, 30.0), 9.5),
+                                                  ("hal", (CX0, CY0, PL), (CX1, CY1, 30.0), 12.3)):
+        c = to_city @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
+        info["exposure_rooms"].append(dict(name=name, centre=[round(v, 3) for v in c], size=[x1 - x0, y1 - y0, z1 - z0],
+                                           ev100=ev))
     info["doors"] = []
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
