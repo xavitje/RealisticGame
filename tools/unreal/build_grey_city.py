@@ -206,7 +206,9 @@ def museum_extras(eas, info):
         else:
             a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
             a.set_editor_property("open_angle", -95.0)        # inwards
-            a.set_editor_property("needs_code", True)
+            a.set_editor_property("needs_code", bool(d.get("code", True)))
+        a.set_editor_property("card_required", d.get("card", 0) > 0)
+        a.set_editor_property("card_level", int(d.get("card", 0)))
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
