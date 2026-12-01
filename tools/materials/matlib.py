@@ -61,6 +61,8 @@ MATERIALS = {
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
                         paint=True, rust="rust_coarse_01", metal=True),
     "glas":        dict(glass=True, dirt=(0.20, 0.18, 0.15)),
+    # stad stap 3: park lawns (autumn, leaves in the grass, like the Wijk); python tools/fetch_assets.py --tex leafy_grass
+    "gras":        dict(tex="leafy_grass",        disp=0.015, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
 }
 # How each material sits on the 2x2 m test plane
 ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wall", "glas": "wall",
@@ -83,6 +85,7 @@ PRESETS = {
                                            color=(0.10, 0.14, 0.12))),
     "glas":           ("glas",        dict(color=(0.93, 0.97, 0.95), wear=0.2, dirt=0.45, wet=0.0)),
     "dakpannen":      ("dakpannen",   dict(wear=0.2, dirt=0.45, wet=0.0)),
+    "gras":           ("gras",        dict(wear=0.0, dirt=0.2, wet=0.0)),
 }
 
 # ---------------------------------------------------------------------------- node helpers
