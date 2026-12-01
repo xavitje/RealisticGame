@@ -397,13 +397,18 @@ def nanite_usage():
                     m = cp[-1]
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
-    bad = []
+    bad, done = [], []
     for p, m in base.items():
+        # only touch a material that lacks the flag: re-saving shared Wijk masters (M_Simple, M_Scan, ...) every run
+        # costs the Wijk a shader rebuild at its next start (M1, 01-12)
+        if m.get_editor_property("used_with_nanite"):
+            continue
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        done.append(p)
         if not eal.save_loaded_asset(m, False):
             bad.append(p)
     assert not bad, f"could not save {bad}"
-    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(base)} master materials")
+    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(done)} of {len(base)} master materials: {done}")
 
 
 def _save_then_shoot(dt):
