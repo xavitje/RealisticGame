@@ -497,7 +497,7 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
             out += room_box(f"{name}_room", ox, tx0, tz0, tx1, tz1, mats, coll, rng, 1)
     # stoop: steps up to the door sill
     n = s["steps"]
-    rise = z0 / n
+    rise = z0 / n if n else 0.0                         # steps 0: door at street level, no stoop
     for k in range(n):    # old stoop: every tread a little sunken/tilted and shifted, edges chipped (bevel), worn
         # (niveau 7: the lowest tread reaches 0.25 m into the ground, so it never floats over a sloping street)
         tilt = Matrix.Rotation(math.radians(rng.uniform(-0.8, 0.8)), 3, "X") @ Matrix.Rotation(
