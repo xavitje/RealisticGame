@@ -64,7 +64,8 @@ def main():
     if p.poll() is None:
         p.kill()
     if a.exe:     # the packaged game ignores -csvExitOnCompletion
-        subprocess.run(["taskkill", "/F", "/IM", "RealismLab-Win64-*.exe"], capture_output=True)
+        subprocess.run(["taskkill", "/F", "/IM", "RealismLab*.exe"], capture_output=True)
+        time.sleep(5)     # the killed game still holds the CSV for a moment
     assert f, "no CSV profile written (check -csvCaptureFrames in this engine version)"
     rows = list(csv.DictReader(f.open(encoding="utf-8", errors="replace")))
     ft = [float(r["FrameTime"]) for r in rows if r.get("FrameTime", "").replace(".", "", 1).isdigit()]
