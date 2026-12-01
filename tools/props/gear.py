@@ -16,8 +16,8 @@ OUT = ROOT / "assets" / "props" / "gear"
 # name: (source, texture folder or None, real length in m along the longest axis)
 GEAR = {
     "rifle": (FAB / "AR-15_style_rifle-9d67f325/fbx/source/ar style gun.fbx", FAB / "AR-15_style_rifle-9d67f325/fbx/textures", 0.84),
-    # 9mm Pistol by TORI106 (Sketchfab, CC BY 4.0, see ATTRIBUTION.md); textures inside the glb
-    "pistol": (FAB / "9mm_Pistol_TORI106/9mm_pistol.glb", None, 0.19),
+    # Rafi's "Custom Pistol 9mm" pack (Fab, 1-12; was the 9mm Pistol by TORI106): a parts showcase, see PICK
+    "pistol": (FAB / "pistol-9mm-custom/source/CustomPistol9mmPack.fbx", FAB / "pistol-9mm-custom/textures", 0.185),
     "flashlight": (FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Models/SM_Attach_Flashlight_01.fbx",
                    FAB / "FREE_Tactical_Flashlight_-_Game_Ready-2d213d3a/fbx/SM_Attach_Flashlight_01/Textures_2k", 0.14),
 }
@@ -25,7 +25,9 @@ GEAR = {
 SLOTS = [("base_color", "Base Color"), ("basecolor", "Base Color"), ("albedo", "Base Color"), ("roughness", "Roughness"),
          ("metallic", "Metallic"), ("normal_opengl", "Normal"), ("normal_ogl", "Normal"), ("_normal", "Normal")]
 # material name -> texture prefix where the download names them differently ("optic.001" uses the acog_* set)
-ALIAS = {"optic": "acog"}
+ALIAS = {"optic": "acog", "magazine9mm": "magazin_bullet_magazine"}
+# packs that lay out several copies and loose parts: keep only these objects (name prefix, box the centre must be in, m)
+PICK = {"pistol": (("CustomPistol9mm", "Magazine9mm"), ((-0.03, 0.03), (-0.28, -0.07), (0.0, 0.16)))}
 
 
 def textures_for(mat_name, folder, single):
@@ -159,6 +161,13 @@ def build(name, src, tex, length):
         bpy.ops.import_scene.gltf(filepath=str(src))
     else:
         bpy.ops.import_scene.fbx(filepath=str(src))
+    if name in PICK:
+        names, box = PICK[name]
+        for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+            c = sum((o.matrix_world @ Vector(v) for v in o.bound_box), Vector()) / 8
+            keep = o.name.split(".")[0] in names and all(lo <= c[i] <= hi for i, (lo, hi) in enumerate(box))
+            if not keep:
+                bpy.data.objects.remove(o)
     if name == "rifle" and HOLO_ON_RIFLE:
         holo_sight()
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
