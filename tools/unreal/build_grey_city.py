@@ -290,7 +290,7 @@ def place_city(eas):
             room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
         museum_extras(eas, dict(props=info.get("props", [])))   # only its free models (basis.py PROPS), not its lamps
         unreal.log("[ue] crew base placed")
-    for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
+    for bname in ("politie", "museum", "parkeergarage"):   # real buildings in the city frame (tools/buildings/<name>.py)
         pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
         if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
             continue
