@@ -11,10 +11,10 @@ Every block of the plan is cut into plots (kavels) along its street edges; a plo
 height and roof follow the block type:
   grachtenpand     5-8 m wide, 14 m deep, mostly gabled (ridge back from the street)      -> gevel.py
   woonblok_19e     6-8 m, 12 m, flat roof with cornice                                     -> gevel.py (lijst)
-  winkelpand_1900  6-8 m, 14 m, shop front below, some gables                             -> gevel.py (shop=True)
-  portiekblok_30   one front per 2 portieken (~16 m), 10 m deep, flat roof                -> blok.py (portiek)
-  pakhuis_1880     12-18 m, 20 m deep, gabled warehouse                                    -> blok.py (pakhuis)
-  bedrijfshal      one hall per block, set back from the street, low pitched roof          -> blok.py (hal)
+  winkelpand_1900  6-8 m, 14 m, shop front below, few gables                                 -> gevel.py (shop=True)
+  portiekblok_30   14-18 m, 10 m deep, flat roof, entrance in the middle (split in 2)      -> gevel.py (portiek)
+  pakhuis_1880     7-8.4 m, 20 m deep, gabled warehouse with loading doors                 -> gevel.py (warehouse)
+  bedrijfshal      one hall per block (max 80 x 60 m), 6 m yard to the street, flat roof   -> hal.py
 The Wijk core is left out (its own tiles), and so are the key buildings (stadsplan 'buildings': museum, base and police
 are real models; the others get their own models in stap 4).
 """
@@ -41,9 +41,9 @@ STOREY0, STOREY = 3.7, 3.05  # ground floor and upper storeys, as fit_front coun
 TYPES = {
     "grachtenpand": ((5.0, 8.0), 14.0, 0.85, "gevel"),
     "woonblok_19e": ((6.0, 8.2), 12.0, 0.0, "gevel"),
-    "winkelpand_1900": ((6.0, 8.2), 14.0, 0.35, "winkel"),
+    "winkelpand_1900": ((6.0, 8.2), 14.0, 0.10, "winkel"),
     "portiekblok_30": ((14.0, 18.0), 10.0, 0.0, "portiek"),
-    "pakhuis_1880": ((12.0, 18.0), 20.0, 1.0, "pakhuis"),
+    "pakhuis_1880": ((7.0, 8.4), 20.0, 1.0, "pakhuis"),     # a row of gabled warehouses (one gevel each)
     "bedrijfshal": (None, None, 0.0, "hal"),
 }
 ASPHALT = ("hoofdweg", "ring", "snelweg")                 # always asphalt; plain streets are asphalt outside the old town
@@ -179,6 +179,11 @@ def plots_of_block(bi, b, shape, rng):
                 continue
             q = ps[0]
             taken = taken.union(q)
+            # morphological opening: no spikes or slivers left over from the corners (they made self-touching plots)
+            qs = sorted(polys(q.buffer(-0.3, join_style=2).buffer(0.3, join_style=2)), key=lambda g: -g.area)
+            if not qs or qs[0].area < 20:
+                continue
+            q = shapely.orient_polygons(qs[0].simplify(0.05))
             n = base_n if ftype in ("portiek", "gevel") and rng.random() < 0.7 else rng.randint(lo, hi)
             gable = rng.random() < gch and w < 9.0 + (10 if ftype == "pakhuis" else 0)
             ridge = (((a[0] + e[0]) / 2, (a[1] + e[1]) / 2), (ix, iy)) if gable else None
@@ -221,15 +226,33 @@ def main():
         shape = shape.difference(key_union).difference(water)
         if shape.is_empty:
             continue
+        claimed = Polygon()
         for k, item in enumerate(plots_of_block(bi, b, shape, rng)):
             q, edge, eave = item[:3]
             ridge, gh = (item[3], item[4]) if len(item) > 4 else (None, 0.0)
             bld = building(f"stad_{bi}_{k}", q, eave, ridge, gh)
             ftype = TYPES[b["type"]][3]
-            bld["fronts"] = fronts_of(q, edge, ftype)
+            # every metre of street wall gets one front: what an earlier plot of the block (the corner plot) or this
+            # plot already claimed is cut off (corner plots and boundary slivers gave 406 doubled fronts)
+            fr = []
+            for f in fronts_of(q, edge, ftype):
+                ln = LineString([f["a"], f["b"]]).difference(claimed)
+                for seg in getattr(ln, "geoms", [ln]):
+                    if isinstance(seg, LineString) and seg.length >= 2.4:
+                        a_, b_ = seg.coords[0], seg.coords[-1]
+                        if math.dist(a_, f["a"]) > math.dist(b_, f["a"]):
+                            a_, b_ = b_, a_          # keep the direction (outside on the right)
+                        fr.append(dict(f, a=[round(v, 3) for v in a_], b=[round(v, 3) for v in b_], width=round(seg.length, 2)))
+                        claimed = claimed.union(seg.buffer(0.3, cap_style="flat"))
+            bld["fronts"] = fr
             bld["type"], bld["district"] = b["type"], b["district"]
-            if ftype == "hal":            # a hall faces the street with its long side only, and gets no generated
-                bld["fronts"] = sorted(bld["fronts"], key=lambda f: -f["width"])[:1]   # front on its back walls
+            if ftype == "hal":            # a hall gets its doors on the wall that faces the nearest road (not on the
+                def to_road(f):           # walls between the cells of a big hall block), the longest if two do
+                    (ax, ay), (bx, by) = f["a"], f["b"]
+                    L = math.dist(f["a"], f["b"])
+                    p = Point((ax + bx) / 2 + (by - ay) / L * 8, (ay + by) / 2 - (bx - ax) / L * 8)
+                    return round(p.distance(roads)), -f["width"]
+                bld["fronts"] = sorted(bld["fronts"], key=to_road)[:1]
             buildings.append(bld)
             foot.append(q)
     blds = unary_union(foot)
@@ -258,25 +281,27 @@ def main():
                     continue
                 roads_out.append(dict(kind=r["kind"], name=r.get("name", ""), bridge=True, width=r["width"],
                                       line=[[round(v, 2) for v in p] for p in line]))
-    # trees every 9.5 m and lamps every 28 m along main roads, quays and in squares' edges, where there is free land
-    free = land.difference(blds.buffer(1.5)).difference(roads.buffer(-0.01)).difference(
-        unary_union([LineString(r["line"]).buffer(r["width"] / 2 + 4) for r in roads_out]))
+    # trees every 9.5 m on the 2.5 m sidewalk of main roads, quays and the newer districts' streets (the narrow old-town
+    # streets have none, as in Amsterdam); a lamp every 28 m along every road, at the kerb
+    near_bridge = unary_union([LineString(r["line"]).buffer(r["width"] / 2 + 4) for r in roads_out])
+    free = land.difference(blds.buffer(1.0)).difference(roads.buffer(-0.01)).difference(near_bridge)
     trees, lamps = [], []
     for r, g in road_geo:
-        if r["kind"] not in ("hoofdweg", "kade", "ring") and rng.random() > 0.35:
-            continue
-        for off in (r["width"] / 2 + 1.2, -(r["width"] / 2 + 1.2)):
+        mid = district(LineString(r["line"]).interpolate(0.5, normalized=True))
+        leafy = r["kind"] in ("hoofdweg", "kade", "ring") or mid in ("tuinstad", "gordel", "haven", "bedrijven")
+        for sgn in (1, -1):
             try:
-                ln = LineString(r["line"]).offset_curve(off)
+                tl = LineString(r["line"]).offset_curve(sgn * (r["width"] / 2 + 1.3))
+                ll = LineString(r["line"]).offset_curve(sgn * (r["width"] / 2 + 0.45))
             except Exception:
                 continue
-            for i in range(int(ln.length / 9.5)):
-                p = ln.interpolate(i * 9.5 + 4.0)
+            for i in range(int(tl.length / 9.5) if leafy else 0):
+                p = tl.interpolate(i * 9.5 + 4.0)
                 if free.contains(p) and not wijk.contains(p):
                     trees.append((round(p.x, 2), round(p.y, 2)))
-            for i in range(int(ln.length / 28)):
-                p = ln.interpolate(i * 28 + 14.0)
-                if free.contains(p) and not wijk.contains(p):
+            for i in range(int(ll.length / 28)):
+                p = ll.interpolate(i * 28 + (14.0 if sgn > 0 else 0.0))     # staggered on the two sides
+                if land.contains(p) and not blds.contains(p) and not wijk.contains(p):
                     lamps.append((round(p.x, 2), round(p.y, 2)))
     for pk in c["parks"]:                                 # park trees in loose groups
         g = multi(pk["poly"]).difference(roads).difference(water)
@@ -335,6 +360,12 @@ def main():
             L = math.dist(f["a"], f["b"])
             out_ok += not q.contains(Point((ax + bx) / 2 + (by - ay) / L * 0.5, (ay + by) / 2 - (bx - ax) / L * 0.5))
     assert out_ok == nf, f"{nf - out_ok} fronts face inward"
+    from shapely.strtree import STRtree
+    lines = [LineString([f["a"], f["b"]]) for b in buildings for f in b["fronts"]]
+    tree = STRtree(lines)
+    dup = sum(1 for i, ln in enumerate(lines) for j in tree.query(ln.buffer(0.2))
+              if j > i and lines[j].buffer(0.2).intersection(ln).length > 1.0)
+    assert dup == 0, f"{dup} fronts lie on top of another front"
     by_type = {}
     for b in buildings:
         by_type[b["type"]] = by_type.get(b["type"], 0) + 1

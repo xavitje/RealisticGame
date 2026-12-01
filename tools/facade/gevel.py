@@ -627,8 +627,10 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             zd = PLINTH
             for i, x in enumerate(xs):
                 is_door = (i == 0 and s["door_side"] == 0) or (i == b - 1 and s["door_side"] == 1)
+                if s.get("portiek"):      # stad stap 3: 1930s portiek flat, the shared entrance in the middle bay
+                    is_door = i == b // 2
                 if is_door:
-                    dw = min(1.15, ww + 0.1)
+                    dw = min(1.6 if s.get("portiek") else 1.15, ww + 0.1)
                     cx = x + ww / 2
                     openings.append(("door", cx - dw / 2, zd, cx + dw / 2, zd + 2.95))
                 else:
@@ -655,7 +657,7 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                 ((o, rng.uniform(-0.012, 0.012), rng.uniform(-0.015, 0.015)) for o in openings)]
     # basement windows (souterrain) in the plinth, half height, under the ground-floor windows
     for (k, a, z0_, c, z1_) in list(openings):
-        if k == "win" and z0_ < 2.0:
+        if k == "win" and z0_ < 2.0 and not s.get("portiek"):      # 1930s flats have no souterrain
             openings.append(("cellar", a + 0.1, 0.12, c - 0.1, 0.48))
 
     # gable
@@ -742,7 +744,17 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         # cornice houses mostly have dark (glazed or weathered) tiles; gable houses keep the red pantiles
         if has_body:
             out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb + 0.42, 3.2, mats["roof_dark"], coll, along="x", y0=0.3))
-        out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
+        if s.get("portiek"):
+            # 1930s: no wooden cornice but a brick parapet with a concrete coping, and concrete bands at every floor
+            out.append(bs.slab(f"Coping_{tag}", (ox - 0.03, -0.05, Hb + 0.42), (ox + W + 0.03, WALL + 0.02, Hb + 0.50),
+                               mats["stone"], bevel=0.005, coll=coll))
+            zf = 0.0
+            for h in floors[:-1]:
+                zf += h
+                out.append(bs.slab(f"Band_{tag}_{zf:.1f}", (ox, -0.035, zf - 0.12), (ox + W, 0.0, zf + 0.02),
+                                   mats["stone"], coll=coll))
+        else:
+            out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
     elif has_body:
         out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll))
     elif s.get("plug"):

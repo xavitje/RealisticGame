@@ -46,10 +46,13 @@ def style(s, f, b, rng):
     elif t == "winkel":                   # shops on every ground floor of the city centre
         s.update(shop=s["bays"] >= 2, steps=0)
     elif t == "portiek":                  # 1930s portiek flats: orange-brown brick, plain big windows, flat roof
+        bays = max(2, round(s["width"] / 2.6))       # wide plain windows, piers kept at 0.5 m
+        s.update(portiek=True, bays=bays, win_w=math.floor(min(1.75, (s["width"] - (bays + 1) * 0.5) / bays) * 100) / 100,
+                 chimney=False)
         s.update(gable="lijst", brick=rb.choice(PORTIEK_BRICK), brick_tex="baksteen", stucco=False, steps=0, shop=False,
                  bars=rb.choice(("geen", "2x2")), dormer=False, frame=rb.choice(((0.80, 0.80, 0.76), (0.85, 0.80, 0.66))))
     elif t == "pakhuis":                  # 1880 warehouse: dark brick, loading doors up the middle, dark frames
-        s.update(warehouse=s["bays"] >= 3, brick_tex="baksteen_donker", stucco=False, steps=0, shop=False, dormer=False,
+        s.update(warehouse=s["bays"] >= 2, brick_tex="baksteen_donker", stucco=False, steps=0, shop=False, dormer=False,
                  bars=rb.choice(("6x6", "3x3")), frame=rb.choice(((0.05, 0.12, 0.08), (0.10, 0.10, 0.10), (0.30, 0.06, 0.04))))
     return s
 
