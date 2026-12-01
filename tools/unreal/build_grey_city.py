@@ -341,7 +341,8 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     """A box (museum.py / basis.py exposure_rooms) where the camera exposure is fixed at the room's EV100: the street's
     EV100 13.3 left lamp-lit rooms black in -game (Rafi 01-12). Fixed by itself (histogram with min = max, as luminance
     0.125 * 2^EV like build_life.exposure), not as a bias, so it holds in the Wijk too, whose auto exposure (12.2-17)
-    would keep a bias from going darker than 12.2."""
+    would keep a bias from going darker than 12.2. Bias -1.5: at 0 the museum shop (156/255) and the base (151) were
+    washed out in -game (01-12 v3); build_life uses -1 for the same reason."""
     v = eas.spawn_actor_from_class(unreal.PostProcessVolume, bl.ue(r["centre"]), unreal.Rotator(0, 0, -yaw_deg))
     v.set_actor_label(f"{bname}_exposure_{r['name']}")
     v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
@@ -350,7 +351,7 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     s = v.settings
     lum = 0.125 * 2.0 ** r["ev100"]
     for k, val in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
-                       auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=0.0,
+                       auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=-1.5,
                        auto_exposure_min_brightness=lum, auto_exposure_max_brightness=lum).items():
         s.set_editor_property(f"override_{k}", True)
         s.set_editor_property(k, val)
