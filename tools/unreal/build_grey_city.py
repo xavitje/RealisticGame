@@ -406,13 +406,15 @@ def nanite_usage():
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad, done = [], []
+    # Package.is_dirty() does not exist in Python (01-12): ask the editor which packages are dirty
+    dirty = {pk.get_name() for pk in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
     for p, m in base.items():
         # our own (/Game/Stad) always; shared Wijk masters (M_Simple, M_Scan, ...) only when changed: re-saving them
         # every run cost the Wijk a shader rebuild at its next start (M1, 01-12). The flag cannot be read to decide:
         # the editor sets it in memory by itself (M_Politie_striping stayed unsaved that way, 01-12 v3)
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
         own = p.startswith("/Game/Stad/")
-        if not own and not m.get_outermost().is_dirty():
+        if not own and m.get_outermost().get_name() not in dirty:
             continue
         done.append(p)
         if not eal.save_loaded_asset(m, not own):

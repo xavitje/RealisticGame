@@ -23,16 +23,27 @@ les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
+def load_all():
+    wpl = unreal.WorldPartitionBlueprintLibrary
+    wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # lesson 58: only loaded actors can be found/copied
+    return len(eas.get_all_level_actors())
+
+
 def copy():
     assert eal.does_asset_exist(SRC), f"{SRC} missing: run wijk_stream.py + set_grid.py first"
+    assert les.load_level(SRC), f"cannot load {SRC}"
+    n = load_all()     # 01-12: duplicating a WP map copies only its loaded actors (Wereld v1 had no Wijk tiles/trees)
     assert eal.duplicate_asset(SRC, MAP), f"duplicate {SRC} -> {MAP} failed"
+    eal.save_asset(MAP)
+    unreal.log_warning(f"[ue] {SRC}: {n} actors loaded before the copy")
     unreal.log_warning(f"[ue] {SRC} copied to {MAP}; run build_world.py again to add the city")
 
 
 def build():
     assert les.load_level(MAP), f"cannot load {MAP}"
-    wpl = unreal.WorldPartitionBlueprintLibrary
-    wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # lesson 58: only loaded actors can be found/removed
+    unreal.log_warning(f"[ue] {MAP}: {load_all()} actors before the city")
+    tiles = [a for a in eas.get_all_level_actors() if a.get_actor_label().startswith("Tile_")]
+    assert len(tiles) >= 80, f"only {len(tiles)} Wijk tiles in {MAP}: delete it and copy again"
     old = [a for a in eas.get_all_level_actors() if a.actor_has_tag(TAG)]
     for a in old:
         eas.destroy_actor(a)

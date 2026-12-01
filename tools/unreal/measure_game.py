@@ -41,6 +41,8 @@ def main():
     ap.add_argument("--exe", help="a packaged (cooked) game exe instead of the editor, e.g. D:/RG_build/Windows/RealismLab.exe")
     ap.add_argument("--out", default="game_fps.json")
     a = ap.parse_args()
+    # Git Bash turns /Game/... into C:/Program Files/Git/Game/... and the cook silently falls back to the default map
+    assert all(m.startswith("/Game/") and ":" not in m for m in a.map.split("+")), f"bad map path {a.map}: use MSYS_NO_PATHCONV=1"
     global CSV
     if a.exe:     # a packaged game writes its Saved/ next to the exe
         CSV = pathlib.Path(a.exe).parent / "RealismLab" / "Saved" / "Profiling" / "CSV"
