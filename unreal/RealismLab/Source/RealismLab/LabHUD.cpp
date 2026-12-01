@@ -9,6 +9,10 @@
 #include "LabPlayerComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/Font.h"
+#include "CanvasItem.h"
+#include "Engine/Texture2D.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
 
 void ALabHUD::BeginPlay()
 {
@@ -32,6 +36,7 @@ void ALabHUD::BeginPlay()
 	{
 		PauseMenu->Open();        // test: screenshot of the pause menu
 	}
+	bMapOpen = FParse::Param(FCommandLine::Get(), TEXT("LabMap"));      // test: screenshot of the whole map
 }
 
 void ALabHUD::TogglePause()
@@ -100,6 +105,11 @@ void ALabHUD::DrawHUD()
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;
+	}
+	DrawMap(bMapOpen);
+	if (bMapOpen)
+	{
+		return;       // no crosshair over the map
 	}
 	if (!L || L->GetGearInHand() == INDEX_NONE)
 	{
@@ -187,4 +197,130 @@ void ALabHUD::DrawHUD()
 		Box(C.X - Gap - Len, C.Y - T * 0.5f, Len, T);
 		Box(C.X + Gap, C.Y - T * 0.5f, Len, T);
 	}
+}
+
+namespace
+{
+	// the picture's square in scene metres (tools/life/make_map.py -> assets/props/map/wijk_map.json); scene x east, y north,
+	// Unreal X = x * 100, Y = -y * 100
+	constexpr float MapLeftM = -544.702f, MapTopM = 577.386f, MapSizeM = 1047.769f;
+	FVector2D MapUV(const FVector& L)
+	{
+		return FVector2D((L.X / 100.f - MapLeftM) / MapSizeM, (MapTopM + L.Y / 100.f) / MapSizeM);
+	}
+}
+
+void ALabHUD::DrawMap(bool bFull)
+{
+	if (!MapTex)
+	{
+		MapTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_WijkMap.T_WijkMap"));
+		if (!MapTex)
+		{
+			return;
+		}
+	}
+	const APawn* Me = GetOwningPawn();
+	if (!Me)
+	{
+		return;
+	}
+	const float S = Canvas->ClipY / 1080.f;
+	// the square on screen and the part of the picture in it
+	float X, Y, Size, U0, V0, UL;
+	const FVector2D Mine = MapUV(Me->GetActorLocation());
+	if (bFull)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		Size = Canvas->ClipY * 0.88f;
+		X = (Canvas->ClipX - Size) * 0.5f - 120.f * S;
+		Y = (Canvas->ClipY - Size) * 0.5f;
+		U0 = V0 = 0.f;
+		UL = 1.f;
+	}
+	else
+	{
+		// minimap: 150 m across, north up, following you (held inside the picture at its edges)
+		Size = 260.f * S;
+		X = Y = 24.f * S;
+		UL = 150.f / MapSizeM;
+		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
+		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X - 3.f * S, Y - 3.f * S, Size + 6.f * S, Size + 6.f * S);
+	}
+	DrawTexture(MapTex, X, Y, Size, Size, U0, V0, UL, UL, FLinearColor(1.f, 1.f, 1.f, bFull ? 1.f : 0.92f), BLEND_Translucent);
+	auto OnScreen = [&](const FVector2D& UV, FVector2D& Out)
+	{
+		Out = FVector2D(X + (UV.X - U0) / UL * Size, Y + (UV.Y - V0) / UL * Size);
+		return Out.X >= X && Out.X <= X + Size && Out.Y >= Y && Out.Y <= Y + Size;
+	};
+	UFont* Font = GEngine->GetSmallFont();
+	const float TextScale = (bFull ? 1.3f : 1.0f) * S;
+	auto Label = [&](const FString& Name, const FVector2D& At, const FLinearColor& Col)
+	{
+		float W, H;
+		GetTextSize(Name, W, H, Font, TextScale);
+		DrawText(Name, FLinearColor(0.f, 0.f, 0.f, 0.8f), At.X - W * 0.5f + 1.f, At.Y - H - 9.f * S + 1.f, Font, TextScale);
+		DrawText(Name, Col, At.X - W * 0.5f, At.Y - H - 9.f * S, Font, TextScale);
+	};
+	const FLinearColor Others(1.f, 0.82f, 0.15f, 1.f);
+	if (const AGameStateBase* GS = GetWorld()->GetGameState())
+	{
+		for (const APlayerState* PS : GS->PlayerArray)
+		{
+			const APawn* P = PS ? PS->GetPawn() : nullptr;
+			FVector2D At;
+			if (!P || P == Me || !OnScreen(MapUV(P->GetActorLocation()), At))
+			{
+				continue;
+			}
+			const float R = (bFull ? 6.f : 5.f) * S;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), At.X - R - 1.f, At.Y - R - 1.f, 2.f * R + 2.f, 2.f * R + 2.f);
+			DrawRect(Others, At.X - R, At.Y - R, 2.f * R, 2.f * R);
+			Label(PS->GetPlayerName(), At, Others);
+		}
+	}
+	// you: an arrow along your heading (Unreal yaw 0 = +X = east = right on the map, +Y = south = down)
+	FVector2D At;
+	OnScreen(Mine, At);
+	const float Yaw = FMath::DegreesToRadians(Me->GetActorRotation().Yaw);
+	const FVector2D F(FMath::Cos(Yaw), FMath::Sin(Yaw)), Side(-F.Y, F.X);
+	const float A = (bFull ? 13.f : 11.f) * S;
+	const FVector2D Tip = At + F * A, L = At - F * A * 0.6f + Side * A * 0.6f, R = At - F * A * 0.6f - Side * A * 0.6f;
+	FCanvasTriangleItem Outline(Tip + F * 2.f * S, L + (L - At).GetSafeNormal() * 2.f * S, R + (R - At).GetSafeNormal() * 2.f * S, GWhiteTexture);
+	Outline.SetColor(FLinearColor(0.f, 0.f, 0.f, 0.85f));
+	Canvas->DrawItem(Outline);
+	FCanvasTriangleItem Arrow(Tip, L, R, GWhiteTexture);
+	Arrow.SetColor(FLinearColor(1.f, 1.f, 1.f, 1.f));
+	Canvas->DrawItem(Arrow);
+	DrawText(TEXT("N"), FLinearColor(1.f, 1.f, 1.f, 0.9f), X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
+	if (!bFull)
+	{
+		DrawText(TEXT("M: kaart"), FLinearColor(1.f, 1.f, 1.f, 0.7f), X, Y + Size + 6.f * S, Font, S);
+		return;
+	}
+	// legend, right of the map
+	const float LX = X + Size + 30.f * S;
+	float LY = Y + 10.f * S;
+	DrawText(TEXT("Kaart"), FLinearColor(1.f, 1.f, 1.f), LX, LY, GEngine->GetLargeFont(), S);
+	LY += 50.f * S;
+	auto Row = [&](const FLinearColor& Col, const TCHAR* Text, bool bDot)
+	{
+		const float Q = 18.f * S;
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), LX - 1.f, LY - 1.f, Q + 2.f, Q + 2.f);
+		DrawRect(Col, LX + (bDot ? Q * 0.2f : 0.f), LY + (bDot ? Q * 0.2f : 0.f), bDot ? Q * 0.6f : Q, bDot ? Q * 0.6f : Q);
+		DrawText(Text, FLinearColor(1.f, 1.f, 1.f, 0.95f), LX + Q + 12.f * S, LY - 2.f * S, Font, 1.3f * S);
+		LY += 34.f * S;
+	};
+	Row(FLinearColor(1.f, 1.f, 1.f), TEXT("Jij (pijl: kijkrichting)"), false);
+	Row(Others, TEXT("Andere spelers"), true);
+	// the picture's own colours (tools/life/make_map.py COL), in linear space
+	auto C8 = [](int32 R8, int32 G8, int32 B8) { return FLinearColor(FColor(R8, G8, B8)); };
+	Row(C8(122, 92, 80), TEXT("Gebouwen"), false);
+	Row(C8(150, 146, 138), TEXT("Straten"), false);
+	Row(C8(214, 206, 186), TEXT("Stoepen en kades"), false);
+	Row(C8(70, 112, 138), TEXT("Water"), false);
+	Row(C8(96, 128, 78), TEXT("Bomen"), true);
+	LY += 20.f * S;
+	DrawText(TEXT("M: sluiten"), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
 }

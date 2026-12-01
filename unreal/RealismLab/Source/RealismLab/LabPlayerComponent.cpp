@@ -1148,6 +1148,8 @@ void ULabPlayerComponent::BindInput()
 	HolsterAction = NewAction(TEXT("IA_LabHolster"));
 	InteractAction = NewAction(TEXT("IA_LabInteract"));
 	PauseAction = NewAction(TEXT("IA_LabPause"));
+	MapAction = NewAction(TEXT("IA_LabMap"));
+	Context->MapKey(MapAction, EKeys::M);
 	Context->MapKey(InteractAction, EKeys::E);
 	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, EKeys::V);
@@ -1164,9 +1166,19 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(HolsterAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Holster);
 	In->BindAction(InteractAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Interact);
 	In->BindAction(PauseAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Pause);
+	In->BindAction(MapAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMap);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
+	}
+}
+
+void ULabPlayerComponent::ToggleMap()
+{
+	APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->ToggleMap();
 	}
 }
 
