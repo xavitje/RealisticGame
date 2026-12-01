@@ -258,6 +258,7 @@ def stage_level():
             li.set_actor_label(f"Basis_Lamp_{k}")
         for k, r in enumerate(info.get("exposure_rooms", [])):
             room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
+        museum_extras(eas, dict(props=info.get("props", [])))   # only its free models (basis.py PROPS), not its lamps
         unreal.log("[ue] crew base placed")
     for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
         pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"

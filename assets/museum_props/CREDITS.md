@@ -76,3 +76,14 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `pinautomaat.glb` | [POS terminal](https://sketchfab.com/3d-models/91c277a25bc34c5bbd080cd1e74161cb) | Vladyslav.Yarovyi | CC Attribution |
 | `kunstboeken.glb` | [Stack of Books 3D scan](https://sketchfab.com/3d-models/975887dad9a2474bacb9fec3850c48c5) | grafi | CC Attribution |
 | `tijdschriften.glb` | [Book Stack](https://sketchfab.com/3d-models/198d3bdc5384426b9695394a82bc3825) | Visthétique | CC Attribution |
+
+# Crew base props (Poly Haven, CC0)
+
+Downloaded 01-12-2026 for the crew base (tools/buildings/basis.py) from polyhaven.com as glTF and packed to .glb with
+the textures inside. CC0: public domain, no credit needed (Poly Haven is thanked in the game credits anyway).
+sofa_02, modern_coffee_table_01, modern_wooden_cabinet, ArmChair_01, potted_plant_02, wooden_bookshelf_worn,
+dining_table, dining_chair_02, electric_stove, metal_office_desk, old_bed_frame, painted_wooden_nightstand,
+steel_frame_shelves_01, tool_cart, metal_tool_chest, drill_press_01, wooden_crate_01, wooden_crate_02,
+wooden_military_crate, Barrel_01, portable_generator, television_02, vintage_microwave, vintage_electric_kettle,
+desk_lamp_arm_01, classic_laptop, vintage_radio_transceiver, binder_notebook, metal_toolbox, plastic_crate_01,
+binoculars, ammo_box, medical_box, cardboard_box_01 (https://polyhaven.com/a/<name>).

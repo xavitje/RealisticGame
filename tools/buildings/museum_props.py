@@ -7,7 +7,7 @@ scene for the renders. The building export does not take them along: museum.py w
 Run alone to measure every prop (size, faces):  blender -b --factory-startup -P tools/buildings/museum_props.py
 -> assets/museum_props/sizes.json
 With -- --unreal: also one joined mesh per prop, bottom centre on the origin and 1 m tall, for Unreal
--> unreal/export/museum/props/<name>.glb (Unreal then scales each copy by its target height in metres).
+-> unreal/export/<museum|basis>/props/<name>.glb (Unreal then scales each copy by its target height in metres).
 """
 import json
 import math
@@ -124,26 +124,29 @@ def for_unreal(name, out_dir):
 
 
 def main():
+    """Sizes of every prop; with --unreal also the Unreal meshes of what each building places (museum.json, basis.json
+    "props") -> unreal/export/<building>/props/ (import_basis.py, LAB_BUILDING=<building>)."""
     import sys
-    unreal_out = None
-    if "--unreal" in sys.argv:
-        unreal_out = ROOT / "unreal" / "export" / "museum" / "props"
-        unreal_out.mkdir(parents=True, exist_ok=True)
+    unreal = "--unreal" in sys.argv
     out = {}
     names = [f.stem for f in sorted(DIR.glob("*.glb"))]
-    mj = ROOT / "unreal" / "export" / "museum" / "museum.json"
-    if mj.exists():                                       # the single parts of packs that the museum uses
-        used = {p["file"] for p in json.loads(mj.read_text())["props"]}
-        names += sorted(n for n in used if ":" in n)
-        if unreal_out:                                    # Unreal gets only what the museum places (a whole 141-part
-            names = [n for n in names if n in used]       # pack would break Nanite's 64-section limit)
+    used = {}
+    for bname in ("museum", "basis"):
+        bj = ROOT / "unreal" / "export" / bname / f"{bname}.json"
+        if bj.exists():
+            used[bname] = {p["file"] for p in json.loads(bj.read_text()).get("props", [])}
+    names += sorted({n for u in used.values() for n in u if ":" in n})   # the single parts of packs in use
     for n in names:
         meshes, lo, hi = load(n)
         out[n] = dict(size=[round(v, 3) for v in hi - lo], lo=[round(v, 3) for v in lo],
                       faces=sum(len(o.data.polygons) for o in meshes), parts=len(meshes))
         print(f"[props] {n}: {out[n]}", flush=True)
-        if unreal_out:
-            for_unreal(n, unreal_out)
+        # Unreal gets only what a building places (a whole 141-part pack would break Nanite's 64-section limit)
+        for bname, u in used.items() if unreal else ():
+            if n in u:
+                d = ROOT / "unreal" / "export" / bname / "props"
+                d.mkdir(parents=True, exist_ok=True)
+                for_unreal(n, d)
     (DIR / "sizes.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
 
 

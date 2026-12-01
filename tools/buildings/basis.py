@@ -223,60 +223,88 @@ def shell(ox, m, mats, coll):
     return o
 
 
+PROPS = []     # (file in assets/museum_props, x, y, z, yaw, height or None) in scene m, filled by furnish()
+
+
 def furnish(ox, m, coll):
-    """Rooms: just enough furniture to read what each room is for (game props come later)."""
+    """Rooms with real free models (Poly Haven, CC0: assets/museum_props, Rafi 01-12 "echte modellen"); only what
+    has no free model yet stays built here (counter, fridge, bath, mattress, the planning board).
+    The models are not part of the house mesh: PROPS -> basis.json "props", placed in Unreal like the museum's.
+    Yaw 0 = the model's front to -y (the street)."""
     o = []
+    PROPS.clear()
 
     def b(name, lo, hi, mat, bevel=0.01):
         o.append(box(name, (ox + lo[0], lo[1], lo[2]), (ox + hi[0], hi[1], hi[2]), mat, coll, bevel))
 
+    def p(name, x, y, z, yaw=0.0, h=None):
+        PROPS.append((name, ox + x, y, z, yaw, h))
+
     k, g, e1, e2, e3, z = LEVEL
     # kelder: werkplaats
-    b("Bench", (IN0, 1.0, k), (IN0 + 0.75, 4.6, k + 0.9), m.wood)
-    b("Bench_top", (IN0, 0.95, k + 0.9), (IN0 + 0.8, 4.65, k + 0.95), m.wood)
     b("Toolwall", (IN0, 1.0, k + 1.1), (IN0 + 0.03, 4.6, k + 2.1), m.cork)
-    for i in range(4):
-        b(f"Shelf{i}", (IN1 - 0.45, 1.0, k + 0.4 + 0.5 * i), (IN1, 5.0, k + 0.43 + 0.5 * i), m.steel)
-    b("Crate1", (4.8, 9.0, k), (5.6, 9.6, k + 0.5), m.wood)
-    b("Crate2", (5.7, 9.1, k), (6.5, 9.7, k + 0.5), m.wood)
+    p("tool_cart", IN0 + 0.45, 2.8, k, 90.0)
+    p("metal_toolbox", IN0 + 0.45, 2.4, k + 0.96, 90.0)
+    p("drill_press_01", IN0 + 0.4, 4.4, k, 90.0)
+    for y in (1.6, 3.9):
+        p("steel_frame_shelves_01", IN1 - 0.3, y, k, -90.0)
+    p("metal_tool_chest", IN1 - 0.4, 5.1, k, -90.0)
+    p("wooden_crate_01", 5.2, 9.3, k)
+    p("wooden_crate_02", 5.6, 10.6, k, 180.0)
+    p("plastic_crate_01", 4.3, 10.9, k)
+    p("Barrel_01", 1.0, 10.8, k)
+    p("portable_generator", 1.4, 9.3, k, 90.0)
+    p("cardboard_box_01", 4.4, 9.2, k, 15.0)
     # bg: woonkamer
     b("Rug", (2.2, 1.2, g), (5.6, 4.4, g + 0.01), m.rug, 0.0)
-    b("Sofa", (5.6, 1.4, g), (6.6, 4.2, g + 0.45), m.fabric)
-    b("Sofa_back", (6.4, 1.4, g + 0.45), (6.6, 4.2, g + 0.85), m.fabric)
-    b("Coffeetable", (3.6, 2.2, g), (4.8, 3.4, g + 0.42), m.wood)
-    b("TVcabinet", (IN0, 1.6, g), (IN0 + 0.45, 3.8, g + 0.5), m.black)
-    b("TV", (IN0 + 0.15, 1.9, g + 0.6), (IN0 + 0.2, 3.5, g + 1.45), m.black)
-    # bg: keuken
+    p("sofa_02", 6.3, 2.8, g, -90.0)
+    p("modern_coffee_table_01", 4.4, 2.8, g, 90.0)
+    p("modern_wooden_cabinet", IN0 + 0.28, 2.8, g, 90.0)
+    p("television_02", IN0 + 0.35, 2.8, g + 0.68, 90.0)
+    p("ArmChair_01", 4.8, 0.95, g, 200.0)
+    p("potted_plant_02", 6.35, 0.8, g)
+    p("wooden_bookshelf_worn", IN0 + 0.32, 4.85, g, 90.0)
+    # bg: keuken (counter and fridge: no free model yet)
     b("Counter", (IN0, 9.0, g), (IN0 + 0.62, Y1, g + 0.9), m.white)
     b("Counter_top", (IN0, 9.0, g + 0.9), (IN0 + 0.65, Y1, g + 0.94), m.black)
     b("Fridge", (IN0, 8.3, g), (IN0 + 0.65, 8.95, g + 1.85), m.steel)
-    b("Table", (3.0, 9.4, g + 0.72), (4.6, 10.6, g + 0.76), m.wood)
-    for i, (x, y) in enumerate(((3.1, 9.4), (4.1, 9.4), (3.1, 10.2), (4.1, 10.2))):
-        b(f"Chair{i}", (x, y, g), (x + 0.4, y + 0.4, g + 0.46), m.wood)
-    # 1e: planbordkamer, the board on the right party wall, a map table, a lamp over it
+    p("vintage_microwave", IN0 + 0.32, 9.5, g + 0.94, 90.0, 0.3)
+    p("vintage_electric_kettle", IN0 + 0.3, 10.4, g + 0.94, 90.0)
+    p("electric_stove", IN1 - 0.35, 10.9, g, -90.0)
+    p("dining_table", 3.9, 10.0, g, 0.0, 0.76)
+    for x, y, yaw in ((3.3, 9.15, 180.0), (4.5, 9.15, 180.0), (3.3, 10.85, 0.0), (4.5, 10.85, 0.0)):
+        p("dining_chair_02", x, y, g, yaw)
+    # 1e: planbordkamer, the board on the right party wall, the map on the desk
     b("Board", (IN1 - 0.04, 0.9, e1 + 0.9), (IN1, 4.9, e1 + 2.3), m.cork)
     rng = random.Random(4)
     for i in range(14):
         y, zz = rng.uniform(1.0, 4.5), rng.uniform(e1 + 1.0, e1 + 2.1)
         b(f"Note{i}", (IN1 - 0.05, y, zz), (IN1 - 0.04, y + rng.uniform(0.2, 0.35), zz + rng.uniform(0.15, 0.28)),
           m.red if i % 5 == 0 else m.paper, 0.0)
-    b("Maptable", (2.2, 1.6, e1 + 0.75), (4.6, 3.6, e1 + 0.80), m.wood)
-    b("Map", (2.4, 1.8, e1 + 0.80), (4.4, 3.4, e1 + 0.805), m.paper, 0.0)
-    for i, (x, y) in enumerate(((1.7, 2.3), (4.7, 2.3), (3.2, 3.8))):
-        b(f"Pchair{i}", (x, y, e1), (x + 0.42, y + 0.42, e1 + 0.46), m.black)
-    # 1e middle: bathroom
+    p("metal_office_desk", 3.4, 2.6, e1)
+    b("Map", (2.6, 2.3, e1 + 0.79), (4.2, 3.1, e1 + 0.795), m.paper, 0.0)
+    p("vintage_radio_transceiver", 4.1, 2.35, e1 + 0.79, 0.0, 0.3)
+    p("classic_laptop", 2.6, 2.4, e1 + 0.79, 20.0, 0.25)
+    p("desk_lamp_arm_01", 2.4, 2.9, e1 + 0.79, 160.0, 0.55)
+    p("binder_notebook", 4.4, 2.9, e1 + 0.79, 75.0)
+    for x, y, yaw in ((2.9, 3.6, 0.0), (3.9, 3.6, 0.0), (1.9, 2.6, 90.0)):
+        p("dining_chair_02", x, y, e1, yaw)
+    # 1e middle: bathroom (bath: no free model yet)
     b("Bath", (IN0, 5.7, e1), (IN0 + 0.75, 7.6, e1 + 0.55), m.white)
-    # beds: back of 1e, 2e front + back, 3e front
+    # beds: back of 1e, 2e front + back, 3e front (single frames with a mattress)
     for nm, lv, y0 in (("Bed1", e1, 9.0), ("Bed2", e2, 1.4), ("Bed3", e2, 9.0), ("Bed4", e3, 1.4)):
-        b(nm, (4.9, y0, lv), (6.5, y0 + 2.1, lv + 0.5), m.bed)
-        b(nm + "_head", (4.9, y0 + 2.05, lv), (6.5, y0 + 2.12, lv + 1.0), m.wood)
+        p("old_bed_frame", 5.7, y0 + 1.05, lv)
+        b(nm, (5.28, y0 + 0.1, lv + 0.3), (6.12, y0 + 2.0, lv + 0.48), m.bed)
+        p("painted_wooden_nightstand", 4.65, y0 + 1.9, lv)
     # 3e back: storage for the gear
-    for i in range(3):
-        b(f"Locker{i}", (IN0, 8.6 + 0.9 * i, e3), (IN0 + 0.6, 9.4 + 0.9 * i, e3 + 1.9), m.green)
-    # zolder: the lookout at the gable windows (chair, a telescope on a tripod), a mattress
-    b("Lookchair", (3.0, 1.2, z), (3.6, 1.8, z + 0.45), m.black)
-    b("Scope", (3.25, 0.65, z + 1.15), (3.35, 1.15, z + 1.25), m.black)
-    b("Scope_leg", (3.28, 0.85, z), (3.32, 0.89, z + 1.15), m.steel)
+    p("steel_frame_shelves_01", IN0 + 0.3, 9.6, e3, 90.0)
+    p("wooden_military_crate", 1.0, 11.0, e3)
+    p("ammo_box", IN0 + 0.3, 9.3, e3 + 1.05, 90.0)
+    p("medical_box", IN0 + 0.3, 9.9, e3 + 1.05, 90.0)
+    # zolder: the lookout at the gable windows (a chair, binoculars on a crate), a mattress
+    p("dining_chair_02", 3.3, 1.5, z, 180.0)
+    p("wooden_crate_01", 4.3, 0.8, z)
+    p("binoculars", 4.3, 0.8, z + 0.35, 30.0)
     b("Mattress", (4.3, 8.6, z), (5.7, 10.6, z + 0.2), m.bed)
     for nm, x, y, lv in (("L_kelder", 3.5, 3.0, k), ("L_kelder2", 3.5, 10.0, k), ("L_woon", 3.5, 2.8, g),
                          ("L_keuken", 3.5, 10.0, g), ("L_plan", 3.4, 2.6, e1), ("L_bed1", 3.5, 10.0, e1),
@@ -346,6 +374,11 @@ def export(a, house, inside, ox):
     c = to_city @ Vector((ox + W / 2, D / 2 + 0.15, (z0 + z1) / 2))
     info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W - 0.3, D - 0.3, z1 - z0],
                                    ev100=6.0)]
+    import museum_props                       # the free models: placed in Unreal like the museum's (build_grey_city)
+    info["props"] = [dict(name=museum_props.safe(n), file=n, pos=list(to_city @ Vector((x, y, zz))),
+                          yaw=yaw + math.degrees(theta),
+                          height=h or museum_props.load(n)[2].z - museum_props.load(n)[1].z)
+                     for n, x, y, zz, yaw, h in PROPS]
     for g in ("basis", "basis_deur"):
         used = sorted({mt.name for me, _ in real[g] for mt in me.materials if mt})
         infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
@@ -417,6 +450,13 @@ def main():
         piv.rotation_euler.z = math.pi
         xo += n["width"]
     inside = shell(ox, m, mats, coll) + furnish(ox, m, coll) + garden(ox, m, coll)
+    try:                                         # the free models, for the renders (the house renders without them)
+        sys.path.insert(0, str(ROOT / "tools" / "buildings"))
+        import museum_props
+        for n, x, y, zz, yaw, h in PROPS:
+            museum_props.place(coll, n, x, y, zz, yaw, height=h)
+    except Exception as e:
+        print(f"[basis] props skipped: {e}", flush=True)
     props = street_props.populate(coll, xl + 5.0, xr - 5.0, random.Random(9))
     bpy.context.view_layer.update()
     for t in [o for o in props if o.name.startswith("Elm_")]:     # no crown through the base's windows (round 1)
