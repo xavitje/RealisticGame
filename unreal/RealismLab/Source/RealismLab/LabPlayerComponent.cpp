@@ -247,6 +247,11 @@ void ULabPlayerComponent::SpawnBody()
 		}
 	}
 	Visible = BodyMesh ? BodyMesh : Driver;
+	UE_LOG(LogTemp, Warning, TEXT("[scale] actor %s, capsule half %.1f x %s, driver world %s (mesh %s), body world %s, body mesh tall %.1f cm (ref bounds)"),
+		*C->GetActorScale3D().ToString(), C->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), *C->GetCapsuleComponent()->GetComponentScale().ToString(),
+		*Driver->GetComponentScale().ToString(), Driver->GetSkeletalMeshAsset() ? *Driver->GetSkeletalMeshAsset()->GetName() : TEXT("-"),
+		*Visible->GetComponentScale().ToString(),
+		Visible->GetSkeletalMeshAsset() ? Visible->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Z * 2.f * Visible->GetComponentScale().Z : -1.f);
 	for (USkinnedMeshComponent* K : TInlineComponentArray<USkinnedMeshComponent*>(Body))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[lab] body part %s (%s) mesh %s leader %s visible %d"), *K->GetName(), *K->GetClass()->GetName(),
@@ -1424,6 +1429,22 @@ void ULabPlayerComponent::TestArgs()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabCard="), TestCard) && Owner() && Owner()->HasAuthority())
 	{
 		CardLevel = TestCard;
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugScale")))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid() && Self->Visible && Self->Owner())
+			{
+				const ACharacter* Ch = Self->Owner();
+				const float Feet = Ch->GetActorLocation().Z - Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+				UE_LOG(LogTemp, Warning, TEXT("[scale] standing: head top ~%.0f cm, eyes %.0f cm, pelvis %.0f cm above the floor; driver head %.0f cm"),
+					Self->Visible->GetSocketLocation(TEXT("head")).Z - Feet + 12.f, Self->Visible->GetSocketLocation(TEXT("FACIAL_L_Eye")).Z - Feet,
+					Self->Visible->GetSocketLocation(TEXT("pelvis")).Z - Feet, Ch->GetMesh()->GetSocketLocation(TEXT("head")).Z - Feet + 12.f);
+			}
+			return false;
+		}), 25.f);
 	}
 	// -LabNear=Lotte: test shots of one kind of passer-by (before a -LabShot=75): after 72 s the player stands 3 m from the nearest BP_Lotte who stands still, looking at her
 	FString Near;
