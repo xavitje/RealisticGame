@@ -327,14 +327,16 @@ _frames = [0]
 def eye_exposure(eas):
     """setup_light gives the map a manual EV100 13.3 (sunny street): indoors the museum shop was nearly black in -game
     (Rafi 01-12). Let the eye adapt like a real one between EV100 7 (lamp-lit room) and 13.3; in the sun the histogram
-    reaches 13.3 anyway, so the street looks the same."""
+    reaches 13.3 anyway, so the street looks the same. The project keeps the legacy luminance range (cd/m2, not EV100:
+    7/13.3 as numbers blew -game out to white on 01-12), so the limits are L = 2^(EV100 - 3)."""
     for v in eas.get_all_level_actors():
         if not isinstance(v, unreal.PostProcessVolume):
             continue
         s = v.settings
         for k, val in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
                        ("auto_exposure_apply_physical_camera_exposure", False), ("auto_exposure_bias", 0.0),
-                       ("auto_exposure_min_brightness", 7.0), ("auto_exposure_max_brightness", 13.3)):
+                       ("auto_exposure_min_brightness", 2 ** (7.0 - 3)), ("auto_exposure_max_brightness", 2 ** (13.3 - 3)),
+                       ("auto_exposure_speed_up", 6.0), ("auto_exposure_speed_down", 3.0)):
             s.set_editor_property(f"override_{k}", True)
             s.set_editor_property(k, val)
         v.set_editor_property("settings", s)
@@ -349,23 +351,32 @@ def nanite_usage():
     for a in eas.get_all_level_actors():
         for c in a.get_components_by_class(unreal.StaticMeshComponent):
             for m in c.get_materials():
-                prev = None
+                chain = [m]
                 while isinstance(m, unreal.MaterialInstance):
-                    prev, m = m, m.get_editor_property("parent")
+                    m = m.get_editor_property("parent")
+                    chain.append(m)
                 if not isinstance(m, unreal.Material):
                     continue
+                own = [i for i, x in enumerate(chain) if x.get_path_name().startswith("/Game/Stad/")]
                 if not m.get_path_name().startswith("/Game/"):
-                    # the glTF importer's masters (/InterchangeAssets/gltf/M_Default...) are plugin content: give our
-                    # props a copy in /Game that can carry the flag (Rafi 01-12: 153 museum props drew the default)
-                    if not (prev and prev.get_path_name().startswith("/Game/Stad/")):
+                    # the glTF importer's chain (MI_Default_Opaque_DS -> M_Default in /InterchangeAssets) is plugin
+                    # content that cannot carry the flag: give our props /Game copies of it (Rafi 01-12: 153 museum
+                    # props drew the default material in -game)
+                    if not own:
                         continue
-                    dst = f"/Game/Stad/Materials/Ext_{m.get_name()}"
-                    if dst not in copies:
-                        copies[dst] = unreal.load_asset(dst) or eal.duplicate_asset(m.get_path_name(), dst)
-                    mel.set_material_instance_parent(prev, copies[dst])
-                    eal.save_loaded_asset(prev, False)
-                    moved.add(prev.get_path_name())
-                    m = copies[dst]
+                    k = own[-1]
+                    ext = chain[k + 1:]
+                    for x in ext:
+                        dst = f"/Game/Stad/Materials/Ext_{x.get_name()}"
+                        if dst not in copies:
+                            copies[dst] = unreal.load_asset(dst) or eal.duplicate_asset(x.get_path_name(), dst)
+                    cp = [copies[f"/Game/Stad/Materials/Ext_{x.get_name()}"] for x in ext]
+                    for child, parent in zip([chain[k]] + cp[:-1], cp):
+                        if child.get_editor_property("parent") != parent:
+                            mel.set_material_instance_parent(child, parent)
+                            eal.save_loaded_asset(child, False)
+                            moved.add(child.get_path_name())
+                    m = cp[-1]
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad = []
