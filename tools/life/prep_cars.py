@@ -216,6 +216,11 @@ def export_lean(objs, path, target):
         d = j.modifiers.new("lean", "DECIMATE")
         d.ratio = target / tris
         bpy.ops.object.modifier_apply(modifier="lean")
+    # Rafi 1-12 "auto's zien er raar uit": the source's custom normals no longer fit the decimated surface (crumpled,
+    # blotchy paint); fresh normals, smooth up to 35 degrees
+    if j.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(35))
     # merge slots that now hold the same material
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.object.mode_set(mode="OBJECT")
