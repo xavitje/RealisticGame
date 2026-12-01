@@ -14,7 +14,8 @@
 
 namespace
 {
-	constexpr float FloatDepth = 55.f;      // capsule centre this far under the water line: the head stays above it
+	constexpr float FloatDepth = 15.f;      // capsule centre just under the water line: the camera (on the capsule) stays above it
+	constexpr float BodyDrop = 45.f;        // ... and the body hangs this much lower in the capsule: the head just above the water
 	constexpr float SwimSpeed = 140.f;      // cm/s, a calm breaststroke
 	bool GWaterOpen = false;                // the water planes of this world no longer carry pawns (once per world)
 }
@@ -48,6 +49,7 @@ void ULabSwimComponent::BeginPlay()
 			if (bWater)
 			{
 				M->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);     // bullets (Visibility) still hit the surface
+				M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);   // swimming, the camera arm was pulled into the back
 				++N;
 			}
 		}
@@ -80,6 +82,7 @@ void ULabSwimComponent::Enter()
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
 	bSwimming = true;
 	SavedWalkSpeed = M->MaxFlySpeed;
+	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, -BodyDrop));
 	M->SetMovementMode(MOVE_Flying);
 	M->MaxFlySpeed = SwimSpeed;
 	M->BrakingDecelerationFlying = 300.f;
@@ -99,6 +102,7 @@ void ULabSwimComponent::Leave()
 	bClimbing = false;
 	SetClip(nullptr);
 	M->MaxFlySpeed = SavedWalkSpeed > 0.f ? SavedWalkSpeed : M->MaxFlySpeed;
+	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, BodyDrop));
 	M->SetMovementMode(MOVE_Walking);
 	UE_LOG(LogTemp, Warning, TEXT("[swim] %s out of the water"), *C->GetName());
 }
@@ -153,7 +157,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (!bSwimming)
 	{
 		// fallen in: the capsule's middle under the water line with nothing to stand on near the feet
-		if (P.Z < WaterZ - FloatDepth * 0.5f && M->MovementMode == MOVE_Falling)
+		if (P.Z < WaterZ - FloatDepth && M->MovementMode == MOVE_Falling)
 		{
 			Enter();
 		}
