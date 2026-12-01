@@ -47,7 +47,7 @@ namespace
 	// (Rafi 30-11: "wapen op mn rug klopt niet": at 35 degrees it stuck out sideways, a hand's width off the back)
 		{TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Walk_Fwd_Pieter.MF_Rifle_Walk_Fwd_Pieter"),
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Rifle_Idle_ADS_Pieter.MF_Rifle_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/rifle/rifle/StaticMeshes/rifle.rifle"), TEXT("spine_04"),
-		 FTransform(FRotator(55.f, 90.f, 0.f), FVector(-17.f, 0.f, -6.f)), FTransform(FRotator::ZeroRotator, FVector(-20.f, 0.f, -6.f))},
+		 FTransform(FRotator(55.f, 90.f, 0.f), FVector(-21.f, 0.f, 2.f)), FTransform(FRotator::ZeroRotator, FVector(-20.f, 0.f, -6.f))},
 		// pistol in a holster on the outside of the right thigh, muzzle down, grip to the back
 		{TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Walk_Fwd_Pieter.MF_Pistol_Walk_Fwd_Pieter"),
 		 TEXT("/Game/Anim/Pieter/Hold/MF_Pistol_Idle_ADS_Pieter.MF_Pistol_Idle_ADS_Pieter"), TEXT("/Game/Lab/Gear/pistol/pistol/StaticMeshes/pistol.pistol"), TEXT("thigh_r"),
