@@ -257,6 +257,11 @@ def stage_level():
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP, False)          # no World Partition: a test map, everything stays loaded
+    place_city(eas)
+
+
+def place_city(eas):
+    """Everything of the city into the open level; build_world.py calls this (with SUB) on /Game/Maps/Wereld."""
     n = 0
     for f in sorted(EXP.glob("*.fbx")):
         sm = unreal.load_asset(f"{G}/Meshes/SM_{f.stem}")
@@ -462,5 +467,5 @@ def _save_then_shoot(dt):
 if "stad_grijs" in sys.argv or SUB:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
-else:
+elif not os.environ.get("LAB_CITY_LIB"):     # build_world.py imports this file as a library
     stage_assets()
