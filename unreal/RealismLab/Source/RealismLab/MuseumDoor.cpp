@@ -25,6 +25,8 @@ void AMuseumDoor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMuseumDoor, bOpen);
 	DOREPLIFETIME(AMuseumDoor, bUnlocked);
+	DOREPLIFETIME(AMuseumDoor, bCardRequired);
+	DOREPLIFETIME(AMuseumDoor, CardLevel);
 }
 
 void AMuseumDoor::BeginPlay()

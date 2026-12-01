@@ -6,6 +6,10 @@ Stage 1 (headless):  python tools/unreal/run_ue.py stad_grijs_assets "Grijze sta
 Stage 2 (editor):    python tools/unreal/run_ue.py stad_grijs "Grijze stad" "map" --task stad_grijs --front
                      -> /Game/Maps/StadGrijs (no World Partition: everything always loaded): grey layers + the 85 Wijk
                         tiles and trees + water + light + PlayerStart at the crew base + cameras; saved, then shoot.py
+Sublevel (editor):   python tools/unreal/run_ue.py stad_sub "Stad sublevel" "map" --task stad_sub
+                     -> /Game/Maps/Stad_Sub for the one game world (M1 hangs it in the Wijk as a Level Instance): the same
+                        city without what the Wijk map already has (tiles, trees, its water, light, PlayerStart, cameras,
+                        level PostProcess); the room exposure volumes stay. Same coordinates. StadGrijs is untouched.
 Reuses build_level.py (import, materials, light) and the Wijk tiles of build_district.py.
 """
 import json
@@ -24,7 +28,8 @@ EXP = ROOT / "unreal" / "export" / "stad_grijs"
 WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
 SRC = ROOT / "assets" / "city" / "grijs"
 G = "/Game/StadGrijs"
-MAP = "/Game/Maps/StadGrijs"
+SUB = "stad_sub" in sys.argv
+MAP = "/Game/Maps/Stad_Sub" if SUB else "/Game/Maps/StadGrijs"
 eal = unreal.EditorAssetLibrary
 FLAT = ("grond", "wegen", "open")      # the single-sided ground layers (z 0-0.04 m) under the whole city
 # cameras (stadsplan frame, m): location, target, focal length
@@ -201,7 +206,9 @@ def museum_extras(eas, info):
         else:
             a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
             a.set_editor_property("open_angle", -95.0)        # inwards
-            a.set_editor_property("needs_code", True)
+            a.set_editor_property("needs_code", bool(d.get("code", True)))
+        a.set_editor_property("card_required", d.get("card", 0) > 0)
+        a.set_editor_property("card_level", int(d.get("card", 0)))
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
@@ -249,6 +256,8 @@ def stage_level():
             lc.set_editor_property("temperature", 2700.0)
             lc.set_editor_property("attenuation_radius", 900.0)
             li.set_actor_label(f"Basis_Lamp_{k}")
+        for k, r in enumerate(info.get("exposure_rooms", [])):
+            room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
         unreal.log("[ue] crew base placed")
     for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
         pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
@@ -289,7 +298,7 @@ def stage_level():
                 lb.set_actor_label(f"Politie_zwaailicht_{k}")
             bl.G = g0
     n_t = n_tree = 0
-    for p in sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
+    for p in [] if SUB else sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))
         sm = unreal.load_asset(f"/Game/Wijk/Meshes/SM_tile_{t['tile']}")
         if sm:
@@ -304,9 +313,14 @@ def stage_level():
     water = unreal.load_asset("/Game/Wijk/Materials/M_Water")
     for ix in range(-10, 10):              # water: 100 m planes under the whole city, seen through the gaps in the ground
         for iy in range(-10, 10):
+            if SUB and -6 <= ix < 6 and -6 <= iy < 6:
+                continue                   # the Wijk map lays these same planes itself (build_district.py)
             w = eas.spawn_actor_from_object(plane, unreal.Vector(ix * 10000 + 5000, -(iy * 10000 + 5000), -107.0), unreal.Rotator())
             w.set_actor_scale3d(unreal.Vector(100, 100, 1))
             w.static_mesh_component.set_material(0, water)
+    if SUB:                                # light, exposure, start and cameras come from the Wijk map
+        unreal.log(f"[ue] city sublevel built: {n} grey layers")
+        return
     bl.setup_light(eas, 38.0, -125.0)
     ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue(START))
     ps.set_actor_rotation(unreal.Rotator(0, 0, -90), False)          # yaw -90 = north in the stadsplan frame
@@ -326,16 +340,23 @@ _frames = [0]
 
 
 def room_exposure(eas, bname, yaw_deg, r, priority):
-    """A box (museum.py exposure_rooms) where the camera exposes for that room: the level's manual EV100 13.3 is a
-    sunny street, so lamp-lit rooms were black in -game (Rafi 01-12). Manual exposure bias = 13.3 - the room's EV."""
+    """A box (museum.py / basis.py exposure_rooms) where the camera exposure is fixed at the room's EV100: the street's
+    EV100 13.3 left lamp-lit rooms black in -game (Rafi 01-12). Fixed by itself (histogram with min = max, as luminance
+    0.125 * 2^EV like build_life.exposure), not as a bias, so it holds in the Wijk too, whose auto exposure (12.2-17)
+    would keep a bias from going darker than 12.2. Bias -1.5: at 0 the museum shop (156/255) and the base (151) were
+    washed out in -game (01-12 v3); build_life uses -1 for the same reason."""
     v = eas.spawn_actor_from_class(unreal.PostProcessVolume, bl.ue(r["centre"]), unreal.Rotator(0, 0, -yaw_deg))
     v.set_actor_label(f"{bname}_exposure_{r['name']}")
     v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
     v.set_editor_property("priority", priority)
     v.set_editor_property("blend_radius", 100.0)
     s = v.settings
-    s.set_editor_property("override_auto_exposure_bias", True)
-    s.set_editor_property("auto_exposure_bias", 13.3 - r["ev100"])
+    lum = 0.125 * 2.0 ** r["ev100"]
+    for k, val in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
+                       auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=-1.5,
+                       auto_exposure_min_brightness=lum, auto_exposure_max_brightness=lum).items():
+        s.set_editor_property(f"override_{k}", True)
+        s.set_editor_property(k, val)
     v.set_editor_property("settings", s)
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
@@ -379,13 +400,20 @@ def nanite_usage():
                     m = cp[-1]
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
-    bad = []
+    bad, done = [], []
     for p, m in base.items():
+        # our own (/Game/Stad) always; shared Wijk masters (M_Simple, M_Scan, ...) only when changed: re-saving them
+        # every run cost the Wijk a shader rebuild at its next start (M1, 01-12). The flag cannot be read to decide:
+        # the editor sets it in memory by itself (M_Politie_striping stayed unsaved that way, 01-12 v3)
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
-        if not eal.save_loaded_asset(m, False):
+        own = p.startswith("/Game/Stad/")
+        if not own and not m.get_outermost().is_dirty():
+            continue
+        done.append(p)
+        if not eal.save_loaded_asset(m, not own):
             bad.append(p)
     assert not bad, f"could not save {bad}"
-    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(base)} master materials")
+    unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(done)} of {len(base)} master materials: {done}")
 
 
 def _save_then_shoot(dt):
@@ -396,10 +424,13 @@ def _save_then_shoot(dt):
     nanite_usage()
     unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
     unreal.log(f"[ue] grey city level saved: {MAP}")
+    if SUB:
+        unreal.SystemLibrary.quit_editor()
+        return
     import shoot  # noqa: F401  (screenshots + fps per Cam_*, then quits)
 
 
-if "stad_grijs" in sys.argv:
+if "stad_grijs" in sys.argv or SUB:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
 else:

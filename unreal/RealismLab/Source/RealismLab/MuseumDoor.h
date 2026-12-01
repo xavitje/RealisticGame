@@ -27,6 +27,9 @@ public:
 	/** Server: the code typed on the keypad; true and the door unlocks (and opens) when it matches. */
 	UFUNCTION(BlueprintCallable, Category = "Museum") bool EnterCode(const FString& Typed);
 	UFUNCTION(BlueprintPure, Category = "Museum") bool IsOpen() const { return bOpen; }
+	UFUNCTION(BlueprintPure, Category = "Museum") bool NeedsCode() const { return bNeedsCode; }
+	/** 0 = no card needed. */
+	UFUNCTION(BlueprintPure, Category = "Museum") int32 GetCardLevel() const { return bCardRequired ? CardLevel : 0; }
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Museum") TObjectPtr<UStaticMeshComponent> Leaf;
 	/** Where the player must stand near: the button inside (roller) or the keypad (hinged). */
@@ -40,6 +43,10 @@ public:
 	/** Hinged doors only. Empty: a random 4-digit code is made on the server at BeginPlay. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Museum") bool bNeedsCode = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Museum") FString Code;
+	/** A pass opens it (museum.json "card"): the check on the player's card is in TryUse (M1). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Museum") bool bCardRequired = false;
+	/** The pass level needed, 0 = no pass (1 staff, 2 depot / security, 3 vault). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Museum") int32 CardLevel = 0;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
