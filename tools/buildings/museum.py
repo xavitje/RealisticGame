@@ -2063,7 +2063,7 @@ def export(b, m, extra):
         if k and k[1] > DP - 0.5:
             c = to_city @ Vector((k[0], k[1] + 2.0, k[2] + 0.8))
             info["exposure_rooms"].append(dict(name="dienstingang", centre=[round(v, 3) for v in c], size=[6.0, 4.0, 4.5],
-                                               ev100=9.0))
+                                               ev100=9.5))
     info["doors"] = []
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
