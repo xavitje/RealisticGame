@@ -3,11 +3,13 @@ when another window is in front (version 1 measured 8 fps for that reason). The 
 on the Reguliersgracht quay; the CSV profiler records every frame.
 
   python tools/unreal/measure_game.py [--map /Game/Maps/Wijk] [--frames 2400]
+  python tools/unreal/measure_game.py --exe D:/RG_build/Windows/RealismLab.exe --out wereld_nul_cooked.json   (packaged)
 Writes media/niveau7/game_fps.json (average and 1 % lowest fps over the last half of the frames, i.e. after loading).
 """
 import argparse
 import csv
 import json
+import re
 import pathlib
 import subprocess
 import time
@@ -18,6 +20,16 @@ PROJ = ROOT / "unreal" / "RealismLab" / "RealismLab.uproject"
 CSV = ROOT / "unreal" / "RealismLab" / "Saved" / "Profiling" / "CSV"
 
 
+def gpu_used_mb():
+    """Whole-GPU memory in use (nvidia-smi); the peak over the run is the game's VRAM plus the desktop's ~0.5 GB."""
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                           capture_output=True, text=True, timeout=10)
+        return int(r.stdout.split()[0])
+    except Exception:
+        return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--map", default="/Game/Maps/Wijk")
@@ -26,13 +38,22 @@ def main():
     # M0 target: 1440p with DLSS Quality (2/3 of the resolution, upscaled by DLSS)
     ap.add_argument("--cmds", default="t.MaxFPS 0,r.NGX.DLSS.Enable 1,r.ScreenPercentage 66.7")
     ap.add_argument("--args", default="-LabNoMenu", help="extra game arguments, e.g. '-LabNoMenu -LabEnemies=10 -LabGear=1'")
+    ap.add_argument("--exe", help="a packaged (cooked) game exe instead of the editor, e.g. D:/RG_build/Windows/RealismLab.exe")
+    ap.add_argument("--out", default="game_fps.json")
     a = ap.parse_args()
+    global CSV
+    if a.exe:     # a packaged game writes its Saved/ next to the exe
+        CSV = pathlib.Path(a.exe).parent / "RealismLab" / "Saved" / "Profiling" / "CSV"
+    gamelog = CSV.parents[1] / "Logs" / "lab_game.log"
+    gamelog.unlink(missing_ok=True)
+    head = [a.exe, a.map] if a.exe else [UE, str(PROJ), a.map, "-game"]
     t0 = time.time()
-    p = subprocess.Popen([UE, str(PROJ), a.map, "-game", "-windowed", f"-ResX={a.res.split('x')[0]}", f"-ResY={a.res.split('x')[1]}", "-nosplash",
-                          "-csvExitOnCompletion", f"-ExecCmds={a.cmds},csvprofile frames={a.frames}", f"-abslog={CSV.parents[1] / 'Logs' / 'lab_game.log'}", *a.args.split()])
-    f = None
+    p = subprocess.Popen([*head, "-windowed", f"-ResX={a.res.split('x')[0]}", f"-ResY={a.res.split('x')[1]}", "-nosplash",
+                          "-csvExitOnCompletion", f"-ExecCmds={a.cmds},csvprofile frames={a.frames}", f"-abslog={gamelog}", *a.args.split()])
+    f, vram = None, 0
     while time.time() - t0 < 900:
         time.sleep(5)
+        vram = max(vram, gpu_used_mb())
         new = [c for c in CSV.glob("*.csv") if c.stat().st_mtime > t0] if CSV.exists() else []
         if new and p.poll() is not None:
             f = max(new, key=lambda c: c.stat().st_mtime)
@@ -48,9 +69,13 @@ def main():
     ft = ft[len(ft) // 2:]
     avg = 1000.0 / (sum(ft) / len(ft))
     low = 1000.0 / sorted(ft)[int(len(ft) * 0.99)]
-    out = dict(map=a.map, res=a.res, cmds=a.cmds, args=a.args, frames=len(ft), avg_fps=round(avg, 1), low1_fps=round(low, 1), csv=f.name)
+    log = gamelog.read_text(encoding="utf-8", errors="replace") if gamelog.exists() else ""
+    load = re.findall(r"Took ([0-9.]+) seconds to LoadMap", log)      # LogLoad line, one per map load
+    out = dict(map=a.map, exe=a.exe, res=a.res, cmds=a.cmds, args=a.args, frames=len(ft), avg_fps=round(avg, 1),
+               low1_fps=round(low, 1), loadmap_s=[float(x) for x in load], peak_gpu_mb=vram,
+               mesh_waits=log.count("being ready"), csv=f.name)
     (ROOT / "media" / "niveau7").mkdir(parents=True, exist_ok=True)
-    (ROOT / "media" / "niveau7" / "game_fps.json").write_text(json.dumps(out, indent=1))
+    (ROOT / "media" / "niveau7" / a.out).write_text(json.dumps(out, indent=1))
     print(out)
 
 
