@@ -229,7 +229,8 @@ def exposure():
     EV100 12.2-17.0 (shade view 120-140 at 11.8, sunlit 192-215 at 14.0), written as luminance: L = 0.125 * 2^EV (12.5/100 calibration)."""
     lum = lambda ev: 0.125 * 2.0 ** ev   # noqa: E731
     for v in eas.get_all_level_actors():
-        if isinstance(v, unreal.PostProcessVolume):
+        # only the district's own (unbound) volume: rooms with their own light keep theirs (museum, base; stad thread 1-12)
+        if isinstance(v, unreal.PostProcessVolume) and v.get_editor_property("unbound"):
             s = v.settings
             for k, val in dict(override_auto_exposure_method=True, auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
                                override_auto_exposure_apply_physical_camera_exposure=True,

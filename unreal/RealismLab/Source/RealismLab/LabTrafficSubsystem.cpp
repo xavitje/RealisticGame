@@ -42,8 +42,52 @@ namespace
 	}
 }
 
+void ULabTrafficSubsystem::Place(FCar& C)
+{
+	AStaticMeshActor* A = C.Actor.Get();
+	UMovieScene3DTransformSection* S = C.Track.Get();
+	if (!A || !S || TickResolution <= 0.0)
+	{
+		return;
+	}
+	FTransform X = A->GetActorTransform();
+	if (EvalTransform(S, TickResolution, C.Clock, X))
+	{
+		A->SetActorTransform(X, false, nullptr, ETeleportType::None);
+	}
+	for (const auto& Wh : C.Wheels)
+	{
+		AActor* WA = Wh.Key.Get();
+		if (!WA || !WA->GetRootComponent() || !Wh.Value.IsValid())
+		{
+			continue;
+		}
+		FTransform WX = WA->GetRootComponent()->GetRelativeTransform();
+		if (EvalTransform(Wh.Value.Get(), TickResolution, C.Clock, WX))
+		{
+			WA->SetActorRelativeTransform(WX);
+		}
+	}
+}
+
+void ULabTrafficSubsystem::PostActorTick(UWorld* W, ELevelTick, float)
+{
+	// the life sequence ticks with the actors and puts every car where it would be without braking: put them back
+	if (W == GetWorld())
+	{
+		for (FCar& C : Cars)
+		{
+			Place(C);
+		}
+	}
+}
+
 void ULabTrafficSubsystem::GatherTracks(UWorld* W)
 {
+	if (!PostTickHandle.IsValid())
+	{
+		PostTickHandle = FWorldDelegates::OnWorldPostActorTick.AddUObject(this, &ULabTrafficSubsystem::PostActorTick);
+	}
 	// the life sequence and, per driving car and its wheels, the transform section that moves it
 	for (TActorIterator<ALevelSequenceActor> It(W); It; ++It)
 	{
@@ -99,6 +143,10 @@ TStatId ULabTrafficSubsystem::GetStatId() const
 
 void ULabTrafficSubsystem::Tick(float DeltaTime)
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabNoSubsystems")))
+	{
+		return;      // test: rule out this subsystem
+	}
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_Client || DeltaTime <= 0.f)
 	{
@@ -145,7 +193,9 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		auto Ahead = [&](const FVector& P)
 		{
 			const FVector L = T.InverseTransformPosition(P);
-			return L.X > Front - 50.f && L.X < Front + 900.f && FMath::Abs(L.Y) < 170.f && FMath::Abs(L.Z) < 250.f;
+			// once stopped it waits until the way is clearly free (a wider box): no creeping on and off at the edge
+			const float Far = C.bWasBlocked ? 1300.f : 900.f, Side = C.bWasBlocked ? 220.f : 170.f;
+			return L.X > Front - 50.f && L.X < Front + Far && FMath::Abs(L.Y) < Side && FMath::Abs(L.Z) < 300.f;
 		};
 		for (TActorIterator<APawn> It(W); It && !bBlocked; ++It)
 		{
@@ -178,24 +228,7 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		// ~4 m/s2 braking from 18 km/h (stops in ~1.3 s), pulling away a little slower
 		C.Rate = FMath::FInterpConstantTo(C.Rate, bBlocked ? 0.f : 1.f, DeltaTime, bBlocked ? 0.8f : 0.5f);
 		C.Clock += DeltaTime * C.Rate;
-		FTransform X = T;
-		if (EvalTransform(S, TickResolution, C.Clock, X))
-		{
-			A->SetActorTransform(X, false, nullptr, ETeleportType::None);
-		}
-		for (const auto& Wh : C.Wheels)
-		{
-			AActor* WA = Wh.Key.Get();
-			if (!WA || !WA->GetRootComponent() || !Wh.Value.IsValid())
-			{
-				continue;
-			}
-			FTransform WX = WA->GetRootComponent()->GetRelativeTransform();
-			if (EvalTransform(Wh.Value.Get(), TickResolution, C.Clock, WX))
-			{
-				WA->SetActorRelativeTransform(WX);
-			}
-		}
+		Place(C);     // now, for the hit test below; again after the sequence has run this frame (PostActorTick)
 	}
 	TArray<TPair<APawn*, ULabCombatComponent*>> People;
 	for (TActorIterator<APawn> It(W); It; ++It)

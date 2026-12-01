@@ -3,6 +3,8 @@
 #include "Misc/CommandLine.h"
 
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GroomComponent.h"
@@ -21,6 +23,7 @@ TStatId UPasserbySubsystem::GetStatId() const
 void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 {
 	Super::OnWorldBeginPlay(InWorld);
+
 	int32 Faces = 0;
 	for (TActorIterator<AActor> It(&InWorld); It; ++It)
 	{
@@ -88,6 +91,42 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 
 void UPasserbySubsystem::Tick(float DeltaTime)
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabNoSubsystems")))
+	{
+		return;      // test: rule out this subsystem
+	}
+	static FString NoLife;     // test: -LabNoLife=people|cars|boats|birds|all: that part of the life layer gone after 3 s
+	static bool bNoLifeDone = false;
+	if (!bNoLifeDone && FParse::Value(FCommandLine::Get(), TEXT("LabNoLife="), NoLife) && GetWorld()->GetTimeSeconds() > 3.f)
+	{
+		bNoLifeDone = true;
+		int32 Gone = 0;
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (!It->Tags.Contains(FName("leven")))
+			{
+				continue;
+			}
+			const FString Cls = It->GetClass()->GetName();
+			const FString Mesh = It->GetName();
+			bool bKind = NoLife == TEXT("all");
+			if (NoLife == TEXT("people")) bKind = Cls.StartsWith(TEXT("BP_"));
+			if (NoLife == TEXT("birds")) bKind = Cls == TEXT("SkeletalMeshActor");
+			if (NoLife == TEXT("cars") || NoLife == TEXT("boats"))
+			{
+				const UStaticMeshComponent* SC = It->FindComponentByClass<UStaticMeshComponent>();
+				const FString P = SC && SC->GetStaticMesh() ? SC->GetStaticMesh()->GetPathName() : FString();
+				bKind = P.Contains(NoLife == TEXT("cars") ? TEXT("/Life/Cars") : TEXT("/Life/Boats"));
+			}
+			if (NoLife == TEXT("seq")) bKind = Cls.Contains(TEXT("LevelSequenceActor"));
+			if (bKind)
+			{
+				It->Destroy();
+				++Gone;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[test] no life: %s, %d actors removed"), *NoLife, Gone);
+	}
 	Accum += DeltaTime;
 	if (Accum < 0.25f || People.Num() == 0)
 	{

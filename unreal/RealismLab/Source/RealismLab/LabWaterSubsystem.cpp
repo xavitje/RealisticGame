@@ -14,6 +14,10 @@ TStatId ULabWaterSubsystem::GetStatId() const
 
 void ULabWaterSubsystem::Tick(float DeltaTime)
 {
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabNoSubsystems")))
+	{
+		return;      // test: rule out this subsystem
+	}
 	UWorld* W = GetWorld();
 	if (!W || W->GetNetMode() == NM_DedicatedServer)
 	{
