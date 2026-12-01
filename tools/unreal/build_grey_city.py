@@ -306,7 +306,6 @@ def stage_level():
             w.set_actor_scale3d(unreal.Vector(100, 100, 1))
             w.static_mesh_component.set_material(0, water)
     bl.setup_light(eas, 38.0, -125.0)
-    eye_exposure(eas)
     ps = eas.spawn_actor_from_class(unreal.PlayerStart, bl.ue(START))
     ps.set_actor_rotation(unreal.Rotator(0, 0, -90), False)          # yaw -90 = north in the stadsplan frame
     for name, (loc, tgt, focal) in CAMS.items():
@@ -322,24 +321,6 @@ def stage_level():
 
 
 _frames = [0]
-
-
-def eye_exposure(eas):
-    """setup_light gives the map a manual EV100 13.3 (sunny street): indoors the museum shop was nearly black in -game
-    (Rafi 01-12). Let the eye adapt like a real one between EV100 7 (lamp-lit room) and 13.3; in the sun the histogram
-    reaches 13.3 anyway, so the street looks the same. The project keeps the legacy luminance range (cd/m2, not EV100:
-    7/13.3 as numbers blew -game out to white on 01-12), so the limits are L = 2^(EV100 - 3)."""
-    for v in eas.get_all_level_actors():
-        if not isinstance(v, unreal.PostProcessVolume):
-            continue
-        s = v.settings
-        for k, val in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
-                       ("auto_exposure_apply_physical_camera_exposure", False), ("auto_exposure_bias", 0.0),
-                       ("auto_exposure_min_brightness", 2 ** (7.0 - 3)), ("auto_exposure_max_brightness", 2 ** (13.3 - 3)),
-                       ("auto_exposure_speed_up", 6.0), ("auto_exposure_speed_down", 3.0)):
-            s.set_editor_property(f"override_{k}", True)
-            s.set_editor_property(k, val)
-        v.set_editor_property("settings", s)
 
 
 def nanite_usage():
