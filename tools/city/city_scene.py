@@ -266,6 +266,8 @@ def main():
         blocks_all.buffer(-0.01).boundary.buffer(2.2)))          # the strip in front of set-back halls
     asphalt = unary_union([g for r, g in road_geo if r["kind"] in ASPHALT or
                            district(LineString(r["line"]).interpolate(0.5, normalized=True)) in NEW_TOWN]).intersection(land)
+    # park lawns (the paths through a park are its roads); squares stay paved
+    grass = unary_union([multi(pk["poly"]) for pk in c["parks"]]).difference(roads).difference(water).difference(blds)
     # bridges: where a road crosses water (+3 m onto the quays), as separate bridge roads
     roads_out = []
     for r, g in road_geo:
@@ -340,7 +342,8 @@ def main():
             if not tb.intersection(land).area and not tb.intersection(water).area:
                 continue
             t = tile(f"{ix}_{iy}")
-            t["land"], t["sidewalks"], t["asphalt"], t["water"] = (rings0(g.intersection(tb)) for g in (land, side, asphalt, water))
+            t["land"], t["sidewalks"], t["asphalt"], t["grass"], t["water"] = (
+                rings0(g.intersection(tb)) for g in (land, side, asphalt, grass, water))
             t["bounds"] = (ix * TILE, iy * TILE, (ix + 1) * TILE, (iy + 1) * TILE)
     tiles = {k: t for k, t in tiles.items() if "bounds" in t and (t["buildings"] or t["land"] or t["water"])}
     (OUT / "tiles.json").write_text(json.dumps(tiles), encoding="utf-8")

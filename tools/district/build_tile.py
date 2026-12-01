@@ -134,6 +134,8 @@ def main():
         brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=brs.quay_wall())
     if tile["sidewalks"]:
         brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
+    if tile.get("grass"):                 # stad: park lawns
+        brs.poly_mesh("Grass", tile["grass"], 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
     if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)
         brs.poly_mesh("Asphalt", tile["asphalt"], 0.02, bs.lib("asfalt", "Real_asphalt", dirt=0.5, wear=0.4), coll, depth=0.04)
     # water of this tile and its 8 neighbours: trees keep 1.6 m from the quay edge, no street leaves over the water
