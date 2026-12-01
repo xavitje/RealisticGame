@@ -4,6 +4,7 @@
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
 #include "LabSwimComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
@@ -1435,7 +1436,7 @@ void ULabPlayerComponent::TestArgs()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabTeleport="), To))
 	{
 		TArray<FString> Parts;
-		To.ParseIntoArray(Parts, TEXT(","));
+		To.ParseIntoArray(Parts, TEXT("_"));       // FParse::Value stops at a comma: -LabTeleport=0_-80000_100
 		if (Parts.Num() == 3)
 		{
 			const FVector At(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
