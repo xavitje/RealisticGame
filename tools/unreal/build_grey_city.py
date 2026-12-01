@@ -263,6 +263,8 @@ def stage_level():
             ga.set_actor_label(f"{bname.capitalize()}_glas")
             ga.static_mesh_component.set_editor_property("cast_shadow", False)
         unreal.log(f"[ue] {bname} placed")
+        for k, r in enumerate(info.get("exposure_rooms", [])):
+            room_exposure(eas, bname, info["yaw_deg"], r, priority=1.0 + k)
         museum_extras(eas, info)
         if not info.get("cars"):
             continue
@@ -321,6 +323,23 @@ def stage_level():
 
 
 _frames = [0]
+
+
+def room_exposure(eas, bname, yaw_deg, r, priority):
+    """A box (museum.py exposure_rooms) where the camera exposes for that room: the level's manual EV100 13.3 is a
+    sunny street, so lamp-lit rooms were black in -game (Rafi 01-12). Manual exposure bias = 13.3 - the room's EV."""
+    v = eas.spawn_actor_from_class(unreal.PostProcessVolume, bl.ue(r["centre"]), unreal.Rotator(0, 0, -yaw_deg))
+    v.set_actor_label(f"{bname}_exposure_{r['name']}")
+    v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
+    v.set_editor_property("priority", priority)
+    v.set_editor_property("blend_radius", 100.0)
+    s = v.settings
+    s.set_editor_property("override_auto_exposure_bias", True)
+    s.set_editor_property("auto_exposure_bias", 13.3 - r["ev100"])
+    v.set_editor_property("settings", s)
+    ext = v.get_actor_bounds(False)[1]
+    assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
+    unreal.log_warning(f"[ue] exposure {r['name']}: EV100 {r['ev100']}, extent {ext}")
 
 
 def nanite_usage():
