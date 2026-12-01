@@ -8956,5 +8956,119 @@
    ],
    "faces": 1000
   }
+ ],
+ "keukenblok": [
+  {
+   "i": 0,
+   "name": "Cabinets_0",
+   "size": [
+    3.57,
+    3.198,
+    2.657
+   ],
+   "faces": 2880
+  },
+  {
+   "i": 1,
+   "name": "Glass_1",
+   "size": [
+    3.547,
+    0.011,
+    1.101
+   ],
+   "faces": 120
+  },
+  {
+   "i": 2,
+   "name": "KitchenObj_2",
+   "size": [
+    1.621,
+    2.531,
+    0.582
+   ],
+   "faces": 8256
+  }
+ ],
+ "keukenapparatuur": [
+  {
+   "i": 0,
+   "name": "Boiler_A_5",
+   "size": [
+    0.31,
+    0.28,
+    0.266
+   ],
+   "faces": 1365
+  },
+  {
+   "i": 1,
+   "name": "Coffeemachine_A_0",
+   "size": [
+    0.346,
+    0.598,
+    0.532
+   ],
+   "faces": 1008
+  },
+  {
+   "i": 2,
+   "name": "Oven_A_3",
+   "size": [
+    0.745,
+    0.843,
+    0.967
+   ],
+   "faces": 3298
+  },
+  {
+   "i": 3,
+   "name": "Pipes_Kitchen_A.001_7",
+   "size": [
+    0.117,
+    0.143,
+    2.589
+   ],
+   "faces": 456
+  },
+  {
+   "i": 4,
+   "name": "Pipes_Kitchen_A_6",
+   "size": [
+    1.093,
+    0.257,
+    3.531
+   ],
+   "faces": 3080
+  },
+  {
+   "i": 5,
+   "name": "Refridgerator_A_2",
+   "size": [
+    0.848,
+    0.889,
+    2.016
+   ],
+   "faces": 1830
+  },
+  {
+   "i": 6,
+   "name": "Sink_Kitchen_A_4",
+   "size": [
+    1.447,
+    0.643,
+    0.536
+   ],
+   "faces": 1802
+  },
+  {
+   "i": 7,
+   "name": "Washing_Machine_A_1",
+   "size": [
+    0.749,
+    0.761,
+    0.821
+   ],
+   "faces": 566
+  }
  ]
 }
