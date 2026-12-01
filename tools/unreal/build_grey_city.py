@@ -400,13 +400,15 @@ def nanite_usage():
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad, done = [], []
     for p, m in base.items():
-        # only touch a material that lacks the flag: re-saving shared Wijk masters (M_Simple, M_Scan, ...) every run
-        # costs the Wijk a shader rebuild at its next start (M1, 01-12)
-        if m.get_editor_property("used_with_nanite"):
-            continue
+        # our own (/Game/Stad) always; shared Wijk masters (M_Simple, M_Scan, ...) only when changed: re-saving them
+        # every run cost the Wijk a shader rebuild at its next start (M1, 01-12). The flag cannot be read to decide:
+        # the editor sets it in memory by itself (M_Politie_striping stayed unsaved that way, 01-12 v3)
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        own = p.startswith("/Game/Stad/")
+        if not own and not m.get_outermost().is_dirty():
+            continue
         done.append(p)
-        if not eal.save_loaded_asset(m, False):
+        if not eal.save_loaded_asset(m, not own):
             bad.append(p)
     assert not bad, f"could not save {bad}"
     unreal.log_warning(f"[ue] Nanite usage flag set and saved on {len(done)} of {len(base)} master materials: {done}")
