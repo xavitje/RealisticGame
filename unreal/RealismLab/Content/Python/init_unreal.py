@@ -13,7 +13,13 @@ if task.exists():
     root = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())).parents[1]
     sys.path.insert(0, str(root / "tools" / "unreal"))
     unreal.log(f"[ue] lab task: {what}")
-    if what == "district_nostream":             # N7 v2: keep the whole district loaded (no HLOD stand-ins)
+    if what.startswith("script:"):               # any tools/ script in the GUI editor (editor subsystems), then quit
+        import runpy
+        try:
+            runpy.run_path(str(root / what[len("script:"):]), run_name="__main__")
+        finally:
+            unreal.SystemLibrary.quit_editor()
+    elif what == "district_nostream":             # N7 v2: keep the whole district loaded (no HLOD stand-ins)
         import wijk_nostream  # noqa: F401
     elif what == "district_pie":                  # diagnosis: Play-In-Editor screenshot from the player
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
@@ -46,7 +52,7 @@ if task.exists():
         import probe_trace  # noqa: F401
     elif what == "heist_shots":                 # museumkraak: product screenshots of the heist props
         import shoot_heist_props  # noqa: F401
-    elif what == "stad_grijs":                  # stad stap 2: the grey city test map
+    elif what in ("stad_grijs", "stad_sub"):    # stad stap 2: the grey city test map / its sublevel for the game
         sys.argv = ["build_grey_city.py", what]
         import build_grey_city  # noqa: F401  (runs the task on import)
     elif what == "district":                    # niveau 7

@@ -939,7 +939,7 @@ def wings(b, m, rng):
     # staff boundary at the back of both side wings, a keypad door in the corridor end
     for xa, xc, s in ((T, WI0, (XW + WI0) / 2 - T), (WI1, L - T, (WI1 + XE) / 2 - WI1)):
         iwall(b, m, (xa, YI1), (xc, YI1), G0, G1, doors=[(s, 1.1, 2.4)])
-        doors.append(dict(kind="keypad", pos=[xa + s - 0.55, YI1, G0], dir=[1.0, 0.0, 0.0], height=2.4,
+        doors.append(dict(kind="keypad", code=False, card=1, pos=[xa + s - 0.55, YI1, G0], dir=[1.0, 0.0, 0.0], height=2.4,
                           use_pos=[xa + s + 0.8, YI1 - 0.8, G0], keypad_pos=[xa + s + 0.75, YI1 - IW / 2, G0 + 1.45]))
         sign(b, m, xa + s, YI1 - IW / 2, 0, -1, G0 + 2.7, "ALLEEN PERSONEEL", size=0.12, mat=m.white, plate=m.red)
     # back wing (staff): service corridor, lockers + staff entrance | loading room | depot, canteen in the SW corner,
@@ -2044,7 +2044,9 @@ def export(b, m, extra):
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
         info["doors"].append(dict(kind=d["kind"], mesh="museum_rolluik" if d["kind"] == "roller" else "museum_deur",
-                                  pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"])))
+                                  pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"]),
+                                  # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
+                                  code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     import museum_props                                    # natural height of props placed at their own size

@@ -77,6 +77,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
+	DOREPLIFETIME(ULabPlayerComponent, CardLevel);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -873,6 +874,46 @@ void ULabPlayerComponent::Interact()
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
+void ULabPlayerComponent::ServerEnterCode_Implementation(AMuseumDoor* Door, const FString& Typed)
+{
+	const ACharacter* C = Owner();
+	// only at the door's keypad: no codes from across the street
+	const bool bOk = Door && C && FVector::Dist(C->GetActorLocation(), Door->UsePoint->GetComponentLocation()) <= Door->Reach + 100.f
+		&& Door->EnterCode(Typed);
+	ClientCodeResult(bOk);
+}
+
+void ULabPlayerComponent::ClientOpenKeypad_Implementation(AMuseumDoor* Door)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->OpenKeypad(Door);
+	}
+}
+
+void ULabPlayerComponent::ClientCodeResult_Implementation(bool bOk)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->KeypadResult(bOk);
+		if (bOk)
+		{
+			H->ShowNotice(TEXT("Code goed - de deur gaat open"));
+		}
+	}
+}
+
+void ULabPlayerComponent::ClientNotice_Implementation(const FString& Text)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->ShowNotice(Text);
+	}
+}
+
 void ULabPlayerComponent::ServerInteract_Implementation()
 {
 	ACharacter* C = Owner();
@@ -896,13 +937,52 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 	}
-	// museum doors (stad thread, tag lab_use): a button or keypad within reach is used before anything is picked up
+	// museum doors (stad thread): a button, keypad or card reader within reach is used before anything is picked up.
+	// Rafi 1-12: a keypad door opens the keypad on screen; a card door wants a card of its level
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
 	{
-		if (It->TryUse(C))
+		AMuseumDoor* D = *It;
+		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
+		{
+			continue;
+		}
+		if (!D->IsOpen() && D->GetCardLevel() > CardLevel)
+		{
+			ClientNotice(FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel()));
+			return;
+		}
+		if (!D->IsOpen() && D->NeedsCode())
+		{
+			ClientOpenKeypad(D);
+			return;
+		}
+		if (D->TryUse(C))
 		{
 			return;
 		}
+	}
+	// an access card lying somewhere (tag lab_card, its level in a tag lab_card_level_N, else 1): taken at once
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_card")) || It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		int32 Level = 1;
+		for (const FName& T : It->Tags)
+		{
+			const FString S = T.ToString();
+			if (S.StartsWith(TEXT("lab_card_level_")))
+			{
+				Level = FCString::Atoi(*S.RightChop(15));
+			}
+		}
+		CardLevel = FMath::Max(CardLevel, Level);
+		It->SetActorHiddenInGame(true);
+		It->SetActorEnableCollision(false);
+		ClientNotice(FString::Printf(TEXT("Pasje opgepakt (niveau %d)"), Level));
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s took access card %s (level %d)"), *C->GetName(), *It->GetName(), Level);
+		return;
 	}
 	if (Carried)
 	{
@@ -1240,6 +1320,11 @@ void ULabPlayerComponent::TestArgs()
 			}
 			return false;
 		}), 60.f);
+	}
+	int32 TestCard = 0;     // -LabCard=1: start with an access card of that level (tests)
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabCard="), TestCard) && Owner() && Owner()->HasAuthority())
+	{
+		CardLevel = TestCard;
 	}
 	// -LabNear=Lotte: test shots of one kind of passer-by (before a -LabShot=75): after 72 s the player stands 3 m from the nearest BP_Lotte who stands still, looking at her
 	FString Near;

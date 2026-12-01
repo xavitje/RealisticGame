@@ -40,6 +40,10 @@ private:
 		bool bWasBlocked = false;
 	};
 	void GatherTracks(class UWorld* W);
+	void Place(FCar& C);
+	void PostActorTick(UWorld* W, ELevelTick TickType, float DeltaSeconds);
+	virtual void Deinitialize() override { FWorldDelegates::OnWorldPostActorTick.Remove(PostTickHandle); Super::Deinitialize(); }
+	FDelegateHandle PostTickHandle;
 	double TickResolution = 0.0;
 	TArray<FCar> Cars;
 	bool bGathered = false;
