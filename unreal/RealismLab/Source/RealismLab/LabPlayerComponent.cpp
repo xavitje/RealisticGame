@@ -3,6 +3,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "LabSwimComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
@@ -96,6 +97,12 @@ void ULabPlayerComponent::BeginPlay()
 	if (!C)
 	{
 		return;
+	}
+	// Rafi 1-12: swimming in the canals (its own component: water, floating, climbing out)
+	if (!C->FindComponentByClass<ULabSwimComponent>())
+	{
+		ULabSwimComponent* Swim = NewObject<ULabSwimComponent>(C, TEXT("Swim"));
+		Swim->RegisterComponent();
 	}
 	if (!BodyClass)
 	{

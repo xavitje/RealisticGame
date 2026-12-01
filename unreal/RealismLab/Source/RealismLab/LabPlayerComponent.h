@@ -112,6 +112,7 @@ private:
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
+	friend class ULabSwimComponent;      // puts the gun away when you land in the water
 	void Pause();
 	void ToggleMap();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
