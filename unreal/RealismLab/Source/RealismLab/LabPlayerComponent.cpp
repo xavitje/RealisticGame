@@ -103,6 +103,7 @@ void ULabPlayerComponent::BeginPlay()
 	{
 		ULabSwimComponent* Swim = NewObject<ULabSwimComponent>(C, TEXT("Swim"));
 		Swim->RegisterComponent();
+		Swim->SetComponentTickEnabled(true);
 	}
 	if (!BodyClass)
 	{
@@ -1429,6 +1430,26 @@ void ULabPlayerComponent::TestArgs()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabCard="), TestCard) && Owner() && Owner()->HasAuthority())
 	{
 		CardLevel = TestCard;
+	}
+	FString To;      // -LabTeleport=x,y,z (cm) after 20 s: like walking there, falling included (BugItGo leaves you flying)
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabTeleport="), To))
+	{
+		TArray<FString> Parts;
+		To.ParseIntoArray(Parts, TEXT(","));
+		if (Parts.Num() == 3)
+		{
+			const FVector At(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+			TWeakObjectPtr<ULabPlayerComponent> Self(this);
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, At](float)
+			{
+				if (Self.IsValid() && Self->Owner())
+				{
+					Self->Owner()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+					Self->Owner()->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
+				return false;
+			}), 20.f);
+		}
 	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugScale")))
 	{

@@ -22,6 +22,8 @@ namespace
 ULabSwimComponent::ULabSwimComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = true;
+	bAutoActivate = true;
 }
 
 void ULabSwimComponent::BeginPlay()
@@ -135,6 +137,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		if (GetWorld()->GetTimeSeconds() > Next)
 		{
 			Next = GetWorld()->GetTimeSeconds() + 2.0;
+			UE_LOG(LogTemp, Warning, TEXT("[swim] at z %.0f, mode %d, vel z %.0f"), P.Z, (int32)M->MovementMode.GetValue(), M->Velocity.Z);
 			FHitResult F;
 			if (GetWorld()->LineTraceSingleByChannel(F, P, P - FVector(0.f, 0.f, Half + 50.f), ECC_Pawn, Q))
 			{
