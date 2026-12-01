@@ -159,9 +159,9 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 	Dots->SetTextRenderColor(FColor(90, 255, 120));
 	Dots->SetText(FText::FromString(TEXT("")));
 	UE_LOG(LogTemp, Warning, TEXT("[keypad] %s: keypad %.0f cm from the use point, face %s"), *InDoor->GetName(), BestD, *Face.ToString());
-	// the camera ~32 cm in front of the keypad, looking at it: the view glides there from the player's eyes
+	// the camera ~55 cm in front of the keypad, looking at it: the view glides there from the player's eyes
 	const FVector Mid = (KeyAt[1] + KeyAt[10]) * 0.5f;
-	SetActorLocationAndRotation(Mid + Face * 32.f, (-Face).Rotation());
+	SetActorLocationAndRotation(Mid + Face * 55.f, (-Face).Rotation());     // the whole keypad and a bit of wall (32 cm: only the keys)
 	{
 		FHitResult H;
 		FCollisionQueryParams Q(TEXT("KeypadView"), true);
