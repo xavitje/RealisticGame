@@ -58,3 +58,4 @@ Binaries/
 # NVIDIA DLSS/Streamline plugins (downloads, ~4 GB, binaries stay out of git)
 unreal/RealismLab/Plugins/
 unreal/NvidiaUnused/
+assets/street/stad/

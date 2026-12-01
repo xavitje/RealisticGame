@@ -646,6 +646,10 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         if gw:
             openings = [o for o in openings if o not in gw]
             openings.append(("shop", min(o[1] for o in gw), PLINTH + 0.45, max(o[3] for o in gw), floors[0] - 0.50))
+    if s.get("warehouse"):    # stad stap 3, pakhuis: loading doors (luiken) up the middle bay instead of windows
+        mid = xs[b // 2]
+        openings = [("hatch",) + tuple(o[1:]) if o[0] == "win" and abs(o[1] - mid) < 1e-6 and o[2] > 2.0 else o
+                    for o in openings]
     # hand-built: nothing is exactly in line (+-12 mm sideways, +-15 mm in height, per opening)
     openings = [(k, a + d, z0_ + e, c + d, z1_ + e) for (k, a, z0_, c, z1_), d, e in
                 ((o, rng.uniform(-0.012, 0.012), rng.uniform(-0.015, 0.015)) for o in openings)]

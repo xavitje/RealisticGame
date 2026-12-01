@@ -27,8 +27,30 @@ import build_real_street as brs  # noqa: E402
 import bridge  # noqa: E402
 import export_ue  # noqa: E402
 import gevel  # noqa: E402
+import hal  # noqa: E402
 import street_props as sp  # noqa: E402
 import build_shed as bs  # noqa: E402
+
+
+# stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
+PORTIEK_BRICK = [(0.86, 0.62, 0.50), (0.78, 0.60, 0.56), (0.62, 0.42, 0.36), (0.70, 0.50, 0.40)]
+
+
+def style(s, f, b, rng):
+    """Adjust a fitted gevel spec to the plot's building type, so a district looks like its era."""
+    t, kind = f.get("type"), b.get("type")
+    rb = random.Random(b["id"])           # one brick and frame colour per building, also when its front is split
+    if kind == "woonblok_19e":            # 19th-century walk-up: cornice, plastered or brick, no stoop, no dormer
+        s.update(steps=rng.choice((0, 1)), dormer=False, stucco=rng.random() < 0.35, shop=s["bays"] >= 2 and rng.random() < 0.12)
+    elif t == "winkel":                   # shops on every ground floor of the city centre
+        s.update(shop=s["bays"] >= 2, steps=0)
+    elif t == "portiek":                  # 1930s portiek flats: orange-brown brick, plain big windows, flat roof
+        s.update(gable="lijst", brick=rb.choice(PORTIEK_BRICK), brick_tex="baksteen", stucco=False, steps=0, shop=False,
+                 bars=rb.choice(("geen", "2x2")), dormer=False, frame=rb.choice(((0.80, 0.80, 0.76), (0.85, 0.80, 0.66))))
+    elif t == "pakhuis":                  # 1880 warehouse: dark brick, loading doors up the middle, dark frames
+        s.update(warehouse=s["bays"] >= 3, brick_tex="baksteen_donker", stucco=False, steps=0, shop=False, dormer=False,
+                 bars=rb.choice(("6x6", "3x3")), frame=rb.choice(((0.05, 0.12, 0.08), (0.10, 0.10, 0.10), (0.30, 0.06, 0.04))))
+    return s
 
 
 def parse():
@@ -64,6 +86,15 @@ def main():
     for bi in tile["buildings"]:
         b = scene["buildings"][bi]
         fronts = []
+        if b.get("type") == "bedrijfshal":   # a steel hall: cladding walls + roller doors, windows on its street side
+            for f in b["fronts"]:
+                (ax, ay), (bx, by) = f["a"], f["b"]
+                H = max(p[2] for w in b["walls"] for p in w)
+                objs = hal.build(math.hypot(bx - ax, by - ay), H, 1000 * ix + iy + bi, gmats, coll)
+                brs.place(objs, f, 0.0)
+                n_front += 1
+            brs.bag_building(b, hal.cladding(rng), roof_m, flat_m, coll, [], street0=True)
+            continue
         for f in b["fronts"]:
             k = math.ceil(f["width"] / 8.4)
             ax, ay = f["a"]
@@ -79,6 +110,7 @@ def main():
                     bare += sub["width"]
                     continue
                 s.update(age=rng.uniform(0.6, 1.0), dirt=rng.uniform(0.5, 0.9), wear=rng.uniform(0.3, 0.6))
+                style(s, sub, b, rng)
                 try:
                     gevel.check_spec(s)
                 except ValueError:
@@ -98,6 +130,8 @@ def main():
         brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=brs.quay_wall())
     if tile["sidewalks"]:
         brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
+    if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)
+        brs.poly_mesh("Asphalt", tile["asphalt"], 0.02, bs.lib("asfalt", "Real_asphalt", dirt=0.5, wear=0.4), coll, depth=0.04)
     # water of this tile and its 8 neighbours: trees keep 1.6 m from the quay edge, no street leaves over the water
     alltiles = json.loads((d / "tiles.json").read_text(encoding="utf-8"))
     wet = brs.ring_list([poly for dx in (-1, 0, 1) for dy in (-1, 0, 1)
