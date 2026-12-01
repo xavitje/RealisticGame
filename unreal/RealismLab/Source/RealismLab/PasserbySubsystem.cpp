@@ -55,6 +55,15 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 			Face->SetLeaderPoseComponent(Body, true);
 			P.bFace = true;
 		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugPeople")) && true)
+		{
+			for (USkeletalMeshComponent* C : TInlineComponentArray<USkeletalMeshComponent*>(A))
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[passerby] %s.%s mesh %s leader %s lods %d"), *A->GetName(), *C->GetName(),
+					C->GetSkeletalMeshAsset() ? *C->GetSkeletalMeshAsset()->GetName() : TEXT("-"),
+					C->LeaderPoseComponent.IsValid() ? *C->LeaderPoseComponent->GetName() : TEXT("-"), C->GetNumLODs());
+			}
+		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
 			(G->GetName() == TEXT("Hair") ? P.Hair : P.Small).Add(G);

@@ -1221,6 +1221,46 @@ void ULabPlayerComponent::TestArgs()
 			return false;
 		}), 60.f);
 	}
+	// -LabNear=Lotte: test shots of one kind of passer-by (walkers move on: just before a -LabShot=75): after 73 s the player stands 3 m from the nearest BP_Lotte, looking at her
+	FString Near;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabNear="), Near))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Near](float)
+		{
+			APawn* Me = Self.IsValid() ? Self->Owner() : nullptr;
+			if (!Me || !Me->GetController())
+			{
+				return false;
+			}
+			const FString Prefix = FString::Printf(TEXT("BP_%s_C"), *Near);
+			AActor* Best = nullptr;
+			for (TActorIterator<AActor> It(Me->GetWorld()); It; ++It)
+			{
+				if (It->GetClass()->GetName() == Prefix && (!Best || FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) < FVector::Dist(Best->GetActorLocation(), Me->GetActorLocation())))
+				{
+					Best = *It;
+				}
+			}
+			if (Best)
+			{
+				// the sequence moves the Body component, not always the actor: go by the body's pelvis
+				FVector At = Best->GetActorLocation();
+				for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Best))
+				{
+					if (S->GetName() == TEXT("Body"))
+					{
+						At = S->GetSocketLocation(TEXT("pelvis"));
+					}
+				}
+				const FVector Fwd = Best->GetActorForwardVector().GetSafeNormal2D();
+				Me->SetActorLocation(At + Fwd * 300.f + FVector(0.f, 0.f, 20.f), false, nullptr, ETeleportType::TeleportPhysics);
+				Me->GetController()->SetControlRotation((-Fwd).Rotation());
+				UE_LOG(LogTemp, Warning, TEXT("[lab] near %s"), *Best->GetName());
+			}
+			return false;
+		}), 73.f);
+	}
 	float InteractAfter = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabInteract="), InteractAfter))
 	{
