@@ -2047,6 +2047,8 @@ def export(b, m, extra):
                                   pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"]),
                                   # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
                                   code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
+    # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
+    info["cards"] = [dict(pos=city((10.8, 94.1, PL + 0.75)), yaw=20.0 + math.degrees(theta), level=1)]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     import museum_props                                    # natural height of props placed at their own size
