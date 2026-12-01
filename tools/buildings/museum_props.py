@@ -108,6 +108,8 @@ def for_unreal(name, out_dir):
         c.data = o.data.copy()
         c.data.transform(m @ o.matrix_world)
         c.parent = None                  # first: unparenting after would put the parent's scale/turn back
+        for mod in [md for md in c.modifiers if md.type == "ARMATURE"]:   # rigged models (modern_wooden_cabinet):
+            c.modifiers.remove(mod)                                      # Unreal must get a static mesh
         c.matrix_world = Matrix.Identity(4)
         bpy.context.scene.collection.objects.link(c)
         parts.append(c)
@@ -119,7 +121,7 @@ def for_unreal(name, out_dir):
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
     bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{safe(name)}.glb"), use_selection=True, export_format="GLB",
-                              export_apply=True)
+                              export_apply=True, export_skins=False, export_animations=False)
     bpy.data.objects.remove(j)
 
 
