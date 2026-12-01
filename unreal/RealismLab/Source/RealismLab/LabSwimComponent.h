@@ -36,4 +36,6 @@ private:
 	FVector ClimbFrom = FVector::ZeroVector, ClimbTo = FVector::ZeroVector;
 	float ClimbT = 0.f;
 	float SavedWalkSpeed = 0.f;
+	void SetClip(const TCHAR* Name, bool bLoop = true);    // /Game/Anim/Swim/<Name>_Pieter on the body, nullptr = none
+	FString Playing;
 };

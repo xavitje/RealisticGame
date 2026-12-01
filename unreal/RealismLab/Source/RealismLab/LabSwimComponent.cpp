@@ -8,6 +8,8 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "LabPlayerComponent.h"
+#include "LabBodyAnimInstance.h"
+#include "Animation/AnimSequenceBase.h"
 #include "Materials/MaterialInterface.h"
 
 namespace
@@ -34,8 +36,14 @@ void ULabSwimComponent::BeginPlay()
 		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 		{
 			UStaticMeshComponent* M = It->GetStaticMeshComponent();
-			const UMaterialInterface* Mat = M ? M->GetMaterial(0) : nullptr;
-			if (It->Tags.Contains(FName("lab_water")) || (Mat && Mat->GetName().Contains(TEXT("Water")) && M->GetStaticMesh() && M->GetStaticMesh()->GetName() == TEXT("Plane")))
+			// the water planes, and the district tiles' own water surfaces (one mesh per material: M_Water / MI_..Water..)
+			bool bWater = It->Tags.Contains(FName("lab_water"));
+			for (int32 s = 0; M && !bWater && s < M->GetNumMaterials(); ++s)
+			{
+				const UMaterialInterface* Mat = M->GetMaterial(s);
+				bWater = Mat && Mat->GetName().Contains(TEXT("Water")) && M->GetNumMaterials() == 1;
+			}
+			if (bWater)
 			{
 				M->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);     // bullets (Visibility) still hit the surface
 				++N;
@@ -43,6 +51,25 @@ void ULabSwimComponent::BeginPlay()
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[swim] %d water planes open for swimming (water line %.0f cm)"), N, WaterZ);
 	}
+}
+
+void ULabSwimComponent::SetClip(const TCHAR* Name, bool bLoop)
+{
+	const FString Want = Name ? Name : TEXT("");
+	if (Playing == Want)
+	{
+		return;
+	}
+	Playing = Want;
+	const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+	USkeletalMeshComponent* V = L ? L->GetVisible() : nullptr;
+	ULabBodyAnimInstance* A = V ? Cast<ULabBodyAnimInstance>(V->GetAnimInstance()) : nullptr;
+	if (!A)
+	{
+		return;
+	}
+	UAnimSequenceBase* Clip = Name ? LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Swim/%s_Anim_Pieter.%s_Anim_Pieter"), Name, Name)) : nullptr;
+	A->SetSwim(Clip, bLoop);       // no clip imported yet: the walking pose stays (tools/unreal/import_swim.py)
 }
 
 void ULabSwimComponent::Enter()
@@ -68,6 +95,7 @@ void ULabSwimComponent::Leave()
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
 	bSwimming = false;
 	bClimbing = false;
+	SetClip(nullptr);
 	M->MaxFlySpeed = SavedWalkSpeed > 0.f ? SavedWalkSpeed : M->MaxFlySpeed;
 	M->SetMovementMode(MOVE_Walking);
 	UE_LOG(LogTemp, Warning, TEXT("[swim] %s out of the water"), *C->GetName());
@@ -88,8 +116,9 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	FCollisionQueryParams Q(TEXT("LabSwim"), false, C);
 	if (bClimbing)
 	{
-		// pulled up the quay wall in ~0.7 s: first up, then over the edge
-		ClimbT = FMath::Min(1.f, ClimbT + DeltaTime / 0.7f);
+		// pulled up the quay wall in ~1.6 s (the climbing clip): first up, then over the edge
+		ClimbT = FMath::Min(1.f, ClimbT + DeltaTime / 1.6f);
+		SetClip(TEXT("climbing_to_top"), false);
 		const FVector Up(ClimbFrom.X, ClimbFrom.Y, ClimbTo.Z);
 		const FVector At = ClimbT < 0.6f ? FMath::Lerp(ClimbFrom, Up, ClimbT / 0.6f) : FMath::Lerp(Up, ClimbTo, (ClimbT - 0.6f) / 0.4f);
 		C->SetActorLocation(At, false, nullptr, ETeleportType::None);
@@ -100,6 +129,24 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		}
 		return;
 	}
+	if (!bSwimming && FParse::Param(FCommandLine::Get(), TEXT("LabDebugSwim")))
+	{
+		static double Next = 0.0;
+		if (GetWorld()->GetTimeSeconds() > Next)
+		{
+			Next = GetWorld()->GetTimeSeconds() + 2.0;
+			FHitResult F;
+			if (GetWorld()->LineTraceSingleByChannel(F, P, P - FVector(0.f, 0.f, Half + 50.f), ECC_Pawn, Q))
+			{
+				const UPrimitiveComponent* FC = F.GetComponent();
+				const UStaticMeshComponent* SMC = Cast<UStaticMeshComponent>(FC);
+				UE_LOG(LogTemp, Warning, TEXT("[swim] standing on %s / %s mesh %s mat %s at z %.0f (feet %.0f)"), F.GetActor() ? *F.GetActor()->GetName() : TEXT("-"),
+					FC ? *FC->GetName() : TEXT("-"), SMC && SMC->GetStaticMesh() ? *SMC->GetStaticMesh()->GetName() : TEXT("-"),
+					FC && FC->GetMaterial(F.ElementIndex >= 0 ? F.ElementIndex : 0) ? *FC->GetMaterial(F.ElementIndex >= 0 ? F.ElementIndex : 0)->GetName() : TEXT("-"),
+					F.ImpactPoint.Z, P.Z - Half);
+			}
+		}
+	}
 	if (!bSwimming)
 	{
 		// fallen in: the capsule's middle under the water line with nothing to stand on near the feet
@@ -109,6 +156,8 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		}
 		return;
 	}
+	// treading water when still, the breaststroke when moving
+	SetClip(M->Velocity.Size2D() > 40.f ? TEXT("swimming") : TEXT("treading_water"));
 	// afloat: hold the body at the water line (no gravity in flying mode), swimming only flat
 	M->Velocity.Z = 0.f;
 	const float Want = WaterZ - FloatDepth;

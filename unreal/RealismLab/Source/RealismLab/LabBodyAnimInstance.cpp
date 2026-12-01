@@ -14,7 +14,11 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 	if (!bLinked)
 	{
 		// base: the whole body from the driver; layers from spine_01 up: low ready, then the aim pose on top
-		Blend.BasePose.SetLinkNode(&Copy);
+		SwimBlend.A.SetLinkNode(&Copy);
+		SwimBlend.B.SetLinkNode(&Swim);
+		SwimBlend.Alpha = 0.f;
+		Swim.SetLoopAnimation(true);
+		Blend.BasePose.SetLinkNode(&SwimBlend);
 		Copy.bCopyCurves = true;
 		Blend.BlendPoses.SetNum(1);
 		Blend.BlendPoses[0].SetLinkNode(&Low);
@@ -80,6 +84,13 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	{
 		Aim.SetSequence(WantAim);
 	}
+	if (WantSwim && WantSwim != Swim.GetSequence())
+	{
+		Swim.SetSequence(WantSwim);
+		Swim.SetAccumulatedTime(0.f);
+	}
+	SwimW = FMath::FInterpConstantTo(SwimW, Swim.GetSequence() ? TargetSwim : 0.f, DeltaSeconds, 1.f / 0.3f);
+	SwimBlend.Alpha = SwimW;
 	Hold = FMath::FInterpConstantTo(Hold, TargetHold, DeltaSeconds, HoldSpeed);
 	Aiming = FMath::FInterpConstantTo(Aiming, TargetAim, DeltaSeconds, AimSpeed);
 	Blend.BlendWeights[0] = Low.GetSequence() ? Hold : 0.f;
@@ -152,6 +163,16 @@ void ULabBodyAnimInstance::SetHoldPoses(UAnimSequenceBase* LowPose, UAnimSequenc
 void ULabBodyAnimInstance::SetAiming(bool bAiming)
 {
 	Proxy().TargetAim = bAiming ? 1.f : 0.f;
+}
+
+void ULabBodyAnimInstance::SetSwim(UAnimSequenceBase* Clip, bool bLoop)
+{
+	if (Clip)
+	{
+		Proxy().WantSwim = Clip;
+		Proxy().Swim.SetLoopAnimation(bLoop);
+	}
+	Proxy().TargetSwim = Clip ? 1.f : 0.f;
 }
 
 void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
