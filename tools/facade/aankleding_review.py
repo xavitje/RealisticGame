@@ -20,7 +20,6 @@ import gevel  # noqa: E402
 import nieuwbouw as nb  # noqa: E402
 import huistypes as ht  # noqa: E402
 import street_props as sp  # noqa: E402
-from street_props import bs  # noqa: E402
 
 ROOT = HERE.parents[1]
 
@@ -77,6 +76,8 @@ def dress(t, G, x0, x1, coll, rng):
             x += 1.6
         ak.plantenbak("AK_bak", (spot(x0 + (x1 - x0) * 0.7), -G - 0.6, 0), 0.0, coll, rng, size=0.7)
         ak.bankje("AK_bank", (spot(x0 + (x1 - x0) * 0.8), -G - 0.4, 0), math.pi, coll, rng)
+    elif t == "galerijflat_60":
+        dress_flat(G, x0, x1, coll, rng, taken)
     else:                                              # bin day: klikos out at the kerb, a bench in a front garden
         nrs = iter((12, 14, 16, 18, 21, 23, 25))
         x = x0 + (x1 - x0) * 0.22
@@ -141,8 +142,10 @@ def extend(sc, t, L, G, a):
             xx += s_["width"]
         adopt(c, e)
         return x, x1
-    nb.BUILD[t](L, random.Random(a.seed + 7), mats, coll)
-    x = L + rng.uniform(4, 7)
+    reps = 2 if L < 40 else 1                          # a long block (the flat) is street enough on its own
+    if reps == 2:
+        nb.BUILD[t](L, random.Random(a.seed + 7), mats, coll)
+    x = L + rng.uniform(4, 7) if reps == 2 else 2 * L
     k = 50
     while x < 2 * L:                                   # trees and lamps on the new stretch, same rhythm as huistypes
         if k % 2:
@@ -151,13 +154,51 @@ def extend(sc, t, L, G, a):
             sp.lamp_post(f"HT_lamp{k}", (x, -G - 1.9, 0.0), pm, coll)
         x += rng.uniform(11, 15)
         k += 1
-    c, e = mirrored(sc, "AK_overkant", 2 * L, -2 * G - 10.5)
-    for k in range(2):
+    c, e = mirrored(sc, "AK_overkant", reps * L, -2 * G - 10.5)
+    for k in range(reps):
         nb.BUILD[t](k * L, random.Random(a.seed + 40 + k), mats, c)
     adopt(c, e)
-    gras = bs.lib("gras", "AK_gras_overkant")
-    bs.slab("AK_tuinstrook", (-60, -2 * G - 10.5, -0.03), (2 * L + 60, -G - 10.5, -0.01), gras, coll=coll)
-    return 0.0, 2 * L
+    return 0.0, reps * L
+
+
+def dress_flat(G, x0, x1, coll, rng, taken):
+    """A main street along a 1960s gallery flat: bus stop, tram line, LED lamps on the far side, scaffolding over two
+    units, a site cabin on the green, and the galleries lived on (washing, dishes, bikes, plants, aircos)."""
+    B, F0, F, units, n = 7.2, 2.6, 2.8, 7, 4
+    xb = x0 + 30.0
+    ak.bushokje("AK_abri", (xb, -G - 2.05, 0), 0.0, coll, rng)
+    taken += [xb - 2, xb, xb + 2, xb + 3]
+    x = x0 + 16.0                                      # none right in front of the camera
+    k = 0
+    while x < x1 + 20:
+        ak.led_lamp(f"AK_led{k}", (x, -G - 9.0, 0), math.pi / 2, coll)
+        x += 22.0
+        k += 1
+    ak.bovenleiding("AK_tram", x0 + 14, x1 + 40, -G - 2.0, -G - 8.9, coll)
+    ak.steiger("AK_steiger", x0 + 2 * B, x0 + 4 * B, F0 + n * F, coll, rng, y0=-1.85)
+    ak.bouwkeet("AK_keet", (x0 + 33.0, -G + 0.05, 0), 0.0, coll, rng)
+    m = sp.materials()
+    for u in range(units):
+        if 2 <= u < 4:
+            continue
+        ox = x0 + u * B
+        for f in range(n):
+            z = F0 + f * F
+            r = rng.random()
+            if r < 0.25:
+                ak.wasrek(f"AK_was{u}{f}", (ox + 3.0, -0.75, z), 0.0, coll, rng)
+                bpy.data.objects[f"AK_was{u}{f}"].scale.z = 1.5          # the tall kind: washing shows over the rail
+            elif r < 0.45:
+                sp.bike(f"AK_gfiets{u}{f}", (ox + 3.0, -0.35, z), math.radians(rng.uniform(-4, 4)), -10,
+                        rng.choice(((0.02, 0.02, 0.02), (0.3, 0.05, 0.03))), m, coll, rng)
+            elif r < 0.6:
+                ak.plantenbak(f"AK_gbak{u}{f}", (ox + 3.2, -0.6, z), 0.0, coll, rng, size=0.45)
+            if rng.random() < 0.3:
+                ak.schotel(f"AK_schotel{u}{f}", (ox + 5.6, -1.62, z + 1.0), 0.0, coll)
+            if rng.random() < 0.2:
+                ak.airco(f"AK_airco{u}{f}", (ox + 3.0, 0.0, z + 0.15), 0.0, coll)
+    ak.dichtgetimmerd("AK_dicht", x0 + 5 * B + 2.4, 1.3, x0 + 5 * B + 4.4, 2.2, coll)
+    ak.afvalcontainer("AK_cont2", (x0 + 45.0, -G - 1.1, 0), math.pi / 2, "plastic", coll, rng)
 
 
 def main():
@@ -177,6 +218,9 @@ def main():
         street.camera(sc, "ak_" + t, (x0 - 3.0, -G - 9.6, 1.65), (x0 + (x1 - x0) * 0.45, -G - 0.5, 1.2), 26)
         street.render(sc, t, out, np.random.default_rng(7), a.look, dict(type=t, props=len(bpy.data.objects),
                                                                        street_items=len(xs)))
+        if t == "galerijflat_60":                      # second view: the galleries and the scaffolding, from across
+            street.camera(sc, "ak_gevel", (x0 + 30.0, -G - 9.8, 1.65), (x0 + 36.0, 0.0, 6.0), 22)
+            street.render(sc, t + "_gevel", out, np.random.default_rng(7), a.look, dict(type=t, view="gevel"))
 
 
 if __name__ == "__main__":

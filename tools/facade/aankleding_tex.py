@@ -109,6 +109,40 @@ def textures():
         ImageDraw.Draw(im).text((256, 150), str(n), font=font(200), fill=(235, 235, 230, 235), anchor="mm")
         im.save(DECALS / f"nr{n}.png")
 
+    im = Image.new("RGBA", (512, 512), (0, 0, 0, 0))                      # bus stop flag: white bus on dark blue
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((6, 6, 506, 506), 30, fill=navy, outline=(240, 240, 240, 255), width=12)
+    wh = (245, 245, 245, 255)
+    d.rounded_rectangle((96, 120, 416, 360), 28, fill=wh)                   # bus body, front view
+    d.rectangle((126, 150, 386, 250), fill=navy)                            # windscreen
+    d.rectangle((150, 300, 200, 330), fill=navy)
+    d.rectangle((312, 300, 362, 330), fill=navy)
+    d.rectangle((120, 360, 175, 400), fill=wh)
+    d.rectangle((337, 360, 392, 400), fill=wh)
+    d.text((256, 455), "BUS", font=font(70), fill=wh, anchor="mm")
+    im.save(DECALS / "bushalte.png")
+    im = Image.new("RGBA", (512, 768), (235, 235, 230, 255))                # timetable sheet: grey columns, no words
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 512, 90), fill=navy)
+    for c in range(3):
+        for r in range(26):
+            x, y = 30 + c * 160, 120 + r * 24
+            d.line((x, y, x + rng.uniform(60, 130), y), fill=(60, 60, 60, 255), width=6)
+    im.save(DECALS / "dienstregeling.png")
+    im = Image.new("RGBA", (512, 1024), (0, 0, 0, 255))                     # bus shelter poster: a soft colour field
+    px = im.load()
+    for y in range(1024):
+        for x in range(0, 512, 4):
+            t_ = y / 1024
+            col = (int(40 + 180 * t_), int(90 + 60 * (1 - t_)), int(160 - 100 * t_), 255)
+            for k in range(4):
+                px[x + k, y] = col
+    d = ImageDraw.Draw(im)
+    d.ellipse((120, 260, 400, 540), fill=(245, 225, 190, 255))
+    d.rectangle((60, 760, 452, 800), fill=(250, 250, 250, 255))
+    d.rectangle((60, 830, 330, 860), fill=(250, 250, 250, 255))
+    im.save(DECALS / "poster.png")
+
 
 if __name__ == "__main__":
     textures()

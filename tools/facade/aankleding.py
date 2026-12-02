@@ -382,3 +382,244 @@ def scheve_tegels(name, x0, y0, nx, ny, z, coll, rng, tile=0.30):
                                                                                             y + tile - 0.004, z + lift),
                                m, coll=coll, rot=rot))
     return out
+
+
+# ---------------------------------------------------------------------------- round 2: main streets and facades
+def glass():
+    import gevel
+    return gevel.materials()["glass"]
+
+
+def emissive_poster(name, png, strength=3.0):
+    """A backlit advert/poster panel: the image as emission (no brands: a soft colour field)."""
+    def make(n):
+        m = bs.image_material(n, f"aankleding/{png}", 0.2, extend=True)
+        nt = m.node_tree
+        tex = next(x for x in nt.nodes if x.type == "TEX_IMAGE")
+        b = nt.nodes["Principled BSDF"]
+        nt.links.new(tex.outputs["Color"], b.inputs["Emission Color"])
+        b.inputs["Emission Strength"].default_value = strength
+        return m
+    return mat(name, make)
+
+
+def bushokje(name, loc, yaw, coll, rng):
+    """Glass bus shelter (4.0 x 1.5 x 2.5 m): grey steel posts, a back wall and one side of toughened glass with a
+    frosted band, a flat roof with a fascia, a perch bench, a backlit poster at the open end; a haltepaal beside it with
+    the blue bus flag and a timetable box. Glass grimy; the poster without any brand."""
+    steel = paint("AK_abri", (0.10, 0.11, 0.11), wear=0.25, rust=0.1, dirt=0.4)
+    out = []
+    for x in (-2.0, 0.0, 2.0):
+        for y in (0.0, 1.45):
+            out.append(bs.slab(name + f"_post{x}{y}", (x - 0.04, y - 0.04, 0), (x + 0.04, y + 0.04, 2.45), steel, coll=coll))
+    out.append(bs.slab(name + "_dak", (-2.15, -0.25, 2.45), (2.15, 1.6, 2.53), steel, bevel=0.01, coll=coll))
+    out.append(bs.slab(name + "_dakglas", (-2.05, -0.15, 2.53), (2.05, 1.5, 2.55), glass(), coll=coll))
+    g = glass()
+    for k, (x0, x1) in enumerate(((-1.96, -0.04), (0.04, 1.96))):           # back wall
+        out.append(bs.slab(name + f"_achter{k}", (x0, 1.43, 0.12), (x1, 1.45, 2.35), g, coll=coll))
+        out.append(bs.slab(name + f"_band{k}", (x0, 1.425, 1.3), (x1, 1.428, 1.45), mat(
+            "AK_mat", lambda n: bs.simple(n, (0.8, 0.8, 0.8), 0.6)), coll=coll))
+    out.append(bs.slab(name + "_zij", (-2.01, 0.04, 0.12), (-1.99, 1.41, 2.35), g, coll=coll))
+    out.append(bs.slab(name + "_poster_kast", (1.96, 0.0, 0.25), (2.06, 1.3, 2.2), steel, coll=coll))
+    out.append(card(name + "_poster", [(1.955, 0.08, 0.35), (1.955, 1.22, 0.35), (1.955, 1.22, 2.1), (1.955, 0.08, 2.1)],
+                    emissive_poster("AK_poster", "poster.png"), coll))
+    wood = mat("AK_bankhout", lambda n: bs.lib("hout_kaal", n, dirt=0.4))
+    out.append(bs.slab(name + "_bank", (-1.6, 1.12, 0.62), (0.9, 1.38, 0.66), wood, grain=0, bevel=0.005, coll=coll))
+    for x in (-1.3, 0.6):
+        out.append(bs.slab(name + f"_bankpoot{x}", (x - 0.02, 1.3, 0), (x + 0.02, 1.42, 0.62), steel, coll=coll))
+    out.append(card(name + "_graf", [(-1.9, 1.448, 0.2), (-0.6, 1.448, 0.2), (-0.6, 1.448, 0.85), (-1.9, 1.448, 0.85)],
+                    decal_mat("AK_stickers", "stickers.png", 0.35), coll))
+    # haltepaal 0.8 m in front of the open end
+    hx, hy = 2.9, 0.1
+    out.append(bs.lathe(name + "_paal", [(0, 0), (0.04, 0), (0.04, 3.0), (0, 3.01)], galv(), (hx, hy, 0), segs=16, coll=coll))
+    out.append(card(name + "_vlag", [(hx + 0.05, hy - 0.025, 2.4), (hx + 0.55, hy - 0.025, 2.4), (hx + 0.55, hy - 0.025, 2.9),
+                                     (hx + 0.05, hy - 0.025, 2.9)], decal_mat("AK_bushalte", "bushalte.png", 0.4, alpha=False),
+                    coll))
+    out.append(bs.slab(name + "_vlagrug", (hx + 0.04, hy - 0.022, 2.39), (hx + 0.56, hy, 2.91), galv(), coll=coll))
+    out.append(bs.slab(name + "_kastje", (hx - 0.22, hy - 0.09, 1.1), (hx + 0.22, hy - 0.04, 1.7), steel, bevel=0.01,
+                       coll=coll))
+    out.append(card(name + "_rooster", [(hx - 0.19, hy - 0.092, 1.13), (hx + 0.19, hy - 0.092, 1.13),
+                                        (hx + 0.19, hy - 0.092, 1.67), (hx - 0.19, hy - 0.092, 1.67)],
+                    decal_mat("AK_dienst", "dienstregeling.png", 0.3, alpha=False), coll))
+    return group(name, out, loc, yaw, coll)
+
+
+def led_lamp(name, loc, yaw, coll):
+    """Modern street light: a 6 m tapered grey steel pole, a short arm and a flat LED head (the 2010s generation,
+    next to the older green ones)."""
+    pole = paint("AK_ledpaal", (0.20, 0.21, 0.21), wear=0.1, rust=0.05, dirt=0.3)
+    out = [bs.lathe(name, [(0, 0), (0.09, 0), (0.085, 0.5), (0.05, 6.0), (0, 6.02)], pole, (0, 0, 0), segs=20, coll=coll),
+           _curve(name + "_arm", [[(0, 0, 5.95, 0.03), (0.3, 0, 6.05, 0.03), (0.8, 0, 6.08, 0.028)]], pole, coll),
+           tbox(name + "_kop", 0.7, 1.35, -0.14, 0.14, 5.98, 6.1, pole, coll, shrink=(0.05, 0.02), bevel=0.02),
+           bs.slab(name + "_led", (0.76, -0.11, 5.975), (1.3, 0.11, 5.985), mat("AK_led", lambda n: bs.simple(
+               n, (0.9, 0.9, 0.9), 0.2)), coll=coll)]
+    return group(name, out, loc, yaw, coll)
+
+
+def steiger(name, x0, x1, H, coll, rng, y0=-0.3):
+    """Tube-and-clamp scaffolding against a facade (y = 0, facing -y): two rows of standards (0.3 and 1.3 m out) every
+    2.5 m, ledgers and steel decks every 2 m, a toe board and guard rails on the outside, diagonal braces every other
+    bay, base plates on timber sole boards; green debris net on the top lifts. Galvanised, splashed with paint."""
+    t = galv()
+    deck = mat("AK_steigerplank", lambda n: bs.lib("hout_kaal", n, dirt=0.6))
+    net = mat("AK_net", lambda n: _net_mat(n))
+    out, sp_ = [], []
+    nb = max(1, int(round((x1 - x0) / 2.5)))
+    xs = [x0 + (x1 - x0) * i / nb for i in range(nb + 1)]
+    ys = (y0, y0 - 1.0)
+    lifts = [2.0 * k for k in range(1, int(H / 2.0) + 1)]
+    for x in xs:
+        for y in ys:
+            sp_.append([(x, y, 0.05, 0.024), (x, y, H + 1.0, 0.024)])
+            out.append(bs.slab(name + f"_zool{x:.1f}{y}", (x - 0.12, y - 0.18, 0), (x + 0.12, y + 0.18, 0.04), deck, coll=coll))
+    for z in [0.15] + lifts:
+        for y in ys:
+            sp_.append([(x0 - 0.2, y, z, 0.024), (x1 + 0.2, y, z, 0.024)])
+        for x in xs:
+            sp_.append([(x, ys[0] + 0.1, z, 0.024), (x, ys[1] - 0.1, z, 0.024)])
+    for z in lifts:
+        out.append(bs.slab(name + f"_vloer{z}", (x0, ys[1] + 0.05, z + 0.03), (x1, ys[0] - 0.05, z + 0.08), deck, coll=coll))
+        out.append(bs.slab(name + f"_kant{z}", (x0, ys[1] - 0.04, z + 0.08), (x1, ys[1] - 0.01, z + 0.23), deck, coll=coll))
+        for dz in (0.5, 1.0):
+            sp_.append([(x0 - 0.2, ys[1] - 0.05, z + dz, 0.024), (x1 + 0.2, ys[1] - 0.05, z + dz, 0.024)])
+    for i in range(0, nb, 2):                                                  # diagonal braces on the outside face
+        sp_.append([(xs[i], ys[1] - 0.06, 0.2, 0.024), (xs[min(i + 2, nb)], ys[1] - 0.06, min(H, 2 * 2.5) + 0.2, 0.024)])
+    out.append(_curve(name + "_buizen", sp_, t, coll, res=2))
+    zn = lifts[-2] if len(lifts) > 1 else 0.0                                 # net over the top lifts
+    out.append(card(name + "_net", [(x0, ys[1] - 0.09, zn), (x1, ys[1] - 0.09, zn), (x1, ys[1] - 0.09, H + 1.0),
+                                    (x0, ys[1] - 0.09, H + 1.0)], net, coll))
+    return out
+
+
+def _net_mat(n):
+    """Debris netting: a green fine mesh you half see through (alpha from a fine grid)."""
+    import matlib
+    m = bpy.data.materials.new(n)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.05, 0.22, 0.08, 1)
+    b.inputs["Roughness"].default_value = 0.8
+    g = matlib.G(nt)
+    w = nt.nodes.new("ShaderNodeTexWave")
+    w.inputs["Scale"].default_value = 400.0
+    nt.links.new(g.n("TexCoord").outputs["UV"], w.inputs["Vector"])
+    nt.links.new(w.outputs["Fac"], b.inputs["Alpha"])
+    return m
+
+
+def bouwkeet(name, loc, yaw, coll, rng):
+    """Site cabin (bouwkeet): a 6.0 x 2.4 x 2.6 m steel container, white corrugated walls, a door with steps, two small
+    barred windows, on timber beams; dirty along the bottom, a site sign on the end (no company name)."""
+    wall = paint("AK_keet", (0.75, 0.74, 0.70), wear=0.3, rust=0.25, dirt=0.75)
+    frame = paint("AK_keetframe", (0.10, 0.12, 0.12), wear=0.3, rust=0.4)
+    out = [bs.slab(name + f"_balk{x}", (x - 0.12, -0.2, 0), (x + 0.12, 2.6, 0.15), mat(
+               "AK_balk", lambda n: bs.lib("hout_kaal", n, dirt=0.7)), coll=coll) for x in (0.5, 3.0, 5.5)]
+    out.append(bs.slab(name + "_bak", (0, 0, 0.15), (6.0, 2.4, 2.75), wall, coll=coll))
+    out.append(bs.slab(name + "_bodem", (-0.03, -0.03, 0.15), (6.03, 2.43, 0.35), frame, coll=coll))
+    out.append(bs.slab(name + "_dakrand", (-0.03, -0.03, 2.62), (6.03, 2.43, 2.78), frame, coll=coll))
+    for k in range(40):                                                       # corrugation ribs on the long side
+        x = 0.1 + k * 0.148
+        out.append(bs.slab(name + f"_rib{k}", (x, -0.025, 0.36), (x + 0.05, 0.0, 2.6), wall, coll=coll))
+    out.append(bs.slab(name + "_deur", (0.6, -0.04, 0.36), (1.5, -0.02, 2.4), frame, bevel=0.005, coll=coll))
+    out.append(bs.slab(name + "_trap", (0.5, -0.65, 0), (1.6, -0.05, 0.3), galv(), coll=coll))
+    for x in (2.6, 4.4):
+        out.append(bs.slab(name + f"_raam{x}", (x, -0.045, 1.3), (x + 1.0, -0.035, 2.1), glass(), coll=coll))
+        for k in range(5):
+            out.append(bs.slab(name + f"_tralie{x}{k}", (x + 0.1 + k * 0.2, -0.07, 1.3), (x + 0.12 + k * 0.2, -0.05, 2.1),
+                               frame, coll=coll))
+    return group(name, out, loc, yaw, coll)
+
+
+def schotel(name, loc, yaw, coll):
+    """Satellite dish (80 cm) on a wall/rail bracket: dish, feed arm and LNB, the bracket and a cable dangling down."""
+    white = mat("AK_schotel", lambda n: bs.simple(n, (0.75, 0.75, 0.72), 0.45, noise=0.1))
+    rs = (0.0, 0.1, 0.2, 0.3, 0.4)                     # a thin shell 6 cm deep, rolled rim, not a solid lens
+    prof = [(r, 0.06 * (r / 0.4) ** 2) for r in rs] + [(0.41, 0.064), (0.40, 0.07)] + \
+        [(r, 0.008 + 0.06 * (r / 0.4) ** 2) for r in reversed(rs)]
+    dish = bs.lathe(name + "_schotel", prof, white, (0, 0, 0), segs=40, coll=coll)
+    dish.rotation_euler = (math.radians(60), 0, 0)       # facing out (-y) and up at the satellite
+    dish.location = (0, -0.25, 0.0)
+    out = [dish,
+           _curve(name + "_arm", [[(0, -0.25, -0.35, 0.012), (0, -0.62, 0.05, 0.012)]], galv(), coll),
+           bs.slab(name + "_lnb", (-0.03, -0.67, 0.02), (0.03, -0.57, 0.10), white, bevel=0.01, coll=coll),
+           _curve(name + "_beugel", [[(0, 0.0, -0.1, 0.02), (0, -0.25, -0.1, 0.02)]], galv(), coll),
+           _curve(name + "_kabel", [[(0, -0.6, 0.0, 0.004), (0.05, -0.3, -0.4, 0.004), (0.03, -0.05, -1.2, 0.004)]],
+                  sp.materials()["rubber"], coll)]
+    return group(name, out, loc, yaw, coll)
+
+
+def airco(name, loc, yaw, coll):
+    """Split-airco outdoor unit (0.80 x 0.30 x 0.55 m) on wall brackets: white casing, a round fan grille, side fins,
+    pipes in white trunking running into the wall, a rust-streaked drip below."""
+    white = mat("AK_airco", lambda n: bs.simple(n, (0.72, 0.72, 0.70), 0.5, noise=0.15, scale=8))
+    dark = mat("AK_rooster", lambda n: bs.simple(n, (0.03, 0.03, 0.03), 0.6))
+    out = [bs.slab(name + "_kast", (-0.4, -0.38, 0.0), (0.4, -0.08, 0.55), white, bevel=0.01, coll=coll),
+           bs.slab(name + "_goot", (0.3, -0.06, -0.8), (0.38, 0.0, 0.25), white, coll=coll)]
+    g = bs.lathe(name + "_fan", [(0, 0), (0.2, 0), (0.2, 0.01), (0, 0.01)], dark, (0, 0, 0), segs=32, coll=coll)
+    g.rotation_euler = (math.pi / 2, 0, 0)
+    g.location = (-0.1, -0.381, 0.275)
+    out.append(g)
+    for k in range(5):
+        out.append(bs.slab(name + f"_spaak{k}", (-0.3, -0.39, 0.1 + k * 0.08), (0.1, -0.385, 0.11 + k * 0.08), white,
+                           coll=coll))
+    for x in (-0.3, 0.3):
+        out.append(bs.slab(name + f"_steun{x}", (x - 0.02, -0.42, -0.04), (x + 0.02, 0.0, 0.0), galv(), coll=coll))
+    return group(name, out, loc, yaw, coll)
+
+
+def wasrek(name, loc, yaw, coll, rng):
+    """Folding clothes rack with washing: thin rails on an A-frame, towels, shirts and socks hanging as cloth
+    (slightly bent slabs), mixed faded colours."""
+    out = []
+    for s in (-1, 1):
+        out.append(_curve(name + f"_poot{s}", [[(-0.5, s * 0.35, 0, 0.008), (-0.5, 0, 0.9, 0.008), (-0.5, -s * 0.35, 0,
+                                                                                                    0.008)],
+                                               [(0.5, s * 0.35, 0, 0.008), (0.5, 0, 0.9, 0.008), (0.5, -s * 0.35, 0, 0.008)]],
+                          galv(), coll))
+    rails = [[(-0.55, y, z, 0.004), (0.55, y, z, 0.004)] for y, z in ((-0.2, 0.65), (-0.1, 0.78), (0.1, 0.78), (0.2, 0.65),
+                                                                      (0, 0.9))]
+    out.append(_curve(name + "_stangen", rails, galv(), coll))
+    cols = ((0.6, 0.1, 0.1), (0.1, 0.2, 0.5), (0.8, 0.8, 0.75), (0.2, 0.4, 0.3), (0.7, 0.55, 0.2), (0.1, 0.1, 0.1))
+    for k, (y, z) in enumerate(((-0.2, 0.65), (-0.1, 0.78), (0.1, 0.78), (0.2, 0.65))):
+        x = -0.5
+        while x < 0.45:
+            w = rng.uniform(0.15, 0.45)
+            h = rng.uniform(0.2, 0.55)
+            c = rng.choice(cols)
+            cl = mat(f"AK_was{cols.index(c)}", lambda n, c=c: bs.simple(n, c, 0.9, noise=0.2, scale=30))
+            out.append(bs.slab(name + f"_doek{k}{x:.2f}", (x, y - 0.006, z - h), (x + w, y + 0.006, z), cl, coll=coll))
+            x += w + rng.uniform(0.02, 0.1)
+    return group(name, out, loc, yaw, coll)
+
+
+def dichtgetimmerd(name, x0, z0, x1, z1, coll, y=-0.02):
+    """A window boarded up with weathered plywood (facade at y = 0 facing -y), screwed at the corners, tagged."""
+    ply = mat("AK_multiplex", lambda n: bs.lib("hout_kaal", n, dirt=0.6))
+    return [bs.slab(name, (x0 - 0.05, y - 0.018, z0 - 0.05), (x1 + 0.05, y, z1 + 0.05), ply, coll=coll),
+            card(name + "_graf", [(x0, y - 0.02, z0 + 0.1), (x1, y - 0.02, z0 + 0.1), (x1, y - 0.02, z1 - 0.1),
+                                  (x0, y - 0.02, z1 - 0.1)], decal_mat("AK_graffiti", "graffiti.png", 0.6), coll)]
+
+
+def bovenleiding(name, x0, x1, yl, yr, coll, step=30.0):
+    """Tram overhead line along x: green-grey steel masts on both pavements every ~30 m, span wires between them and
+    the contact wire with its messenger above the middle of the road at 6.0 / 6.6 m."""
+    pole = paint("AK_mast", (0.12, 0.16, 0.14), wear=0.3, rust=0.3)
+    out, wires = [], []
+    x = x0
+    ym = (yl + yr) / 2
+    while x <= x1:
+        for y in (yl, yr):
+            out.append(bs.lathe(name + f"_mast{x:.0f}{y:.0f}", [(0, 0), (0.12, 0), (0.1, 1.0), (0.08, 7.5), (0.1, 7.55),
+                                                                (0, 7.6)], pole, (x, y, 0), segs=16, coll=coll))
+        wires.append([(x, yl, 7.2, 0.006), (x, ym, 6.75, 0.006), (x, yr, 7.2, 0.006)])
+        x += step
+    wires.append([(x0, ym, 6.0, 0.007), (x - step, ym, 6.0, 0.007)])
+    wires.append([(x0, ym, 6.6, 0.006), (x - step, ym, 6.6, 0.006)])
+    xx = x0
+    while xx < x - step:                                                      # droppers
+        wires.append([(xx, ym, 6.0, 0.003), (xx, ym, 6.6, 0.003)])
+        xx += 6.0
+    out.append(_curve(name + "_draden", wires, mat("AK_koper", lambda n: bs.simple(n, (0.15, 0.12, 0.08), 0.4,
+                                                                                  metallic=1.0)), coll, res=1))
+    return out
