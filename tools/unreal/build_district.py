@@ -101,7 +101,7 @@ def stage_assets():
         fresh = ua.exists() and ua.stat().st_mtime > f.stat().st_mtime    # v2: only tiles whose FBX changed
         if not fresh and eal.does_asset_exist(path):
             eal.delete_asset(path)      # a reimport keeps the old material slots (index 96 > Nanite's 64)
-        sm = unreal.load_asset(path) if fresh else bl.import_fbx(f)
+        sm = unreal.load_asset(path) if fresh else bl.import_fbx(f, nanite=False)   # Nanite once, at the end
         if sm is None:
             unreal.log_warning(f"[ue] import failed {f.name}")
             continue
@@ -120,6 +120,8 @@ def stage_assets():
         if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
                                     if f.stem.endswith("_float") else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if not fresh:
+            bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
                if x.material_interface is None or x.material_interface.get_name() == "WorldGridMaterial"]

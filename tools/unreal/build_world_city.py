@@ -27,7 +27,8 @@ WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
 GREY_GONE = ("Grijs_blokken", "Grijs_grond", "Grijs_wegen", "Grijs_open", "Grijs_sleutel")   # what the tiles replace
 # key buildings with their own model (tools/buildings/<name>.py --export, then import_basis.py with LAB_BUILDING=<name>);
 # the generator-made ones (shops, hotel, school, ...) are in the tiles since stap 4a
-OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "veerpont", "jachthaven")
+OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "veerpont", "jachthaven",
+       "rand")                 # rand: the polder round the city (tools/city/rand.py), with its own tree rows
 eal = unreal.EditorAssetLibrary
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -87,6 +88,12 @@ def main():
             continue
         mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), name.capitalize())
         n_own += 1
+        info = ROOT / "unreal" / "export" / name / f"{name}.json"
+        for i, tr in enumerate(json.loads(info.read_text(encoding="utf-8")).get("trees", []) if info.exists() else []):
+            tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
+            if tm:
+                mark(eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"])), f"{name}_boom{i}")
+                n_tree += 1
     if missing:
         unreal.log_warning(f"[ue] own models not imported yet (their plot stays empty): {missing}")
     # water: the 100 m planes under the whole map (Wijk + city), the swimming contract with M1

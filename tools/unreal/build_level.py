@@ -332,7 +332,9 @@ def ripple_texture():
 # ---------------------------------------------------------------------------- meshes and level
 
 
-def import_fbx(path):
+def import_fbx(path, nanite=True):
+    """nanite=False: import without building Nanite; the caller sets materials/collision and then calls
+    enable_nanite(sm) once (every nanite_settings or static_materials change rebuilds the whole Nanite mesh)."""
     opts = unreal.FbxImportUI()
     opts.set_editor_property("import_mesh", True)
     opts.set_editor_property("import_materials", False)
@@ -340,15 +342,24 @@ def import_fbx(path):
     opts.set_editor_property("import_as_skeletal", False)
     sd = opts.static_mesh_import_data
     sd.set_editor_property("combine_meshes", True)
-    sd.set_editor_property("build_nanite", True)
+    sd.set_editor_property("build_nanite", nanite)
     sd.set_editor_property("generate_lightmap_u_vs", False)
     sd.set_editor_property("auto_generate_collision", False)
     sd.set_editor_property("import_uniform_scale", 1.0)
     res = import_file(path, f"{G}/Meshes", opts, name="SM_" + path.stem)
     sm = next((r for r in res if isinstance(r, unreal.StaticMesh)), None)
-    if sm:
+    if sm and nanite:
         fallback(sm)
     return sm
+
+
+def enable_nanite(sm):
+    """Nanite on with the fine fallback in ONE settings change: one Nanite build."""
+    ns = sm.get_editor_property("nanite_settings")
+    ns.set_editor_property("enabled", True)
+    ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+    ns.set_editor_property("fallback_relative_error", FALLBACK_ERROR)
+    sm.set_editor_property("nanite_settings", ns)
 
 
 FALLBACK_ERROR = 0.1   # Rafi 29-11: the default (1.0) left holes in the fronts; the coarse version must be the same house
