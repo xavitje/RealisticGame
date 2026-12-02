@@ -225,9 +225,9 @@ def main():
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
-    cams = {"lucht": ((-1400.0, -1400.0, 300.0), (-200.0, -200.0, 0.0), 30),
+    cams = {"lucht": ((-1080.0, -60.0, 60.0), (-2200.0, -700.0, 0.0), 30),     # over the polder west of the city
             "weg": ((-1040.0, -152.0, 1.7), (-2000.0, -150.0, 0.0), 30),
-            "sloot": ((-1302.0, -40.0, 1.7), (-1450.0, -105.0, -0.3), 28)}
+            "sloot": ((-1300.0, -96.5, 1.7), (-1420.0, -100.5, -0.4), 30)}       # along the ditch y = -100
     for name in [c for c in a.cams.split(",") if c in cams]:
         loc, tgt, f = cams[name]
         st.camera(sc, name, loc, tgt, f)
