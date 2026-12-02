@@ -64,7 +64,7 @@ class M:
     def __init__(self, mats):
         self.brick = bs.lib("baksteen_donker", "Kerk_brick", color=(0.50, 0.24, 0.17), dirt=0.5, wear=0.25)
         self.stone = bs.lib("beton", "Kerk_stone", color=(0.78, 0.74, 0.64), dirt=0.55, wear=0.35)
-        self.slate = bs.lib("dakpannen", "Kerk_slate", color=(0.08, 0.09, 0.11), dirt=0.35, wear=0.15)
+        self.slate = bs.lib("leisteen", "Kerk_slate", dirt=0.35, wear=0.15)
         self.door = bs.lib("hout_geverfd", "Kerk_door", color=(0.07, 0.03, 0.02), wear=0.45, dirt=0.4, paint=1.0)
         self.copper = bs.simple("Kerk_copper", (0.28, 0.50, 0.42), 0.55, metallic=0.2, noise=0.25, scale=6.0)
         self.zinc = bs.simple("Kerk_zinc", (0.42, 0.43, 0.44), 0.45, metallic=0.8, noise=0.1)

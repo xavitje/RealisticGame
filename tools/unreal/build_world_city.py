@@ -21,6 +21,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_level as bl  # noqa: E402
 
+os.environ["LAB_CITY_LIB"] = "1"        # build_grey_city as a library (its museum_extras places downloaded props)
+import build_grey_city as bgc  # noqa: E402
+
 MAP, TAG = "/Game/Maps/Wereld", "lab_stadtegel"
 STAD = ROOT / "unreal" / "export" / "stad"
 WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
@@ -46,6 +49,17 @@ def mark(a, label, collide=True):
     if not collide:
         a.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
     return a
+
+
+def swim(a):
+    """The swimming contract with M1: tag lab_water, no pawn collision, blocks Visibility and Camera."""
+    if "lab_water" not in [str(x) for x in a.tags]:
+        a.tags = list(a.tags) + ["lab_water"]
+    c = a.static_mesh_component
+    c.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
+    c.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
+    c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_BLOCK)
+    c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_BLOCK)
 
 
 def main():
@@ -88,8 +102,14 @@ def main():
             continue
         mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), name.capitalize())
         n_own += 1
+        wm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{name}_water")    # rand: the polder ditches
+        if wm:
+            swim(mark(eas.spawn_actor_from_object(wm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"{name}_sloot"))
         info = ROOT / "unreal" / "export" / name / f"{name}.json"
-        for i, tr in enumerate(json.loads(info.read_text(encoding="utf-8")).get("trees", []) if info.exists() else []):
+        data = json.loads(info.read_text(encoding="utf-8")) if info.exists() else {}
+        if data.get("props"):        # downloaded models (pumps, boats, wrecks): same placement as the museum props
+            bgc.museum_extras(eas, dict(props=data["props"]))
+        for i, tr in enumerate(data.get("trees", [])):
             tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
             if tm:
                 mark(eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"])), f"{name}_boom{i}")
@@ -104,12 +124,7 @@ def main():
         c = a.static_mesh_component
         m = c.get_material(0)
         if c.static_mesh and c.static_mesh.get_name() == "Plane" and m and m.get_name() == "M_Water":
-            if "lab_water" not in [str(x) for x in a.tags]:
-                a.tags = list(a.tags) + ["lab_water"]
-            c.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
-            c.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
-            c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_BLOCK)
-            c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_BLOCK)
+            swim(a)
             n_w += 1
     assert n_t >= 300, f"only {n_t} city tiles placed: import /Game/StadTegels first (LAB_TILES=stad build_district.py)"
     assert n_w >= 100, f"only {n_w} water planes found"

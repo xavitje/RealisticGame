@@ -63,10 +63,14 @@ MATERIALS = {
     "glas":        dict(glass=True, dirt=(0.20, 0.18, 0.15)),
     # stad stap 3: park lawns (autumn, leaves in the grass, like the Wijk); python tools/fetch_assets.py --tex leafy_grass
     "gras":        dict(tex="leafy_grass",        disp=0.015, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
+    # natural slate (church spire and roofs); python tools/fetch_assets.py --tex roof_slates_03
+    "leisteen":    dict(tex="roof_slates_03",     disp=0.020, poro=0.30, worn_rough=0.70, dirt=(0.030, 0.032, 0.030)),
+    # green pasture for the polder round the city; python tools/fetch_assets.py --acg Grass004 --size 2
+    "weiland":     dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
 }
 # How each material sits on the 2x2 m test plane
 ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wall", "glas": "wall",
-          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof"}
+          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof", "leisteen": "roof", "weiland": "floor"}
 
 # Named knob sets. A preset = material + knob values (the material graph stays the same).
 PRESETS = {
@@ -86,6 +90,8 @@ PRESETS = {
     "glas":           ("glas",        dict(color=(0.93, 0.97, 0.95), wear=0.2, dirt=0.45, wet=0.0)),
     "dakpannen":      ("dakpannen",   dict(wear=0.2, dirt=0.45, wet=0.0)),
     "gras":           ("gras",        dict(wear=0.0, dirt=0.2, wet=0.0)),
+    "leisteen":       ("leisteen",    dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "weiland":        ("weiland",     dict(wear=0.0, dirt=0.1, wet=0.0)),
 }
 
 # ---------------------------------------------------------------------------- node helpers

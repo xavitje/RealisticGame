@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIR = ROOT / "assets" / "museum_props"
+EXT = ROOT / "assets" / "props_ext"      # the city props (tankstations, marina, scrapyard): EXT/<name>/<name>.glb|.gltf
 _cache = {}
 _packs = {}
 
@@ -65,7 +66,10 @@ def load(name):
     pack, _, spec = name.partition(":")
     if pack not in _packs:
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(DIR / f"{pack}.glb"))
+        src = DIR / f"{pack}.glb"
+        if not src.exists():
+            src = next((EXT / pack).glob(f"{pack}.gl*"), None) or next((EXT / pack).glob("*.gl*"))
+        bpy.ops.import_scene.gltf(filepath=str(src))
         objs = [o for o in bpy.data.objects if o not in before]
         coll = bpy.data.collections.new(f"Prop_{pack}")
         for o in objs:

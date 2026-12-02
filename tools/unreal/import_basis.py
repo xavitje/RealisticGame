@@ -63,6 +63,14 @@ def main():
             raise RuntimeError(f"import failed {stem}")
         slots = list(sm.get_editor_property("static_materials"))
         bad = []
+        if stem.endswith("_water"):                     # rand_water (the polder ditches): the city's own water material
+            water = unreal.load_asset("/Game/Wijk/Materials/M_Water")
+            for s in slots:
+                s.set_editor_property("material_interface", water)
+            sm.set_editor_property("static_materials", slots)
+            eal.save_loaded_asset(sm)
+            unreal.log_warning(f"[ue] {stem}: {len(slots)} water slots")
+            continue
         if stem.endswith("_glas"):                      # see-through: clear glass, no Nanite (it cannot draw glass)
             clear = bl.master_glass_clear()
             for s in slots:
