@@ -211,8 +211,8 @@ def build(coll, mats, site, rng):
             island(b, m, pr, xc, ty0 + 2.0, ty1 - 2.0, rng, truck=True)
     shop(b, m, *s["shop"], rng)
     sx0, sx1, sy0, sy1 = s["shop"][:4]
-    if ext_props.have("luchtpomp"):                     # air and water column at the side of the shop
-        pr.put("luchtpomp", sx1 + 1.5, sy0 + 1.0, 0.0, 0.0, height=1.5)
+    if ext_props.have("compressor"):                    # air compressor column at the side of the shop (true size)
+        pr.put("compressor", sx1 + 1.5, sy0 + 1.0, 0.0, 0.0)
     pylon(b, m, s["L"] - 3.0, 1.2)
     return b, m, pr
 

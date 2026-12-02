@@ -21,6 +21,44 @@ DIR = ROOT / "assets" / "museum_props"
 EXT = ROOT / "assets" / "props_ext"      # the city props (tankstations, marina, scrapyard): EXT/<name>/<name>.glb|.gltf
 _cache = {}
 _packs = {}
+_stripped = set()
+
+
+def _strip_strays(meshes):
+    """City props (downloads): delete loose parts that reach far outside the model in plan, such as a sailing yacht's
+    rope line running hundreds of metres into the sky. Only x/y are tested, so a tall mast stays."""
+    import bmesh
+    import numpy as np
+    pts = np.array([tuple(o.matrix_world @ v.co)[:2] for o in meshes for v in o.data.vertices])
+    lo, hi = np.percentile(pts, 1, axis=0), np.percentile(pts, 99, axis=0)
+    pad = (hi - lo) * 0.5 + 0.1
+    lo, hi = lo - pad, hi + pad
+    gone = 0
+    for o in meshes:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        mw, seen, kill = o.matrix_world, set(), []
+        for v in bm.verts:
+            if v in seen:
+                continue
+            island, i = [v], 0
+            seen.add(v)
+            while i < len(island):
+                for e in island[i].link_edges:
+                    w = e.other_vert(island[i])
+                    if w not in seen:
+                        seen.add(w)
+                        island.append(w)
+                i += 1
+            if any(not (lo[0] <= c.x <= hi[0] and lo[1] <= c.y <= hi[1]) for c in (mw @ u.co for u in island)):
+                kill += island
+        if kill:
+            bmesh.ops.delete(bm, geom=kill, context="VERTS")
+            bm.to_mesh(o.data)
+            gone += len(kill)
+        bm.free()
+    if gone:
+        print(f"[props] removed {gone} stray vertices (loose parts outside the model)", flush=True)
 
 
 def safe(name):
@@ -79,11 +117,9 @@ def load(name):
         _packs[pack] = objs
     objs = _packs[pack]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
-    if not spec and len(meshes) > 2 and not (DIR / f"{pack}.glb").exists():   # city props: drop a stray part far bigger than all the rest (a loose rope)
-        def size(ms):
-            lo, hi = _bbox(ms)
-            return max(hi - lo)
-        meshes = [o for o in meshes if size([o]) < 1.5 * size([q for q in meshes if q is not o])]
+    if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped:
+        _strip_strays(meshes)
+        _stripped.add(pack)
     lo, hi = _bbox(meshes)
     _cache[name] = (meshes, lo, hi)
     return _cache[name]
