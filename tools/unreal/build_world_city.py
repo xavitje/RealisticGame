@@ -7,7 +7,7 @@ Before (headless, imports the tile meshes into /Game/StadTegels):
 Then (editor, synchronous under -ExecutePythonScript):
   python tools/unreal/run_ue.py wereld_stad "Wereld stad" "tegels" --timeout 2400 --args "-ExecutePythonScript=D:/RealisticGame/tools/unreal/build_world_city.py"
 A rerun first removes what the previous run placed (tag lab_stadtegel), so it can be repeated. Key buildings (Basis,
-Politie, Museum and the Grijs_sleutel boxes of the others, until they have their own models) stay.
+Politie, Museum) stay; the grey key boxes (Grijs_sleutel) go, the eight own models in OWN are placed when imported.
 """
 import json
 import os
@@ -24,7 +24,10 @@ import build_level as bl  # noqa: E402
 MAP, TAG = "/Game/Maps/Wereld", "lab_stadtegel"
 STAD = ROOT / "unreal" / "export" / "stad"
 WIJK = ROOT / "unreal" / "export" / "grachtengordel_oost"
-GREY_GONE = ("Grijs_blokken", "Grijs_grond", "Grijs_wegen", "Grijs_open")     # what the tiles replace
+GREY_GONE = ("Grijs_blokken", "Grijs_grond", "Grijs_wegen", "Grijs_open", "Grijs_sleutel")   # what the tiles replace
+# key buildings with their own model (tools/buildings/<name>.py --export, then import_basis.py with LAB_BUILDING=<name>);
+# the generator-made ones (shops, hotel, school, ...) are in the tiles since stap 4a
+OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "veerpont", "jachthaven")
 eal = unreal.EditorAssetLibrary
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -76,6 +79,16 @@ def main():
         if fl:
             mark(eas.spawn_actor_from_object(fl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Wijk_{p.stem[5:]}", False)
             n_f += 1
+    n_own, missing = 0, []
+    for name in OWN:
+        sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{name}")
+        if not sm:
+            missing.append(name)
+            continue
+        mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), name.capitalize())
+        n_own += 1
+    if missing:
+        unreal.log_warning(f"[ue] own models not imported yet (their plot stays empty): {missing}")
     # water: the 100 m planes under the whole map (Wijk + city), the swimming contract with M1
     n_w = 0
     for a in eas.get_all_level_actors():
@@ -99,7 +112,7 @@ def main():
             unreal.log_warning(f"[ue] {key} is NOT in {MAP}")
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] {MAP}: removed {len(old)}, placed {n_t} city tiles, {n_f} floating layers, {n_tree} trees; "
-                       f"{n_w} water planes tagged lab_water; saved")
+                       f"{n_w} water planes tagged lab_water, {n_own} own key buildings; saved")
 
 
 main()
