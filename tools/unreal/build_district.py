@@ -58,7 +58,7 @@ def stage_assets():
         mats.update(t["materials"])
     masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
-                   M_Bark=bl.master_bark())
+                   M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall())
     for k in range(6):             # the niveau 6 tree prototypes get the world-projected bark (Rafi 27-11: stretched bark)
         tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{k}")
         if tm:
@@ -83,7 +83,11 @@ def stage_assets():
             continue
         first[same] = bname
         safe = "".join(ch if ch.isalnum() else "_" for ch in bname)
-        if m == "M_Scan":
+        if m == "M_Scan" and bname.split(".")[0] == "Bag_wall":     # ronde 4: the window grid of background_wall()
+            tx = bl.scan_textures(p["tex"])
+            mi[bname] = bl.instance(safe, masters["M_BagWall"], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
+                                    Tint=UE_TINT["Bag_wall"], ScaleU=p["size_u"], ScaleV=p["size_v"]))
+        elif m == "M_Scan":
             tx = bl.scan_textures(p["tex"])
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
                                                             Tint=UE_TINT.get(bname.split(".")[0], p.get("tint", (1, 1, 1))),

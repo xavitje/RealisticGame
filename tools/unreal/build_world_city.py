@@ -81,13 +81,13 @@ def light():
             for k, v in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
                          ("auto_exposure_min_brightness", 2 ** 14.5 / 8),    # luminance for EV100 14.5
                          ("auto_exposure_max_brightness", 2 ** 15.5 / 8),
-                         ("auto_exposure_bias", 0.0)):
+                         ("auto_exposure_bias", -0.5)):     # ronde 4: -0.5 keeps the white canopy and roof tiles from clipping
                 s.set_editor_property("override_" + k, True)
                 s.set_editor_property(k, v)
             a.set_editor_property("settings", s)
             n_pp += 1
     assert n_fog == 1 and n_pp == 1, f"expected one fog and one unbound post process volume, found {n_fog}, {n_pp}"
-    unreal.log_warning("[ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 14.5-15.5")
+    unreal.log_warning("[ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 14.5-15.5, bias -0.5")
 
 
 def main():
