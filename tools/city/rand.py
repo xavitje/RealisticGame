@@ -26,7 +26,7 @@ import build_shed as bs  # noqa: E402
 import matlib  # noqa: E402
 import build_street as st  # noqa: E402
 
-CITY, OUT = 1000.0, 10000.0          # 20 x 20 km: the polder reaches past the horizon
+CITY, OUT, FAR = 1000.0, 10000.0, 40000.0   # ditched polder to 10 km, plain pasture to 40 km (past the horizon)
 DIRS = dict(noord=(0, 1), zuid=(0, -1), west=(-1, 0), oost=(1, 0), zuidoost=(1 / math.sqrt(2), -1 / math.sqrt(2)))
 WIDTH = {"Snelweg (later de reis)": 26.0}              # 2 x 2 lanes + verge; the others are 7 m country roads
 DITCH, HALF = 100.0, 2.5        # a ditch every 100 m (on the cell lines), 5 m wide from bank top to bank top
@@ -107,6 +107,11 @@ def polder(regions, roads, grass, mud, water, coll):
                 # the ends of an open stretch: a vertical cap from bank to bank (the grass strip next to it is flat)
                 for e in (b, d):
                     quad(bm, (P(U - HALF, e, 0), P(U - 0.6, e, BED), P(U + 0.6, e, BED), P(U + HALF, e, 0)))
+    for x0, y0, x1, y1 in ((-FAR, -FAR, FAR, -OUT), (-FAR, OUT, FAR, FAR), (-FAR, -OUT, -OUT, OUT), (OUT, -OUT, FAR, OUT)):
+        for a in np.arange(x0, x1, 2000.0):                # beyond: plain pasture in 2 km cells up to the horizon
+            for c in np.arange(y0, y1, 2000.0):
+                quad(bm, ((a, c, 0), (min(a + 2000, x1), c, 0), (min(a + 2000, x1), min(c + 2000, y1), 0),
+                          (a, min(c + 2000, y1), 0)))
     for m in (bm, wb):
         bmesh.ops.remove_doubles(m, verts=m.verts, dist=0.01)
         bmesh.ops.recalc_face_normals(m, faces=m.faces)

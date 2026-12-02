@@ -23,10 +23,15 @@ class Props:
     def __init__(self, coll):
         self.coll, self.spots = coll, []
 
-    def put(self, name, x, y, z, yaw, height=None):
-        """height None: the model's own size (the Poly Haven scans are true to scale)."""
-        if height is None:
-            _, lo, hi = mp.load(name)
+    def put(self, name, x, y, z, yaw, height=None, length=None):
+        """height None: the model's own size (the Poly Haven scans are true to scale). length: scale the model to that
+        length instead and turn it so its long side lies along local y at yaw 0 (cars, boats: models differ)."""
+        _, lo, hi = mp.load(name)
+        if length is not None:
+            dx, dy = hi.x - lo.x, hi.y - lo.y
+            height = length * (hi.z - lo.z) / max(dx, dy)
+            yaw += 90.0 if dx > dy else 0.0
+        elif height is None:
             height = hi.z - lo.z
         mp.place(self.coll, name, x, y, z, yaw, height)
         self.spots.append((name, x, y, z, yaw, height))

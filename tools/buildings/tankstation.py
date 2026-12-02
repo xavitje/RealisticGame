@@ -29,6 +29,7 @@ for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
+import ext_props  # noqa: E402
 import gevel  # noqa: E402
 from politie import B  # noqa: E402
 
@@ -112,16 +113,27 @@ def pump(b, m, x, y, rng, truck=False):
             b.box("Hose", (x + xo - 0.02, yf + s * 0.02, 0.45), (x + xo + 0.02, yf + s * 0.06, 0.95), m.hose)
 
 
-def island(b, m, xc, y0, y1, rng, truck=False):
-    """A pump island: kerb with yellow-black noses, two pumps, a column guard, bin and squeegee."""
+PUMPS = ("pomp_a", "pomp_b")      # downloaded dispensers (assets/props_ext); without them the modelled pump() is used
+
+
+def island(b, m, pr, xc, y0, y1, rng, truck=False):
+    """A pump island: kerb with yellow-black noses, two pumps, steel collision posts, bin and squeegee."""
     b.box("Island", (xc - 0.7, y0, 0.0), (xc + 0.7, y1, 0.3), m.kerb)
     for y in (y0, y1 - 0.6):
         b.box("Nose", (xc - 0.72, y, 0.0), (xc + 0.72, y + 0.6, 0.32), m.yellow)
     n = 2
+    real = [p for p in PUMPS if ext_props.have(p)]
     for i in range(n):
-        pump(b, m, xc, y0 + (y1 - y0) * (i + 1) / (n + 1), rng, truck)
+        y = y0 + (y1 - y0) * (i + 1) / (n + 1)
+        if real:            # the dispenser's long side across the island (x), like the modelled one
+            pr.put(real[i % len(real)], xc, y, 0.3, -90.0, length=1.3 if not truck else 1.0)
+        else:
+            pump(b, m, xc, y, rng, truck)
     for y in (y0 + 0.8, y1 - 0.8):
-        b.box("Guard", (xc - 0.08, y - 0.08, 0.3), (xc + 0.08, y + 0.08, 1.3), m.yellow)
+        if ext_props.have("paal_a"):
+            pr.put("paal_a", xc, y, 0.3, 0.0, height=1.0)
+        else:
+            b.box("Guard", (xc - 0.08, y - 0.08, 0.3), (xc + 0.08, y + 0.08, 1.3), m.yellow)
     yb = (y0 + y1) / 2
     b.box("Bin", (xc - 0.25, yb - 0.25, 0.3), (xc + 0.25, yb + 0.25, 1.2), m.dark)
     b.box("Bucket", (xc - 0.2, yb + 0.35, 0.3), (xc + 0.2, yb + 0.7, 0.8), m.blue)
@@ -186,21 +198,25 @@ def forecourt(b, m, L, DP, truck):
 def build(coll, mats, site, rng):
     m = M(mats)
     b = B(coll)
+    pr = ext_props.Props(coll)
     s = SITES[site]
     x0, x1, y0, y1, h = s["canopy"]
     forecourt(b, m, s["L"], s["DP"], s["truck"])
     canopy(b, m, x0, x1, y0, y1, h, cols=3 if x1 - x0 > 28 else 2)
     for i in range(s["islands"]):
         xc = x0 + (x1 - x0) * (i + 0.5) / s["islands"]
-        island(b, m, xc, y0 + 1.5, y1 - 1.5, rng)
+        island(b, m, pr, xc, y0 + 1.5, y1 - 1.5, rng)
     if s["truck"]:
         tx0, tx1, ty0, ty1, th = s["truck"]
         canopy(b, m, tx0, tx1, ty0, ty1, th)
         for xc in (tx0 + 3.0, tx1 - 3.0):
-            island(b, m, xc, ty0 + 2.0, ty1 - 2.0, rng, truck=True)
+            island(b, m, pr, xc, ty0 + 2.0, ty1 - 2.0, rng, truck=True)
     shop(b, m, *s["shop"], rng)
+    sx0, sx1, sy0, sy1 = s["shop"][:4]
+    if ext_props.have("luchtpomp"):                     # air and water column at the side of the shop
+        pr.put("luchtpomp", sx1 + 1.5, sy0 + 1.0, 0.0, 0.0, height=1.5)
     pylon(b, m, s["L"] - 3.0, 1.2)
-    return b, m
+    return b, m, pr
 
 
 def context(coll, L, DP):
@@ -211,7 +227,7 @@ def context(coll, L, DP):
     return out
 
 
-def export(b, site):
+def export(b, pr, site):
     """One Nanite mesh in the CITY frame of assets/city/stadsplan.json -> unreal/export/tank_<site>/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
@@ -231,7 +247,9 @@ def export(b, site):
     real[name] = [(me, to_city @ mw) for me, mw in real[name]]
     used = sorted({mt.name for me, _ in real[name] for mt in me.materials if mt})
     info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
-                materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
+                materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
+                props=pr.to_json(to_city, theta))
+    pr.for_unreal(out)
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
     info["triangles"][name] = export_ue.export_group(name, real[name], out, {n: n for n in used})
     (out / f"{name}.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
@@ -245,10 +263,10 @@ def main():
     out = pathlib.Path(a.out or ROOT / "renders" / "stad" / f"tank_{a.id}")
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m = build(sc.collection, mats, a.id, random.Random(7))
+    b, m, pr = build(sc.collection, mats, a.id, random.Random(7))
     print(f"[tank_{a.id}] {len(b.objs)} parts", flush=True)
     if a.export:
-        export(b, a.id)
+        export(b, pr, a.id)
     context(sc.collection, s["L"], s["DP"])
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))

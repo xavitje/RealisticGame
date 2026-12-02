@@ -11,7 +11,8 @@ at y = 34 (street level z = 0), the water at z = -1.07 (the Unreal water planes)
   from the quay with railings and a gate.
 - Finger piers every 6 m to the north (10 m long), steel piles at their ends, power and water pedestals.
 - A wave screen pontoon along the front (y 0..2), joined to the main walkway at both ends.
-- Boats in the berths: sloepen (open launches with cushions and an outboard) and speedboats (console, windscreen).
+- Boats (downloaded models, ext_props): speedboats and RIBs in the berths, motor yachts and sailing yachts moored
+  along the inside of the wave screen.
 - Lamp posts and life ring posts along the walkway, cleats, fenders.
 """
 import argparse
@@ -32,6 +33,7 @@ for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
 import gevel  # noqa: E402
+import ext_props  # noqa: E402
 from politie import B  # noqa: E402
 
 L, DP = 120.0, 30.0
@@ -42,6 +44,9 @@ MAIN = (22.0, 24.5)
 SCREEN = (0.0, 2.0)
 FINGERS = [4.0 + 6.0 * i for i in range(19)]   # x of every finger pier
 FY0, FY1 = 12.0, MAIN[0]
+# downloaded boats (assets/props_ext, ext_props): length (m) and draft below the waterline (m)
+BERTH = {"speedboot": (7.5, 0.45), "rib": (5.5, 0.35)}
+ALONG = [("motorjacht_a", 13.0, 0.9), ("zeiljacht", 9.5, 1.6), ("motorjacht_b", 12.0, 0.9), ("zeiljacht", 9.0, 1.6)]
 
 
 def parse():
@@ -112,79 +117,6 @@ def pile(b, m, x, y, top=1.6):
     b.box("Pile_ring", (x - 0.23, y - 0.23, WD - 0.2), (x + 0.23, y + 0.23, WD + 0.1), m.alu)
 
 
-def hull(b, m, x, y, length, beam, kind, rng):
-    """A small boat lying along y (bow to -y, the open water) at (x, y): a lofted hull from stations, a sheer
-    rubbing strip, and the boat's fit-out (sloep: open with cushions and an outboard; speed: deck, console, screen)."""
-    stations = np.linspace(0.0, 1.0, 13)            # 0 = transom (+y), 1 = bow (-y)
-    free = 0.55 if kind == "sloep" else 0.65         # height of the sheer above the water
-    draft = 0.35 if kind == "sloep" else 0.4
-    rings = []
-    for t in stations:
-        hb = beam / 2 * (1.0 if t < 0.55 else math.cos((t - 0.55) / 0.45 * math.pi / 2) ** 0.8)
-        hb = max(hb, 0.02)
-        sheer = WL + free + 0.25 * max(0.0, t - 0.6) / 0.4            # the bow rises
-        keel = WL - draft * (1.0 - 0.7 * max(0.0, t - 0.7) / 0.3)    # and the forefoot comes up
-        yy = y + length / 2 - t * length
-        rings.append([(x - hb, yy, sheer), (x - hb * 0.85, yy, WL - draft * 0.4), (x, yy, keel),
-                      (x + hb * 0.85, yy, WL - draft * 0.4), (x + hb, yy, sheer)])
-    bm = bmesh.new()
-    vs = [[bm.verts.new(p) for p in r] for r in rings]
-    for i in range(len(vs) - 1):
-        for j in range(4):
-            bm.faces.new((vs[i][j], vs[i][j + 1], vs[i + 1][j + 1], vs[i + 1][j]))
-    bm.faces.new(vs[0][::-1])                                         # transom
-    top = [v[0] for v in vs] + [v[4] for v in vs][::-1]               # deck / gunwale cap
-    bm.faces.new(top)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
-    bs.uv_world(bm)
-    o = bs.mesh_obj(b.name("Boat"), bm, m.gelcoat if kind == "speed" or rng.random() < 0.5 else m.navy, b.coll)
-    o.data.shade_smooth()
-    b.objs.append(o)
-    zs = WL + free
-    hb = beam / 2
-    b.box("Rubbing", (x - hb - 0.04, y - length * 0.05, zs - 0.08), (x - hb + 0.02, y + length / 2, zs), m.black)
-    b.box("Rubbing", (x + hb - 0.02, y - length * 0.05, zs - 0.08), (x + hb + 0.04, y + length / 2, zs), m.black)
-    if kind == "sloep":                       # open launch: teak bench seats round the stern, cushions, outboard
-        yt = y + length / 2
-        b.box("Floor", (x - hb + 0.2, y - length * 0.25, zs - 0.4), (x + hb - 0.2, yt - 0.15, zs - 0.38), m.teak)
-        b.box("Bench", (x - hb + 0.1, yt - 1.6, zs - 0.38), (x + hb - 0.1, yt - 0.15, zs - 0.05), m.teak)
-        for s in (-1, 1):
-            b.box("Bench", (x + s * (hb - 0.1) - (0.45 if s > 0 else 0), y - length * 0.15, zs - 0.38),
-                  (x + s * (hb - 0.1) + (0.45 if s < 0 else 0), yt - 1.6, zs - 0.05), m.teak)
-            b.box("Cushion", (x + s * (hb - 0.12) - (0.42 if s > 0 else 0), y - length * 0.15, zs - 0.05),
-                  (x + s * (hb - 0.12) + (0.42 if s < 0 else 0), yt - 1.6, zs + 0.07), m.cushion)
-        b.box("Cushion", (x - hb + 0.12, yt - 1.55, zs - 0.05), (x + hb - 0.12, yt - 0.2, zs + 0.07), m.cushion)
-        b.box("Console", (x + hb - 0.75, y - 0.2, zs - 0.38), (x + hb - 0.25, y + 0.4, zs + 0.45), m.teak)
-        b.box("Wheel", (x + hb - 0.55, y - 0.25, zs + 0.2), (x + hb - 0.45, y - 0.2, zs + 0.5), m.black)
-        b.box("Outboard", (x - 0.2, yt - 0.05, WL - 0.6), (x + 0.2, yt + 0.4, zs + 0.35), m.black)
-        b.box("Cleat_bow", (x - 0.1, y - length / 2 + 0.4, zs + 0.2), (x + 0.1, y - length / 2 + 0.6, zs + 0.26), m.alu)
-    else:                                     # speedboat: foredeck, console with a screen, a bench, a rail
-        b.box("Foredeck", (x - hb + 0.05, y - length / 2 + 0.3, zs - 0.05), (x + hb - 0.05, y - length * 0.05, zs + 0.05),
-              m.gelcoat)
-        b.box("Cockpit", (x - hb + 0.15, y - length * 0.05, zs - 0.45), (x + hb - 0.15, y + length / 2 - 0.15, zs - 0.43),
-              m.teak)
-        b.box("Console", (x - 0.45, y - length * 0.02, zs - 0.43), (x + 0.45, y + 0.6, zs + 0.5), m.gelcoat)
-        bm = bmesh.new()                       # raked windscreen
-        v = [bm.verts.new(p) for p in ((x - 0.5, y - length * 0.02, zs + 0.5), (x + 0.5, y - length * 0.02, zs + 0.5),
-                                       (x + 0.45, y + 0.2, zs + 0.95), (x - 0.45, y + 0.2, zs + 0.95))]
-        bm.faces.new(v)
-        bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.01)
-        bs.uv_world(bm)
-        b.objs.append(bs.mesh_obj(b.name("Screen"), bm, m.glass, b.coll))
-        b.box("Bench", (x - hb + 0.2, y + length / 2 - 1.3, zs - 0.43), (x + hb - 0.2, y + length / 2 - 0.3, zs - 0.0),
-              m.cushion)
-        b.box("Engine_cover", (x - 0.6, y + length / 2 - 0.3, zs - 0.43), (x + 0.6, y + length / 2 - 0.05, zs + 0.1), m.gelcoat)
-        b.box("Outboard", (x - 0.25, y + length / 2, WL - 0.7), (x + 0.25, y + length / 2 + 0.55, zs + 0.5), m.white)
-        for s in (-1, 1):
-            b.box("Rail", (x + s * (hb - 0.08) - 0.02, y - length / 2 + 0.6, zs + 0.3), (x + s * (hb - 0.08) + 0.02,
-                  y - length * 0.1, zs + 0.34), m.alu)
-    for s in (-1, 1):                          # fenders hung over the side
-        for yy in (y - length * 0.2, y + length * 0.2):
-            b.box("Fender", (x + s * (hb + 0.08) - 0.1, yy - 0.1, WL + 0.05), (x + s * (hb + 0.08) + 0.1, yy + 0.1, zs - 0.1),
-                  m.white)
-
-
 def gangway(b, m):
     """Hinged aluminium gangway from the quay (y = QUAY, z = 0) down to the main walkway, with railings and a gate."""
     x0, x1 = 58.8, 60.2
@@ -233,27 +165,37 @@ def build(coll, mats, rng):
     walkway(b, m, 0.0, L, *SCREEN)
     for x0, x1 in ((0.0, 2.0), (L - 2.0, L)):                     # the ends that join the screen to the main walkway
         walkway(b, m, x0, x1, SCREEN[1], MAIN[0], posts=False)
+    pr = ext_props.Props(coll)
     boats = []
+    kinds = [k for k in BERTH if ext_props.have(k)]
+    assert kinds, "no boat models in assets/props_ext (speedboot, rib)"
     for i, x in enumerate(FINGERS):
         walkway(b, m, x - 0.4, x + 0.4, FY0, FY1)
         pile(b, m, x, FY0 - 0.35)
         for s in (-1, 1):                                       # a berth on each side of the finger (3 m wide)
             if rng.random() < 0.2 or not (3.0 < x + s * 1.6 < L - 3.0):
                 continue
-            kind = "sloep" if rng.random() < 0.6 else "speed"
-            length, beam = (rng.uniform(5.8, 7.2), 2.3) if kind == "sloep" else (rng.uniform(6.0, 7.8), 2.5)
+            kind = rng.choice(kinds)
+            length, draft = BERTH[kind]
             bx, by = x + s * 1.65, FY1 - length / 2 - 0.6
-            hull(b, m, bx, by, length, beam, kind, rng)
+            pr.put(kind, bx, by, WL - draft, rng.uniform(-2, 2), length=length)
             boats.append([bx, by, kind, length])
+    x = 4.0                                                     # the big boats moored along the inside of the screen
+    for kind, length, draft in ALONG:
+        if not ext_props.have(kind):
+            continue
+        pr.put(kind, x + length / 2, SCREEN[1] + 2.4, WL - draft, -90.0, length=length)
+        boats.append([x + length / 2, SCREEN[1] + 2.4, kind, length])
+        x += length + 4.0
     for x in np.arange(10.0, L, 20.0):                          # piles along the main walkway and the screen
         pile(b, m, x, MAIN[1] + 0.35)
         pile(b, m, x, SCREEN[0] - 0.35, top=1.2)
     gangway(b, m)
     furniture(b, m, rng)
-    return b, m, boats
+    return b, m, pr, boats
 
 
-def export(b, boats):
+def export(b, pr, boats):
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
@@ -272,7 +214,9 @@ def export(b, boats):
     info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
                 boats=[[*(to_city @ Vector((x, y, WL)))[:3], 90.0 + math.degrees(theta), kind, length]
-                       for x, y, kind, length in boats])
+                       for x, y, kind, length in boats],
+                props=pr.to_json(to_city, theta))
+    pr.for_unreal(out)
     info["triangles"]["jachthaven"] = export_ue.export_group("jachthaven", real["jachthaven"], out, {n: n for n in used})
     (out / "jachthaven.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[jachthaven] export: {info['triangles']} triangles, {len(used)} materials, {len(boats)} boats", flush=True)
@@ -284,10 +228,10 @@ def main():
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m, boats = build(sc.collection, mats, random.Random(4))
+    b, m, pr, boats = build(sc.collection, mats, random.Random(4))
     print(f"[jachthaven] {len(b.objs)} parts, {len(boats)} boats", flush=True)
     if a.export:
-        export(b, boats)
+        export(b, pr, boats)
     water = bpy.data.materials.get("Water") or bs.simple("Ctx_water", (0.03, 0.05, 0.05), 0.05)
     quay = bs.lib("klinkers", "Ctx_quay")
     bs.slab("Ctx_water", (-200, -200, WL - 0.02), (L + 200, QUAY, WL), water, coll=sc.collection)
