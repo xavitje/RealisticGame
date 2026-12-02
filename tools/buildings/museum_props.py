@@ -165,6 +165,8 @@ def for_unreal(name, out_dir):
         bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
+    if j.data.shape_keys:
+        j.shape_key_clear()          # a shape key (Poly Haven rims) makes Unreal's glTF import a skeletal mesh
     bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{safe(name)}.glb"), use_selection=True, export_format="GLB",
                               export_apply=True)
     bpy.data.objects.remove(j)
