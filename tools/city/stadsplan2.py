@@ -15,7 +15,7 @@ What changes against v1 (stadsplan.py):
 - the ring is a smooth irregular loop with a green strip and a parallel city road on the inside; only main roads
   cross it (interchanges S101..)
 - north of the ring: harbour, then a sea dike with two piers and a harbour mouth to open sea (the IJ and the ferry go)
-- outside the ring: a new-build district (SW), allotments, sports park, cemetery, greenhouses, farms with poplar rows,
+- outside the ring: a new-build district (SW), allotments, sports park, greenhouses, farms with poplar rows,
   wind turbines, polder ditches, Snelweg A to the south-east (~3 km, knooppunt, viaduct, fuel station)
 - blocks carry a main house type plus a mix (modern infill, corner shops), 13 types instead of 6
 """

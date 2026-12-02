@@ -38,6 +38,7 @@ MATERIALS = {
                         shuffle=(1 / 6, 1 / 20, 0.0481)),  # 6 bricks x 20 courses per scan, mortar at v=0.048
     "baksteen_donker": dict(tex="brick_wall_10", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
                         scale=(0.72, 0.72)),   # measured (FFT of the height map): 86 mm courses -> waalformaat 62 mm
+    "baksteen_geel": dict(tex="yellow_brick", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028)),
     "klinkers_oud": dict(tex="floor_klinkers_01", disp=0.012, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020),
                         tint=(0.72, 0.58, 0.55)),   # yellow scan tinted to the grey-red of Amsterdam street klinkers
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
@@ -83,6 +84,7 @@ ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wal
 PRESETS = {
     "baksteen":       ("baksteen",    dict(wear=0.2, dirt=0.35, wet=0.0)),
     "baksteen_donker": ("baksteen_donker", dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_geel":  ("baksteen_geel", dict(wear=0.2, dirt=0.35, wet=0.0)),
     "klinkers_oud":   ("klinkers_oud", dict(wear=0.4, dirt=0.6, wet=0.0)),
     "stucwerk":       ("stucwerk",    dict(wear=0.1, dirt=0.35, wet=0.0)),
     "stoeptegels":    ("stoeptegels", dict(wear=0.3, dirt=0.4, wet=0.0)),
