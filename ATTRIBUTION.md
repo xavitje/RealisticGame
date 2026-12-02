@@ -87,6 +87,35 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Niveau 8: meeuw "Seagull" | https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174 | Dayvable | CC BY 4.0 |
 | Niveau 8: meerkoet "Animated Coot for Game Enviornment (Water Bird)" | https://sketchfab.com/3d-models/379ec153fe2a427881ddf8be093253b5 | saltoc | CC BY 4.0 |
 | Niveau 8: looproutes, hoogtekaart, plan van mensen/auto's/vogels, kentekenplaat (`tools/life/`) | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van 3DBAG/OSM hierboven) |
+| Stad v2 rand: model "Barrel_01" – `assets/models/Barrel_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/Barrel_01 | Jorge Camacho | CC0 |
+| Stad v2 rand: model "Celandine 01" – `assets/models/celandine_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/celandine_01 | Rob Tuytel, Rico Cilliers | CC0 |
+| Stad v2 rand: model "Compost Bags" – `assets/models/compost_bags/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/compost_bags | James Ray Cock | CC0 |
+| Stad v2 rand: model "Dandelion 01" – `assets/models/dandelion_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/dandelion_01 | Rob Tuytel, Rico Cilliers | CC0 |
+| Stad v2 rand: model "Garden Gnome" – `assets/models/garden_gnome/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/garden_gnome | Bhargav Kubal | CC0 |
+| Stad v2 rand: model "Grass Bermuda 01" – `assets/models/grass_bermuda_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/grass_bermuda_01 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Grass Medium 01" – `assets/models/grass_medium_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/grass_medium_01 | Rob Tuytel, Rico Cilliers | CC0 |
+| Stad v2 rand: model "Grass Medium 02" – `assets/models/grass_medium_02/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Moss 01" – `assets/models/moss_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/moss_01 | Rob Tuytel | CC0 |
+| Stad v2 rand: model "Nettle Plant" – `assets/models/nettle_plant/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/nettle_plant | Rob Tuytel, Rico Cilliers | CC0 |
+| Stad v2 rand: model "Periwinkle Plant" – `assets/models/periwinkle_plant/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/periwinkle_plant | Amal Kumar | CC0 |
+| Stad v2 rand: model "Planter Box 01" – `assets/models/planter_box_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/planter_box_01 | James Ray Cock | CC0 |
+| Stad v2 rand: model "Plastic Crate 01" – `assets/models/plastic_crate_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 |
+| Stad v2 rand: model "Shrub 01" – `assets/models/shrub_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/shrub_01 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Shrub 02" – `assets/models/shrub_02/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/shrub_02 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Shrub 03" – `assets/models/shrub_03/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/shrub_03 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Shrub 04" – `assets/models/shrub_04/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/shrub_04 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Shrub Sorrel 01" – `assets/models/shrub_sorrel_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/shrub_sorrel_01 | Rico Cilliers | CC0 |
+| Stad v2 rand: model "Watering Can Metal 01" – `assets/models/watering_can_metal_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/watering_can_metal_01 | Charles Nderitu | CC0 |
+| Stad v2 rand: model "Weed Plant 02" – `assets/models/weed_plant_02/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 |
+| Stad v2 rand: model "Wooden Crate 01" – `assets/models/wooden_crate_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 |
+| Stad v2 rand: model "Wooden Ladder" – `assets/models/wooden_ladder/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/wooden_ladder | Miroslav Turura | CC0 |
+| Stad v2 rand: textuur "Farm Soil" – `assets/textures/farm_soil/` | https://polyhaven.com/a/farm_soil | Amal Kumar | CC0 |
+| Stad v2 rand: textuur "Brown Mud 02" – `assets/textures/brown_mud_02/` | https://polyhaven.com/a/brown_mud_02 | Rob Tuytel | CC0 |
+| Stad v2 rand: textuur "Weathered Plank Siding" – `assets/textures/weathered_plank_siding/` | https://polyhaven.com/a/weathered_plank_siding | Dimitrios Savva | CC0 |
+| Stad v2 rand: textuur "Green Rough Planks" – `assets/textures/green_rough_planks/` | https://polyhaven.com/a/green_rough_planks | Rob Tuytel | CC0 |
+| Stad v2 rand: textuur "Blue Painted Planks" – `assets/textures/blue_painted_planks/` | https://polyhaven.com/a/blue_painted_planks | Rob Tuytel | CC0 |
+| Stad v2 rand: textuur "Distressed Painted Planks" – `assets/textures/distressed_painted_planks/` | https://polyhaven.com/a/distressed_painted_planks | Rob Tuytel | CC0 |
+| Stad v2 rand: textuur "Sparse Grass" – `assets/textures/sparse_grass/` | https://polyhaven.com/a/sparse_grass | Amal Kumar | CC0 |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto

@@ -2,6 +2,7 @@
 
 Usage: python tools/fetch_assets.py [--4k] [ids...]          HDRIs -> assets/hdri/
        python tools/fetch_assets.py --tex ID [--res 2k]       PBR texture -> assets/textures/<id>/
+       python tools/fetch_assets.py --model ID [ID ...]       model .blend + textures -> assets/models/<id>/
        python tools/fetch_assets.py --ref "File:Name.jpg"     CC0 photo -> refs/ (refuses anything not CC0)
        python tools/fetch_assets.py --acg Grass004 --size 2   ambientCG CC0 texture (size in m) -> assets/textures/<id>/
 Each download gets a .json (name, url, authors, license) for ATTRIBUTION.md.
@@ -87,6 +88,30 @@ def fetch_texture(asset_id, res):
     print(f"ok     texture {asset_id} by {', '.join(meta['authors'])} (CC0)")
 
 
+def fetch_model(asset_id, res):
+    """Poly Haven model as a .blend with its textures (Blender sets up alpha, dry variant etc.) -> assets/models/<id>/."""
+    out = ROOT / "assets" / "models" / asset_id
+    files = get_json(f"https://api.polyhaven.com/files/{asset_id}")
+    info = get_json(f"https://api.polyhaven.com/info/{asset_id}")
+    entry = files["blend"][res]["blend"]
+    todo = [(entry["url"], out / pathlib.Path(entry["url"]).name, entry["size"])]
+    todo += [(v["url"], out / k, v["size"]) for k, v in entry["include"].items()]
+    for url, dest, size in todo:
+        if dest.exists() and dest.stat().st_size == size:
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        print(f"fetch  {url}")
+        download(url, dest)
+        if dest.stat().st_size != size:
+            dest.unlink()
+            raise RuntimeError(f"size mismatch for {dest.name}")
+    meta = {"id": asset_id, "name": info.get("name", asset_id), "page": f"https://polyhaven.com/a/{asset_id}",
+            "authors": list(info.get("authors", {}).keys()), "real_size_cm": info.get("dimensions"),
+            "license": "CC0"}
+    (out / f"{asset_id}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    print(f"ok     model {asset_id} by {', '.join(meta['authors'])} (CC0)")
+
+
 ACG_MAPS = {"Color": "diff", "Roughness": "rough", "NormalGL": "nor_gl", "AmbientOcclusion": "ao", "Displacement": "disp"}
 
 
@@ -145,11 +170,16 @@ def main():
     ap.add_argument("ids", nargs="*", default=DEFAULT_IDS)
     ap.add_argument("--4k", dest="res4k", action="store_true", help="also fetch 4k versions")
     ap.add_argument("--tex", help="Poly Haven texture id")
+    ap.add_argument("--model", nargs="+", help="Poly Haven model ids (.blend + textures)")
     ap.add_argument("--res", default="2k")
     ap.add_argument("--acg", help="ambientCG texture id")
     ap.add_argument("--size", type=float, default=2.0, help="real size of an ambientCG texture in m")
     ap.add_argument("--ref", help='Wikimedia Commons title, e.g. "File:Name.jpg" (CC0 only)')
     a = ap.parse_args()
+    if a.model:
+        for m in a.model:
+            fetch_model(m, a.res)
+        return
     if a.acg:
         fetch_acg(a.acg, a.res, a.size)
         return
