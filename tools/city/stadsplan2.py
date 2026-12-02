@@ -533,7 +533,6 @@ def build():
         rand.append(dict(name=name, kind=kind, geom=poly.difference(all_water)))
     area("Volkstuinen", "volkstuin", sp.P((-1480, 260), (-1090, 240), (-1060, 640), (-1420, 700)))
     area("Sportpark (voetbal, tennis)", "sportpark", sp.P((-720, -1400), (-160, -1360), (-180, -1100), (-680, -1120)))
-    area("Begraafplaats", "begraafplaats", sp.P((60, -1380), (430, -1350), (440, -1110), (90, -1090)))
     area("Kassen", "kassen", sp.P((1180, -260), (1700, -230), (1680, 360), (1170, 330)))
     area("Transformatorstation", "trafo", sp.rect(1240, -500, 130, 90, 4))
     area("Zeedijk", "dijk", coast.buffer(28).difference(sea).union(coast.buffer(28).intersection(sea).difference(box(-800, 1000, 700, 1200))))
@@ -554,7 +553,7 @@ def build():
     rand.append(dict(name="Viaduct over de vaart", kind="viaduct", geom=Point(*LineString(hw).interpolate(0.42, normalized=True).coords[0]).buffer(30)))
     # polder ditches: long narrow parcels; the directions are the same old lines the Gordel streets follow
     built = unary_union([ring_poly.buffer(60), vinex_area.buffer(40), sea.buffer(60), D["haven"].buffer(40)] +
-                        [r["geom"].buffer(15) for r in rand if r["kind"] in ("volkstuin", "sportpark", "begraafplaats", "kassen", "dorp")] +
+                        [r["geom"].buffer(15) for r in rand if r["kind"] in ("volkstuin", "sportpark", "kassen", "dorp")] +
                         [r["line"].buffer(14) for r in roads if r["kind"] in ("snelweg", "hoofdweg")] + [all_water.buffer(10)])
     ditches = []
     for (x0, y0, x1, y1), rot in (((-2400, -2300, -1000, 1150), 7), ((-1000, -2300, 1000, -1000), -5),
@@ -682,7 +681,7 @@ def draw(c, path):
         fill(ax, c["town"].buffer(GREEN), fc="#e9e3d6", ec="none", zorder=1.1)
         fill(ax, c["districts"]["haven"], fc="#d6d0c6", ec="none", zorder=1.1)
         fill(ax, c["districts"]["nieuwbouw"], fc="#ebe1d2", ec="none", zorder=1.1)
-        kc = {"volkstuin": "#a9c98a", "sportpark": "#8fc27a", "begraafplaats": "#9bb59a", "kassen": "#d8e6ea",
+        kc = {"volkstuin": "#a9c98a", "sportpark": "#8fc27a", "kassen": "#d8e6ea",
               "trafo": "#b0b0b0", "dijk": "#9cbf78", "strand": "#ecdcae", "tankstation": "#c9c3ba", "boerderij": "#a5714a",
               "dorp": "#cdb89c", "viaduct": "#888888"}
         for r in c["rand"]:
@@ -735,7 +734,7 @@ def draw(c, path):
     L = {"ZEE": (300, 1800, 26, "#124"), "Haven": (-700, 880, 12, "#222"), "havenmond": (-110, 1640, 10, "#124"),
          "vuurtoren": (-420, 1600, 9, "#c33"), "Stad binnen de ring": (-300, -150, 13, "#222"),
          "Nieuwbouwwijk\n(1995-2010)": (-1440, -720, 11, "#222"), "Volkstuinen": (-1270, 470, 9, "#244"),
-         "Sportpark": (-440, -1250, 9, "#244"), "Begraafplaats": (250, -1240, 9, "#244"), "Kassen": (1430, 50, 9, "#244"),
+         "Sportpark": (-440, -1250, 9, "#244"), "Kassen": (1430, 50, 9, "#244"),
          "Trafo": (1240, -580, 8, "#244"), "Snelweg A\nnaar de volgende stad": (2650, -1700, 11, "#a33"),
          "Benzinestation": (2150, -1500, 8, "#244"),
          "viaduct over de vaart": (1700, -1350, 8, "#244"), "Polderweg N201": (-2000, -20, 10, "#333"),
