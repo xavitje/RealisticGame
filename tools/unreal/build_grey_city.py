@@ -157,8 +157,10 @@ def striping():
     return m
 
 
-def museum_extras(eas, info):
-    """museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
+def museum_extras(eas, info, tag=None, far=False):
+    """tag: put on every placed actor (build_world_city.py removes its own on a rerun). far (outdoor props in the
+    Wereld): no 60 m cull for anything over 2 m (boats, wrecks), small ones (tyres, drums) to 250 m.
+    museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
     so the scale is the height in m) and the doors (AMuseumDoor: rollers open with the button inside, the staff door
     with a code)."""
     if not (info.get("props") or info.get("doors")):
@@ -180,12 +182,20 @@ def museum_extras(eas, info):
                 comp.set_static_mesh(sm)
                 for t in tfs:
                     comp.add_instance(t, True)
+                if far:              # PropInstances culls at 60 m (museum rooms): from the street that hid every boat
+                    ext = sm.get_bounding_box().max - sm.get_bounding_box().min
+                    big = max(ext.x, ext.y, ext.z) / 100.0 * max(p["height"] for p in ps) > 2.0
+                    comp.set_cull_distances(0, 0 if big else 25000)
                 act.set_actor_label(f"Props_{name}_x{len(ps)}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
                 continue
             for k, t in enumerate(tfs):
                 act = eas.spawn_actor_from_object(sm, t.translation, t.rotation.rotator())
                 act.set_actor_scale3d(t.scale3d)
                 act.set_actor_label(f"Prop_{name}_{k}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
         n += len(ps) if sms else 0
     door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
     for k, d in enumerate(info.get("doors", [])):

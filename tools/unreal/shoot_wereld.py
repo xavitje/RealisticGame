@@ -28,6 +28,8 @@ VIEWS = {                       # name: (eye, target) in stadsplan metres (x eas
     "tank_stad": ((835.0, 235.0, 40.0), (890.0, 294.0, 0.0)),
     "autosloop": ((620.0, -800.0, 30.0), (620.0, -876.0, 0.0)),
     "polder_sloot": ((-990.0, -420.0, 20.0), (-1150.0, -250.0, 0.0)),
+    "jachthaven_boten": ((600.0, 945.0, 12.0), (610.0, 904.0, 0.0)),    # the moored boats from about 40 m
+    "autosloop_terrein": ((618.0, -853.0, 14.0), (628.0, -876.0, 0.0)),   # the yard from about 25 m
 }
 SETTLE, AFTER = 300, 120
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

@@ -108,7 +108,7 @@ def main():
         info = ROOT / "unreal" / "export" / name / f"{name}.json"
         data = json.loads(info.read_text(encoding="utf-8")) if info.exists() else {}
         if data.get("props"):        # downloaded models (pumps, boats, wrecks): same placement as the museum props
-            bgc.museum_extras(eas, dict(props=data["props"]))
+            bgc.museum_extras(eas, dict(props=data["props"]), tag=TAG, far=True)
         for i, tr in enumerate(data.get("trees", [])):
             tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
             if tm:
@@ -137,5 +137,6 @@ def main():
                        f"{n_w} water planes tagged lab_water, {n_own} own key buildings; saved")
 
 
-main()
-unreal.SystemLibrary.quit_editor()
+if not os.environ.get("LAB_WORLD_LIB"):     # wereld_props.py imports this file as a library
+    main()
+    unreal.SystemLibrary.quit_editor()
