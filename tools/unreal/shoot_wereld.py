@@ -5,6 +5,8 @@ Run (editor, GUI; the lab task, because -ExecutePythonScript quits before any fr
 Loads every World Partition actor (as build_world_city.py), then for each view puts the editor viewport there (no camera
 actors kept: one temporary CineCamera is moved from view to view and removed, nothing is saved), lets Lumen and streaming settle and takes a 1920x1080 high-res screenshot
 -> unreal/RealismLab/Saved/Screenshots/WindowsEditor/wereld_<name>.png, then quits.
+With everything loaded the 1 GB Nanite streaming pool overflows and close fronts get coarse clusters (ragged windows):
+for close shots add "--args=-dpcvars=r.Nanite.Streaming.StreamingPoolSize=2000" (the GPU allows at most 2048).
 """
 import os
 import pathlib
