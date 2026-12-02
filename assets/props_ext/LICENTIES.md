@@ -1,0 +1,25 @@
+# Externe props (assets/props_ext)
+
+Eén regel per model. CC BY: naam van de maker vermelden in de credits van het spel.
+
+| naam | bron | maker | licentie | driehoeken |
+|---|---|---|---|---|
+| band | https://polyhaven.com/a/old_tyre | MP | CC0 | 2,880 |
+| velg_a | https://polyhaven.com/a/rusted_wheel_rim_01 | John Hutcheson | CC0 | 16,440 |
+| velg_b | https://polyhaven.com/a/rusted_wheel_rim_02 | John Hutcheson | CC0 | 15,256 |
+| vat_a | https://polyhaven.com/a/Barrel_01 | Jorge Camacho | CC0 | 2,682 |
+| vat_b | https://polyhaven.com/a/barrel_03 | Serhii Khromov | CC0 | 1,473 |
+| autohoes | https://polyhaven.com/a/covered_car | MP | CC0 | 12,592 |
+| betonblok | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 60,928 |
+| luchtpomp | https://sketchfab.com/3d-models/old-tire-inflator-3ab1bef1829b44a0857f0287a670c5f0 | gorzi90 | CC BY 4.0 | 26,976 |
+| paal_a | https://sketchfab.com/3d-models/bollard-1ccd0c761fc744a3a62e168044a9d2eb | dk_artist | CC BY 4.0 | 4,772 |
+| paal_b | https://sketchfab.com/3d-models/street-bollard-9b9db79ae21c4e118423efae658e7fb7 | FameProductions | CC BY 4.0 | 1,504 |
+| speedboot | https://sketchfab.com/3d-models/riva-aquarama-lamborghini-9d5716a2ab6645b9a1452f1d6b0372ef | AntonKovalev | CC BY 4.0 | 4,458 |
+| rib | https://sketchfab.com/3d-models/rib-boat-844cf6413a614465b757d8b28a23cd22 | passas | CC BY 4.0 | 28,502 |
+| zeiljacht | https://sketchfab.com/3d-models/sailboat-d59913994a44444b8d054f4de5f519bc | mr00T | CC BY 4.0 | 173,592 |
+| motorjacht_a | https://sketchfab.com/3d-models/yatch-i-second-edition-b826e1c52d604c599b893967bed8a254 | dannzjs | CC BY 4.0 | 26,124 |
+| motorjacht_b | https://sketchfab.com/3d-models/small-yacht-09a9fc4a0061464fba1bc3ba76848869 | miguelangelo2k | CC BY 4.0 | 264,333 |
+| wrak_a | https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402 | kryik1023 | CC BY 4.0 | 9,995 |
+| wrak_b | https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011 | rashad-brahimli | CC BY 4.0 | 8,330 |
+| wrak_c | https://sketchfab.com/3d-models/pirozhok-scan-retopo-free-scan-07bc48134b364d4f8a43d288b3a0282d | kryik1023 | CC BY 4.0 | 4,851 |
+| bootwrak | https://sketchfab.com/3d-models/wreck-of-a-white-motorboat-8126413e6a054a77b4625ce1e48f28bd | orphanrtg | CC BY 4.0 | 49,904 |
