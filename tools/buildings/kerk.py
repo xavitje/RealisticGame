@@ -467,7 +467,7 @@ def context(coll):
     grey = bs.simple("Ctx_grey", (0.30, 0.22, 0.18), 0.85)
     out = [bs.slab("Ctx_road", (-200, -200, -0.15), (220, 260, -0.12), asf, coll=coll),
            bs.slab("Ctx_square", (-12.0, -18.0, -0.12), (L + 12.0, DP + 8.0, 0.0), kl, coll=coll)]
-    for lo, hi in (((-60, -10, 0), (-20, 60, 15)), ((L + 20, -10, 0), (L + 60, 60, 14)), ((-30, -80, 0), (60, -40, 16))):
+    for lo, hi in (((-60, -10, 0), (-28, 60, 15)), ((L + 20, -10, 0), (L + 60, 60, 14)), ((-30, -80, 0), (60, -40, 16))):   # -28: camera "zij" stands at x -22
         out.append(bs.slab("Ctx_block", lo, hi, grey, coll=coll))
     return out
 
