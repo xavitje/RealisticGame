@@ -124,7 +124,7 @@ def island(b, m, pr, xc, y0, y1, rng, truck=False):
     for i in range(n):
         y = y0 + (y1 - y0) * (i + 1) / (n + 1)
         if real:
-            pr.put(real[i % len(real)], xc, y, 0.3, 0.0)     # true size (pomp_a: 1.22 m, long side along x)
+            pr.put(real[i % len(real)], xc, y, 0.3, 0.0, height=1.9 if not truck else 2.1)   # Rafi 02-12: pomp_a (1.22 m) scaled up
         else:
             pump(b, m, xc, y, rng, truck)
     for y in (y0 + 0.8, y1 - 0.8):
