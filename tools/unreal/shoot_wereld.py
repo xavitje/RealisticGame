@@ -78,6 +78,8 @@ def setup():
     wpl = unreal.WorldPartitionBlueprintLibrary
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
     unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
+    if os.environ.get("LAB_EXPO"):      # exposure test without touching the map's PPV (EV offset, e.g. -1)
+        unreal.SystemLibrary.execute_console_command(None, f"r.ExposureOffset {float(os.environ['LAB_EXPO'])}")
     c = eas.spawn_actor_from_class(unreal.CineCameraActor, unreal.Vector(0, 0, 0))
     cc = c.get_cine_camera_component()
     cc.set_editor_property("current_focal_length", 24.0)

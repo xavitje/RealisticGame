@@ -146,6 +146,70 @@ def master_paint():
     return m
 
 
+def custom(m, x, y, code, inputs, out=unreal.CustomMaterialOutputType.CMOT_FLOAT3):
+    c = expr(m, unreal.MaterialExpressionCustom, x, y, code=code, output_type=out)
+    ins = []
+    for n in inputs:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", n)
+        ins.append(ci)
+    c.set_editor_property("inputs", ins)
+    return c
+
+
+def master_paint_metal():
+    """Painted sheet metal (Wereld ronde 3: the autosloop halls and containers, the tank canopy read as flat boxes):
+    world-projected (no UVs needed), paint colour Tint with the grime of the metal_plate_02 scan in it, rust patches
+    from the rust_coarse_01 scan where Wear lets it through, and corrugation as a cosine in the world-space normal
+    (Pitch m, Depth 0 = flat; ribs vertical on walls, along x on roofs)."""
+    m = new_material("M_PaintMetal")
+    m.set_editor_property("tangent_space_normal", False)
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    vn = expr(m, unreal.MaterialExpressionVertexNormalWS, -1400, 120)
+    uv = custom(m, -1150, 0, "float3 n = normalize(VN); float3 w = WP / 100.0;\n"
+                "return abs(n.z) > 0.7 ? w.xy : float2(w.x + w.y, w.z);", ["WP", "VN"],
+                unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    for a, b in ((wp, "WP"), (vn, "VN")):
+        mel.connect_material_expressions(a, "", uv, b)
+    smp = {}
+    for i, (pn, tex, scale) in enumerate((("Plate", TEX / "metal_plate_02" / "metal_plate_02_diff_4k.jpg", 0.5),
+                                         ("Rust", TEX / "rust_coarse_01" / "rust_coarse_01_diff_4k.jpg", 0.25))):
+        mul = expr(m, unreal.MaterialExpressionMultiply, -900, i * 200, const_b=scale)
+        mel.connect_material_expressions(uv, "", mul, "A")
+        s = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, i * 200, parameter_name=pn,
+                 texture=texture(tex))
+        mel.connect_material_expressions(mul, "", s, "UVs")
+        smp[pn] = s
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -700, -250, parameter_name="Tint",
+                default_value=unreal.LinearColor(0.55, 0.55, 0.52, 1))
+    wear = expr(m, unreal.MaterialExpressionScalarParameter, -700, 420, parameter_name="Wear", default_value=0.4)
+    mask = "float l = dot(Rust, float3(0.3, 0.6, 0.1)); float k = saturate((0.028 + 0.03 * Wear - l) * 80.0);\n"
+    base = custom(m, -350, -100, mask + "float g = dot(Plate, float3(0.33, 0.33, 0.34)) / 0.063;\n"
+                  "return lerp(Tint * pow(g, 1.6), Rust * 1.3, k);", ["Tint", "Plate", "Rust", "Wear"])
+    rough = custom(m, -350, 100, mask + "return lerp(0.5, 0.9, k);", ["Rust", "Wear"],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    for c, ins in ((base, (("Tint", tint), ("Plate", smp["Plate"]), ("Rust", smp["Rust"]), ("Wear", wear))),
+                   (rough, (("Rust", smp["Rust"]), ("Wear", wear)))):
+        for nm, src in ins:
+            mel.connect_material_expressions(src, "RGB" if nm in ("Plate", "Rust") else "", c, nm)
+    pitch = expr(m, unreal.MaterialExpressionScalarParameter, -700, 560, parameter_name="Pitch", default_value=0.2)
+    depth = expr(m, unreal.MaterialExpressionScalarParameter, -700, 660, parameter_name="Depth", default_value=0.0)
+    nrm = custom(m, -350, 400, "float3 n = normalize(VN); bool roof = abs(n.z) > 0.7;\n"
+                 "float3 t = roof ? float3(1, 0, 0) : normalize(cross(float3(0, 0, 1), n));\n"
+                 "float u = (roof ? WP.x : WP.x + WP.y) / 100.0;\n"
+                 "return normalize(n + Depth * cos(6.2831853 * u / max(Pitch, 0.01)) * t);",
+                 ["WP", "VN", "Pitch", "Depth"])
+    for nm, src in (("WP", wp), ("VN", vn), ("Pitch", pitch), ("Depth", depth)):
+        mel.connect_material_expressions(src, "", nrm, nm)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
+    m.set_editor_property("used_with_nanite", True)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
 def master_simple():
     m = new_material("M_Simple")
     c = expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Color",

@@ -72,14 +72,26 @@ def blocked(lo, hi, fixed, axis, roads):
     return merged
 
 
-def polder(regions, roads, grass, mud, water, coll):
-    """The polder: 100 m grass cells with ditches on the cell lines (north-south in one region, east-west in another,
-    like neighbouring Dutch polders). A ditch: sloped banks to a muddy bed 0.8 m down, water 0.45 m down."""
-    bm, wb = bmesh.new(), bmesh.new()
-    mud_faces = []
+def plot(a, b):
+    """Grass variant of the field at (a, b): 0, 2 or 3 (material slots), fixed per field, no two-colour checkerboard."""
+    return (0, 0, 2, 3, 0, 2, 3)[(int(a) * 73856093 ^ int(b) * 19349663) % 7]
 
-    def quad(m, pts):
-        return m.faces.new([m.verts.new(p) for p in pts])
+
+def polder(regions, roads, grass, mud, water, coll, variants):
+    """The polder: 100 m grass cells with ditches on the cell lines (north-south in one region, east-west in another,
+    like neighbouring Dutch polders). A ditch: sloped banks to a muddy bed 0.8 m down, water 0.45 m down.
+    v2 (Wereld ronde 3: one flat green from a distance): every field gets one of three grass tints (plot()), the banks
+    and a 3 m strip of rough grass along every ditch a darker one. Material slots: 0 grass, 1 mud, 2-3 grass variants,
+    4 ditch edge."""
+    bm, wb = bmesh.new(), bmesh.new()
+    slot = {}                     # face centre -> material slot (the faces themselves may change in remove_doubles)
+    EDGE = 3.0
+
+    def quad(m, pts, k=0):
+        f = m.faces.new([m.verts.new(p) for p in pts])
+        if m is bm:
+            slot[tuple(round(c, 2) for c in f.calc_center_median())] = k
+        return f
 
     for (x0, y0, x1, y1), axis in regions:
         P = (lambda u, v, z: (u, v, z)) if axis == 0 else (lambda u, v, z: (v, u, z))
@@ -89,42 +101,49 @@ def polder(regions, roads, grass, mud, water, coll):
         lines = us[1:-1]                                   # ditches on the inner cell lines
         for a, c in zip(us, us[1:]):                       # grass between the ditch strips
             ga, gc = a + (HALF if a in lines else 0.0), c - (HALF if c in lines else 0.0)
+            ia, ic = ga + (EDGE if a in lines else 0.0), gc - (EDGE if c in lines else 0.0)
             for b, d in zip(vs, vs[1:]):
-                quad(bm, (P(ga, b, 0), P(gc, b, 0), P(gc, d, 0), P(ga, d, 0)))
+                quad(bm, (P(ia, b, 0), P(ic, b, 0), P(ic, d, 0), P(ia, d, 0)), plot(a, b))
+                for e0, e1 in ((ga, ia), (ic, gc)):          # rough grass along the ditch
+                    if e1 > e0:
+                        quad(bm, (P(e0, b, 0), P(e1, b, 0), P(e1, d, 0), P(e0, d, 0)), 4)
         for U in lines:
             grassy = blocked(v0, v1, U, axis, roads)
             cuts = sorted({v0, v1, *[x for iv in grassy for x in iv], *vs})
             for b, d in zip(cuts, cuts[1:]):
                 mid = (b + d) / 2
                 if any(a <= mid <= e for a, e in grassy):
-                    quad(bm, (P(U - HALF, b, 0), P(U + HALF, b, 0), P(U + HALF, d, 0), P(U - HALF, d, 0)))
+                    quad(bm, (P(U - HALF, b, 0), P(U + HALF, b, 0), P(U + HALF, d, 0), P(U - HALF, d, 0)), 4)
                     continue
                 for s in (-1, 1):                          # the two banks
-                    quad(bm, (P(U + s * HALF, b, 0), P(U + s * 0.6, b, BED), P(U + s * 0.6, d, BED), P(U + s * HALF, d, 0)))
-                mud_faces.append(quad(bm, (P(U - 0.6, b, BED), P(U + 0.6, b, BED), P(U + 0.6, d, BED), P(U - 0.6, d, BED))))
+                    quad(bm, (P(U + s * HALF, b, 0), P(U + s * 0.6, b, BED), P(U + s * 0.6, d, BED), P(U + s * HALF, d, 0)), 4)
+                quad(bm, (P(U - 0.6, b, BED), P(U + 0.6, b, BED), P(U + 0.6, d, BED), P(U - 0.6, d, BED)), 1)
                 ww = 0.6 + (HALF - 0.6) * (WL - BED) / -BED
                 quad(wb, (P(U - ww, b, WL), P(U + ww, b, WL), P(U + ww, d, WL), P(U - ww, d, WL)))
                 # the ends of an open stretch: a vertical cap from bank to bank (the grass strip next to it is flat)
                 for e in (b, d):
-                    quad(bm, (P(U - HALF, e, 0), P(U - 0.6, e, BED), P(U + 0.6, e, BED), P(U + HALF, e, 0)))
+                    quad(bm, (P(U - HALF, e, 0), P(U - 0.6, e, BED), P(U + 0.6, e, BED), P(U + HALF, e, 0)), 4)
     for x0, y0, x1, y1 in ((-FAR, -FAR, FAR, -OUT), (-FAR, OUT, FAR, FAR), (-FAR, -OUT, -OUT, OUT), (OUT, -OUT, FAR, OUT)):
         for a in np.arange(x0, x1, 2000.0):                # beyond: plain pasture in 2 km cells up to the horizon
             for c in np.arange(y0, y1, 2000.0):
                 quad(bm, ((a, c, 0), (min(a + 2000, x1), c, 0), (min(a + 2000, x1), min(c + 2000, y1), 0),
-                          (a, min(c + 2000, y1), 0)))
+                          (a, min(c + 2000, y1), 0)), plot(a, c))
     for m in (bm, wb):
         bmesh.ops.remove_doubles(m, verts=m.verts, dist=0.01)
         bmesh.ops.recalc_face_normals(m, faces=m.faces)
         for f in m.faces:
             if f.normal.z < -1e-3:
                 f.normal_flip()
-    mud_set = {tuple(round(c, 2) for c in f.calc_center_median()) for f in mud_faces if f.is_valid}
     for f in bm.faces:
-        f.material_index = 1 if tuple(round(c, 2) for c in f.calc_center_median()) in mud_set else 0
+        f.material_index = slot.get(tuple(round(c, 2) for c in f.calc_center_median()), 0)
+    used = {f.material_index for f in bm.faces}
+    assert used >= {0, 1, 2, 3, 4}, f"polder material slots used: {used}"
     bs.uv_world(bm)
     bs.uv_world(wb)
     land = bs.mesh_obj("Rand_polder", bm, grass, coll)
     land.data.materials.append(mud)
+    for m in variants:
+        land.data.materials.append(m)
     return land, bs.mesh_obj("Rand_sloot", wb, water, coll)
 
 
@@ -155,6 +174,10 @@ def strip(name, p0, p1, w, z, mat, coll, off=0.0):
 def build(coll, rng):
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
     grass = bs.lib("weiland", "Rand_gras")
+    # v2: fields in three greens (fresh, mown yellow-green, lush dark) and darker rough grass along the ditches
+    variants = [bs.lib("weiland", "Rand_gras_maai", color=(1.10, 1.05, 0.55)),
+                bs.lib("weiland", "Rand_gras_vet", color=(0.50, 0.70, 0.45)),
+                bs.lib("weiland", "Rand_gras_sloot", color=(0.42, 0.52, 0.33))]
     mud = bs.simple("Rand_modder", (0.06, 0.05, 0.035), 0.5, noise=0.4, scale=2.0)
     water = bs.simple("Rand_water", (0.02, 0.035, 0.03), 0.05)
     asf = bs.lib("asfalt", "Rand_asfalt", dirt=0.3, wear=0.3)
@@ -162,7 +185,7 @@ def build(coll, rng):
     rail = bs.simple("Rand_rail", (0.55, 0.56, 0.57), 0.35, metallic=0.9)
     roads = [(tuple(ex["at"]), DIRS[ex["dir"]], WIDTH.get(ex["name"], 7.0)) for ex in plan["exits"]]
     land, sloot = polder([((-OUT, -OUT, OUT, -CITY), 0), ((-OUT, CITY, OUT, OUT), 0), ((-OUT, -CITY, -CITY, CITY), 1),
-                          ((CITY, -CITY, OUT, CITY), 1)], roads, grass, mud, water, coll)
+                          ((CITY, -CITY, OUT, CITY), 1)], roads, grass, mud, water, coll, variants)
     objs = [land]
     trees = []
     for ex in plan["exits"]:
@@ -232,7 +255,8 @@ def main():
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
     cams = {"lucht": ((-1080.0, -60.0, 60.0), (-2200.0, -700.0, 0.0), 30),     # over the polder west of the city
             "weg": ((-1040.0, -152.0, 1.7), (-2000.0, -150.0, 0.0), 30),
-            "sloot": ((-1300.0, -95.5, 1.7), (-1420.0, -100.5, -0.4), 30)}       # along the ditch y = -100
+            "sloot": ((-1300.0, -95.5, 1.7), (-1420.0, -100.5, -0.4), 30),
+            "hoog": ((-1050.0, -200.0, 350.0), (-2200.0, -900.0, 0.0), 30)}     # v2: the field pattern from above       # along the ditch y = -100
     for name in [c for c in a.cams.split(",") if c in cams]:
         loc, tgt, f = cams[name]
         st.camera(sc, name, loc, tgt, f).data.clip_end = 60000.0    # the polder runs to 40 km

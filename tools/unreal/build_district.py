@@ -44,6 +44,11 @@ def tiles():
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(EXP.glob("tile_*.json"))]
 
 
+# Wereld ronde 3: under the Unreal sun and tonemapper the Blender tints read salmon from a distance (pantiles peach,
+# the plain 3DBAG walls pink): darker, more saturated here only (the Blender look stays). wereld_tint.py sets the same.
+UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35)}
+
+
 def stage_assets():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     bl.G = G                       # tile meshes and instances go to /Game/Wijk (niveau 6 stays in /Game/Lab)
@@ -81,7 +86,8 @@ def stage_assets():
         if m == "M_Scan":
             tx = bl.scan_textures(p["tex"])
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
-                                                            Tint=p.get("tint", (1, 1, 1)), ScaleU=p["size_u"], ScaleV=p["size_v"]))
+                                                            Tint=UE_TINT.get(bname.split(".")[0], p.get("tint", (1, 1, 1))),
+                                                            ScaleU=p["size_u"], ScaleV=p["size_v"]))
         elif m == "M_Paint":
             mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
         elif m == "M_Leaf":
