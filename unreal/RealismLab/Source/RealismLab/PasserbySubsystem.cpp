@@ -204,7 +204,9 @@ AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To,
 	for (const FPerson& P : People)
 	{
 		AActor* A = P.Actor.Get();
-		if (!A || A->GetActorLocation().Z < -1e5f)
+		// a body with an owner belongs to a player or an enemy (AddPerson for its grooms): bullets hit its capsule, and a
+		// ragdoll from here would tear the body off its capsule
+		if (!A || A->GetOwner() || A->GetActorLocation().Z < -1e5f)
 		{
 			continue;
 		}

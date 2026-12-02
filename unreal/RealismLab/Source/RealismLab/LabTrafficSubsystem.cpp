@@ -148,7 +148,9 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		return;      // test: rule out this subsystem
 	}
 	UWorld* W = GetWorld();
-	if (!W || W->GetNetMode() == NM_Client || DeltaTime <= 0.f)
+	// clients brake too (each plays the sequence itself, else their cars drive through whoever the server's car stops
+	// for); knocking people over stays on the server, below
+	if (!W || DeltaTime <= 0.f)
 	{
 		return;
 	}
@@ -229,6 +231,10 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		C.Rate = FMath::FInterpConstantTo(C.Rate, bBlocked ? 0.f : 1.f, DeltaTime, bBlocked ? 0.8f : 0.5f);
 		C.Clock += DeltaTime * C.Rate;
 		Place(C);     // now, for the hit test below; again after the sequence has run this frame (PostActorTick)
+	}
+	if (W->GetNetMode() == NM_Client)
+	{
+		return;
 	}
 	TArray<TPair<APawn*, ULabCombatComponent*>> People;
 	for (TActorIterator<APawn> It(W); It; ++It)
