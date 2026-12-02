@@ -1,9 +1,9 @@
 """Stad stap 4: screenshots of /Game/Maps/Wereld after build_world_city.py, from fixed points in the stadsplan frame.
 
-Run (editor, GUI):
-  python tools/unreal/run_ue.py wereld_shots "Wereld shots" "screenshots" --timeout 2400 --args "-ExecutePythonScript=D:/RealisticGame/tools/unreal/shoot_wereld.py"
+Run (editor, GUI; the lab task, because -ExecutePythonScript quits before any frame is drawn):
+  python tools/unreal/run_ue.py wereld_shots "Wereld shots" "screenshots" --task wereld_shots --timeout 2400
 Loads every World Partition actor (as build_world_city.py), then for each view puts the editor viewport there (no camera
-actors: the map stays clean and is not saved), lets Lumen and streaming settle and takes a 1920x1080 high-res screenshot
+actors kept: one temporary CineCamera is moved from view to view and removed, nothing is saved), lets Lumen and streaming settle and takes a 1920x1080 high-res screenshot
 -> unreal/RealismLab/Saved/Screenshots/WindowsEditor/wereld_<name>.png, then quits.
 """
 import os
@@ -21,11 +21,11 @@ MAP = "/Game/Maps/Wereld"
 VIEWS = {                       # name: (eye, target) in stadsplan metres (x east, y north, z up)
     "lucht": ((900.0, -1350.0, 650.0), (-50.0, 50.0, 0.0)),            # aerial over the whole city
     "stadshart_politie": ((-650.0, 600.0, 70.0), (-850.0, 380.0, 0.0)),
-    "haven_jachthaven": ((600.0, 760.0, 40.0), (600.0, 900.0, 0.0)),
+    "haven_jachthaven": ((610.0, 990.0, 18.0), (590.0, 895.0, 0.0)),        # from the IJ, looking at the jetties
     "wijk_rand": ((-720.0, -150.0, 80.0), (-580.0, -50.0, 0.0)),        # where the Wijk meets the city (x = -600)
-    "kerk": ((-200.0, -800.0, 1.7), (-200.0, -880.0, 15.0)),
+    "kerk": ((-140.0, -800.0, 45.0), (-200.0, -886.0, 12.0)),
     "parkeergarage": ((-855.0, 60.0, 25.0), (-855.0, -20.0, 8.0)),
-    "tank_stad": ((850.0, 250.0, 12.0), (890.0, 294.0, 2.0)),
+    "tank_stad": ((835.0, 235.0, 40.0), (890.0, 294.0, 0.0)),
     "autosloop": ((620.0, -800.0, 30.0), (620.0, -876.0, 0.0)),
     "polder_sloot": ((-990.0, -420.0, 20.0), (-1150.0, -250.0, 0.0)),
 }
@@ -33,13 +33,25 @@ SETTLE, AFTER = 300, 120
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 names = [n for n in VIEWS if not os.environ.get("LAB_VIEWS") or n in os.environ["LAB_VIEWS"].split(",")]
-state = dict(i=0, frame=0)
+state = dict(i=0, frame=-200)          # 200 drawn frames before the first view
 
 
 def tick(dt):
+    global cam
+    if cam is None:
+        cam = False                  # load_level ticks Slate itself: no nested setup
+        cam = setup()
+        return
+    if not cam:
+        return
+    n = unreal.SystemLibrary.get_frame_count()      # count drawn frames: while loading/compiling Slate ticks without one
+    if n == state.get("last"):
+        return
+    state["last"] = n
     if state["i"] >= len(names):
         unreal.log_warning(f"[ue] wereld shots done: {names}")
         unreal.unregister_slate_post_tick_callback(handle)
+        eas.destroy_actor(cam)
         unreal.SystemLibrary.quit_editor()
         return
     name = names[state["i"]]
@@ -47,17 +59,32 @@ def tick(dt):
     if f == 0:
         eye, tgt = VIEWS[name]
         rot = unreal.Vector(tgt[0] - eye[0], -(tgt[1] - eye[1]), tgt[2] - eye[2]).rotator()   # as build_grey_city CAMS
+        cam.set_actor_location_and_rotation(bl.ue(eye), rot, False, False)
         ues.set_level_viewport_camera_info(bl.ue(eye), rot)
     elif f == SETTLE:
-        unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png")
+        unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png", camera=cam)   # without a camera nothing is written
+        unreal.log_warning(f"[ue] shot {name} at frame {n}")
     elif f >= SETTLE + AFTER:
         state["i"] += 1
         state["frame"] = -1
     state["frame"] += 1
 
 
-assert les.load_level(MAP), f"cannot load {MAP}"
-wpl = unreal.WorldPartitionBlueprintLibrary
-wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
-unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
+def setup():
+    """In the first tick, not at start-up: a level loaded before the editor UI exists gives no screenshots."""
+    assert les.load_level(MAP), f"cannot load {MAP}"
+    wpl = unreal.WorldPartitionBlueprintLibrary
+    wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
+    unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
+    c = eas.spawn_actor_from_class(unreal.CineCameraActor, unreal.Vector(0, 0, 0))
+    cc = c.get_cine_camera_component()
+    cc.set_editor_property("current_focal_length", 24.0)
+    fb = cc.filmback
+    fb.sensor_width, fb.sensor_height = 36.0, 20.25       # 16:9 as the grey city cameras
+    cc.set_editor_property("filmback", fb)
+    return c
+
+
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+cam = None
 handle = unreal.register_slate_post_tick_callback(tick)
