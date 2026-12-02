@@ -135,7 +135,9 @@ def place(scene_coll, name, x, y, z, yaw_deg=0.0, height=None, scale=None):
         @ Matrix.Translation(-base)
     for o in meshes:
         c = o.copy()
-        c.matrix_world = m @ o.matrix_world
+        w = m @ o.matrix_world
+        c.parent = None              # a copy kept the template's parent: its transform came on top (a 300 m forestay)
+        c.matrix_world = w
         scene_coll.objects.link(c)
     return s, [base.x, base.y, base.z]
 

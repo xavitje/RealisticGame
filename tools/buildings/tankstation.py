@@ -123,8 +123,8 @@ def island(b, m, pr, xc, y0, y1, rng, truck=False):
     real = [p for p in PUMPS if ext_props.have(p)]
     for i in range(n):
         y = y0 + (y1 - y0) * (i + 1) / (n + 1)
-        if real:            # the dispenser's long side across the island (x), like the modelled one
-            pr.put(real[i % len(real)], xc, y, 0.3, -90.0, length=1.3 if not truck else 1.0)
+        if real:
+            pr.put(real[i % len(real)], xc, y, 0.3, 0.0)     # true size (pomp_a: 1.22 m, long side along x)
         else:
             pump(b, m, xc, y, rng, truck)
     for y in (y0 + 0.8, y1 - 0.8):
