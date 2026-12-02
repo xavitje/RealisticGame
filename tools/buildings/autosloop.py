@@ -231,8 +231,8 @@ def ground(b, m, rng):
         cyl(b, "Stain", x, y, 0.0, 0.006 + rng.random() * 0.002, r, mat, segs=12)
 
 
-# downloaded wreck models (ext_props) and the yaw that turns each one's length onto the local x axis
-WRECKS = {"wrak_a": -90.0, "wrak_b": -90.0, "wrak_c": -90.0, "autohoes": -90.0}
+# downloaded wreck models (ext_props: put(length=) lays the long side along y, -90 turns it onto x like the spots)
+WRECKS = {"wrak_a": 4.4, "wrak_b": 4.5, "wrak_c": 4.2, "autohoes": 4.38}     # car length in m
 
 
 def clutter(b, m, pr, rng):
@@ -276,7 +276,9 @@ def clutter(b, m, pr, rng):
         spots.append((rng.uniform(25, 50), rng.uniform(20, 45), 0.0, rng.uniform(0, 360)))
     for k, (x, y, z, yaw) in enumerate(spots):
         n = have[k % len(have)]
-        pr.put(n, x, y, z, yaw + WRECKS[n], None if n == "autohoes" else 1.4)
+        pr.put(n, x, y, z, yaw - 90.0, length=WRECKS[n])
+    if ext_props.have("bootwrak"):                            # an old motorboat on the ground by the containers
+        pr.put("bootwrak", 22.0, 58.0, 0.0, 15.0, length=6.0)
 
 
 def build(coll, mats, rng):
@@ -338,6 +340,7 @@ def main():
         "terrein": ((14.0, 8.0, 1.7), (60.0, 50.0, 3.0), 20),
         "hal": ((70.0, 32.0, 1.7), (71.0, 55.0, 3.0), 20),
         "lucht": ((-40.0, -50.0, 55.0), (45.0, 35.0, 0.0), 30),
+        "banden": ((7.0, 28.0, 1.7), (1.2, 33.0, 0.6), 24),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:
