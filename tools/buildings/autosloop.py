@@ -2,15 +2,15 @@
 
 Run: blender -b --factory-startup -P tools/buildings/autosloop.py -- [--samples 128] [--res 1920x1080] [--cams all]
          [--out renders/stad/autosloop] [--save] [--export]
---export writes unreal/export/autosloop/ (one Nanite mesh in the city frame + "wrecks": the places where Unreal puts
-real car meshes as wrecks, stacked up to three high; they are not modelled here, the game's own cars are used).
+--export writes unreal/export/autosloop/ (one Nanite mesh in the city frame + "props": the downloaded wrecks, tyres,
+rims, drums and concrete blocks (assets/props_ext, ext_props.py), stacked wrecks up to three high).
 
 Layout (local m): x along the front (the road, y = 0, facing -y), y to the back.
 - A 2.6 m fence of corrugated steel sheets on posts round the yard, barbed wire on top, a sliding gate with a sign.
 - Ground of compacted gravel with oil stains and puddles, a concrete apron in front of the hall.
 - The dismantling hall at the back-east: steel frame, ribbed cladding, three open bays, a two-post car lift inside.
 - Office: two stacked portacabins with an outside steel stair, a weighbridge in front of it.
-- Rows of wrecks along the fence (positions only), tyre stacks, oil drums, three shipping containers, a car press.
+- Rows of real wreck models along the fence, rows of old tyres, rims, oil drums, three shipping containers, a car press.
 """
 import argparse
 import json
@@ -29,6 +29,7 @@ for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
+import ext_props  # noqa: E402
 import gevel  # noqa: E402
 from politie import B  # noqa: E402
 
@@ -64,8 +65,6 @@ class M:
         self.red = bs.lib("metaal_geverfd", "As_container_r", color=(0.50, 0.10, 0.06), wear=0.5, dirt=0.5, rust=0.5)
         self.green = bs.lib("metaal_geverfd", "As_container_g", color=(0.10, 0.28, 0.14), wear=0.5, dirt=0.5, rust=0.5)
         self.yellow = bs.lib("metaal_geverfd", "As_yellow", color=(0.85, 0.62, 0.05), wear=0.5, dirt=0.5, rust=0.3)
-        self.drum = bs.lib("metaal_geverfd", "As_drum", color=(0.12, 0.25, 0.45), wear=0.6, dirt=0.5, rust=0.5)
-        self.tyre = bs.simple("As_tyre", (0.025, 0.025, 0.025), 0.75, noise=0.3, scale=20.0)
         self.oil = bs.simple("As_oil", (0.01, 0.01, 0.012), 0.08)
         self.water = bs.simple("As_puddle", (0.04, 0.045, 0.05), 0.02)
         self.wire = bs.simple("As_wire", (0.35, 0.35, 0.36), 0.4, metallic=0.9)
@@ -232,15 +231,25 @@ def ground(b, m, rng):
         cyl(b, "Stain", x, y, 0.0, 0.006 + rng.random() * 0.002, r, mat, segs=12)
 
 
-def clutter(b, m, rng):
-    """Tyre stacks, oil drums, containers, a car press; the wreck places are returned for Unreal."""
-    for k in range(14):                                        # tyre stacks against the west fence
-        x, y = 1.2, 24.0 + k * 1.4
-        for j in range(rng.randint(3, 8)):
-            cyl(b, "Tyre", x + rng.uniform(-0.05, 0.05), y, j * 0.22, j * 0.22 + 0.21, 0.33, m.tyre, segs=14)
-    for k in range(10):                                        # drums by the hall
+# downloaded wreck models (ext_props) and the yaw that turns each one's length onto the local x axis
+WRECKS = {"wrak_a": -90.0, "wrak_b": -90.0, "wrak_c": -90.0, "autohoes": -90.0}
+
+
+def clutter(b, m, pr, rng):
+    """Real tyres, rims, drums and wrecks (downloaded models, ext_props), containers and a car press."""
+    for row, x in ((0, 0.75), (1, 1.45)):                         # upright tyres in rows against the west fence
+        y = 24.0
+        while y < 44.0:
+            if rng.random() < 0.85:
+                pr.put("band", x + rng.uniform(-0.04, 0.04), y, 0.0, rng.uniform(-8, 8), 0.6)
+            y += 0.19 if rng.random() < 0.9 else 0.8
+    for k in range(9):                                            # rims leaning by the hall door
+        pr.put("velg_a" if k % 2 else "velg_b", HALL[0] - 6.0 + k * 0.45, HALL[2] + 0.4, 0.0, rng.uniform(-10, 10), 0.4)
+    for k in range(10):                                           # drums by the hall
         x, y = HALL[0] - 2.0 - (k % 5) * 0.65, HALL[2] + 1.0 + (k // 5) * 0.65
-        cyl(b, "Drum", x, y, 0.0, 0.9, 0.29, m.drum if k % 3 else m.red, segs=16)
+        pr.put("vat_a" if k % 3 else "vat_b", x, y, 0.0, rng.uniform(0, 360), 0.9)
+    for k in range(4):                                            # concrete blocks round the container stack
+        pr.put("betonblok", 32.0 + k * 1.7, 57.4, 0.0, 0.0, 0.84)
     for k, (x, y, mat) in enumerate(((40.0, 60.0, m.blue), (40.0, 62.6, m.red), (40.0, 61.3, m.green))):
         z = 2.6 if k == 2 else 0.0                              # two side by side, one on top
         b.box("Container", (x, y - 1.2, z), (x + 12.2, y + 1.2, z + 2.59), mat)
@@ -255,32 +264,35 @@ def clutter(b, m, rng):
     b.box("Press_lid", (px + 0.5, py + 0.4, 2.4), (px + 6.5, py + 2.6, 2.7), m.yellow)
     b.box("Press_cab", (px + 7.2, py + 0.5, 0.5), (px + 8.6, py + 2.5, 2.6), m.yellow)
     b.box("Press_win", (px + 7.18, py + 0.8, 1.4), (px + 7.2, py + 2.2, 2.3), m.glass)
-    wrecks = []                                               # rows along the east and back fence, stacked
+    have = [n for n in WRECKS if ext_props.have(n)]
+    assert have, "no wreck models in assets/props_ext (wrak_a.. or autohoes)"
+    spots = []                                                # rows along the east and back fence, stacked
     for i in range(10):
-        x, y = L - 2.2, 6.0 + i * 2.6
         for lvl in range(rng.randint(1, 3)):
-            wrecks.append([x, y, lvl * 1.45, 90.0 + rng.uniform(-6, 6)])
+            spots.append((L - 2.2, 6.0 + i * 2.6, lvl * 1.45, 90.0 + rng.uniform(-6, 6)))
     for i in range(9):
-        x, y = 4.0 + i * 4.8, DP - 3.0
         for lvl in range(rng.randint(1, 2)):
-            wrecks.append([x, y, lvl * 1.45, rng.uniform(-6, 6)])
+            spots.append((4.0 + i * 4.8, DP - 3.0, lvl * 1.45, rng.uniform(-6, 6)))
     for i in range(6):                                        # loose ones in the yard
-        wrecks.append([rng.uniform(25, 50), rng.uniform(20, 45), 0.0, rng.uniform(0, 360)])
-    return wrecks
+        spots.append((rng.uniform(25, 50), rng.uniform(20, 45), 0.0, rng.uniform(0, 360)))
+    for k, (x, y, z, yaw) in enumerate(spots):
+        n = have[k % len(have)]
+        pr.put(n, x, y, z, yaw + WRECKS[n], 1.41 if n == "autohoes" else 1.4)
 
 
 def build(coll, mats, rng):
     m = M(mats)
     b = B(coll)
+    pr = ext_props.Props(coll)
     ground(b, m, rng)
     fence(b, m, rng)
     hall(b, m)
     office(b, m)
-    wrecks = clutter(b, m, rng)
-    return b, m, wrecks
+    clutter(b, m, pr, rng)
+    return b, m, pr
 
 
-def export(b, wrecks):
+def export(b, pr):
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
@@ -298,11 +310,12 @@ def export(b, wrecks):
     used = sorted({mt.name for me, _ in real["autosloop"] for mt in me.materials if mt})
     info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
-                wrecks=[[*(to_city @ Vector((x, y, z)))[:3], yaw + math.degrees(theta)] for x, y, z, yaw in wrecks])
+                props=pr.to_json(to_city, theta))
+    pr.for_unreal(out)
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
     info["triangles"]["autosloop"] = export_ue.export_group("autosloop", real["autosloop"], out, {n: n for n in used})
     (out / "autosloop.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
-    print(f"[autosloop] export: {info['triangles']} triangles, {len(used)} materials, {len(wrecks)} wrecks", flush=True)
+    print(f"[autosloop] export: {info['triangles']} triangles, {len(used)} materials, {len(info['props'])} props", flush=True)
 
 
 def main():
@@ -311,16 +324,12 @@ def main():
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m, wrecks = build(sc.collection, mats, random.Random(31))
-    print(f"[autosloop] {len(b.objs)} parts, {len(wrecks)} wreck places", flush=True)
+    b, m, pr = build(sc.collection, mats, random.Random(31))
+    print(f"[autosloop] {len(b.objs)} parts, {len(pr.spots)} props", flush=True)
     if a.export:
-        export(b, wrecks)
+        export(b, pr)
     asf = bs.lib("asfalt", "Ctx_asfalt", dirt=0.3, wear=0.3)
     bs.slab("Ctx_road", (-200, -14, -0.15), (L + 200, -0.01, -0.05), asf, coll=sc.collection)
-    for k, (x, y, z, yaw) in enumerate(wrecks):        # render stand-ins for the wrecks (in Unreal: real cars)
-        o = bs.slab(f"Ctx_wreck{k}", (x - 2.1, y - 0.85, z), (x + 2.1, y + 0.85, z + 1.4), m.sheet2, coll=sc.collection,
-                    bevel=0.25)
-        o.rotation_euler.z = math.radians(yaw)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
