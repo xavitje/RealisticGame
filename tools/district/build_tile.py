@@ -85,7 +85,7 @@ def main():
 
     # buildings: 3DBAG volume + a LOD 0 front on every street-facing wall
     wall_m, roof_m = brs.background_wall(), gmats["roof"]
-    flat_m = bs.simple("Roof_bitumen", (0.05, 0.05, 0.05), 0.85, noise=0.2, scale=4.0)
+    flat_m = bs.lib("bitumen", "Roof_bitumen")     # v2: scanned bitumen with grit (was a flat colour)
     n_front, bare = 0, 0.0         # bare = metres of street wall without a generated front (keuring)
     for bi in tile["buildings"]:
         b = scene["buildings"][bi]

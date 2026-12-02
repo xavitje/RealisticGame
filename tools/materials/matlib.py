@@ -61,18 +61,23 @@ MATERIALS = {
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
                         paint=True, rust="rust_coarse_01", metal=True),
     "glas":        dict(glass=True, dirt=(0.20, 0.18, 0.15)),
-    # stad stap 3: park lawns (autumn, leaves in the grass, like the Wijk); python tools/fetch_assets.py --tex leafy_grass
-    "gras":        dict(tex="leafy_grass",        disp=0.015, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
+    # park lawns and courtyards; v2 (Wereld ronde 2): the leafy_grass scan is mostly dead leaves (mean sRGB 151,131,89)
+    # and read as sand fields from the street and the air -> Grass004 (python tools/fetch_assets.py --acg Grass004 --size 2)
+    "gras":        dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
+                        tint=(0.85, 0.90, 0.72)),
+    # flat roofs (bitumen with grit); v2: was a plain colour without texture, a flat grey from the air
+    "bitumen":     dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.80, dirt=(0.040, 0.037, 0.032),
+                        tint=(0.38, 0.38, 0.40)),
     # natural slate (church spire and roofs); python tools/fetch_assets.py --tex roof_slates_03
     "leisteen":    dict(tex="roof_slates_03",     disp=0.020, poro=0.30, worn_rough=0.70, dirt=(0.030, 0.032, 0.030),
                         tint=(0.30, 0.32, 0.37)),   # the scan is light grey (mean 0.44): real slate albedo is ~0.12, blue-grey
     # green pasture for the polder round the city; python tools/fetch_assets.py --acg Grass004 --size 2
     "weiland":     dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
-                        tint=(0.60, 1.0, 0.55)),    # the scan is olive (read khaki-orange in low sun): towards green
+                        tint=(0.80, 0.90, 0.70)),   # olive scan (khaki in low sun); v2: (0.6, 1, 0.55) read lime under the Wereld sun
 }
 # How each material sits on the 2x2 m test plane
 ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wall", "glas": "wall",
-          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof", "leisteen": "roof", "weiland": "floor"}
+          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof", "leisteen": "roof", "weiland": "floor", "bitumen": "floor"}
 
 # Named knob sets. A preset = material + knob values (the material graph stays the same).
 PRESETS = {
@@ -94,6 +99,7 @@ PRESETS = {
     "gras":           ("gras",        dict(wear=0.0, dirt=0.2, wet=0.0)),
     "leisteen":       ("leisteen",    dict(wear=0.1, dirt=0.3, wet=0.0)),
     "weiland":        ("weiland",     dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "bitumen":        ("bitumen",     dict(wear=0.1, dirt=0.3, wet=0.0)),
 }
 
 # ---------------------------------------------------------------------------- node helpers
