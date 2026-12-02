@@ -23,11 +23,15 @@ import pathlib
 import random
 import sys
 
+import zlib
+
 import bmesh
 import bpy
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gevel  # noqa: E402
+import street_props  # noqa: E402
 from gevel import WALL, ROOM, bs, frame_ring, outline_wall, pane, room_box  # noqa: E402
 
 BACK = WALL + ROOM + 0.02           # the body starts behind the dark rooms (a solid box there would hide them)
@@ -67,7 +71,7 @@ def wood_slats(name="NB_lariks"):
 
 
 def hedge():
-    return mat("NB_haag", lambda n: bs.simple(n, (0.05, 0.11, 0.035), 0.85, noise=0.6, scale=9.0))
+    return mat("NB_haag", lambda n: bs.simple(n, (0.02, 0.045, 0.015), 0.9, noise=0.6, scale=9.0))
 
 
 # ---------------------------------------------------------------- parts
@@ -170,19 +174,71 @@ def flat_roof(nm, ox, W, H, D, coll, cap_m, parapet=0.45):
             bs.slab(nm + "_trim", (ox - 0.02, -0.04, H + parapet), (ox + W + 0.02, 0.34, H + parapet + 0.06), cap_m, coll=coll)]
 
 
-def shrub(nm, lo, hi, coll):
-    """A clipped hedge: a box rounded by subdivision, its surface pushed in and out by a cloud texture (leaf clumps)."""
-    o = bs.slab(nm, lo, hi, hedge(), coll=coll)
-    bev = o.modifiers.new("Hoek", "BEVEL")
-    bev.width, bev.segments = 0.12, 3
-    sub = o.modifiers.new("Rond", "SUBSURF")
-    sub.levels = sub.render_levels = 3
-    tex = bpy.data.textures.get("NB_haag_wolk") or bpy.data.textures.new("NB_haag_wolk", "CLOUDS")
-    tex.noise_scale, tex.noise_depth = 0.12, 2
-    d = o.modifiers.new("Blad", "DISPLACE")
-    d.texture, d.strength, d.mid_level, d.texture_coords = tex, 0.10, 0.5, "GLOBAL"
-    o.data.shade_smooth()
-    return o
+def hedge_leaf(i):
+    """The twig material made matt and a little darker: hedge leaves facing the sky otherwise shine almost white."""
+    nm = f"NB_haagblad_{i}"
+    if nm in bpy.data.materials:
+        return bpy.data.materials[nm]
+    m = bpy.data.materials[f"Prop_leaf_{i}"].copy()
+    m.name = nm
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Roughness"].default_value = 0.8
+    b.inputs["Specular IOR Level"].default_value = 0.25
+    tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+    hs = nt.nodes.new("ShaderNodeHueSaturation")
+    hs.inputs["Value"].default_value = 0.75
+    nt.links.new(tex.outputs["Color"], hs.inputs["Color"])
+    nt.links.new(hs.outputs[0], b.inputs["Base Color"])
+    return m
+
+
+def shrub(nm, lo, hi, coll, rng=None):
+    """A clipped hedge (liguster/beuk): a dark leafy core and, over its sides and top, a dense layer of small leaf
+    cards (the street trees' twig textures at ~0.25 m, so a leaf is 3-4 cm), each turned a little out of the surface,
+    poking out or sunk in, so the hedge has real depth, holes and loose sprigs instead of a smooth green blob."""
+    rng = rng or random.Random(zlib.crc32(nm.encode()))   # own stream: the street layout stays as approved
+    core = bs.slab(nm + "_kern", tuple(v + 0.07 for v in lo[:2]) + (lo[2],),
+                   (hi[0] - 0.07, hi[1] - 0.07, hi[2] - 0.07), hedge(), coll=coll)
+    street_props.leaf_cards(street_props.materials(), coll)
+    leaf_m = [hedge_leaf(i) for i in range(4)]
+    bm = bmesh.new()
+    uvl = bm.loops.layers.uv.new("UVMap")
+    (x0, y0, z0), (x1, y1, z1) = lo, hi
+    # faces of the box: (normal, origin, u-axis, v-axis) -- not the bottom
+    sides = [((0, -1, 0), (x0, y0, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0)),
+             ((0, 1, 0), (x0, y1, z0), (x1 - x0, 0, 0), (0, 0, z1 - z0)),
+             ((-1, 0, 0), (x0, y0, z0), (0, y1 - y0, 0), (0, 0, z1 - z0)),
+             ((1, 0, 0), (x1, y0, z0), (0, y1 - y0, 0), (0, 0, z1 - z0)),
+             ((0, 0, 1), (x0, y0, z1), (x1 - x0, 0, 0), (0, y1 - y0, 0))]
+    for n, o, u, v in sides:
+        n, o, u, v = (Vector(t) for t in (n, o, u, v))
+        area = u.length * v.length
+        for _ in range(int(area * 140)):
+            s_, t_ = rng.random(), rng.random()
+            if n.z == 0 and t_ < 0.08:      # bare stems at the foot, not a leaf wall down to the soil
+                continue
+            p = o + u * s_ + v * t_ + n * rng.uniform(-0.05, 0.04)
+            if rng.random() < 0.04:          # a loose sprig that escaped the last clipping
+                p += n * rng.uniform(0.05, 0.14)
+            nn = (n + Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(-0.4, 0.7)))).normalized()
+            a1 = nn.orthogonal().normalized()
+            a1 = Matrix.Rotation(rng.uniform(0, 2 * math.pi), 3, nn) @ a1
+            a2 = nn.cross(a1)
+            h = rng.uniform(0.10, 0.15)
+            vs = [bm.verts.new(p + a1 * (sx * h) + a2 * (sy * h)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            f = bm.faces.new(vs)
+            f.material_index = rng.randrange(4)
+            for lp, uv in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+                lp[uvl].uv = uv
+    me = bpy.data.meshes.new(nm)
+    bm.to_mesh(me)
+    bm.free()
+    for m in leaf_m:
+        me.materials.append(m)
+    ob = bpy.data.objects.new(nm, me)
+    coll.objects.link(ob)
+    return [core, ob]
 
 
 def front_garden(nm, ox, W, depth, coll, rng, kind="haag"):
@@ -192,7 +248,7 @@ def front_garden(nm, ox, W, depth, coll, rng, kind="haag"):
                    mat("NB_tegels", lambda n: bs.lib("stoeptegels", n, dirt=0.5)), coll=coll)]
     if kind == "haag" and rng.random() < 0.8:
         h = rng.uniform(0.55, 1.1)
-        out.append(shrub(nm + "_haag", (ox + 0.05, -depth + 0.05, 0), (ox + W - 1.25, -depth + 0.55, h), coll))
+        out += shrub(nm + "_haag", (ox + 0.05, -depth + 0.05, 0), (ox + W - 1.25, -depth + 0.55, h), coll)
     return out
 
 
