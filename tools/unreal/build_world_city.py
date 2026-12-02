@@ -56,11 +56,11 @@ def main():
         t = json.loads(p.read_text(encoding="utf-8"))
         k = t["tile"]
         sm = unreal.load_asset(f"/Game/StadTegels/Meshes/SM_tile_{k}")
-        if not sm:
-            unreal.log_warning(f"[ue] stad tile {k} not imported")
-            continue
-        mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad_{k}")
-        n_t += 1
+        if sm:
+            mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad_{k}")
+            n_t += 1
+        elif t.get("buildings") or t.get("trees"):
+            unreal.log_warning(f"[ue] stad tile {k} not imported")   # 23 water-only tiles have only a _float mesh
         fl = unreal.load_asset(f"/Game/StadTegels/Meshes/SM_tile_{k}_float")
         if fl:
             mark(eas.spawn_actor_from_object(fl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad_{k}_drijf", False)
