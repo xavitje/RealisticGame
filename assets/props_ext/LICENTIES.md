@@ -23,3 +23,5 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | wrak_b | https://sketchfab.com/3d-models/crashed-abandoned-car-game-ready-66ef51a84c9843dda53bf0b4b9020011 | rashad-brahimli | CC BY 4.0 | 8,330 |
 | wrak_c | https://sketchfab.com/3d-models/pirozhok-scan-retopo-free-scan-07bc48134b364d4f8a43d288b3a0282d | kryik1023 | CC BY 4.0 | 4,851 |
 | bootwrak | https://sketchfab.com/3d-models/wreck-of-a-white-motorboat-8126413e6a054a77b4625ce1e48f28bd | orphanrtg | CC BY 4.0 | 49,904 |
+| pomp_a | https://www.fab.com/listings/1c4c71b3-bcd5-4a3f-88a6-a5b285dc6aeb | Quixel Megascans | Fab Standard License | 6,454 |
+| compressor | https://www.fab.com/listings/d35c0151-6820-4092-9c8a-b2eb75a90bde | Quixel Megascans | Fab Standard License | 9,632 |
