@@ -64,8 +64,8 @@ class M:
     def __init__(self, mats):
         self.brick = bs.lib("baksteen_donker", "Kerk_brick", color=(0.50, 0.24, 0.17), dirt=0.5, wear=0.25)
         self.stone = bs.lib("beton", "Kerk_stone", color=(0.78, 0.74, 0.64), dirt=0.55, wear=0.35)
-        self.slate = bs.lib("dakpannen", "Kerk_slate", color=(0.17, 0.18, 0.21), dirt=0.35, wear=0.15)
-        self.door = bs.lib("hout_geverfd", "Kerk_door", color=(0.20, 0.08, 0.05), wear=0.45, dirt=0.4, paint=1.0)
+        self.slate = bs.lib("dakpannen", "Kerk_slate", color=(0.08, 0.09, 0.11), dirt=0.35, wear=0.15)
+        self.door = bs.lib("hout_geverfd", "Kerk_door", color=(0.07, 0.03, 0.02), wear=0.45, dirt=0.4, paint=1.0)
         self.copper = bs.simple("Kerk_copper", (0.28, 0.50, 0.42), 0.55, metallic=0.2, noise=0.25, scale=6.0)
         self.zinc = bs.simple("Kerk_zinc", (0.42, 0.43, 0.44), 0.45, metallic=0.8, noise=0.1)
         self.gold = bs.simple("Kerk_gold", (0.80, 0.60, 0.20), 0.3, metallic=1.0)
@@ -340,16 +340,19 @@ def tower(b, m, rng):
                     rect(b, "Strap", f, a + 0.1, c - 0.1, 0.42, 0.45, z, z + 0.08, m.lead)
             holes.append((uc - 1.5, uc + 1.5, 0.0, za))
             rc = 11.5                                                 # rose window
-            b.disc("Rose_ring", f, uc, rc, 2.0, -0.12, 0.25, m.stone)
-            b.disc("Rose", f, uc, rc, 1.75, 0.25, 0.27, m.stained, segs=40)
-            b.disc("Rose_dark", f, uc, rc, 1.75, T - 0.02, T, m.room, segs=40)
+            # set on the wall face (no hole): a stone ring, the leaded glass just proud of the brick, tracery over it
+            ring = [(uc + 2.0 * math.cos(a), rc + 2.0 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)[:-1]]
+            inner = [(uc + 1.75 * math.cos(a), rc + 1.75 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)[:-1]]
+            for i in range(40):
+                j = (i + 1) % 40
+                b.prism("Rose_ring", f, [ring[i], ring[j], inner[j], inner[i]], -0.16, 0.0, m.stone)
+            b.disc("Rose", f, uc, rc, 1.75, -0.03, -0.01, m.stained, segs=40)
             for i in range(8):                                        # tracery spokes
                 a = math.pi * i / 8
                 p = [(uc + r * math.cos(a + d), rc + r * math.sin(a + d)) for r, d in ((1.75, 0.03), (1.75, -0.03))]
                 q = [(uc + r * math.cos(a + math.pi + d), rc + r * math.sin(a + math.pi + d)) for r, d in ((1.75, 0.03), (1.75, -0.03))]
-                b.prism("Rose_spoke", f, [p[0], p[1], q[0], q[1]], 0.2, 0.3, m.stone)
-            b.disc("Rose_hub", f, uc, rc, 0.3, 0.15, 0.3, m.stone)
-            holes.append((uc - 2.0, uc + 2.0, rc - 2.0, rc + 2.0))
+                b.prism("Rose_spoke", f, [p[0], p[1], q[0], q[1]], -0.1, -0.03, m.stone)
+            b.disc("Rose_hub", f, uc, rc, 0.3, -0.12, -0.03, m.stone)
         # belfry: two louvred lancets per side
         for uc in (w / 2 - 1.3, w / 2 + 1.3):
             u0, u1, zs = uc - 0.8, uc + 0.8, 25.0
