@@ -62,6 +62,34 @@ def swim(a):
     c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_CAMERA, unreal.CollisionResponseType.ECR_BLOCK)
 
 
+def light():
+    """The Wijk's light (build_level.setup_light: sun, sky, fog, unbound post process) is made for 1 km; over the 2 km
+    city its default fog (density 0.02 from 0 m) and the wide histogram (EV 12-17) washed everything out. Wereld:
+    thin fog from 150 m that never closes fully, exposure clamped to EV100 14.5-15.5 (full sun, the sunny-16 rule). The bound
+    interior volumes (basis, museum) keep their own exposure."""
+    n_fog = n_pp = 0
+    for a in eas.get_all_level_actors():
+        if isinstance(a, unreal.ExponentialHeightFog):
+            f = a.component
+            f.set_editor_property("fog_density", 0.005)
+            f.set_editor_property("fog_height_falloff", 0.2)
+            f.set_editor_property("start_distance", 15000.0)
+            f.set_editor_property("fog_max_opacity", 0.6)
+            n_fog += 1
+        elif isinstance(a, unreal.PostProcessVolume) and a.unbound:
+            s = a.settings
+            for k, v in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
+                         ("auto_exposure_min_brightness", 2 ** 14.5 / 8),    # luminance for EV100 14.5
+                         ("auto_exposure_max_brightness", 2 ** 15.5 / 8),
+                         ("auto_exposure_bias", 0.0)):
+                s.set_editor_property("override_" + k, True)
+                s.set_editor_property(k, v)
+            a.set_editor_property("settings", s)
+            n_pp += 1
+    assert n_fog == 1 and n_pp == 1, f"expected one fog and one unbound post process volume, found {n_fog}, {n_pp}"
+    unreal.log_warning("[ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 14.5-15.5")
+
+
 def main():
     assert les.load_level(MAP), f"cannot load {MAP}"
     load_all()
@@ -132,6 +160,7 @@ def main():
     for key in ("Basis", "Politie", "Museum"):
         if key not in labels:
             unreal.log_warning(f"[ue] {key} is NOT in {MAP}")
+    light()
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] {MAP}: removed {len(old)}, placed {n_t} city tiles, {n_f} floating layers, {n_tree} trees; "
                        f"{n_w} water planes tagged lab_water, {n_own} own key buildings; saved")
