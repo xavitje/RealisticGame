@@ -59,6 +59,11 @@ def stage_assets():
     masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
                    M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall())
+    for m in masters.values():     # recreated masters lose the Nanite usage flag: Map Check then blocks the screenshots
+        if not m.get_editor_property("used_with_nanite"):
+            m.set_editor_property("used_with_nanite", True)
+            unreal.MaterialEditingLibrary.recompile_material(m)
+            eal.save_loaded_asset(m)
     for k in range(6):             # the niveau 6 tree prototypes get the world-projected bark (Rafi 27-11: stretched bark)
         tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{k}")
         if tm:

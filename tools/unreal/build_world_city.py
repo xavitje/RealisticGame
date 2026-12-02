@@ -53,9 +53,12 @@ def mark(a, label, collide=True):
 
 def swim(a):
     """The swimming contract with M1: tag lab_water, no pawn collision, blocks Visibility and Camera."""
+    a.modify()                   # dirty the World Partition actor package, else the contract is not saved (02-12)
+    a.static_mesh_component.modify()
     if "lab_water" not in [str(x) for x in a.tags]:
         a.tags = list(a.tags) + ["lab_water"]
     c = a.static_mesh_component
+    c.set_collision_profile_name("Custom")   # else the plane's BlockAll profile restores pawn blocking on load (02-12)
     c.set_collision_enabled(unreal.CollisionEnabled.QUERY_ONLY)
     c.set_collision_response_to_all_channels(unreal.CollisionResponseType.ECR_IGNORE)
     c.set_collision_response_to_channel(unreal.CollisionChannel.ECC_VISIBILITY, unreal.CollisionResponseType.ECR_BLOCK)

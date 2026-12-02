@@ -31,10 +31,16 @@ VIEWS = {                       # name: (eye, target) in stadsplan metres (x eas
     "jachthaven_boten": ((600.0, 945.0, 12.0), (610.0, 904.0, 0.0)),    # the moored boats from about 40 m
     "autosloop_terrein": ((618.0, -853.0, 14.0), (628.0, -876.0, 0.0)),   # the yard from about 25 m
 }
+# only on request (LAB_VIEWS): the Reguliersgracht in the Wijk from just above the water (floating leaves, zwemmen)
+EXTRA = {
+    "wijk_gracht": ((-3.0, 30.0, 3.0), (-2.0, 70.0, -1.07)),
+    "wijk_gracht_laag": ((-6.0, 95.0, 1.2), (0.0, 60.0, -1.07)),
+}
 SETTLE, AFTER = 300, 120
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-names = [n for n in VIEWS if not os.environ.get("LAB_VIEWS") or n in os.environ["LAB_VIEWS"].split(",")]
+names = [n for n in VIEWS if not os.environ.get("LAB_VIEWS")] or [n for n in os.environ["LAB_VIEWS"].split(",") if n in {**VIEWS, **EXTRA}]
+VIEWS.update(EXTRA)
 state = dict(i=0, frame=-200)          # 200 drawn frames before the first view
 
 
