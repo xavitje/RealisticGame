@@ -65,7 +65,7 @@ MATERIALS = {
     "gras":        dict(tex="leafy_grass",        disp=0.015, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
     # natural slate (church spire and roofs); python tools/fetch_assets.py --tex roof_slates_03
     "leisteen":    dict(tex="roof_slates_03",     disp=0.020, poro=0.30, worn_rough=0.70, dirt=(0.030, 0.032, 0.030),
-                        tint=(0.42, 0.45, 0.52)),   # the scan is light grey (mean 0.44): darkened to blue-grey slate
+                        tint=(0.30, 0.32, 0.37)),   # the scan is light grey (mean 0.44): real slate albedo is ~0.12, blue-grey
     # green pasture for the polder round the city; python tools/fetch_assets.py --acg Grass004 --size 2
     "weiland":     dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
 }

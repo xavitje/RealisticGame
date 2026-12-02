@@ -23,7 +23,11 @@ class Props:
     def __init__(self, coll):
         self.coll, self.spots = coll, []
 
-    def put(self, name, x, y, z, yaw, height):
+    def put(self, name, x, y, z, yaw, height=None):
+        """height None: the model's own size (the Poly Haven scans are true to scale)."""
+        if height is None:
+            _, lo, hi = mp.load(name)
+            height = hi.z - lo.z
         mp.place(self.coll, name, x, y, z, yaw, height)
         self.spots.append((name, x, y, z, yaw, height))
 

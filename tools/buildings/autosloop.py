@@ -237,19 +237,18 @@ WRECKS = {"wrak_a": -90.0, "wrak_b": -90.0, "wrak_c": -90.0, "autohoes": -90.0}
 
 def clutter(b, m, pr, rng):
     """Real tyres, rims, drums and wrecks (downloaded models, ext_props), containers and a car press."""
-    for row, x in ((0, 0.75), (1, 1.45)):                         # upright tyres in rows against the west fence
-        y = 24.0
-        while y < 44.0:
-            if rng.random() < 0.85:
-                pr.put("band", x + rng.uniform(-0.04, 0.04), y, 0.0, rng.uniform(-8, 8), 0.6)
-            y += 0.19 if rng.random() < 0.9 else 0.8
-    for k in range(9):                                            # rims leaning by the hall door
-        pr.put("velg_a" if k % 2 else "velg_b", HALL[0] - 6.0 + k * 0.45, HALL[2] + 0.4, 0.0, rng.uniform(-10, 10), 0.4)
+    for k in range(14):                                           # stacks of old tyres against the west fence
+        x, y = 1.2, 24.0 + k * 1.4
+        for j in range(rng.randint(3, 8)):
+            pr.put("band", x + rng.uniform(-0.06, 0.06), y + rng.uniform(-0.06, 0.06), j * 0.165, rng.uniform(0, 360))
+    for k in range(9):                                            # rims in low stacks by the hall
+        for j in range(rng.randint(1, 4)):
+            pr.put("velg_a" if k % 2 else "velg_b", HALL[0] - 6.0 + k * 0.6, HALL[2] + 0.6, j * 0.155, rng.uniform(0, 360))
     for k in range(10):                                           # drums by the hall
         x, y = HALL[0] - 2.0 - (k % 5) * 0.65, HALL[2] + 1.0 + (k // 5) * 0.65
-        pr.put("vat_a" if k % 3 else "vat_b", x, y, 0.0, rng.uniform(0, 360), 0.9)
+        pr.put("vat_a" if k % 3 else "vat_b", x, y, 0.0, rng.uniform(0, 360))
     for k in range(4):                                            # concrete blocks round the container stack
-        pr.put("betonblok", 32.0 + k * 1.7, 57.4, 0.0, 0.0, 0.84)
+        pr.put("betonblok", 32.0 + k * 1.7, 57.4, 0.0, 0.0)
     for k, (x, y, mat) in enumerate(((40.0, 60.0, m.blue), (40.0, 62.6, m.red), (40.0, 61.3, m.green))):
         z = 2.6 if k == 2 else 0.0                              # two side by side, one on top
         b.box("Container", (x, y - 1.2, z), (x + 12.2, y + 1.2, z + 2.59), mat)
@@ -277,7 +276,7 @@ def clutter(b, m, pr, rng):
         spots.append((rng.uniform(25, 50), rng.uniform(20, 45), 0.0, rng.uniform(0, 360)))
     for k, (x, y, z, yaw) in enumerate(spots):
         n = have[k % len(have)]
-        pr.put(n, x, y, z, yaw + WRECKS[n], 1.41 if n == "autohoes" else 1.4)
+        pr.put(n, x, y, z, yaw + WRECKS[n], None if n == "autohoes" else 1.4)
 
 
 def build(coll, mats, rng):
@@ -330,6 +329,7 @@ def main():
         export(b, pr)
     asf = bs.lib("asfalt", "Ctx_asfalt", dirt=0.3, wear=0.3)
     bs.slab("Ctx_road", (-200, -14, -0.15), (L + 200, -0.01, -0.05), asf, coll=sc.collection)
+    bs.slab("Ctx_ground", (-300, -300, -0.3), (L + 300, DP + 300, -0.16), bs.lib("beton", "Ctx_beton", dirt=0.5), coll=sc.collection)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy

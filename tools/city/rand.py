@@ -26,10 +26,10 @@ import build_shed as bs  # noqa: E402
 import matlib  # noqa: E402
 import build_street as st  # noqa: E402
 
-CITY, OUT = 1000.0, 6000.0
+CITY, OUT = 1000.0, 10000.0          # 20 x 20 km: the polder reaches past the horizon
 DIRS = dict(noord=(0, 1), zuid=(0, -1), west=(-1, 0), oost=(1, 0), zuidoost=(1 / math.sqrt(2), -1 / math.sqrt(2)))
 WIDTH = {"Snelweg (later de reis)": 26.0}              # 2 x 2 lanes + verge; the others are 7 m country roads
-DITCH, HALF = 100.0, 1.5        # a ditch every 100 m (on the cell lines), 3 m wide from bank top to bank top
+DITCH, HALF = 100.0, 2.5        # a ditch every 100 m (on the cell lines), 5 m wide from bank top to bank top
 WL, BED = -0.45, -0.8           # ditch water and bed below the polder (z = 0)
 
 
@@ -100,13 +100,13 @@ def polder(regions, roads, grass, mud, water, coll):
                     quad(bm, (P(U - HALF, b, 0), P(U + HALF, b, 0), P(U + HALF, d, 0), P(U - HALF, d, 0)))
                     continue
                 for s in (-1, 1):                          # the two banks
-                    quad(bm, (P(U + s * HALF, b, 0), P(U + s * 0.4, b, BED), P(U + s * 0.4, d, BED), P(U + s * HALF, d, 0)))
-                mud_faces.append(quad(bm, (P(U - 0.4, b, BED), P(U + 0.4, b, BED), P(U + 0.4, d, BED), P(U - 0.4, d, BED))))
-                ww = 0.4 + (HALF - 0.4) * (WL - BED) / -BED
+                    quad(bm, (P(U + s * HALF, b, 0), P(U + s * 0.6, b, BED), P(U + s * 0.6, d, BED), P(U + s * HALF, d, 0)))
+                mud_faces.append(quad(bm, (P(U - 0.6, b, BED), P(U + 0.6, b, BED), P(U + 0.6, d, BED), P(U - 0.6, d, BED))))
+                ww = 0.6 + (HALF - 0.6) * (WL - BED) / -BED
                 quad(wb, (P(U - ww, b, WL), P(U + ww, b, WL), P(U + ww, d, WL), P(U - ww, d, WL)))
                 # the ends of an open stretch: a vertical cap from bank to bank (the grass strip next to it is flat)
                 for e in (b, d):
-                    quad(bm, (P(U - HALF, e, 0), P(U - 0.4, e, BED), P(U + 0.4, e, BED), P(U + HALF, e, 0)))
+                    quad(bm, (P(U - HALF, e, 0), P(U - 0.6, e, BED), P(U + 0.6, e, BED), P(U + HALF, e, 0)))
     for m in (bm, wb):
         bmesh.ops.remove_doubles(m, verts=m.verts, dist=0.01)
         bmesh.ops.recalc_face_normals(m, faces=m.faces)
@@ -227,7 +227,7 @@ def main():
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
     cams = {"lucht": ((-1080.0, -60.0, 60.0), (-2200.0, -700.0, 0.0), 30),     # over the polder west of the city
             "weg": ((-1040.0, -152.0, 1.7), (-2000.0, -150.0, 0.0), 30),
-            "sloot": ((-1300.0, -96.5, 1.7), (-1420.0, -100.5, -0.4), 30)}       # along the ditch y = -100
+            "sloot": ((-1300.0, -95.5, 1.7), (-1420.0, -100.5, -0.4), 30)}       # along the ditch y = -100
     for name in [c for c in a.cams.split(",") if c in cams]:
         loc, tgt, f = cams[name]
         st.camera(sc, name, loc, tgt, f)

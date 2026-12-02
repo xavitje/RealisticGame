@@ -245,11 +245,12 @@ def main():
     if a.export:
         export(b)
     grass = bs.lib("gras", "Ctx_gras")
+    far = bs.lib("weiland", "Ctx_weiland")
     water = bpy.data.materials.get("Water") or bs.simple("Ctx_water", (0.03, 0.05, 0.05), 0.05)
     # the pond bank runs under the back of the terrace (the plot reaches 1 m over the water, stadsplan.py)
-    bs.slab("Ctx_grass", (-60, -60, -0.5), (L + 60, DP - 2.0, 0.0), grass, coll=sc.collection)
-    bs.slab("Ctx_pond", (-200, DP - 2.0, -0.6), (L + 200, DP + 120, -0.5), water, coll=sc.collection)
-    bs.slab("Ctx_bank", (-200, DP + 120, -0.5), (L + 200, DP + 400, 0.0), grass, coll=sc.collection)
+    bs.slab("Ctx_grass", (-60, -60, -0.3), (L + 60, DP - 2.0, 0.0), grass, coll=sc.collection)
+    bs.slab("Ctx_pond", (-200, DP - 2.0, -0.3), (L + 200, DP + 120, -0.15), water, coll=sc.collection)
+    bs.slab("Ctx_bank", (-200, DP + 120, -0.3), (L + 200, DP + 400, 0.0), far, coll=sc.collection)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
