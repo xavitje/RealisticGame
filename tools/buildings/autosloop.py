@@ -237,13 +237,15 @@ WRECKS = {"wrak_a": 4.4, "wrak_b": 4.5, "wrak_c": 4.2, "autohoes": 4.38}     # c
 
 def clutter(b, m, pr, rng):
     """Real tyres, rims, drums and wrecks (downloaded models, ext_props), containers and a car press."""
-    for k in range(14):                                           # stacks of old tyres against the west fence
-        x, y = 1.2, 24.0 + k * 1.4
-        for j in range(rng.randint(3, 8)):
-            pr.put("band", x + rng.uniform(-0.06, 0.06), y + rng.uniform(-0.06, 0.06), j * 0.165, rng.uniform(0, 360))
-    for k in range(9):                                            # rims in low stacks by the hall
-        for j in range(rng.randint(1, 4)):
-            pr.put("velg_a" if k % 2 else "velg_b", HALL[0] - 6.0 + k * 0.6, HALL[2] + 0.6, j * 0.155, rng.uniform(0, 360))
+    # the tyre and rim scans stand upright (thin along their y) and Unreal props only turn about z: rows on the tread
+    for x in (0.75, 1.45):                                        # rows of old tyres against the west fence
+        y = 24.0
+        while y < 44.0:
+            if rng.random() < 0.9:
+                pr.put("band", x + rng.uniform(-0.04, 0.04), y, 0.0, rng.uniform(-6, 6))
+            y += 0.19 if rng.random() < 0.92 else 0.9
+    for k in range(18):                                           # a row of rims by the hall
+        pr.put("velg_a" if k % 2 else "velg_b", HALL[0] - 7.0 + k * 0.18, HALL[2] + 0.6, 0.0, 90.0 + rng.uniform(-6, 6))
     for k in range(10):                                           # drums by the hall
         x, y = HALL[0] - 2.0 - (k % 5) * 0.65, HALL[2] + 1.0 + (k // 5) * 0.65
         pr.put("vat_a" if k % 3 else "vat_b", x, y, 0.0, rng.uniform(0, 360))

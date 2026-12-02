@@ -45,7 +45,7 @@ SCREEN = (0.0, 2.0)
 FINGERS = [4.0 + 6.0 * i for i in range(19)]   # x of every finger pier
 FY0, FY1 = 12.0, MAIN[0]
 # downloaded boats (assets/props_ext, ext_props): length (m) and draft below the waterline (m)
-BERTH = {"speedboot": (7.5, 0.45), "rib": (5.5, 0.35)}
+BERTH = {"speedboot": (7.5, 0.45)}     # the RIB model came rolled over and without textures: left out
 ALONG = [("motorjacht_a", 13.0, 0.9), ("zeiljacht", 9.5, 1.6), ("motorjacht_b", 12.0, 0.9), ("zeiljacht", 9.0, 1.6)]
 
 

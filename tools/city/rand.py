@@ -235,7 +235,7 @@ def main():
             "sloot": ((-1300.0, -95.5, 1.7), (-1420.0, -100.5, -0.4), 30)}       # along the ditch y = -100
     for name in [c for c in a.cams.split(",") if c in cams]:
         loc, tgt, f = cams[name]
-        st.camera(sc, name, loc, tgt, f)
+        st.camera(sc, name, loc, tgt, f).data.clip_end = 60000.0    # the polder runs to 40 km
         st.render(sc, name, out, nrng, a.look, dict(building="rand"))
 
 

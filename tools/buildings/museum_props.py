@@ -79,6 +79,11 @@ def load(name):
         _packs[pack] = objs
     objs = _packs[pack]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
+    if not spec and len(meshes) > 2 and not (DIR / f"{pack}.glb").exists():   # city props: drop a stray part far bigger than all the rest (a loose rope)
+        def size(ms):
+            lo, hi = _bbox(ms)
+            return max(hi - lo)
+        meshes = [o for o in meshes if size([o]) < 1.5 * size([q for q in meshes if q is not o])]
     lo, hi = _bbox(meshes)
     _cache[name] = (meshes, lo, hi)
     return _cache[name]

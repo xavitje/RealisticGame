@@ -119,8 +119,6 @@ PUMPS = ("pomp_a", "pomp_b")      # downloaded dispensers (assets/props_ext); wi
 def island(b, m, pr, xc, y0, y1, rng, truck=False):
     """A pump island: kerb with yellow-black noses, two pumps, steel collision posts, bin and squeegee."""
     b.box("Island", (xc - 0.7, y0, 0.0), (xc + 0.7, y1, 0.3), m.kerb)
-    for y in (y0, y1 - 0.6):
-        b.box("Nose", (xc - 0.72, y, 0.0), (xc + 0.72, y + 0.6, 0.32), m.yellow)
     n = 2
     real = [p for p in PUMPS if ext_props.have(p)]
     for i in range(n):
