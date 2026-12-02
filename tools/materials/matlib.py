@@ -52,6 +52,8 @@ MATERIALS = {
     # blend2 turns half of the area 90 degrees so the cracks no longer line up
     "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
                         blend2=True),
+    # motorways (ring, Snelweg A): porous asphalt (ZOAB) is darker and even, without the city streets' cracks
+    "zoab":        dict(tex="asphalt_04",         disp=0.003, poro=0.45, worn_rough=0.70, dirt=(0.040, 0.037, 0.032)),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
     # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
@@ -90,6 +92,7 @@ PRESETS = {
     "stoeptegels":    ("stoeptegels", dict(wear=0.3, dirt=0.4, wet=0.0)),
     "klinkers":       ("klinkers",    dict(wear=0.3, dirt=0.45, wet=0.0)),
     "asfalt":         ("asfalt",      dict(wear=0.3, dirt=0.3, wet=0.0)),
+    "zoab":           ("zoab",        dict(wear=0.1, dirt=0.25, wet=0.0)),
     "beton":          ("beton",       dict(wear=0.2, dirt=0.35, wet=0.0)),
     "hout_kaal":      ("hout",        dict(wear=0.3, dirt=0.3, wet=0.0, paint=0.0)),
     "hout_geverfd":   ("hout",        dict(color=(0.70, 0.68, 0.60), wear=0.35, dirt=0.3, wet=0.0, paint=1.0)),
