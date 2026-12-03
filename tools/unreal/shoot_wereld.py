@@ -42,11 +42,11 @@ EXTRA = {
     "v2_invulling": ((-766.0, 286.0, 1.7), (-753.5, 299.0, 7.0)),
     "v2_galerijflat": ((-277.2, -859.7, 1.7), (-261.7, -879.6, 5.0)),
     "v2_stadsplein": ((-820.0, 215.0, 1.7), (-900.0, 300.0, 5.0)),
-    "v2_tram_gordel": ((-60.0, 452.8, 1.7), (15.5, 463.6, 4.0)),   # on the tram line, not in a block
-    "v2_kerk": ((-235.2, -859.7, 1.7), (-195.3, -872.0, 10.0)),
-    "v2_politie": ((-887.0, 380.9, 1.7), (-866.9, 417.5, 10.0)),
-    "v2_parkeergarage": ((-913.9, -112.7, 1.7), (-894.9, -81.0, 10.0)),
-    "v2_warenhuis": ((-181.2, 606.0, 1.7), (-141.2, 594.0, 10.0)),
+    "v2_tram_gordel": ((109.5, -520.0, 1.7), (112.5, -620.0, 4.0)),   # on the tram line where it runs on the road
+    "v2_kerk": ((-112.2, -849.4, 1.7), (-167.8, -872.2, 14.0)),        # from the street, ~30 m off (v2 plots)
+    "v2_politie": ((-874.7, 501.0, 1.7), (-861.7, 442.0, 8.0)),
+    "v2_parkeergarage": ((-935.4, -99.6, 1.7), (-887.6, -46.8, 8.0)),
+    "v2_warenhuis": ((-166.1, 547.5, 1.7), (-121.2, 594.0, 8.0)),
 }
 # frames, not seconds: a heavy map runs at ~3 fps, so Nanite streaming and the high-res shot need more (LAB_SETTLE/LAB_AFTER)
 SETTLE, AFTER = int(os.environ.get("LAB_SETTLE", 300)), int(os.environ.get("LAB_AFTER", 120))

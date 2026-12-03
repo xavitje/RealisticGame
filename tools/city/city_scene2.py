@@ -269,6 +269,9 @@ def main():
 
     # tram: overhead line pieces (straight, per tile) on the road the line runs on, a shelter every ~350 m
     tram, shelters = [], []
+    on_road = unary_union([g for _, g in road_geo]).buffer(0.5)
+    # shortcut: the plan's tram lines are straight chords, not routed along streets; pieces that leave the road
+    # (over grass, water or blocks) are dropped instead of rerouted. Route over the road graph when trams drive.
     for t in c["tram"]:
         ln = LineString(t["line"])
         w = max((r["width"] for r, g in road_geo if g.buffer(1.0).contains(ln.interpolate(0.5, normalized=True))), default=12)
@@ -280,14 +283,15 @@ def main():
             for k in range(int(seg.length // 90) + 1):            # pieces of <= 90 m, each built in its own tile
                 a_ = seg.interpolate(k * 90.0)
                 b_ = seg.interpolate(min(seg.length, (k + 1) * 90.0))
-                if a_.distance(b_) > 10 and not wijk.contains(a_):
+                piece = LineString([a_, b_])
+                if a_.distance(b_) > 10 and not wijk.contains(a_) and piece.intersection(on_road).length > 0.95 * piece.length:
                     tram.append(dict(a=[round(a_.x, 2), round(a_.y, 2)], b=[round(b_.x, 2), round(b_.y, 2)], half=w / 2 - 0.4))
         for k in range(int(ln.length // 350)):
             p = ln.interpolate(150 + k * 350)
             q = ln.interpolate(152 + k * 350)
             yaw = math.atan2(q.y - p.y, q.x - p.x)
             sx, sy = p.x + math.sin(yaw) * (w / 2 + 1.2), p.y - math.cos(yaw) * (w / 2 + 1.2)   # on the right pavement
-            if land.contains(Point(sx, sy)) and not blds.buffer(0.6).contains(Point(sx, sy)) and not wijk.contains(Point(sx, sy)):
+            if on_road.contains(p) and land.contains(Point(sx, sy)) and not blds.buffer(0.6).contains(Point(sx, sy)) and not wijk.contains(Point(sx, sy)):
                 shelters.append(dict(pos=[round(sx, 2), round(sy, 2)], yaw=round(yaw, 4)))
 
     scene = dict(name="stad2", origin_rd=None, z0_nap=0.667, water_z=cs.WATER_Z, buildings=buildings, rows=rows,
