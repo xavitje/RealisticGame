@@ -80,6 +80,9 @@ MATERIALS = {
     # stad v2 edges (Poly Haven CC0, fetched with tools/fetch_assets.py --tex <id>): soil, mud, sheds, ground under grass
     "akker":       dict(tex="farm_soil",          disp=0.020, poro=0.85, worn_rough=0.95, dirt=(0.030, 0.026, 0.020)),
     "slib":        dict(tex="brown_mud_02",       disp=0.010, poro=0.90, worn_rough=0.60, dirt=(0.030, 0.026, 0.020)),
+    "zand":        dict(tex="coast_sand_01",      disp=0.010, poro=0.90, worn_rough=0.90, dirt=(0.030, 0.028, 0.022)),
+    "basalt":      dict(tex="cobblestone_large_01", disp=0.020, poro=0.70, worn_rough=0.80, dirt=(0.020, 0.020, 0.018),
+                        tint=(0.35, 0.35, 0.37)),   # a basalt setting (zetting) reads as dark irregular cobbles
     "graszode":    dict(tex="sparse_grass",       disp=0.010, poro=0.60, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
     "planken_bruin": dict(tex="weathered_plank_siding", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
     "planken_groen": dict(tex="green_rough_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
@@ -113,6 +116,8 @@ PRESETS = {
     "leisteen":       ("leisteen",    dict(wear=0.1, dirt=0.3, wet=0.0)),
     "weiland":        ("weiland",     dict(wear=0.0, dirt=0.1, wet=0.0)),
     "bitumen":        ("bitumen",     dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "zand": ("zand", dict(wear=0.0, dirt=0.0, wet=0.0)),
+    "basalt": ("basalt", dict(wear=0.2, dirt=0.5, wet=0.0)),
     "akker": ("akker", dict(wear=0.0, dirt=0.1, wet=0.0)),
     "slib": ("slib", dict(wear=0.0, dirt=0.0, wet=0.0)),
     "graszode": ("graszode", dict(wear=0.0, dirt=0.1, wet=0.0)),

@@ -116,6 +116,15 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Stad v2 rand: textuur "Blue Painted Planks" – `assets/textures/blue_painted_planks/` | https://polyhaven.com/a/blue_painted_planks | Rob Tuytel | CC0 |
 | Stad v2 rand: textuur "Distressed Painted Planks" – `assets/textures/distressed_painted_planks/` | https://polyhaven.com/a/distressed_painted_planks | Rob Tuytel | CC0 |
 | Stad v2 rand: textuur "Sparse Grass" – `assets/textures/sparse_grass/` | https://polyhaven.com/a/sparse_grass | Amal Kumar | CC0 |
+| Stad v2 zee: model "Ocean Buoy" – `assets/models/ocean_buoy/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/ocean_buoy | Mateusz Sadek | CC0 |
+| Stad v2 zee: model "Lifebuoy" – `assets/models/lifebuoy/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/lifebuoy | Hank Kaamura | CC0 |
+| Stad v2 zee: model "Boulder 01" – `assets/models/boulder_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/boulder_01 | Rico Cilliers | CC0 |
+| Stad v2 zee: model "Rock 07" – `assets/models/rock_07/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/rock_07 | Jenelle van Heerden | CC0 |
+| Stad v2 zee: model "Namaqualand Boulder 02" – `assets/models/namaqualand_boulder_02/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/namaqualand_boulder_02 | Greg Zaal, Rico Cilliers | CC0 |
+| Stad v2 zee: model "Namaqualand Boulder 04" – `assets/models/namaqualand_boulder_04/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/namaqualand_boulder_04 | Jenelle van Heerden | CC0 |
+| Stad v2 zee: model "Namaqualand Boulder 05" – `assets/models/namaqualand_boulder_05/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/namaqualand_boulder_05 | Jenelle van Heerden, Dario Barresi | CC0 |
+| Stad v2 zee: textuur "Coast Sand 01" – `assets/textures/coast_sand_01/` | https://polyhaven.com/a/coast_sand_01 | Rob Tuytel | CC0 |
+| Stad v2 zee: textuur "Cobblestone Large 01" – `assets/textures/cobblestone_large_01/` | https://polyhaven.com/a/cobblestone_large_01 | Rob Tuytel | CC0 |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
