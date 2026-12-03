@@ -35,7 +35,9 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		AimBlend.BlendPoses[0].SetLinkNode(&Aim);
 		AimBlend.BlendWeights = {0.f};
 		AimBlend.LayerSetup.SetNum(1);
-		AimBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 0}};
+		// blend depth 4: the aim clip's hip turn is spread over spine_01..spine_04 (25/50/75/100 %) instead of all on
+		// spine_01; that one-bone twist pinched and bulged the waist in third person (Rafi 03-12)
+		AimBlend.LayerSetup[0].BranchFilters = {FBranchFilter{TEXT("spine_01"), 4}};
 		AimBlend.bMeshSpaceRotationBlend = true;
 		ActBlend.BasePose.SetLinkNode(&AimBlend);
 		ActBlend.BlendPoses.SetNum(1);
