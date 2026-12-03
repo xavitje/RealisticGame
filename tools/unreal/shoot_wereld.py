@@ -37,6 +37,16 @@ VIEWS = {                       # name: (eye, target) in stadsplan metres (x eas
 EXTRA = {
     "wijk_gracht": ((-3.0, 30.0, 3.0), (-2.0, 70.0, -1.07)),
     "wijk_gracht_laag": ((-6.0, 95.0, 1.2), (0.0, 60.0, -1.07)),
+    # stad v2 step 6, binnenstad (wereld_stad2.py): street level at 1.7 m, plus one from the air
+    "v2_lucht_binnenstad": ((-150.0, -1250.0, 380.0), (-500.0, -200.0, 0.0)),
+    "v2_invulling": ((-766.0, 286.0, 1.7), (-753.5, 299.0, 7.0)),
+    "v2_galerijflat": ((-277.2, -859.7, 1.7), (-261.7, -879.6, 5.0)),
+    "v2_stadsplein": ((-820.0, 215.0, 1.7), (-900.0, 300.0, 5.0)),
+    "v2_tram_gordel": ((100.0, -300.0, 1.7), (108.0, -200.0, 4.0)),
+    "v2_kerk": ((-235.2, -859.7, 1.7), (-195.3, -872.0, 10.0)),
+    "v2_politie": ((-887.0, 380.9, 1.7), (-866.9, 417.5, 10.0)),
+    "v2_parkeergarage": ((-913.9, -112.7, 1.7), (-894.9, -81.0, 10.0)),
+    "v2_warenhuis": ((-181.2, 606.0, 1.7), (-141.2, 594.0, 10.0)),
 }
 SETTLE, AFTER = 300, 120
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)

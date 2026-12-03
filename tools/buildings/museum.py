@@ -1974,10 +1974,10 @@ def door_leaves(m, doors):
 
 
 def export(b, m, extra):
-    """One Nanite mesh in the CITY frame of assets/city/stadsplan.json -> unreal/export/museum/."""
+    """One Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json -> unreal/export/museum/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
-    plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(p["poly"] for p in plan["buildings"] if p["id"] == "museum")
     # poly: back-left, front-left (west), front-right (east), back-right
     fl, fr = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))

@@ -310,13 +310,13 @@ def garden(ox, m, coll):
 
 
 def export(a, house, inside, ox):
-    """The base (facade + inside + garden) as one Nanite mesh in the CITY frame of assets/city/stadsplan.json, and the
+    """The base (facade + inside + garden) as one Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json, and the
     front door leaf as its own mesh with its origin on the hinge (so the game can swing it). Writes unreal/export/basis/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import json
     import export_ue
     from mathutils import Matrix
-    plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(b["poly"] for b in plan["buildings"] if b["id"] == "basis")
     # poly: back-right, front-right, front-left, back-left. Local x runs along the front from front-right to front-left
     # (the facade faces the canal = local -y), local +y runs into the house

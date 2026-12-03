@@ -30,6 +30,8 @@ import gevel  # noqa: E402
 import hal  # noqa: E402
 import street_props as sp  # noqa: E402
 import build_shed as bs  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "district"))
+import dress  # noqa: E402  (stad v2: nieuwbouw rows + street dressing)
 
 
 # stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
@@ -43,6 +45,8 @@ def style(s, f, b, rng):
     rb = random.Random(b["id"])           # one brick and frame colour per building, also when its front is split
     if kind == "woonblok_19e":            # 19th-century walk-up: cornice, plastered or brick, no stoop, no dormer
         s.update(steps=rng.choice((0, 1)), dormer=False, stucco=rng.random() < 0.35, shop=s["bays"] >= 2 and rng.random() < 0.12)
+    elif b.get("shop") and t in ("gevel", "winkel"):   # v2 hoekwinkel / shop key building: a shop front
+        s.update(shop=s["bays"] >= 2, steps=0, dormer=False)
     elif t == "winkel":                   # shops on every ground floor of the city centre
         s.update(shop=s["bays"] >= 2, steps=0)
     elif t == "portiek":                  # 1930s portiek flats: orange-brown brick, plain big windows, flat roof
@@ -99,6 +103,12 @@ def main():
                 n_front += 1
             brs.bag_building(b, hal.cladding(rng), roof_m, flat_m, coll, [], street0=True)
             continue
+        if b.get("invul"):                 # v2: modern infill (nieuwbouw.invul_modern) on the plot's one front
+            f = dict(b["fronts"][0], top=15.6)
+            dress.invul(f"Invul_{bi}", f, gmats, coll, random.Random(b["id"]))
+            n_front += 1
+            brs.bag_building(b, wall_m, roof_m, flat_m, coll, [f], street0=True)
+            continue
         for f in b["fronts"]:
             k = math.ceil(f["width"] / 8.4)
             ax, ay = f["a"]
@@ -126,6 +136,17 @@ def main():
                 fronts.append(sub)
                 n_front += 1
         brs.bag_building(b, wall_m, roof_m, flat_m, coll, fronts, street0=True)   # every wall down to the street
+        if a.name != "grachtengordel_oost":   # v2 city: street dressing in front of the old-type fronts
+            for j, f in enumerate(fronts):
+                dress.front(f"Dress_{bi}_{j}", f, b, coll, rng, pmats)
+    for ri in tile.get("rows", []):        # v2: post-war and modern rows (nieuwbouw.py) with their own dressing
+        r = scene["rows"][ri]
+        dress.row(f"Row_{ri}", r, gmats, coll, random.Random(r["seed"]))
+        n_front += 1
+    for k in tile.get("tram", []):
+        dress.tram(f"Tram_{k}", scene["tram"][k], coll)
+    for k in tile.get("shelters", []):
+        dress.shelter(f"Abri_{k}", scene["shelters"][k], coll, rng)
 
     # ground, leaves, debris (the water surface itself is a plane in Unreal)
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
@@ -154,6 +175,8 @@ def main():
         brs.debris(tile["water"], wz, coll, rng, n=int(area * 0.016))
     if "Leaf_fallen_0" not in bpy.data.materials:   # a tile without water still needs the fallen-leaf materials
         brs.floating_leaves([[[(0, 0), (1, 0), (1, 1)]]], wz, coll, rng, n=0)
+    if tile.get("asphalt") and a.name != "grachtengordel_oost":
+        dress.ground(f"Imp_{a.tile}", tile, coll, rng, brs)
     if trees and tile["land"]:
         brs.street_leaves(tile["land"], trees, coll, rng, per_tree=150, water=wet)
     for k in tile["bridges"]:
@@ -198,26 +221,42 @@ def main():
     # mesh (complex-as-simple collision) they carried the player over the canals
     floating = [o for o in statics if o.name.startswith(FLOAT)]
     statics = [o for o in statics if not o.name.startswith(FLOAT)]
-    realized = export_ue.realize_all({f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating})
+    # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
+    props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
+    statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
+    groups = {f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating}
+    if props:
+        groups[f"tile_{a.tile}_props"] = props
+    realized = export_ue.realize_all(groups)
     # v2: Nanite takes at most 64 material sections per mesh; v1 tiles had ~107 (one per house) and silently rendered
     # WITHOUT Nanite. Merge materials that look alike (same scan/master, colours rounded), coarser until <= 60.
-    used = sorted({m.name for g in realized.values() for me, _ in g for m in me.materials if m})
-    infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
-    q = 0.02
-    while True:
-        def sig(i):
-            return json.dumps(i, sort_keys=True, default=str) if q == 0 else json.dumps(
-                json.loads(json.dumps(i, default=str), parse_float=lambda v: round(float(v) / q) * q), sort_keys=True)
-        canon = {}
-        rename = {n: canon.setdefault(sig(infos[n]), n) for n in used}
-        if len(canon) <= 60:
-            break
-        q *= 1.6
-    tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out, rename)
-    export_ue.export_group(f"tile_{a.tile}_float", realized[f"tile_{a.tile}_float"], out, rename)   # 0 = no water here
-    print(f"[tile] {a.tile}: {len(used)} materials merged into {len(canon)} (colour step {q:.2f})", flush=True)
+    infos, rename, tris, steps = {}, {}, 0, []
+    for g, items in realized.items():
+        used_g = sorted({m.name for me, _ in items for m in me.materials if m})
+        for n in used_g:
+            infos.setdefault(n, export_ue.material_info(bpy.data.materials[n]))
+        q = 0.02
+        while True:
+            def sig(i):
+                return json.dumps(i, sort_keys=True, default=str) if q == 0 else json.dumps(
+                    json.loads(json.dumps(i, default=str), parse_float=lambda v: round(float(v) / q) * q), sort_keys=True)
+            canon = {}
+            ren = {n: canon.setdefault(sig(infos[n]), n) for n in used_g}
+            if len(canon) <= 60:
+                break
+            q *= 1.6
+        # a material merged in one mesh keeps its own name in the other: rename per group
+        t_ = export_ue.export_group(g, items, out, ren)
+        if g == f"tile_{a.tile}":
+            tris = t_
+        rename.update({v: v for v in ren.values()})
+        steps.append(f"{g[len('tile_' + a.tile):] or 'main'} {len(used_g)}->{len(canon)} (step {q:.2f})")
+    used = sorted(infos)
+    canon = rename
+    print(f"[tile] {a.tile}: materials " + ", ".join(steps), flush=True)
     rng2 = random.Random(ix * 31 + iy)
     info = dict(tile=a.tile, bounds=tile["bounds"], fronts=n_front, buildings=len(tile["buildings"]), triangles=tris,
+                rows=len(tile.get("rows", [])), district=tile.get("district", ""),
                 trees=[dict(pos=(x, y, 0.0), proto=rng2.randrange(6), yaw=rng2.uniform(0, 360)) for x, y in trees],
                 bikes=len(bikes), build_s=round(t_build, 1), total_s=round(time.time() - t0, 1), bare_m=round(bare, 1),
                 materials={n: infos[n] for n in set(rename.values())}, merged=len(used))

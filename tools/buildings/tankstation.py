@@ -226,12 +226,12 @@ def context(coll, L, DP):
 
 
 def export(b, pr, site):
-    """One Nanite mesh in the CITY frame of assets/city/stadsplan.json -> unreal/export/tank_<site>/."""
+    """One Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json -> unreal/export/tank_<site>/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
     name = f"tank_{site}"
     s = SITES[site]
-    plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(p["poly"] for p in plan["buildings"] if p["id"] == name)
     fl, fr = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))
     theta = math.atan2(fr.y - fl.y, fr.x - fl.x)

@@ -26,7 +26,7 @@ import build_level as bl  # noqa: E402
 # city goes into /Game/Maps/Wereld with build_world_city.py, not into a map of its own)
 NAME = os.environ.get("LAB_TILES") or "grachtengordel_oost"
 EXP = ROOT / "unreal" / "export" / NAME
-G = "/Game/StadTegels" if NAME == "stad" else "/Game/Wijk"
+G = {"stad": "/Game/StadTegels", "stad2": "/Game/Stad2Tegels"}.get(NAME, "/Game/Wijk")   # stad2: stadsplan v2 (step 6)
 MAP = "/Game/Maps/Wijk"
 eal = unreal.EditorAssetLibrary
 # cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district

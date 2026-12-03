@@ -136,8 +136,9 @@ def building(bid, plot, eave, ridge=None, gh=0.0):
     return dict(id=bid, ground=0.0, floors=None, roof=roof, walls=walls, fronts=[])
 
 
-def plots_of_block(bi, b, shape, rng):
-    """Cut one block into plots along its street edges; returns [(plot polygon, edge, eave, gable?)]."""
+def plots_of_block(bi, b, shape, rng, infill=0.0):
+    """Cut one block into plots along its street edges; returns [(plot polygon, edge, eave, gable?)]. infill (v2) = share
+    of 7 m plots that get a modern infill building (nieuwbouw.invul_modern); those carry a 6th item 'invul'."""
     wr, depth, gch, ftype = TYPES[b["type"]]
     lo, hi = b["floors"]
     base_n = lo + zlib.crc32(json.dumps(b["poly"][:2]).encode()) % (hi - lo + 1)
@@ -168,14 +169,19 @@ def plots_of_block(bi, b, shape, rng):
         ux, uy = (p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L
         ix, iy = -uy, ux                                  # ccw ring: inside is on the left
         widths, s = [], 0.0
+        kinds = []
         while L - s > 0.5:
             w = rng.uniform(*wr)
+            k_ = "invul" if infill and rng.random() < infill and L - s > 7.0 + wr[0] else None
+            if k_:
+                w = 7.0
             if L - s - w < wr[0] * 0.7:                   # no sliver at the end: stretch the last plot
                 w = L - s
             widths.append(w)
+            kinds.append(k_ if w == 7.0 else None)
             s += w
         s = 0.0
-        for w in widths:
+        for w, kind in zip(widths, kinds):
             a = (p0[0] + ux * s, p0[1] + uy * s)
             e = (p0[0] + ux * (s + w), p0[1] + uy * (s + w))
             s += w
@@ -194,7 +200,8 @@ def plots_of_block(bi, b, shape, rng):
             n = base_n if ftype in ("portiek", "gevel") and rng.random() < 0.7 else rng.randint(lo, hi)
             gable = rng.random() < gch and w < 9.0 + (10 if ftype == "pakhuis" else 0)
             ridge = (((a[0] + e[0]) / 2, (a[1] + e[1]) / 2), (ix, iy)) if gable else None
-            out.append((q, edge, eave_of(n), ridge, min(w * 0.5 * math.tan(math.radians(52)), 8.5)))
+            item = (q, edge, eave_of(n), ridge, min(w * 0.5 * math.tan(math.radians(52)), 8.5))
+            out.append(item + ("invul",) if kind else item)
     return out
 
 
