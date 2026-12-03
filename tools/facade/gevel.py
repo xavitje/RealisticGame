@@ -446,7 +446,10 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
     tx0, tx1, tz0, tz1 = x0 + 0.09, x1 - 0.09, zt + 0.05, z1 - 0.09
     out.append(pane(f"{name}_transom", ox, tx0, tz0, tx1, tz1, 0.15, mats["glass"], coll))
     if tr == "roeden":
-        out += glazed(f"{name}_tr", ox, tx0, tz0, tx1, tz1, rng.choice((3, 4, 5)), 1, frame_m, mats, coll)[2:]
+        bars = glazed(f"{name}_tr", ox, tx0, tz0, tx1, tz1, rng.choice((3, 4, 5)), 1, frame_m, mats, coll)
+        for o in bars[:2]:      # the transom pane above already glazes it: drop room+glass, else they stay unplaced at 0,0
+            bpy.data.objects.remove(o, do_unlink=True)
+        out += bars[2:]
     elif tr == "waaier" and lod < 2:                   # fan light: bars radiating from the middle of the sill
         cx, n = (tx0 + tx1) / 2, 7
         for k in range(1, n):
