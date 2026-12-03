@@ -104,6 +104,7 @@ private:
 	void BuildGear();
 	void SpawnBody();
 	void BindInput();
+	void MapKeys();
 	void ApplyView();
 	/** Eye = null: first person, held by the camera; else third person, held in front of the body's eyes (world). */
 	void PlaceViewModel(FLabGear& G, const FTransform* Eye = nullptr);
@@ -182,6 +183,7 @@ private:
 	void ApplyLoadout();
 	void SetLoadout(const FLabLoadout& L);
 	bool bFirstPerson = false;
+	bool bAimLatch = false;          // settings "Aim: toggle"
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
 	bool bDownView = false;     // first person but down: watching from third person

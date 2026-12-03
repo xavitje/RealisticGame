@@ -1,4 +1,5 @@
 #include "PasserbySubsystem.h"
+#include "LabSettings.h"
 
 #include "Misc/CommandLine.h"
 
@@ -30,6 +31,16 @@ void UPasserbySubsystem::OnWorldBeginPlay(UWorld& InWorld)
 		AActor* A = *It;
 		if (!A->Tags.Contains(FName("leven")) || !A->GetClass()->GetName().StartsWith(TEXT("BP_")))
 		{
+			continue;
+		}
+		// Rafi 2-12 settings "Passers-by": Few / Normal / Many keeps a fixed share of the people (the same ones each time)
+		static const int32 Share[] = {35, 65, 100};
+		if (GetTypeHash(A->GetFName()) % 100 >= (uint32)Share[FMath::Clamp(FLabSettings::GetInt(TEXT("crowd")), 0, 2)])
+		{
+			A->SetActorHiddenInGame(true);
+			A->SetActorEnableCollision(false);
+			A->SetActorTickEnabled(false);
+			A->ForEachComponent<UActorComponent>(false, [](UActorComponent* Comp) { Comp->SetComponentTickEnabled(false); });
 			continue;
 		}
 		AddPerson(A);

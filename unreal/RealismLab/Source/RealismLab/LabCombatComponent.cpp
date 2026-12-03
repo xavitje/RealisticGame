@@ -16,6 +16,7 @@
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
 #include "LabPlayerComponent.h"
+#include "LabSettings.h"
 #include "PasserbySubsystem.h"
 #include "LabGameMode.h"
 #include "Materials/MaterialInterface.h"
@@ -208,6 +209,22 @@ void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 }
 
+void ULabCombatComponent::MapKeys()
+{
+	// Rafi 2-12: fire, reload and cover as bound in the settings menu
+	Context->UnmapAll();
+	Context->MapKey(FireAction, FLabSettings::Key(TEXT("k_fire")));
+	Context->MapKey(ReloadAction, FLabSettings::Key(TEXT("k_reload")));
+	Context->MapKey(CoverAction, FLabSettings::Key(TEXT("k_cover")));
+	Context->MapKey(RespawnAction, EKeys::Enter);
+	const APawn* P = Cast<APawn>(GetOwner());
+	const APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+	if (UEnhancedInputLocalPlayerSubsystem* S = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr)
+	{
+		S->RequestRebuildControlMappings();
+	}
+}
+
 void ULabCombatComponent::BindInput()
 {
 	APawn* P = Cast<APawn>(GetOwner());
@@ -222,11 +239,9 @@ void ULabCombatComponent::BindInput()
 	FireAction = NewObject<UInputAction>(this, TEXT("IA_LabFire"));
 	ReloadAction = NewObject<UInputAction>(this, TEXT("IA_LabReload"));
 	CoverAction = NewObject<UInputAction>(this, TEXT("IA_LabCover"));
-	Context->MapKey(FireAction, EKeys::LeftMouseButton);
-	Context->MapKey(ReloadAction, EKeys::R);
-	Context->MapKey(CoverAction, EKeys::Q);
 	RespawnAction = NewObject<UInputAction>(this, TEXT("IA_LabRespawn"));
-	Context->MapKey(RespawnAction, EKeys::Enter);
+	MapKeys();
+	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
 	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
 	In->BindAction(CoverAction, ETriggerEvent::Started, this, &ULabCombatComponent::ToggleCover);
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
