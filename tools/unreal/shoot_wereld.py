@@ -9,6 +9,7 @@ With everything loaded the 1 GB Nanite streaming pool overflows and close fronts
 for close shots add "--args=-dpcvars=r.Nanite.Streaming.StreamingPoolSize=2000" (the GPU allows at most 2048).
 """
 import os
+import time
 import pathlib
 import sys
 
@@ -54,6 +55,8 @@ EXTRA = {
 }
 # frames, not seconds: a heavy map runs at ~3 fps, so Nanite streaming and the high-res shot need more (LAB_SETTLE/LAB_AFTER)
 SETTLE, AFTER = int(os.environ.get("LAB_SETTLE", 300)), int(os.environ.get("LAB_AFTER", 120))
+# 04-12: and seconds too: at 3 fps 1500 frames did not stream the leaf/grass textures in (bare trees, wet lawn), at 12+ fps it did
+SETTLE_S = float(os.environ.get("LAB_SETTLE_S", 240))
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 names = [n for n in VIEWS if not os.environ.get("LAB_VIEWS")] or [n for n in os.environ["LAB_VIEWS"].split(",") if n in {**VIEWS, **EXTRA}]
@@ -86,6 +89,9 @@ def tick(dt):
         rot = unreal.Vector(tgt[0] - eye[0], -(tgt[1] - eye[1]), tgt[2] - eye[2]).rotator()   # as build_grey_city CAMS
         cam.set_actor_location_and_rotation(bl.ue(eye), rot, False, False)
         ues.set_level_viewport_camera_info(bl.ue(eye), rot)
+        state["t0"] = time.time()
+    elif f == SETTLE and time.time() - state["t0"] < SETTLE_S:
+        return                       # hold at SETTLE (frame not counted on) until the seconds have passed too
     elif f == SETTLE:
         unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png", camera=cam)   # without a camera nothing is written
         unreal.log_warning(f"[ue] shot {name} at frame {n}")
@@ -101,6 +107,7 @@ def setup():
     wpl = unreal.WorldPartitionBlueprintLibrary
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
     unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
+    unreal.SystemLibrary.execute_console_command(None, "r.Streaming.FullyLoadUsedTextures 1")   # shots: full mips, not a mid-stream state
     for cmd in filter(None, os.environ.get("LAB_CMDS", "").split(";")):   # test: extra console commands, e.g. r.Nanite 0
         unreal.SystemLibrary.execute_console_command(None, cmd)
     if os.environ.get("LAB_HIDE_V1"):   # test: hide the v1 city tiles (Stad_<k>), not saved; their bounds reach 0,0
