@@ -135,9 +135,7 @@ def stage_assets():
         if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
                                     if f.stem.endswith(("_float", "_riet")) else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        if not fresh and f.stem.endswith("_riet"):
-            reed_lods(sm)       # 04-12: no Nanite (it erased the 1 cm stalks; preserve-area blew them up to sheets)
-        elif not fresh:
+        if not fresh and not f.stem.endswith("_riet"):   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
@@ -149,18 +147,6 @@ def stage_assets():
     unreal.log_warning(f"[ue] {n} tile meshes imported (Nanite), empty material slots: {empty}")
     if empty:
         raise RuntimeError(f"{empty} material slots without a material")      # the watchdog stops on this
-
-
-def reed_lods(sm):
-    """Reeds (~1.5 M triangles a lake tile) without Nanite: classic LODs, full detail only close by."""
-    opts = unreal.EditorScriptingMeshReductionOptions()
-    opts.set_editor_property("auto_compute_lod_screen_size", False)
-    opts.set_editor_property("reduction_settings", [
-        unreal.EditorScriptingMeshReductionSettings(percent_triangles=p_, screen_size=s_)
-        for p_, s_ in ((1.0, 1.0), (0.35, 0.25), (0.1, 0.08))])
-    sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
-    if sms.set_lods(sm, opts) < 0:
-        raise RuntimeError(f"[ue] LODs failed for {sm.get_name()}")
 
 
 def stage_level():

@@ -47,6 +47,21 @@ def mark(a, label, collide=True):
     return a
 
 
+def reed_lods(sm):
+    """Reeds (~1.5 M triangles a lake tile, no Nanite): classic LODs. Here and not in build_district: the
+    StaticMeshEditorSubsystem that builds them does not exist in the headless commandlet (04-12)."""
+    if sm.get_num_lods() >= 3:
+        return
+    R = getattr(unreal, "StaticMeshReductionSettings", None) or unreal.EditorScriptingMeshReductionSettings
+    opts = (getattr(unreal, "StaticMeshReductionOptions", None) or unreal.EditorScriptingMeshReductionOptions)()
+    opts.set_editor_property("auto_compute_lod_screen_size", False)
+    opts.set_editor_property("reduction_settings", [R(percent_triangles=p_, screen_size=s_)
+                                                    for p_, s_ in ((1.0, 1.0), (0.35, 0.25), (0.1, 0.08))])
+    if unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_lods(sm, opts) < 0:
+        raise RuntimeError(f"[ue] LODs failed for {sm.get_name()}")
+    unreal.EditorAssetLibrary.save_loaded_asset(sm)
+
+
 def old_plot(name):
     """The building's v1 plot (cm, UE frame: y flipped), grown by 8 m: props and trees in it belong to the old spot."""
     poly = next(b["poly"] for b in V1["buildings"] if b["id"] == PLOT_ID.get(name, name))
@@ -92,6 +107,8 @@ def main():
         t = json.loads(f.read_text(encoding="utf-8"))
         for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False)):
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{suf}")
+            if sm and suf == "_riet":
+                reed_lods(sm)
             if sm:
                 mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad2_{k}{suf}", collide)
                 n_t += suf == ""
