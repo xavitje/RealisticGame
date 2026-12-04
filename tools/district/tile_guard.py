@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 
-OUTSIDE = 40.0     # m a building or bridge may reach past its own 100 m cell
+OUTSIDE = 50.0     # m a building, bridge or tram piece (<= 90 m, built in the tile of its midpoint) may reach past its cell
 ORIGIN = 3.0       # m: geometry this close to 0,0 in a tile that is nowhere near it was left unplaced
 SPIKE_DZ = 30.0    # m: no edge of a house, quay or prop rises this much (the gevel spikes were ~35 m)
 MAX_Z, MIN_Z = 45.0, -20.0

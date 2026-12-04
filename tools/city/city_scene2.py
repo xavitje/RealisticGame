@@ -43,6 +43,7 @@ ROWS = dict(rijtjes_70=(5.4, (3, 8), 0.0, 9.5, 4.0), tweekap=(19.6, (1, 1), 0.0,
 KEY_GEN = dict(cs.KEY_GEN, supermarkt_nb=("bedrijfshal", 1))
 KEY_OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "jachthaven", "vuurtoren")
 ASPHALT = ("hoofdweg", "ring", "snelweg", "parallel")
+BANK_W, BANK_DROP = 4.0, 1.6        # park lake bank: 4 m wide, from the lawn down to 0.5 m under the water
 NEW_TOWN = ("tuinstad", "bedrijven", "haven")       # Vinex streets stay brick (klinkers), as they are built
 LEAFY = ("tuinstad", "gordel", "haven", "bedrijven", "nieuwbouw")
 # Wereld swap order (Rafi 03-12: wijk voor wijk)
@@ -336,6 +337,33 @@ def main():
             t["district"] = max(dist_of, key=lambda d: d[1].intersection(tb).area)[0] if dist_of else ""
             if not any(g.intersects(tb) for _, g in dist_of):
                 t["district"] = "ring"
+    # the park lake has a natural bank (Rafi 04-12): a grass/mud slope instead of a quay wall, and reeds in patches
+    pond = next((multi(w["poly"]) for w in c["water"] if w["name"] == "Parkvijver"), None)
+    if pond is not None:
+        shore = pond.boundary
+        strip = pond.difference(pond.buffer(-BANK_W))
+        tea = next((Polygon(b["poly"]) for b in c["buildings"] if b["id"] == "theehuis"), Point(0, 0)).centroid
+        reeds, rr = [], random.Random(41)
+        belts = [pond.buffer(-d).boundary for d in (2.3, 2.9, 3.5)]   # a reed belt: feet from just above to 0.4 m under water
+        for i in range(int(shore.length / 0.55)):
+            s_ = i * 0.55
+            p = shore.interpolate(s_)
+            # belts of 10-40 m with gaps, and an open shore where the theehuis terrace reaches over the water
+            if math.sin(s_ / 23.0) + 0.6 * math.sin(s_ / 7.3 + 1.0) < -0.2 or p.distance(tea) < 30:
+                continue
+            for ln in belts:
+                if rr.random() < 0.7:
+                    q = ln.interpolate(ln.project(p))
+                    reeds.append((round(q.x + rr.uniform(-0.3, 0.3), 2), round(q.y + rr.uniform(-0.3, 0.3), 2),
+                                  round(rr.uniform(0, 6.28), 2)))
+        for k, t in tiles.items():
+            if "bounds" not in t:
+                continue
+            tb = box(*t["bounds"])
+            t["bank"] = [[[(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3)) for x, y in r]
+                          for r in poly] for poly in cs.rings0(strip.intersection(tb))]
+            t["reeds"] = [(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3), yaw)
+                          for x, y, yaw in reeds if tb.contains(Point(x, y))]
     tiles = {k: t for k, t in tiles.items() if "bounds" in t and (t["buildings"] or t["rows"] or t["land"] or t["water"])}
     (OUT / "tiles.json").write_text(json.dumps(tiles), encoding="utf-8")
     groups = {g: sorted(k for k, t in tiles.items() if t["district"] in ds) for g, ds in ORDER}
