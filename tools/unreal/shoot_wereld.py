@@ -50,6 +50,7 @@ EXTRA = {
     # wijk 2 test tiles (04-12): the park lake bank (-9_-6) and a street in the tuinstad (6_3, the street at y 372..386)
     "v2_meer_oever": ((-872.0, -513.0, 1.7), (-845.0, -570.0, -0.6)),
     "v2_tuinstad_test": ((615.0, 378.0, 1.7), (690.0, 392.0, 6.0)),
+    "v2_riet_dichtbij": ((-886.5, -520.5, 1.7), (-890.0, -527.5, -0.4)),
 }
 # frames, not seconds: a heavy map runs at ~3 fps, so Nanite streaming and the high-res shot need more (LAB_SETTLE/LAB_AFTER)
 SETTLE, AFTER = int(os.environ.get("LAB_SETTLE", 300)), int(os.environ.get("LAB_AFTER", 120))
@@ -100,6 +101,8 @@ def setup():
     wpl = unreal.WorldPartitionBlueprintLibrary
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
     unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
+    for cmd in filter(None, os.environ.get("LAB_CMDS", "").split(";")):   # test: extra console commands, e.g. r.Nanite 0
+        unreal.SystemLibrary.execute_console_command(None, cmd)
     if os.environ.get("LAB_HIDE_V1"):   # test: hide the v1 city tiles (Stad_<k>), not saved; their bounds reach 0,0
         n = 0
         for a in eas.get_all_level_actors():
