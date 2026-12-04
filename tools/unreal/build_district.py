@@ -56,7 +56,7 @@ def stage_assets():
     mats = {}
     for t in infos:
         mats.update(t["materials"])
-    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
+    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
                    M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall())
     for m in masters.values():     # recreated masters lose the Nanite usage flag: Map Check then blocks the screenshots
@@ -101,7 +101,7 @@ def stage_assets():
             mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
         elif m == "M_Leaf":
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=bl.texture(bl.DEC / (p.get("image") or "leaves_elm.png"))))
-        elif m == "M_Simple":
+        elif m in ("M_Simple", "M_Plant"):
             mi[bname] = bl.instance(safe, masters[m], dict(Color=p["color"], Roughness=p["roughness"], Metallic=p["metallic"]))
         else:
             mi[bname] = masters[m]
@@ -134,10 +134,10 @@ def stage_assets():
         bsu = sm.get_editor_property("body_setup")
         if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
-                                    if f.stem.endswith("_float") else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        if not fresh:
-            if f.stem.endswith("_props"):   # reeds, plants: thin blades that Nanite simplifies away (04-12, park lake)
-                preserve_area(sm)
+                                    if f.stem.endswith(("_float", "_riet")) else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if not fresh and f.stem.endswith("_riet"):
+            reed_lods(sm)       # 04-12: no Nanite (it erased the 1 cm stalks; preserve-area blew them up to sheets)
+        elif not fresh:
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
@@ -151,15 +151,16 @@ def stage_assets():
         raise RuntimeError(f"{empty} material slots without a material")      # the watchdog stops on this
 
 
-def preserve_area(sm):
-    """Nanite 'preserve area' (foliage setting): thin geometry keeps its coverage when simplified. UE 5.4+ names it
-    shape_preservation, older versions preserve_area; set before enable_nanite so there is one Nanite build."""
-    ns = sm.get_editor_property("nanite_settings")
-    try:
-        ns.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
-    except Exception:
-        ns.set_editor_property("preserve_area", True)
-    sm.set_editor_property("nanite_settings", ns)
+def reed_lods(sm):
+    """Reeds (~1.5 M triangles a lake tile) without Nanite: classic LODs, full detail only close by."""
+    opts = unreal.EditorScriptingMeshReductionOptions()
+    opts.set_editor_property("auto_compute_lod_screen_size", False)
+    opts.set_editor_property("reduction_settings", [
+        unreal.EditorScriptingMeshReductionSettings(percent_triangles=p_, screen_size=s_)
+        for p_, s_ in ((1.0, 1.0), (0.35, 0.25), (0.1, 0.08))])
+    sms = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    if sms.set_lods(sm, opts) < 0:
+        raise RuntimeError(f"[ue] LODs failed for {sm.get_name()}")
 
 
 def stage_level():

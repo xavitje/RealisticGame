@@ -99,10 +99,11 @@ def bank(tile, coll, rng):
         mat.use_nodes = True
         b = mat.node_tree.nodes["Principled BSDF"]
         b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.20, 0.24, 0.12, 1), 0.65
+        mat["plant"] = 1         # UE: two-sided foliage (single-sided blades vanished from behind)
         for v in lib.objects:
             v.data.materials[0] = mat
         for x, y, z, yaw in tile["reeds"]:
-            groen.place("riet", coll, (x, y, z), yaw, rng)["prop"] = 1
+            groen.place("riet", coll, (x, y, z), yaw, rng)
         for v in list(lib.objects):          # the variants live outside the scene; they must not be exported at 0,0
             bpy.data.objects.remove(v)
 
@@ -260,12 +261,17 @@ def main():
     # mesh (complex-as-simple collision) they carried the player over the canals
     floating = [o for o in statics if o.name.startswith(FLOAT)]
     statics = [o for o in statics if not o.name.startswith(FLOAT)]
+    # 04-12: reeds in their own mesh without Nanite (Nanite simplified the 1 cm stalks away; preserve-area made sheets)
+    reeds = [o for o in statics if o.name.startswith("P_riet")]
+    statics = [o for o in statics if not o.name.startswith("P_riet")]
     # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
     props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
     statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
     groups = {f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating}
     if props:
         groups[f"tile_{a.tile}_props"] = props
+    if reeds:
+        groups[f"tile_{a.tile}_riet"] = reeds
     realized = export_ue.realize_all(groups)
     bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
     if bad:

@@ -72,7 +72,7 @@ def material_info(m):
             col = tuple(src.inputs[0].default_value[:3])
     rough = b.inputs["Roughness"].default_value if b and not b.inputs["Roughness"].is_linked else 0.7
     metal = b.inputs["Metallic"].default_value if b and not b.inputs["Metallic"].is_linked else 0.0
-    return dict(master="M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
+    return dict(master="M_Plant" if m.get("plant") else "M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
 
 
 def realize_all(groups):

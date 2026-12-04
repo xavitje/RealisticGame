@@ -268,8 +268,12 @@ def master_bag_wall():
     return m
 
 
-def master_simple():
-    m = new_material("M_Simple")
+def master_simple(name="M_Simple", plant=False):
+    """plant: two-sided foliage shading for thin plant geometry (reeds), lit from behind like leaves."""
+    m = new_material(name)
+    if plant:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+        m.set_editor_property("two_sided", True)
     c = expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Color",
              default_value=unreal.LinearColor(0.4, 0.4, 0.4, 1))
     r = expr(m, unreal.MaterialExpressionScalarParameter, -400, 60, parameter_name="Roughness", default_value=0.7)

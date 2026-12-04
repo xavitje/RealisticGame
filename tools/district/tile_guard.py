@@ -7,7 +7,7 @@ whole tile mesh: that gave the dark block, the shards and the sawtooth row in th
 In build_tile.py:  problems = tile_guard.check(key, bounds, realized)  -> the build stops when the list is not empty.
 Standalone, on exported tiles (PC):
   blender -b --factory-startup -P tools/district/tile_guard.py -- EXPORT_DIR [district|tile keys ...]
-  reads tile_<k>.fbx / _props.fbx / _float.fbx and assets/street/stad2/tiles.json, prints one line per problem and
+  reads tile_<k>.fbx / _props / _float / _riet .fbx and assets/street/stad2/tiles.json, prints one line per problem and
   writes EXPORT_DIR/guard_report.json (not tile_*.json: build_district and others read every tile_*.json as a tile).
 """
 import json
