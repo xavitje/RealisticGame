@@ -8,7 +8,7 @@ In build_tile.py:  problems = tile_guard.check(key, bounds, realized)  -> the bu
 Standalone, on exported tiles (PC):
   blender -b --factory-startup -P tools/district/tile_guard.py -- EXPORT_DIR [district|tile keys ...]
   reads tile_<k>.fbx / _props.fbx / _float.fbx and assets/street/stad2/tiles.json, prints one line per problem and
-  writes EXPORT_DIR/tile_guard.json.
+  writes EXPORT_DIR/guard_report.json (not tile_*.json: build_district and others read every tile_*.json as a tile).
 """
 import json
 import pathlib
@@ -96,7 +96,7 @@ def main(argv):
                     for p in check_mesh(f.stem, co, ed, tiles[k]["bounds"]):
                         print("[guard]", p, flush=True)
                         report.setdefault(k, []).append(p)
-    (exp / "tile_guard.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
+    (exp / "guard_report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     print(f"[guard] {len(keys)} tiles, {len(report)} with problems: {sorted(report)}", flush=True)
 
 

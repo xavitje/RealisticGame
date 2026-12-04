@@ -47,6 +47,9 @@ EXTRA = {
     "v2_politie": ((-874.7, 501.0, 1.7), (-861.7, 442.0, 8.0)),
     "v2_parkeergarage": ((-935.4, -99.6, 1.7), (-887.6, -46.8, 8.0)),
     "v2_warenhuis": ((-166.1, 547.5, 1.7), (-121.2, 594.0, 8.0)),
+    # wijk 2 test tiles (04-12): the park lake bank (-9_-6) and a street in the tuinstad (6_3, the street at y 372..386)
+    "v2_meer_oever": ((-872.0, -513.0, 1.7), (-845.0, -570.0, -0.6)),
+    "v2_tuinstad_test": ((615.0, 378.0, 1.7), (690.0, 392.0, 6.0)),
 }
 # frames, not seconds: a heavy map runs at ~3 fps, so Nanite streaming and the high-res shot need more (LAB_SETTLE/LAB_AFTER)
 SETTLE, AFTER = int(os.environ.get("LAB_SETTLE", 300)), int(os.environ.get("LAB_AFTER", 120))
