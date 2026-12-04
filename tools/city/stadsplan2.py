@@ -190,6 +190,27 @@ def tuin(area, center, sx, sy, radii, name, cname):
         [h for h in hofjes if area.buffer(-10).contains(h)]
 
 
+def park_pond(cx=-780, cy=-620, a=140, b=70, rot=-20, seed=21):
+    """The park lake: the old 140 x 70 m oval with a natural shore (bays, a headland, a narrow end), not a perfect
+    ellipse. The shore stays put where the theehuis terrace reaches over the water (north-east of the centre)."""
+    rng = random.Random(seed)
+    waves = [(k, rng.uniform(0.6, 1.0) * amp, rng.uniform(0, 2 * math.pi)) for k, amp in ((1, 0.12), (2, 0.22), (3, 0.16), (5, 0.07), (8, 0.03))]
+    tea = math.atan2(-566.6 - cy, -715.4 - cx)
+    pts = []
+    for i in range(160):
+        t = 2 * math.pi * i / 160
+        x, y = a * math.cos(t), b * math.sin(t)
+        r = math.radians(rot)
+        wx, wy = x * math.cos(r) - y * math.sin(r), x * math.sin(r) + y * math.cos(r)
+        ang = math.atan2(wy, wx)
+        f = 1 + sum(amp * math.sin(k * t + ph) for k, amp, ph in waves)
+        d = abs((ang - tea + math.pi) % (2 * math.pi) - math.pi)
+        keep = min(1.0, max(0.0, (d - math.radians(12)) / math.radians(20)))   # 1 away from the theehuis
+        f = 1 + (f - 1) * keep
+        pts.append((cx + wx * f, cy + wy * f))
+    return Polygon(pts).buffer(6).buffer(-6)                 # round off any sharp kinks
+
+
 def vinex(area, canal_pts):
     """1995-2010 new town (IJburg, Leidsche Rijn): a ring lane just inside the edge, water through the middle, and in
     each half curved woonerven at their own angle (cul-de-sacs at the water are real here)."""
@@ -246,8 +267,7 @@ def build():
     canal(-495, 314, 0.46, 230, 24, "Herengracht (west)")
     canal(-456, 68, 0.13, 250, 26, "Keizersgracht (west)")
     canal(-495, -122, 0.05, 230, 24, "Prinsengracht (west)")
-    pond = affinity.rotate(affinity.scale(Point(-780, -620).buffer(1), 140, 70), -20)
-    water.append(("Parkvijver", pond))
+    water.append(("Parkvijver", park_pond()))
 
     # ---------------- districts inside the ring (same places as v1, so key buildings stay put)
     D = {}

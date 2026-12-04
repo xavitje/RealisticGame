@@ -19,10 +19,12 @@ import sys
 import time
 
 import bpy
+import bmesh
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("street", "facade", "room", "lookdev", "materials", "aging"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
+sys.path.append(str(ROOT / "tools" / "city"))     # groen (reeds)
 import build_real_street as brs  # noqa: E402
 import bridge  # noqa: E402
 import export_ue  # noqa: E402
@@ -70,6 +72,41 @@ def parse():
     ap.add_argument("--out", default=None)
     ap.add_argument("--save", action="store_true", help="also save the tile as .blend (for control renders)")
     return ap.parse_args(argv)
+
+
+def bank(tile, coll, rng):
+    """Park lake (Rafi 04-12): a 4 m slope from the lawn into the water (grass above, mud at the waterline and under it)
+    and clumps of common reed in patches (groen.riet, one plain material: the vertex tint does not reach Unreal)."""
+    if tile.get("bank"):
+        bm = bmesh.new()
+        for poly in tile["bank"]:
+            edges = []
+            for ring in poly:
+                pts = ring[:-1] if ring[0] == ring[-1] else ring
+                vs = [bm.verts.new(p) for p in pts]
+                edges += [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+            bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+            f.material_index = 0 if f.calc_center_median().z > -0.9 else 1
+        bs.uv_world(bm)
+        o = bs.mesh_obj("Bank", bm, bs.lib("gras", "Real_grass", dirt=0.2), coll)       # the lawn runs on down the bank
+        o.data.materials.append(bs.lib("slib", "Real_slib"))
+    if tile.get("reeds"):
+        import groen
+        lib = groen.library("riet", 8, random.Random(5))
+        mat = bpy.data.materials.get("Riet") or bpy.data.materials.new("Riet")
+        mat.use_nodes = True
+        b = mat.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.20, 0.24, 0.12, 1), 0.65
+        for v in lib.objects:
+            v.data.materials[0] = mat
+        for x, y, z, yaw in tile["reeds"]:
+            groen.place("riet", coll, (x, y, z), yaw, rng)["prop"] = 1
+        for v in list(lib.objects):          # the variants live outside the scene; they must not be exported at 0,0
+            bpy.data.objects.remove(v)
 
 
 def main():
@@ -152,8 +189,11 @@ def main():
     # ground, leaves, debris (the water surface itself is a plane in Unreal)
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
     tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
-    if tile["land"]:
-        brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=brs.quay_wall())
+    if tile["land"]:   # the park lake has a sloped bank in front of the land's side (bank() below), no quay wall
+        brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5,
+                      side_mat=bs.lib("slib", "Real_slib") if tile.get("bank") else brs.quay_wall())
+    if tile.get("bank") or tile.get("reeds"):
+        bank(tile, coll, rng)
     if tile["sidewalks"]:
         brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
     if tile.get("grass"):                 # stad: park lawns

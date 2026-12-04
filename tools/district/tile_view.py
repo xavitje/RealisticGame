@@ -36,6 +36,7 @@ so = bpy.data.objects.new("S", sd); sc.collection.objects.link(so); so.rotation_
 sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = int(a[5]) if len(a) > 5 else 24
 sc.cycles.use_denoising = True
 sc.render.resolution_x, sc.render.resolution_y = 1280, 720
+sc.view_settings.exposure = float(os.environ.get("TILE_VIEW_EXPO", 0))
 try: sc.view_settings.look = "AgX - Medium High Contrast"
 except Exception: pass
 sc.render.filepath = a[1]; bpy.ops.render.render(write_still=True)
