@@ -62,10 +62,12 @@ def inside(a, box):
 def main():
     groups = json.loads((ROOT / "assets" / "street" / "stad2" / "districts.json").read_text(encoding="utf-8"))
     keys = groups[GROUP]
+    if os.environ.get("LAB_KEYS"):      # test tiles first (Rafi 03-12): only these keys, own buildings stay put
+        keys = [k for k in os.environ["LAB_KEYS"].split(",") if k in keys]
     exp = ROOT / "unreal" / "export" / "stad2"
     assert bwc.les.load_level(MAP), f"cannot load {MAP}"
     bwc.load_all()
-    own, real = MOVED[GROUP]
+    own, real = ((), ()) if os.environ.get("LAB_KEYS") else MOVED[GROUP]
     alt = "|".join(re.escape(k) for k in keys)
     pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_boom\d+)?$")
     boxes = [old_plot(n) for n in own + real]
