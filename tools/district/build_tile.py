@@ -32,6 +32,7 @@ import street_props as sp  # noqa: E402
 import build_shed as bs  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools" / "district"))
 import dress  # noqa: E402  (stad v2: nieuwbouw rows + street dressing)
+import tile_guard  # noqa: E402
 
 
 # stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
@@ -228,6 +229,10 @@ def main():
     if props:
         groups[f"tile_{a.tile}_props"] = props
     realized = export_ue.realize_all(groups)
+    bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
+    if bad:
+        print("\n".join(f"[guard] {p}" for p in bad), flush=True)
+        raise SystemExit(f"[tile] {a.tile}: tile_guard found {len(bad)} problems, not exported")
     # v2: Nanite takes at most 64 material sections per mesh; v1 tiles had ~107 (one per house) and silently rendered
     # WITHOUT Nanite. Merge materials that look alike (same scan/master, colours rounded), coarser until <= 60.
     infos, rename, tris, steps = {}, {}, 0, []
