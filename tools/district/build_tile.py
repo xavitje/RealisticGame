@@ -98,12 +98,17 @@ def bank(tile, coll, rng):
         mat = bpy.data.materials.get("Riet") or bpy.data.materials.new("Riet")
         mat.use_nodes = True
         b = mat.node_tree.nodes["Principled BSDF"]
-        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.20, 0.24, 0.12, 1), 0.65
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.34, 0.34, 0.17, 1), 0.65   # 04-12: lighter, yellower (UE read too dark)
         mat["plant"] = 1         # UE: two-sided foliage (single-sided blades vanished from behind)
         for v in lib.objects:
             v.data.materials[0] = mat
+        vr = random.Random(7)       # own stream: the tile rng also places the bikes after this
         for x, y, z, yaw in tile["reeds"]:
-            groen.place("riet", coll, (x, y, z), yaw, rng)
+            # 04-12 (UE from afar: one even hedge): open spots and stands of different height along the shore
+            if math.sin(x / 11 + y / 17) + 0.7 * math.sin(x / 5.3 - y / 6.1) < -0.9:
+                continue
+            o = groen.place("riet", coll, (x, y, z), yaw, rng)
+            o.scale.z *= 0.85 + 0.17 * math.sin(x / 13 + y / 9) + vr.uniform(-0.1, 0.1)
         for v in list(lib.objects):          # the variants live outside the scene; they must not be exported at 0,0
             bpy.data.objects.remove(v)
 
