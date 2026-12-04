@@ -77,9 +77,9 @@ def parse():
 def bank(tile, coll, rng):
     """Park lake (Rafi 04-12): a 4 m slope from the lawn into the water (grass above, mud at the waterline and under it)
     and clumps of common reed in patches (groen.riet, one plain material: the vertex tint does not reach Unreal)."""
-    if tile.get("bank"):
+    for kind, polys in tile.get("bank", {}).items():       # one mesh per band (gras above, slib at and under the water)
         bm = bmesh.new()
-        for poly in tile["bank"]:
+        for poly in polys:
             edges = []
             for ring in poly:
                 pts = ring[:-1] if ring[0] == ring[-1] else ring
@@ -90,10 +90,8 @@ def bank(tile, coll, rng):
         for f in bm.faces:
             if f.normal.z < 0:
                 f.normal_flip()
-            f.material_index = 0 if f.calc_center_median().z > -0.9 else 1
         bs.uv_world(bm)
-        o = bs.mesh_obj("Bank", bm, bs.lib("gras", "Real_grass", dirt=0.2), coll)       # the lawn runs on down the bank
-        o.data.materials.append(bs.lib("slib", "Real_slib"))
+        bs.mesh_obj(f"Bank_{kind}", bm, bs.lib("gras", "Real_grass", dirt=0.2) if kind == "gras" else bs.lib("slib", "Real_slib"), coll)
     if tile.get("reeds"):
         import groen
         lib = groen.library("riet", 8, random.Random(5))

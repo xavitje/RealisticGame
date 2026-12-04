@@ -136,6 +136,8 @@ def stage_assets():
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
                                     if f.stem.endswith("_float") else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         if not fresh:
+            if f.stem.endswith("_props"):   # reeds, plants: thin blades that Nanite simplifies away (04-12, park lake)
+                preserve_area(sm)
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
@@ -147,6 +149,17 @@ def stage_assets():
     unreal.log_warning(f"[ue] {n} tile meshes imported (Nanite), empty material slots: {empty}")
     if empty:
         raise RuntimeError(f"{empty} material slots without a material")      # the watchdog stops on this
+
+
+def preserve_area(sm):
+    """Nanite 'preserve area' (foliage setting): thin geometry keeps its coverage when simplified. UE 5.4+ names it
+    shape_preservation, older versions preserve_area; set before enable_nanite so there is one Nanite build."""
+    ns = sm.get_editor_property("nanite_settings")
+    try:
+        ns.set_editor_property("shape_preservation", unreal.NaniteShapePreservation.PRESERVE_AREA)
+    except Exception:
+        ns.set_editor_property("preserve_area", True)
+    sm.set_editor_property("nanite_settings", ns)
 
 
 def stage_level():

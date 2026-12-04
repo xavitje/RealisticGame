@@ -44,6 +44,7 @@ KEY_GEN = dict(cs.KEY_GEN, supermarkt_nb=("bedrijfshal", 1))
 KEY_OWN = ("kerk", "parkeergarage", "tank_stad", "tank_snelweg", "autosloop", "theehuis", "jachthaven", "vuurtoren")
 ASPHALT = ("hoofdweg", "ring", "snelweg", "parallel")
 BANK_W, BANK_DROP = 4.0, 1.6        # park lake bank: 4 m wide, from the lawn down to 0.5 m under the water
+BANK_MUD = 2.2                      # mud from 2.2 m in: 0.2 m above the water (-1.07), wet edge and under water
 NEW_TOWN = ("tuinstad", "bedrijven", "haven")       # Vinex streets stay brick (klinkers), as they are built
 LEAFY = ("tuinstad", "gordel", "haven", "bedrijven", "nieuwbouw")
 # Wereld swap order (Rafi 03-12: wijk voor wijk)
@@ -341,7 +342,9 @@ def main():
     pond = next((multi(w["poly"]) for w in c["water"] if w["name"] == "Parkvijver"), None)
     if pond is not None:
         shore = pond.boundary
-        strip = pond.difference(pond.buffer(-BANK_W))
+        # two bands, each one material: per-face material on one strip gave a sawtooth (triangles span the whole slope)
+        mud = pond.buffer(-BANK_MUD)
+        bands = {"gras": pond.difference(mud), "slib": mud.difference(pond.buffer(-BANK_W))}
         tea = next((Polygon(b["poly"]) for b in c["buildings"] if b["id"] == "theehuis"), Point(0, 0)).centroid
         reeds, rr = [], random.Random(41)
         belts = [pond.buffer(-d).boundary for d in (2.3, 2.9, 3.5)]   # a reed belt: feet from just above to 0.4 m under water
@@ -360,8 +363,10 @@ def main():
             if "bounds" not in t:
                 continue
             tb = box(*t["bounds"])
-            t["bank"] = [[[(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3)) for x, y in r]
-                          for r in poly] for poly in cs.rings0(strip.intersection(tb))]
+            t["bank"] = {m: [[[(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3)) for x, y in r]
+                              for r in poly] for poly in cs.rings0(g.intersection(tb))] for m, g in bands.items()}
+            if not any(t["bank"].values()):
+                del t["bank"]
             t["reeds"] = [(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3), yaw)
                           for x, y, yaw in reeds if tb.contains(Point(x, y))]
     tiles = {k: t for k, t in tiles.items() if "bounds" in t and (t["buildings"] or t["rows"] or t["land"] or t["water"])}
