@@ -110,6 +110,12 @@ def setup():
                 a.set_is_temporarily_hidden_in_editor(True)
                 n += 1
         print(f"[shoot] LAB_HIDE_V1: {n} v1 tiles hidden", flush=True)
+    hide = tuple(filter(None, os.environ.get("LAB_HIDE", "").split(",")))   # test: hide actors by label, e.g. rand_sloot
+    if hide:
+        hit = [a for a in eas.get_all_level_actors() if a.get_actor_label() in hide]
+        for a in hit:
+            a.set_is_temporarily_hidden_in_editor(True)
+        print(f"[shoot] LAB_HIDE: {len(hit)} actors hidden", flush=True)
     if os.environ.get("LAB_EXPO"):      # exposure test without touching the map's PPV (EV offset, e.g. -1)
         unreal.SystemLibrary.execute_console_command(None, f"r.ExposureOffset {float(os.environ['LAB_EXPO'])}")
     c = eas.spawn_actor_from_class(unreal.CineCameraActor, unreal.Vector(0, 0, 0))
