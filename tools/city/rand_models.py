@@ -160,15 +160,7 @@ def boerderij(name, loc, yaw, coll, rng):
         out.append(bs.slab(f"RB_stalraam{k}", (x, by - 0.03, 1.6), (x + 0.6, by + 0.02, 2.2), mats["glass"], coll=coll))
     gravel = mat("RB_grind", lambda n: bs.lib("klinkers_oud", n, color=(0.75, 0.70, 0.62), dirt=0.8))
     out.append(bs.slab("RB_erf", (-8, -6, -0.02), (22, by, 0.02), gravel, coll=coll))
-    plastic = mat("RB_kuilplastic", lambda n: bs.simple(n, (0.02, 0.02, 0.02), 0.25))
-    heap = bs.slab("RB_kuil", (12.0, -4.5, 0), (20.0, 1.0, 1.6), plastic, coll=coll)
-    sub = heap.modifiers.new("Rond", "SUBSURF")
-    sub.levels = sub.render_levels = 3
-    out.append(heap)
-    for k in range(8):                                                       # old tyres holding the plastic down
-        t = bs.lathe(f"RB_band{k}", [(0.25, -0.12), (0.45, -0.12), (0.45, 0.12), (0.25, 0.12), (0.25, -0.12)],
-                     sp.materials()["rubber"], (13.0 + k * 0.9, -2.0 + (k % 2) * 1.5, 1.55), segs=16, coll=coll)
-        out.append(t)
+    # (the silage clamp with its tyres is the yard's own business: polder2.erf builds a real one)
     return group(name, out, loc, yaw, coll)
 
 
