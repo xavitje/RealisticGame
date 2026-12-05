@@ -74,9 +74,14 @@ def inside(a, box):
     return box[0] <= loc.x <= box[1] and box[2] <= loc.y <= box[3]
 
 
+RAND = dict(nieuwbouw="w")      # district -> rand_items.py sides
+
+
 def main():
     groups = json.loads((ROOT / "assets" / "street" / "stad2" / "districts.json").read_text(encoding="utf-8"))
-    keys = groups[GROUP]
+    # the district's edge models (tools/city/rand_items.py: a pseudo tile tile_rand_<side>, in the polder)
+    keys = groups[GROUP] + [f"rand_{side}" for side in RAND.get(GROUP, "")
+                            if (ROOT / "unreal" / "export" / "stad2" / f"tile_rand_{side}.json").exists()]
     if os.environ.get("LAB_KEYS"):      # test tiles first (Rafi 03-12): only these keys, own buildings stay put
         keys = [k for k in os.environ["LAB_KEYS"].split(",") if k in keys]
     exp = ROOT / "unreal" / "export" / "stad2"
