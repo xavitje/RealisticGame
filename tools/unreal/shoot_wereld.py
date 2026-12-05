@@ -60,6 +60,10 @@ SETTLE, AFTER = int(os.environ.get("LAB_SETTLE", 300)), int(os.environ.get("LAB_
 SETTLE_S = float(os.environ.get("LAB_SETTLE_S", 240))
 ues = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+if os.environ.get("LAB_VIEWS_JSON"):   # polder test tiles (05-12): views written by tools/city/polder_export.py
+    import json
+    EXTRA.update({k: (tuple(v[0]), tuple(v[1])) for k, v in
+                  json.loads(pathlib.Path(os.environ["LAB_VIEWS_JSON"]).read_text(encoding="utf-8")).items()})
 names = [n for n in VIEWS if not os.environ.get("LAB_VIEWS")] or [n for n in os.environ["LAB_VIEWS"].split(",") if n in {**VIEWS, **EXTRA}]
 VIEWS.update(EXTRA)
 state = dict(i=0, frame=-200)          # 200 drawn frames before the first view

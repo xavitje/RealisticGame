@@ -43,6 +43,8 @@ def parse():
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     ap.add_argument("--export", action="store_true")
     ap.add_argument("--v2", action="store_true", help="stadsplan v2: hole = the v2 city tiles, roads from the v2 plan")
+    ap.add_argument("--holes", default="", help="v2: also leave these 100 m cells out (keys i_j, comma-separated): "
+                                                "polder tiles (tools/city/polder_export.py) go there")
     return ap.parse_args(argv)
 
 
@@ -223,11 +225,14 @@ def v2_city():
     return plan, frozenset(hole), segs
 
 
-def build(coll, rng, v2=False):
+def build(coll, rng, v2=False, holes=()):
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
     hole, segs = frozenset(), []
+    extra = {tuple(int(v) for v in k.split("_")) for k in holes}
     if v2:
         plan, hole, segs = v2_city()
+        hole = hole | extra
+        segs = [sg for sg in segs if cell((sg[0][0] + sg[1][0]) / 2, (sg[0][1] + sg[1][1]) / 2) not in extra]
     grass = bs.lib("weiland", "Rand_gras")
     # v2: fields in three greens (fresh, mown yellow-green, lush dark) and darker rough grass along the ditches
     variants = [bs.lib("weiland", "Rand_gras_maai", color=(1.10, 1.05, 0.55)),
@@ -278,6 +283,8 @@ def build(coll, rng, v2=False):
                 for s in (-1, 1):
                     t = i * 12.0 + rng.uniform(-1.0, 1.0)
                     px, py = x0 + ux * t - uy * s * (w / 2 + 3.0), y0 + uy * t + ux * s * (w / 2 + 3.0)
+                    if cell(px, py) in extra:
+                        continue
                     trees.append(dict(pos=(round(px, 2), round(py, 2), 0.0), proto=rng.randrange(6), yaw=rng.uniform(0, 360)))
     return objs, sloot, trees
 
@@ -311,7 +318,7 @@ def export(objs, sloot, trees):
 def main():
     a = parse()
     sc = st.setup(argparse.Namespace(samples=a.samples))
-    objs, sloot, trees = build(sc.collection, random.Random(5), a.v2)
+    objs, sloot, trees = build(sc.collection, random.Random(5), a.v2, [k for k in a.holes.split(",") if k])
     assert len(trees) > 200, f"only {len(trees)} trees along the country roads"
     print(f"[rand] {len(objs)} parts, {len(trees)} trees", flush=True)
     if a.export:

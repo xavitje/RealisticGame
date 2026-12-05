@@ -26,7 +26,7 @@ import build_level as bl  # noqa: E402
 # city goes into /Game/Maps/Wereld with build_world_city.py, not into a map of its own)
 NAME = os.environ.get("LAB_TILES") or "grachtengordel_oost"
 EXP = ROOT / "unreal" / "export" / NAME
-G = {"stad": "/Game/StadTegels", "stad2": "/Game/Stad2Tegels"}.get(NAME, "/Game/Wijk")   # stad2: stadsplan v2 (step 6)
+G = {"stad": "/Game/StadTegels", "stad2": "/Game/Stad2Tegels", "polder": "/Game/PolderTegels"}.get(NAME, "/Game/Wijk")   # stad2: stadsplan v2 (step 6)
 MAP = "/Game/Maps/Wijk"
 eal = unreal.EditorAssetLibrary
 # cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district
@@ -134,8 +134,10 @@ def stage_assets():
         bsu = sm.get_editor_property("body_setup")
         if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
             bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
-                                    if f.stem.endswith(("_float", "_riet")) else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        if not fresh and not f.stem.endswith("_riet"):   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
+                                    if f.stem.endswith(("_float", "_riet")) or "_proto_" in f.stem
+                                    else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        # polder: the decimated scans (tile_proto_<scan>, thinned leaf cards) stay non-Nanite like the reeds
+        if not fresh and not f.stem.endswith("_riet") and "_proto_" not in f.stem:   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")

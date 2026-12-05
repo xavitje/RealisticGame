@@ -1434,6 +1434,13 @@ def main(a):
                 for sd in (-1, 1):
                     off = sd * rng.uniform(0.9, 1.3)
                     groen.place("riet", coll, (p[0] + nx * off, p[1] + ny * off, WL), rng.uniform(0, 6.3), rng)
+    if getattr(a, "tiles", ""):
+        import polder_export as pe
+        fc = (f0["O"][0] - f0["Y"][0] * 50, f0["O"][1] - f0["Y"][1] * 50)      # the boer farm's yard
+        keys = [pe.key_of(*fc), pe.key_of(*V["dijkweg"][0][:2])] if a.tiles == "auto" else a.tiles.split(",")
+        print(f"[polder_full] export tiles {keys}", flush=True)
+        pe.run(keys, coll, farms, V)
+        return
     rx, ry = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = rx, ry
     (out_dir / "views.json").write_text(json.dumps({k: v for k, v in V.items()}, indent=1), encoding="utf-8")

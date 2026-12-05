@@ -8,6 +8,7 @@ Every run is an activity in the niveau 7 logbook (tools/lablog.py).
 Exit code 0 = Unreal ended normally and the log has no error.
 """
 import argparse
+import os
 import pathlib
 import shlex
 import subprocess
@@ -16,7 +17,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 UE = pathlib.Path(r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64")
-PROJ = ROOT / "unreal" / "RealismLab" / "RealismLab.uproject"
+# LAB_UEPROJ: the Unreal project folder when the scripts run from a worktree without the (untracked) Content
+UEP = pathlib.Path(os.environ.get("LAB_UEPROJ") or ROOT / "unreal" / "RealismLab")
+PROJ = UEP / "RealismLab.uproject"
 FATAL = ("LogPython: Error", "Assertion failed", "=== Critical error", "Fatal error", "Unable to build Nanite")
 
 
@@ -36,14 +39,14 @@ def main():
     ap.add_argument("--front", action="store_true", help="keep the editor window in front (fps, screenshots)")
     a = ap.parse_args()
     logname = f"lab_{a.id}"
-    logfile = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / f"{logname}.log"
+    logfile = UEP / "Saved" / "Logs" / f"{logname}.log"
     logfile.unlink(missing_ok=True)
     if a.cmd:
         argv = [str(UE / "UnrealEditor-Cmd.exe"), str(PROJ), "-run=pythonscript", f"-script={ROOT / a.cmd}",
                 "-unattended", "-nop4", "-nosplash"]
     else:
         if a.task:
-            (ROOT / "unreal" / "RealismLab" / "Saved" / "lab_task.txt").write_text(a.task)
+            (UEP / "Saved" / "lab_task.txt").write_text(a.task)
         exe = "UnrealEditor-Cmd.exe" if "-run=" in a.args else "UnrealEditor.exe"     # commandlets (HLOD) headless
         argv = [str(UE / exe), str(PROJ), "-nosplash"]
     argv += shlex.split(a.args) + [f"-log={logname}.log"]

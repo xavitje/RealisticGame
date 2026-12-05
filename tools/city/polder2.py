@@ -44,6 +44,8 @@ def parse():
     ap.add_argument("--views", default="weg,hek,lucht")
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     ap.add_argument("--full", action="store_true", help="the whole polder round the v2 city (polder_full.py)")
+    ap.add_argument("--tiles", default="", help="--full only: export these 100 m tiles for Unreal (keys i_j, or 'auto' = "
+                                                "the two test tiles) instead of rendering (polder_export.py)")
     return ap.parse_args(argv)
 
 
@@ -488,6 +490,34 @@ def maize(f, coll, cams, rng):
 SCANS = rm.ROOT / "assets" / "models" / "sketchfab"       # downloaded on the PC (not in git), INDEX.json lists them
 
 
+# scans whose leaf texture is too lime next to the others (linde_2: mean leaf rgb 0.37/0.60/0.31, the oaks 0.23/0.33):
+# desaturate and darken the image itself, so the same pixels go to Unreal with the export
+TONE = {"linde_2": dict(mats=("leaf",), sat=0.70, val=0.72)}
+
+
+def tone_scan(name, objs):
+    t = TONE.get(name)
+    if not t:
+        return
+    done = set()
+    for o in objs:
+        for slot in getattr(o, "material_slots", []):
+            m = slot.material
+            if not m or not m.use_nodes or not m.name.split(".")[0] in t["mats"]:
+                continue
+            for nd in m.node_tree.nodes:
+                img = getattr(nd, "image", None)
+                if nd.type != "TEX_IMAGE" or img is None or img.name in done:
+                    continue
+                px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+                lum = px[:, :3] @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+                px[:, :3] = (lum[:, None] + (px[:, :3] - lum[:, None]) * t["sat"]) * t["val"]
+                img.pixels.foreach_set(px.ravel())
+                img.update()
+                done.add(img.name)
+    print(f"[polder] scan {name}: toned {sorted(done)}", flush=True)
+
+
 def scan_lib(prefix):
     """The downloaded models whose folder starts with prefix (zwarte_populier, italiaanse_populier, rode_eik, koe,
     schaap, paard), each imported once into a hidden collection with its base at the origin; [] if none are here."""
@@ -517,6 +547,7 @@ def scan_lib(prefix):
             if o.parent is None:
                 o.location -= Vector((cx, cy, z0))
         coll["height"] = max(v.z for v in zs) - z0
+        tone_scan(d.name, new)
         out.append(coll)
         print(f"[polder] scan {d.name}: {len(meshes)} meshes, {coll['height']:.1f} m", flush=True)
     return out

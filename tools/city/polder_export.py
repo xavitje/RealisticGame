@@ -1,0 +1,322 @@
+"""Polder --full to Unreal: 100 m tiles on the stad2 grid (key "i_j" = cell x i*100..(i+1)*100, y j*100..), cut from
+the built Blender scene, checked by tile_guard and exported like tools/district/build_tile.py does for the city:
+
+  tile_<k>.fbx        ground, ditches, roads, verges, fences, gates, hay, bales, the farm's buildings (Nanite in UE)
+  tile_<k>_riet.fbx   reeds (thin stalks: no Nanite, classic LODs in UE, like stad2)
+  tile_<k>.json       bounds, materials (UE master + params), "protos": scanned trees / willows / animals as instances
+  tile_proto_<scan>.fbx + tile_proto_<scan>.json   one decimated, non-Nanite mesh per scan (its textures as PNG in tex/)
+
+Run (as part of the scene build): blender -b --factory-startup -P tools/city/polder2.py -- --full --tiles auto
+Import: LAB_TILES=polder tools/unreal/build_district.py (-> /Game/PolderTegels); place: tools/unreal/wereld_polder.py.
+
+Field material plan (UE, later): the Blender fields blend 2-4 ground scans by large world noise (polder2.field_mat).
+For the test tiles each field material goes to M_Scan with its main scan (FIELD_TEX). The full set wants one master
+M_Field: two scans (diff/normal/rough) blended by a world-space noise texture, a tint and a macro-variation input,
+one instance per field material (wei, wei2, maai, ver, akker, berm, hooi, zwad, mais_top) - 9 instances in all.
+Not here: grass blades (millions of instances), the maize plants (instances of the 2 m plant on points), birds.
+"""
+import json
+import math
+import pathlib
+import sys
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "street"))
+sys.path.insert(0, str(ROOT / "tools" / "district"))
+import export_ue  # noqa: E402
+import tile_guard  # noqa: E402
+
+OUT = ROOT / "unreal" / "export" / "polder"
+CELL = 100.0
+FIELD_TEX = dict(P_wei="Grass001", P_wei2="Grass002", P_maai="Grass003", P_ver="Grass001", P_akker="brown_mud_02",
+                 P_berm="Grass003", P_hooi="withered_grass", PF_maistop="Grass002", PF_zwad="withered_grass")
+WATER = ("PF_slootwater", "PF_water")
+SKIP = ("PF_stad", "PG_", "PF_mais", "PF_ver_", "PF_zee", "PF_kust", "PF_far", "PF_horizon")
+LEAF_TRIS, WOOD_TRIS = 30000, 12000    # LOD scan: leaf cards thinned to this, trunk/branches collapsed to this
+LEAFY = ("leaf", "lf_", "twig", "blad", "branch")
+
+
+def bounds(key):
+    i, j = (int(v) for v in key.split("_"))
+    return (i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)
+
+
+def key_of(x, y):
+    return f"{math.floor(x / CELL)}_{math.floor(y / CELL)}"
+
+
+def world_bbox(o):
+    cs = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    return min(c.x for c in cs), min(c.y for c in cs), max(c.x for c in cs), max(c.y for c in cs)
+
+
+def overlaps(bb, b, pad=0.5):
+    return bb[0] < b[2] + pad and bb[2] > b[0] - pad and bb[1] < b[3] + pad and bb[3] > b[1] - pad
+
+
+def clip(me, b):
+    """Cut a (world-space) mesh to the tile rect: the ground meshes run on for km."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    for co, no in (((b[0], 0, 0), (-1, 0, 0)), ((b[2], 0, 0), (1, 0, 0)), ((0, b[1], 0), (0, -1, 0)), ((0, b[3], 0), (0, 1, 0))):
+        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
+        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=no, clear_outer=True)
+    bm.to_mesh(me)
+    bm.free()
+    return len(me.polygons) > 0
+
+
+def local_mw(o):
+    """World matrix of an object in a hidden lib collection (never evaluated, so o.matrix_world can be stale)."""
+    m = o.matrix_basis.copy()
+    while o.parent is not None:
+        m = o.parent.matrix_basis @ o.matrix_parent_inverse @ m
+        o = o.parent
+    return m
+
+
+def tag_materials():
+    for n, tex in FIELD_TEX.items():
+        m = bpy.data.materials.get(n)
+        if m is not None:
+            m["tex"] = tex
+    for m in bpy.data.materials:
+        if m.name.startswith(("riet", "Riet", "G_riet", "P_riet")) or "riet" in m.name.lower():
+            m["plant"] = 1
+
+
+def material_infos(mats, extra):
+    out = {}
+    for m in mats:
+        if m.name in extra:
+            out[m.name] = extra[m.name]
+        elif m.name.startswith(WATER):
+            out[m.name] = dict(master="M_Water")
+        else:
+            out[m.name] = export_ue.material_info(m)
+    return out
+
+
+def base_image(m):
+    if not m or not m.use_nodes:
+        return None
+    b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b and b.inputs["Base Color"].is_linked:
+        n = b.inputs["Base Color"].links[0].from_node
+        for _ in range(4):
+            if n.type == "TEX_IMAGE":
+                return n.image
+            ins = [i for i in n.inputs if i.is_linked]
+            if not ins:
+                break
+            n = ins[0].links[0].from_node
+    return next((n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image
+                 and "nor" not in n.image.name.lower()), None)
+
+
+_DONE = set()
+
+
+def thin_cards(me, keep, rng):
+    """Leaf cards: keep a random share of the cards (loose parts) and grow each kept card by 1/sqrt(keep) about its
+    centre, so the crown keeps its cover and outline (collapsing cards instead makes green blobs)."""
+    n = len(me.vertices)
+    ed = np.empty(len(me.edges) * 2, np.int64)
+    me.edges.foreach_get("vertices", ed)
+    par = np.arange(n)
+
+    def find(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+    for a, b in ed.reshape(-1, 2):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            par[ra] = rb
+    root = np.array([find(i) for i in range(n)])
+    ids, isl = np.unique(root, return_inverse=True)
+    keep_isl = rng.random(len(ids)) < keep
+    co = np.empty(n * 3, np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    cnt = np.bincount(isl, minlength=len(ids))[:, None]
+    cen = np.stack([np.bincount(isl, weights=co[:, k], minlength=len(ids)) for k in range(3)], 1) / np.maximum(cnt, 1)
+    co = cen[isl] + (co - cen[isl]) / math.sqrt(keep)
+    me.vertices.foreach_set("co", co.ravel())
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.verts[i] for i in np.nonzero(~keep_isl[isl])[0]], context="VERTS")
+    bm.to_mesh(me)
+    bm.free()
+
+
+def export_proto(cname):
+    """One scan collection -> decimated joined mesh tile_proto_<scan>.fbx, its base-colour images as PNG."""
+    scan = cname[2:]
+    name = f"tile_proto_{scan}"
+    if name in _DONE:                     # once per run (overwritten every run: the export folder is never deleted)
+        return
+    _DONE.add(name)
+    lib = bpy.data.collections[cname]
+    meshes = [o for o in lib.all_objects if o.type == "MESH"]
+    tri = lambda o: sum(len(p.vertices) - 2 for p in o.data.polygons)  # noqa: E731
+    leafy = lambda o: any(m and any(k in m.name.lower() for k in LEAFY) for m in o.data.materials)  # noqa: E731
+    leaf_t = sum(tri(o) for o in meshes if leafy(o))
+    wood_t = sum(tri(o) for o in meshes if not leafy(o))
+    total = leaf_t + wood_t
+    kl, kw = min(1.0, LEAF_TRIS / max(leaf_t, 1)), min(1.0, WOOD_TRIS / max(wood_t, 1))
+    ratio = (kl, kw)
+    rng = np.random.default_rng(3)
+    tmp = []
+    for o in meshes:
+        me = o.data.copy()
+        if leafy(o) and kl < 1.0:
+            thin_cards(me, kl, rng)
+        t = bpy.data.objects.new(f"tmp_{o.name}", me)
+        bpy.context.scene.collection.objects.link(t)
+        t.matrix_world = local_mw(o)
+        if not leafy(o) and kw < 1.0:
+            d = t.modifiers.new("dec", "DECIMATE")
+            d.ratio = kw
+        tmp.append(t)
+    real = export_ue.realize_all({name: tmp})[name]
+    for t in tmp:
+        bpy.data.objects.remove(t)
+    (OUT / "tex").mkdir(parents=True, exist_ok=True)
+    infos = {}
+    for me, _ in real:
+        for m in me.materials:
+            if m is None or m.name in infos:
+                continue
+            img = base_image(m)
+            if img is None:
+                infos[m.name] = export_ue.material_info(m)
+                continue
+            safe = "".join(ch if ch.isalnum() else "_" for ch in f"{scan}_{m.name}")
+            path = OUT / "tex" / f"{safe}.png"
+            if True:
+                cp = img.copy()
+                cp.filepath_raw = str(path)
+                cp.file_format = "PNG"
+                cp.save()
+                bpy.data.images.remove(cp)
+            infos[m.name] = dict(master="M_Leaf", params=dict(image=str(path).replace("\\", "/")))
+    tris = export_ue.export_group(name, real, OUT, {n: n for n in infos})
+    (OUT / f"{name}.json").write_text(json.dumps(dict(tile=f"proto_{scan}", proto=True, triangles=tris, ratio=ratio,
+                                                      trees=[], materials=infos)), encoding="utf-8")
+    print(f"[polder_export] {name}: {total:,} -> {tris:,} tris (leaf cards kept {kl:.3f}, wood {kw:.3f}), "
+          f"{len(infos)} materials", flush=True)
+
+
+def export_tile(key, coll, farms):
+    b = bounds(key)
+    OUT.mkdir(parents=True, exist_ok=True)
+    made, farm_protos = [], []
+    for f in farms:                       # the farm whose yard centre is in this tile: its buildings become real here
+        cx, cy = f["O"][0] - f["Y"][0] * 50, f["O"][1] - f["Y"][1] * 50
+        if key_of(cx, cy) != key:
+            continue
+        fm = f["obj"].matrix_world.copy()
+        for o in f["obj"].instance_collection.all_objects:
+            mw = fm @ local_mw(o)
+            if o.type == "EMPTY" and o.instance_type == "COLLECTION" and o.instance_collection:
+                farm_protos.append((o.instance_collection, mw))      # the yard's scanned trees: instances
+            elif o.type in ("MESH", "CURVE"):
+                t = o.copy()
+                t.parent = None
+                bpy.context.scene.collection.objects.link(t)
+                t.matrix_world = mw
+                made.append(t)
+        print(f"[polder_export] {key}: farm {f['obj'].name}: {len(made)} parts, {len(farm_protos)} trees", flush=True)
+    bpy.context.view_layer.update()
+    whole = set(made)                     # farm buildings: whole (tile_guard allows 50 m past the cell)
+    statics, reeds, protos, farm = [], [], [], []
+    for c, mw in farm_protos:
+        if c.name.startswith("S_"):
+            loc, rot, sc = mw.decompose()
+            protos.append(dict(proto=c.name[2:], pos=(round(loc.x, 3), round(loc.y, 3), round(loc.z, 3)),
+                               yaw=round(math.degrees(rot.to_euler().z), 2), scale=round(sc.x, 4)))
+    for o in list(coll.all_objects) + made:
+        if o.name.startswith(SKIP):
+            continue
+        if o.type == "EMPTY" and o.instance_type == "COLLECTION" and o.instance_collection \
+                and o.instance_collection.name.startswith("S_"):
+            x, y = o.matrix_world.translation.x, o.matrix_world.translation.y
+            if b[0] <= x < b[2] and b[1] <= y < b[3]:
+                loc, rot, sc = o.matrix_world.decompose()
+                protos.append(dict(proto=o.instance_collection.name[2:], pos=(round(x, 3), round(y, 3), round(loc.z, 3)),
+                                   yaw=round(math.degrees(rot.to_euler().z), 2), scale=round(sc.x, 4)))
+            continue
+        if o.type not in ("MESH", "CURVE") or any(m.type == "NODES" for m in getattr(o, "modifiers", [])):
+            continue
+        if o in whole:
+            farm.append(o)
+            continue
+        if not overlaps(world_bbox(o), b):
+            continue
+        (reeds if o.name.startswith("P_riet") else statics).append(o)
+    groups = {f"tile_{key}": statics, "farm": farm}
+    if reeds:
+        groups[f"tile_{key}_riet"] = reeds
+    real = export_ue.realize_all(groups)
+    for g, items in real.items():         # world space, cut to the tile (the farm's buildings stay whole)
+        keep = []
+        for me, mw in items:
+            me.transform(mw)
+            if g == "farm" or clip(me, b):
+                keep.append((me, Matrix.Identity(4)))
+            else:
+                bpy.data.meshes.remove(me)
+        real[g] = keep
+    real[f"tile_{key}"] += real.pop("farm")
+    bad = tile_guard.check(key, b, real)
+    if bad:
+        print("\n".join(f"[guard] {p}" for p in bad), flush=True)
+        raise SystemExit(f"[polder_export] {key}: tile_guard found {len(bad)} problems, not exported")
+    tag_materials()
+    mats = {m for items in real.values() for me, _ in items for m in me.materials if m}
+    infos = material_infos(mats, {})
+    tris = {}
+    for g, items in real.items():
+        tris[g] = export_ue.export_group(g, items, OUT, {n: n for n in infos})
+    for cname in sorted({f"S_{p['proto']}" for p in protos}):
+        export_proto(cname)
+    (OUT / f"tile_{key}.json").write_text(json.dumps(dict(tile=key, bounds=b, triangles=tris, trees=[], protos=protos,
+                                                          materials=infos)), encoding="utf-8")
+    print(f"[polder_export] {key}: {len(statics)} statics, {len(reeds)} reeds, {len(protos)} instances "
+          f"({sorted({p['proto'] for p in protos})}), {tris} tris, {len(infos)} materials", flush=True)
+    for o in made:                        # the made-real farm goes again (the next tile may not have it)
+        bpy.data.objects.remove(o)
+
+
+def self_test():
+    assert bounds("-23_-1") == (-2300.0, -100.0, -2200.0, 0.0) and key_of(-2250.0, -0.5) == "-23_-1"
+    me = bpy.data.meshes.new("t")
+    me.from_pydata([(-50, -50, 0), (150, -50, 0), (150, 50, 0), (-50, 50, 0)], [], [(0, 1, 2, 3)])
+    assert clip(me, (0, 0, 100, 100))
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    assert min(xs) >= -1e-4 and max(xs) <= 100 + 1e-4 and min(ys) >= -1e-4, (xs, ys)
+    bpy.data.meshes.remove(me)
+
+
+def run(keys, coll, farms, views=None):
+    """views: the Blender cameras {name: (eye, target, focal)}; the ground views of the test tiles and one aerial
+    per tile go to OUT/views.json for tools/unreal/shoot_polder.py."""
+    self_test()
+    for k in keys:
+        export_tile(k, coll, farms)
+    if views:
+        out = {f"polder_{n}": [list(views[n][0]), list(views[n][1])] for n in ("boer", "dijkweg") if n in views}
+        for k in keys:
+            x0, y0, x1, y1 = bounds(k)
+            cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            out[f"polder_lucht_{k}"] = [[cx - 90, cy - 120, 60], [cx, cy, 0]]
+        (OUT / "views.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
