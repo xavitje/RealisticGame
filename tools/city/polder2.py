@@ -545,6 +545,7 @@ def animals(fields, coll, rng):
     """Cows in the pastures (a herd of 15-40, loosely together, all grazing more or less one way), sheep in one
     smaller field, two or three horses in another."""
     koe, schaap, paard = scan_lib("koe"), scan_lib("schaap"), scan_lib("paard")
+    H = (1.45, 0.85, 1.45, 1.65)                 # withers height in m: the downloads come in arbitrary units
     wei = [f for f in fields if f["use"] in ("wei", "wei2")]
     n = 0
     for k, f in enumerate(wei):
@@ -557,7 +558,8 @@ def animals(fields, coll, rng):
         for i in range(cnt):
             x = min(max(cx + rng.gauss(0, 18), f["x0"] + 4), f["x1"] - 4)
             y = min(max(cy + rng.gauss(0, 12), f["y0"] + 4), f["y1"] - 4)
-            place_scan(kind, f"P_dier{k}_{i}", (x, y, 0.1), heading + rng.gauss(0, 0.8), coll, rng)
+            place_scan(kind, f"P_dier{k}_{i}", (x, y, 0.1), heading + rng.gauss(0, 0.8), coll, rng,
+                       H[k % 4] * rng.uniform(0.92, 1.06))
             n += 1
     return n
 
