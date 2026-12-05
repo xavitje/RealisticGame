@@ -28,8 +28,14 @@ def front(pid):
 
     user32.EnumWindows(ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(cb), 0)
     for h in found:
+        if user32.GetForegroundWindow() == h:
+            continue
         user32.ShowWindow(h, 9)  # SW_RESTORE
+        # Windows refuses SetForegroundWindow while another app has focus (05-12: the editor then ran in the
+        # background at ~3 fps with coarse Nanite); a synthetic Alt press lifts that lock
+        user32.keybd_event(0x12, 0, 0, 0)        # VK_MENU down
         user32.SetForegroundWindow(h)
+        user32.keybd_event(0x12, 0, 2, 0)        # KEYEVENTF_KEYUP
 
 
 def main():
