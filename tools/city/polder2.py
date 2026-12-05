@@ -697,7 +697,12 @@ def main():
         elif u == "mais":
             print(f"[polder] maize: {maize(f, coll, cams, rng)} plants", flush=True)
     for k, x in enumerate(np.arange(X0 + 4, X1, 9.0)):                        # pollard willows along the road
-        knotwilg(f"P_wilg{k}", (x + rng.uniform(-1, 1), ROAD_Y + ROAD_W / 2 + 2.2), rng, coll)
+        at = (x + rng.uniform(-1, 1), ROAD_Y + ROAD_W / 2 + 2.2)
+        if scan_lib("knotwilg"):              # scanned pollard willows (Sketchfab) where downloaded
+            place_scan(scan_lib("knotwilg"), f"P_wilg{k}", (*at, -0.3), rng.uniform(0, 6.28), coll, rng,
+                       rng.uniform(4.5, 6.5))
+        else:
+            knotwilg(f"P_wilg{k}", at, rng, coll)
     fence("P_raster_weg", ((X0, -HALF - 0.4), (X1, -HALF - 0.4)), coll, m, rng)
     for f in fields:                                                           # cross fences, one gate + dam per field
         if f["x0"] > X0:
