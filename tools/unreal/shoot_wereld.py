@@ -49,6 +49,7 @@ EXTRA = {
     "v2_parkeergarage": ((-935.4, -99.6, 1.7), (-887.6, -46.8, 8.0)),
     "v2_warenhuis": ((-166.1, 547.5, 1.7), (-121.2, 594.0, 8.0)),
     # wijk 2 test tiles (04-12): the park lake bank (-9_-6) and a street in the tuinstad (6_3, the street at y 372..386)
+    "v2_nieuwbouw_test": ((-1357.0, -389.5, 1.7), (-1395.0, -377.0, 4.0)),   # wijk 3 test tile -14_-4, along the sidewalk
     "v2_meer_oever": ((-872.0, -513.0, 1.7), (-845.0, -570.0, -0.6)),
     "v2_tuinstad_test": ((615.0, 378.0, 1.7), (690.0, 392.0, 6.0)),
     "v2_riet_dichtbij": ((-886.5, -520.5, 1.7), (-890.0, -527.5, -0.4)),
