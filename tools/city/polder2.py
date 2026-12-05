@@ -11,6 +11,7 @@
   the yard (erfbeplanting).
 
 Run: python tools/city/polder2.py -- [--samples 32] [--res 1600x900] [--views weg,hek,lucht]
+     ... -- --full --views overzicht,n201,dijkweg,oost,boer,dieren,wortel,wortel2: the whole ring (polder_full.py)
 Writes renders/stad/polder/<view>.png. Review render only (Unreal comes after Rafi's OK).
 """
 import argparse
@@ -42,6 +43,7 @@ def parse():
     ap.add_argument("--res", default="1600x900")
     ap.add_argument("--views", default="weg,hek,lucht")
     ap.add_argument("--look", default="AgX - Medium High Contrast")
+    ap.add_argument("--full", action="store_true", help="the whole polder round the v2 city (polder_full.py)")
     return ap.parse_args(argv)
 
 
@@ -677,6 +679,9 @@ VIEWS = dict(
 
 def main():
     a = parse()
+    if a.full:
+        import polder_full
+        return polder_full.main(a)
     out = rm.ROOT / "renders" / "stad" / "polder"
     out.mkdir(parents=True, exist_ok=True)
     sc = st.setup(a)
