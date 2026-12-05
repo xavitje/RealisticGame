@@ -308,7 +308,63 @@ def materials():
     m["lijn"] = mat("PF_lijn", lambda n: bs.simple(n, (0.80, 0.80, 0.76), 0.6, noise=0.4, scale=30.0))
     m["rail"] = mat("PF_rail", lambda n: bs.simple(n, (0.55, 0.56, 0.57), 0.35, metallic=0.9))
     m["erf"] = mat("PF_erfbeton", lambda n: bs.lib("beton", n, dirt=0.9, wear=0.6))
+    m["sloot"] = sloot_water("PF_slootwater")
     return m
+
+
+def sloot_water(name):
+    """Ditch water seen from the road: dark, peaty, a little green, with drifting duckweed (kroos) rafts and a
+    slightly broken reflection (fine ripples, softened specular) so it never reads as a pale strip of concrete."""
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    m_ = bpy.data.materials.new(name)
+    m_.use_nodes = True
+    N, L = m_.node_tree.nodes, m_.node_tree.links
+    b = N["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (0.010, 0.020, 0.011, 1)
+    b.inputs["Roughness"].default_value = 0.12
+    b.inputs["IOR"].default_value = 1.33
+    b.inputs["Specular IOR Level"].default_value = 0.12       # peat-brown water under a hazy sky: muted reflection
+    tc = N.new("ShaderNodeNewGeometry")                      # world position: the sweeps carry no useful UV/object frame
+    rip = N.new("ShaderNodeTexNoise")
+    rip.inputs["Scale"].default_value, rip.inputs["Detail"].default_value = 4.0, 8.0
+    L.new(tc.outputs["Position"], rip.inputs["Vector"])
+    bump = N.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.12
+    L.new(rip.outputs["Fac"], bump.inputs["Height"])
+    L.new(bump.outputs[0], b.inputs["Normal"])
+    kroos = N.new("ShaderNodeBsdfPrincipled")
+    kroos.inputs["Base Color"].default_value = (0.022, 0.055, 0.008, 1)
+    kroos.inputs["Roughness"].default_value = 0.85
+    kroos.inputs["Specular IOR Level"].default_value = 0.15   # wet fronds, but matt: no pale sheen at grazing angles
+    grain = N.new("ShaderNodeTexVoronoi")
+    grain.inputs["Scale"].default_value = 160.0
+    L.new(tc.outputs["Position"], grain.inputs["Vector"])
+    kb = N.new("ShaderNodeBump")
+    kb.inputs["Strength"].default_value = 0.08
+    L.new(grain.outputs["Distance"], kb.inputs["Height"])
+    L.new(kb.outputs[0], kroos.inputs["Normal"])
+    drift = N.new("ShaderNodeTexNoise")                       # rafts of a few m, about half the surface
+    drift.inputs["Scale"].default_value, drift.inputs["Detail"].default_value = 0.18, 4.0
+    drift.inputs["Roughness"].default_value = 0.6
+    L.new(tc.outputs["Position"], drift.inputs["Vector"])
+    nz = N.new("ShaderNodeTexWhiteNoise")                     # ragged raft edge: single fronds
+    L.new(grain.outputs["Position"], nz.inputs["Vector"])
+    mix = N.new("ShaderNodeMath")
+    mix.operation = "MULTIPLY_ADD"
+    L.new(nz.outputs["Value"], mix.inputs[0])
+    mix.inputs[1].default_value = 0.08
+    L.new(drift.outputs["Fac"], mix.inputs[2])
+    mask = N.new("ShaderNodeMath")
+    mask.operation = "GREATER_THAN"
+    L.new(mix.outputs[0], mask.inputs[0])
+    mask.inputs[1].default_value = 0.57
+    mx = N.new("ShaderNodeMixShader")
+    L.new(mask.outputs[0], mx.inputs[0])
+    L.new(b.outputs[0], mx.inputs[1])
+    L.new(kroos.outputs[0], mx.inputs[2])
+    L.new(mx.outputs[0], N["Material Output"].inputs["Surface"])
+    return m_
 
 
 def ditch_prof(c, d, z0=0.0):
@@ -343,7 +399,7 @@ def ditch_run(name, line, depth, step, coll, m, out):
     o = sweep(name, line, lambda s: ditch_prof(0.0, dz(s)), m["berm"], coll, step)
     out["banks"].append(o)
     if max(depth) > 0.6:
-        out["water"].append(sweep(name + "_w", line, [(-1.25, WL), (1.25, WL)], m["water"], coll, max(step, 20.0)))
+        out["water"].append(sweep(name + "_w", line, [(-1.25, WL), (1.25, WL)], m["sloot"], coll, max(step, 20.0)))
     out["ditch_lines"].append((line, depth, step, L))
 
 
@@ -444,7 +500,7 @@ def road_side(w, roads, farms, coll, m, rng, out):
                                                 ditch_prof(c, dep[min(len(dep) - 1, int(round(s / step)))])][::so]
             out["banks"].append(sweep(f"PF_wegsloot_{r['id']}_{s_}", line, prof, m["berm"], coll, step))
             sweep(f"PF_wegsloot_{r['id']}_{s_}_w", line, [(s_ * (c - 1.25), WL), (s_ * (c + 1.25), WL)][::s_],
-                  m["water"], coll, 20.0)
+                  m["sloot"], coll, 20.0)
             out["ditch_lines"].append(([(p[0] + n[0] * s_ * c, p[1] + n[1] * s_ * c) for p, n, _ in fr], depth, step,
                                        fr[-1][2]))
             out["dams"] += [(r["id"], s_, d) for d in dams]
@@ -513,6 +569,8 @@ def gate_obj(name, g0, g1, coll, m):
     """A 4 m galvanised five-bar field gate (landhek) between two heavy posts, closed, from g0 along g1 - g0."""
     ux, uy = g1[0] - g0[0], g1[1] - g0[1]
     L = math.hypot(ux, uy)
+    if L < 1e-6:                                  # a dam at the very end of a resampled line: no direction, no gate
+        return
     ux, uy = ux / L, uy / L
     gx, gy = g0[0] + ux * 0.1, g0[1] + uy * 0.1
     _curve(name + "_palen", [[(gx - ux * 0.2, gy - uy * 0.2, -0.3, 0.1), (gx - ux * 0.2, gy - uy * 0.2, 1.35, 0.1)],
@@ -540,8 +598,50 @@ def farm_libs(m, n=2):
             if o.parent is None:
                 o.location.x -= 262.0
                 o.location.y -= p2.ROAD_Y - 4.0
+        rng = random.Random(70 + k)
+        # erfbeplanting: a windbreak of poplars behind the yard, alders/limes down the west side, two limes by the
+        # house; the yard sits in its own green block as Dutch farms do
+        for j, lx in enumerate(np.arange(-72.0, 73.0, 8.0)):
+            p2.tree("italiaanse_populier" if k == 0 else "zwarte_populier", f"P_erfwind{k}_{j}",
+                    (lx + rng.uniform(-1.2, 1.2), -116.0 + rng.uniform(-1.5, 1.5), 0.0), rng, lib,
+                    rng.uniform(22.0, 27.0))
+        for j, ly in enumerate(np.arange(-14.0, -106.0, -11.0)):
+            p2.tree(("linde", "rode_eik", "kastanje")[j % 3], f"P_erfzij{k}_{j}",
+                    (-75.0 + rng.uniform(-1.5, 1.5), ly + rng.uniform(-2, 2), 0.0), rng, lib, rng.uniform(13.0, 18.0))
+        for j, (lx, ly) in enumerate(((-28.0, -3.5), (2.0, -3.0), (74.0, -60.0), (74.0, -95.0))):
+            p2.tree("linde", f"P_erfvoor{k}_{j}", (lx, ly, 0.0), rng, lib, rng.uniform(10.0, 14.0))
         libs.append(lib)
     return libs
+
+
+def dirty_yard(name):
+    """Farmyard concrete as it is used: tractor-tyre mud, manure and moss stains in broad patches over the slab."""
+    mt = bpy.data.materials.get(name)
+    if mt is None or not mt.use_nodes or mt.get("pf_dirty"):
+        return
+    N, L = mt.node_tree.nodes, mt.node_tree.links
+    b = next(n for n in N if n.type == "BSDF_PRINCIPLED")
+    sock = b.inputs["Base Color"]
+    src = sock.links[0].from_socket if sock.links else None
+    geo = N.new("ShaderNodeNewGeometry")
+    nz = N.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = 0.09, 6.0
+    nz.inputs["Roughness"].default_value = 0.65
+    L.new(geo.outputs["Position"], nz.inputs["Vector"])
+    ramp = N.new("ShaderNodeValToRGB")
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.40, (0.20, 0.17, 0.12, 1)
+    e[1].position, e[1].color = 0.66, (0.68, 0.66, 0.62, 1)
+    L.new(nz.outputs["Fac"], ramp.inputs["Fac"])
+    mx = N.new("ShaderNodeMixRGB")
+    mx.blend_type, mx.inputs["Fac"].default_value = "MULTIPLY", 1.0
+    if src is not None:
+        L.new(src, mx.inputs["Color1"])
+    else:
+        mx.inputs["Color1"].default_value = sock.default_value[:]
+    L.new(ramp.outputs["Color"], mx.inputs["Color2"])
+    L.new(mx.outputs["Color"], sock)
+    mt["pf_dirty"] = 1
 
 
 def farm_frame(p, n, side, h):
@@ -593,7 +693,12 @@ def place_farms(w, roads, libs, coll, m, rng):
                           lambda s_, L_=math.dist(a0, a1): [(-3.0, 0.3 + (0.04 - 0.3) * min(1, s_ / L_)),
                                                             (3.0, 0.3 + (0.04 - 0.3) * min(1, s_ / L_))], m["erf"],
                           coll, 1.0)
-                    farms.append(dict(O=O, X=X, Y=Y, road=r["id"], s=s, side=sd, obj=e, corners=corners))
+                    # the farm's own ground: pasture round the yard, flush with the 4 cm concrete floor
+                    cells = [[to_world(O, X, Y, lx, ly) for lx, ly in ((gx, gy), (gx + 5, gy), (gx + 5, gy - 5),
+                                                                       (gx, gy - 5))]
+                             for gx in np.arange(-FARM_X, FARM_X, 5.0) for gy in np.arange(0.0, -FARM_Y, -5.0)]
+                    fill = quads(f"PF_erfgrond{len(farms)}", cells, m["wei"], coll, 0.012)
+                    farms.append(dict(O=O, X=X, Y=Y, road=r["id"], s=s, side=sd, obj=e, corners=corners, fill=fill))
                     side = -sd
                     break
             s += rng.uniform(700, 1000)
@@ -931,19 +1036,67 @@ def _maize_gn(lib):
     return ng
 
 
-def maize_canopy(o, name, coll, m):
-    """A far maize field: the field's own outline raised to 2.4 m with sides down to the ground."""
-    bm = bmesh.new()
-    bm.from_mesh(o.data)
-    for v in bm.verts:
-        v.co.z += 2.4
-    edges = [e for e in bm.edges if e.is_boundary]
-    ret = bmesh.ops.extrude_edge_only(bm, edges=edges)
-    for v in [g for g in ret["geom"] if isinstance(g, bmesh.types.BMVert)]:
-        v.co.z = 0.05
-    bm.normal_update()
-    bs.uv_world(bm)
-    return bs.mesh_obj(name, bm, m["mais_top"], coll)
+def maize_lod_lib(rng):
+    """Cheap maize plants for the far rows (~40 faces): a 3-sided stalk and 9 leaves of 3 segments, a bit broader so
+    the sparser stand still closes up in perspective."""
+    if "PF_mais_lod" in bpy.data.collections:
+        return bpy.data.collections["PF_mais_lod"]
+    lib = bpy.data.collections.new("PF_mais_lod")
+    leaf = mat("P_maisblad", lambda n: bs.simple(n, (0.09, 0.20, 0.04), 0.6, noise=0.2, scale=8.0))
+    for i in range(6):                                         # 6 like the near lib (the GN picks index 0-5)
+        H = rng.uniform(2.2, 2.7)
+        bm = bmesh.new()
+        st_ = bmesh.ops.create_cone(bm, cap_ends=False, segments=3, radius1=0.02, radius2=0.01, depth=H)
+        bmesh.ops.translate(bm, vec=(0, 0, H / 2), verts=st_["verts"])
+        for k in range(9):
+            z = 0.35 + (H - 0.7) * k / 8
+            a_ = k * 2.4 + rng.uniform(-0.3, 0.3)
+            Ln = 0.95 * math.sin(math.pi * (0.15 + 0.7 * k / 8)) + 0.3
+            d = Vector((math.cos(a_), math.sin(a_), 0))
+            sd = Vector((-d.y, d.x, 0))
+            prev = None
+            for t in (0.0, 0.4, 0.75, 1.0):
+                c = d * Ln * t + Vector((0, 0, z + 0.45 * Ln * math.sin(math.pi * 0.6 * t) - 0.3 * Ln * t * t))
+                wd = 0.11 * (1 - 0.7 * t) + 0.01
+                v = (bm.verts.new(c - sd * wd), bm.verts.new(c + sd * wd))
+                if prev:
+                    bm.faces.new((prev[0], prev[1], v[1], v[0]))
+                prev = v
+        me = bpy.data.meshes.new(f"PF_mais_lod{i}")
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(leaf)
+        lib.objects.link(bpy.data.objects.new(f"PF_mais_lod{i}", me))
+    return lib
+
+
+def maize_far(w, f, coll, cams, rng, k, r0=320.0, r1=1800.0):
+    """Maize beyond the near plants: the same 0.75 m rows of cheap plants, a plant every 0.45 m out to 700 m and
+    every 0.9 m beyond (the rows close up in perspective). Fields that start past 1200 m stay flat with the
+    crop-coloured ground: never a raised block."""
+    us = np.arange(f["u0"] + 1.0, f["u1"] - 1.0, 0.75)
+    vs = np.arange(f["v0"] + 1.0, f["v1"] - 1.0, 0.45)
+    U, Vv = np.meshgrid(us, vs, indexing="ij")
+    U, Vv = U.ravel(), Vv.ravel()
+    X, Y = (U, Vv) if f["ax"] == 0 else (Vv, U)
+    C = np.array(cams)
+    D = np.sqrt(((X[:, None] - C[None, :, 0]) ** 2 + (Y[:, None] - C[None, :, 1]) ** 2).min(axis=1))
+    row = np.round((Vv - vs[0]) / 0.45).astype(int)
+    keep = (D >= r0) & (D < r1) & ((D < 700.0) | (row % 2 == 0))
+    X, Y = X[keep], Y[keep]
+    verts = [(x + rng.uniform(-0.05, 0.05), y + rng.uniform(-0.06, 0.06), 0.1) for x, y in zip(X, Y)
+             if free(w, x, y, 0.5)]
+    if not verts:
+        return 0
+    me = bpy.data.meshes.new(f"PF_maisver_pts{k}")
+    me.from_pydata(verts, [], [])
+    o = bs.link(bpy.data.objects.new(f"PF_maisver{k}", me), coll)
+    ng = bpy.data.node_groups.get("PF_mais_gn_lod")
+    if ng is None:
+        ng = _maize_gn(maize_lod_lib(rng))
+        ng.name = "PF_mais_gn_lod"
+    o.modifiers.new("mais", "NODES").node_group = ng
+    return len(verts)
 
 
 ANIMAL_H = dict(koe=1.45, schaap=0.85, paard=1.65)
@@ -998,7 +1151,7 @@ def far_zone(w, roads, coll, m, rng):
             ditches.append([P(ax, U - 1.3, v0), P(ax, U + 1.3, v0), P(ax, U + 1.3, v1), P(ax, U - 1.3, v1)])
     for i, rs in rects.items():
         quads(f"PF_ver_velden{i}", rs, uses[i], coll, 0.0)
-    quads("PF_ver_sloten", ditches, m["water"], coll, -0.05)
+    quads("PF_ver_sloten", ditches, m["sloot"], coll, -0.05)
     for nm, lo, hi in (("Z", (-30000, -30000), (30000, YS - FAR)), ("W", (-30000, YS - FAR), (XW - FAR, YN + 100)),
                        ("O", (XE + FAR, YS - FAR), (30000, YN + 100))):
         quads(f"PF_horizon{nm}", [[lo, (hi[0], lo[1]), hi, (lo[0], hi[1])]], m["ver"], coll, -0.02)
@@ -1163,6 +1316,8 @@ def main(a):
     riv, riv_far = amstel(w)
     build_river(w, riv, riv_far, coll, m, out)
     libs = farm_libs(m)
+    for nm in ("P_erfbeton", "PF_erfbeton"):
+        dirty_yard(nm)
     farms = place_farms(w, roads, libs, coll, m, rng)
     print(f"[polder_full] farms: {len(farms)}", flush=True)
     V = views(w, roads, farms, [], out)
@@ -1203,10 +1358,12 @@ def main(a):
             f["show"] = True
     fields = []
     counts = {}
+    n_far = 0
     for k, f in enumerate(rects):
         u = f["use"]
         dc = dist_cams(ground, frect_world(f))
-        mat_ = m["akker" if u == "akker" else "maai" if u in ("maai", "balen") else "wei2" if u == "wei2" else "wei"]
+        mat_ = m["akker" if u == "akker" else "maai" if u in ("maai", "balen") else "wei2" if u == "wei2"
+                 else "mais_top" if u == "mais" and dc >= 1200 else "akker" if u == "mais" else "wei"]
         o = field_mesh(w, f, f"PF_veld{k}", mat_, coll, furrows=(u == "akker" and dc < 300))
         if o is None:
             continue
@@ -1216,13 +1373,13 @@ def main(a):
         if u == "mais":
             if dc < 320:
                 maize_plants(w, f, coll, ground, rng, k)
-            else:
-                maize_canopy(o, f"PF_maistop{k}", coll, m)
+            if dc < 1200 and n_far < 3_000_000:              # the rest of the field (whole field, so no bare end)
+                n_far += maize_far(w, f, coll, ground, rng, k)
         elif u == "maai" and rng.random() < 0.6:
             hay_rows(w, f, coll, m, rng, ground, k)
         elif u == "balen":
             bales(w, f, coll, m, rng, k)
-    print(f"[polder_full] fields: {len(fields)} {counts}", flush=True)
+    print(f"[polder_full] fields: {len(fields)} {counts}, far maize plants {n_far}", flush=True)
     # herds: the show herd, then cows / sheep / horses in some of the pastures (instances, ~2500 at most)
     for f in fields:
         if f.get("show"):
@@ -1257,6 +1414,14 @@ def main(a):
                 groen.meadow(f"PG_{f['obj'].name}", f["obj"], coll, ground, "weiland", seed=20, r_full=35.0, r_end=150.0)
             elif f["use"] in ("maai", "balen"):
                 groen.meadow(f"PG_{f['obj'].name}", f["obj"], coll, ground, "gazon", seed=30, r_full=25.0, r_end=100.0)
+    for f in farms:
+        if near_obj(f["fill"], 150.0):
+            def off_yard(x, y, f=f):
+                dx, dy = x - f["O"][0], y - f["O"][1]
+                lx, ly = dx * f["X"][0] + dy * f["X"][1], dx * f["Y"][0] + dy * f["Y"][1]
+                return 0.0 if (-66.6 < lx < 67.6 and -95.6 < ly < -2.4) or (abs(lx) < 3.2 and ly > -3.0) else 1.0
+            groen.meadow(f"PG_{f['fill'].name}", f["fill"], coll, ground, "weiland", seed=40, r_full=35.0, r_end=150.0,
+                         mask=off_yard)
     for k, o in enumerate(out["verges"] + out["banks"]):
         if near_obj(o, 140.0):
             groen.meadow(f"PG_rand{k}", o, coll, ground, "ruig", seed=10 + k % 7, r_full=30.0, r_end=140.0)
@@ -1277,5 +1442,8 @@ def main(a):
             print(f"[polder_full] no view {v}", flush=True)
             continue
         loc, tgt, f = V[v]
+        for o in coll.objects:
+            if o.name.startswith("PF_stad_"):
+                o.hide_render = loc[2] < 50.0            # stand-in massing only for the aerial views
         st.camera(sc, v, loc, tgt, f).data.clip_end = 30000.0
         st.render(sc, v, out_dir, np.random.default_rng(7), a.look, dict(view=v))
