@@ -533,7 +533,7 @@ def place_scan(libs, name, loc, yaw, coll, rng, height=None):
 
 def tree(kind, name, loc, rng, coll, height):
     """A scanned tree if one is downloaded, else the old procedural one (so the script still runs anywhere)."""
-    libs = scan_lib(kind)
+    libs = scan_lib(kind) or scan_lib("rode_eik")          # kastanje/linde may not be downloaded on every machine
     if libs:
         return [place_scan(libs, name, loc, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
     if "populier" in kind:
@@ -604,9 +604,37 @@ def erf(coll, m, rng):
     for k, (x, y) in enumerate([(190, ROAD_Y - 10), (190, ROAD_Y - 30), (190, ROAD_Y - 52), (190, ROAD_Y - 75),
                                 (190, ROAD_Y - 100), (210, ROAD_Y - 112), (245, ROAD_Y - 112), (285, ROAD_Y - 112),
                                 (325, ROAD_Y - 108), (338, ROAD_Y - 80), (338, ROAD_Y - 45), (338, ROAD_Y - 14)]):
-        out += tree(("rode_eik", "zwarte_populier")[k % 2], f"P_erfboom{k}",
-                    (x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), 0.0), rng, coll, (16.0, 24.0)[k % 2])
+        out += tree(("kastanje", "rode_eik", "linde", "zwarte_populier")[k % 4], f"P_erfboom{k}",
+                    (x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), 0.0), rng, coll, (17.0, 19.0, 18.0, 24.0)[k % 4])
     return out
+
+
+def village(coll, rng, cx, cy):
+    """The next village on the horizon round its church: streets of 70s terraces and semi-detached houses, trees in
+    between (the church tower and spire follow in far())."""
+    mats = rmo.gevel.materials()
+    nb_ = rmo.nb
+    k = 0
+    for row in range(-3, 4):
+        for col in range(-2, 3):
+            if abs(row) <= 1 and abs(col) <= 0:
+                continue                      # the church square
+            if rng.random() < 0.25:
+                continue
+            x, y = cx + col * 75 + rng.uniform(-6, 6), cy + row * 42
+            parts, _ = (nb_.rijtjes_70(0.0, rng, mats, coll, n=rng.randint(4, 7)) if rng.random() < 0.6 else
+                        nb_.tweekap(0.0, rng, mats, coll))
+            rmo.group(f"P_dorp{k}", parts, (x, y, 0.0), math.pi if row < 0 else 0.0, coll)
+            for j in range(2):
+                tree(("linde", "kastanje", "rode_eik")[(k + j) % 3], f"P_dorpboom{k}_{j}",
+                     (x + rng.uniform(-30, 30), y + rng.uniform(16, 24) * (1 if row >= 0 else -1), 0.0), rng, coll,
+                     rng.uniform(12, 20))
+            k += 1
+    nave = rmo.nb.brick("P_kerkmuur", (0.70, 0.50, 0.40))
+    parts = [bs.slab("P_schip", (0, 0, 0), (26, 12, 9), nave, coll=coll)]
+    parts += nb_.pitched("P_schip", 0.0, 26, 9, 12, 50, nb_.roof_tiles("P_kerkdak", (0.30, 0.30, 0.32)), nave, coll)[0]
+    rmo.group("P_kerkschip", parts, (cx + 8, cy - 2, 0.0), 0.0, coll)
+    print(f"[polder] village: {k} house groups", flush=True)
 
 
 def far(coll, m, rng):
@@ -615,10 +643,20 @@ def far(coll, m, rng):
     for nm, lo, hi in (("N", (-20000, 500, -0.05), (20000, 20000, 0.0)), ("O", (600, -20000, -0.05), (20000, 500, 0.0)),
                        ("W", (-20000, -20000, -0.05), (0, 500, 0.0)), ("Z", (0, -20000, -0.05), (600, -200, 0.0))):
         bs.slab(f"P_ver{nm}", lo, hi, m["ver"], coll=coll)
-    for k, (x, y, yaw) in enumerate(((1400, 900, 0.4), (-600, 1500, -0.2), (900, 2200, 0.1))):
+    far_farms = ((1400, 900, 0.4), (-600, 1500, -0.2), (900, 2200, 0.1), (2300, 1300, 1.2), (-1500, 900, 0.9),
+                 (-1900, 2600, 0.0), (300, 3400, -0.5), (3400, 2300, 0.3), (1700, 4200, 1.0))
+    for k, (x, y, yaw) in enumerate(far_farms):
         rmo.boerderij(f"P_verboer{k}", (x, y, 0.0), yaw, coll, rng)
-        for j in range(14):
-            tree("italiaanse_populier", f"P_verpop{k}_{j}", (x - 25 + j * 6.5, y + 40, 0.0), rng, coll, 26.0)
+        c, s_ = math.cos(yaw), math.sin(yaw)
+        if k % 3 != 2:                        # a windbreak of Lombardy poplars behind the yard (local y = 40 m)
+            for j in range(14):
+                lx, ly = -25 + j * 6.5, 40.0
+                tree("italiaanse_populier", f"P_verpop{k}_{j}", (x + c * lx - s_ * ly, y + s_ * lx + c * ly, 0.0), rng, coll, 26.0)
+        for j in range(rng.randint(3, 6)):    # and a few broad trees round the house
+            lx, ly = rng.uniform(-14, 26), rng.uniform(-14, -6)
+            tree(("kastanje", "linde", "rode_eik", "zwarte_populier")[j % 4], f"P_verboom{k}_{j}",
+                 (x + c * lx - s_ * ly, y + s_ * lx + c * ly, 0.0), rng, coll, rng.uniform(15, 22))
+    village(coll, rng, 2600, 3300)
     nb_ = rmo.nb
     toren = mat("P_toren", lambda n: bs.lib("baksteen", n, dirt=0.4))
     bs.slab("P_kerk", (2600, 3300, 0), (2608, 3308, 22), toren, coll=coll)
@@ -631,6 +669,8 @@ VIEWS = dict(
     weg=((60.0, ROAD_Y + 0.8, 1.7), (260.0, ROAD_Y + 8.0, 2.0), 30),        # cycling along the polder road
     hek=((120.0, 4.0, 1.7), (260.0, 60.0, 1.2), 26),                         # at a field gate, over maize and pasture
     lucht=((-60.0, -140.0, 140.0), (300.0, 220.0, 0.0), 28),                 # from the air: the mosaic and the farm
+    boer=((214.0, -24.0, 1.7), (244.0, -40.0, 3.0), 28),                     # the farmhouse gable from the yard road
+    dorp=((2300.0, 2700.0, 40.0), (2600.0, 3300.0, 8.0), 50),                # test only: the village close up
 )
 
 
