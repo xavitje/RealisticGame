@@ -200,6 +200,8 @@ def main():
         bank(tile, coll, rng)
     if tile["sidewalks"]:
         brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
+    if tile.get("meadow"):                # v2 edge cells: the polder's grass up to the cell edge (rand.py --v2)
+        brs.poly_mesh("Meadow", tile["meadow"], 0.0, bs.lib("weiland", "Rand_gras"), coll, depth=0.3)
     if tile.get("grass"):                 # stad: park lawns
         brs.poly_mesh("Grass", tile["grass"], 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
     if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)

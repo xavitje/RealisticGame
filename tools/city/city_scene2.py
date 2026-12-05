@@ -369,6 +369,16 @@ def main():
                 del t["bank"]
             t["reeds"] = [(x, y, round(-BANK_DROP * min(1.0, shore.distance(Point(x, y)) / BANK_W), 3), yaw)
                           for x, y, yaw in reeds if tb.contains(Point(x, y))]
+    # 05-12 (wijk 3 test): the polder round the v2 city (rand.py --v2) leaves out every tile's whole 100 m cell, so
+    # what the plan leaves empty in an edge cell becomes meadow here (outside the old 2 x 2 km box, not in the sea)
+    sea = multi(c["sea"]) if c.get("sea") else Polygon()
+    covered = unary_union([land, side, asphalt, grass, water.intersection(area), sea]).buffer(0.05)
+    for k, t in tiles.items():
+        if "bounds" not in t or box(-1000, -1000, 1000, 1000).contains(box(*t["bounds"]).centroid):
+            continue
+        rest = box(*t["bounds"]).difference(covered)
+        if rest.area > 1.0:
+            t["meadow"] = cs.rings0(rest)
     tiles = {k: t for k, t in tiles.items() if "bounds" in t and (t["buildings"] or t["rows"] or t["land"] or t["water"])}
     (OUT / "tiles.json").write_text(json.dumps(tiles), encoding="utf-8")
     groups = {g: sorted(k for k, t in tiles.items() if t["district"] in ds) for g, ds in ORDER}

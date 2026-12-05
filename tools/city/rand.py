@@ -28,7 +28,7 @@ import build_street as st  # noqa: E402
 
 CITY, OUT, FAR = 1000.0, 10000.0, 40000.0   # ditched polder to 10 km, plain pasture to 40 km (past the horizon)
 DIRS = dict(noord=(0, 1), zuid=(0, -1), west=(-1, 0), oost=(1, 0), zuidoost=(1 / math.sqrt(2), -1 / math.sqrt(2)))
-WIDTH = {"Snelweg (later de reis)": 26.0}              # 2 x 2 lanes + verge; the others are 7 m country roads
+WIDTH = {"Snelweg (later de reis)": 26.0, "Snelweg A (later de reis)": 26.0}              # 2 x 2 lanes + verge; the others are 7 m country roads
 DITCH, HALF = 100.0, 2.5        # a ditch every 100 m (on the cell lines), 5 m wide from bank top to bank top
 WL, BED = -0.45, -0.8           # ditch water and bed below the polder (z = 0)
 
@@ -42,6 +42,7 @@ def parse():
     ap.add_argument("--out", default=str(ROOT / "renders" / "stad" / "rand"))
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     ap.add_argument("--export", action="store_true")
+    ap.add_argument("--v2", action="store_true", help="stadsplan v2: hole = the v2 city tiles, roads from the v2 plan")
     return ap.parse_args(argv)
 
 
@@ -72,17 +73,37 @@ def blocked(lo, hi, fixed, axis, roads):
     return merged
 
 
+def seg_dist(p, q, r, s_):
+    """Shortest distance between segments pq and rs (2D)."""
+    def pt(a, b, c):
+        bx, by = c[0] - b[0], c[1] - b[1]
+        L = bx * bx + by * by
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((a[0] - b[0]) * bx + (a[1] - b[1]) * by) / L))
+        return math.hypot(a[0] - b[0] - t * bx, a[1] - b[1] - t * by)
+    def cross(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if cross(p, q, r) * cross(p, q, s_) < 0 and cross(r, s_, p) * cross(r, s_, q) < 0:
+        return 0.0
+    return min(pt(p, r, s_), pt(q, r, s_), pt(r, p, q), pt(s_, p, q))
+
+
+def cell(x, y):
+    return (math.floor(x / 100.0), math.floor(y / 100.0))
+
+
 def plot(a, b):
     """Grass variant of the field at (a, b): 0, 2 or 3 (material slots), fixed per field, no two-colour checkerboard."""
     return (0, 0, 2, 3, 0, 2, 3)[(int(a) * 73856093 ^ int(b) * 19349663) % 7]
 
 
-def polder(regions, roads, grass, mud, water, coll, variants):
+def polder(regions, roads, grass, mud, water, coll, variants, hole=frozenset(), segs=()):
     """The polder: 100 m grass cells with ditches on the cell lines (north-south in one region, east-west in another,
     like neighbouring Dutch polders). A ditch: sloped banks to a muddy bed 0.8 m down, water 0.45 m down.
     v2 (Wereld ronde 3: one flat green from a distance): every field gets one of three grass tints (plot()), the banks
     and a 3 m strip of rough grass along every ditch a darker one. Material slots: 0 grass, 1 mud, 2-3 grass variants,
-    4 ditch edge."""
+    4 ditch edge.
+    v2 (05-12): hole = 100 m cells the city tiles cover (no field, no ditch next to them); segs = road pieces
+    (p, q, width) outside the box rays: a ditch stretch within reach of one stays grass."""
     bm, wb = bmesh.new(), bmesh.new()
     slot = {}                     # face centre -> material slot (the faces themselves may change in remove_doubles)
     EDGE = 3.0
@@ -103,6 +124,8 @@ def polder(regions, roads, grass, mud, water, coll, variants):
             ga, gc = a + (HALF if a in lines else 0.0), c - (HALF if c in lines else 0.0)
             ia, ic = ga + (EDGE if a in lines else 0.0), gc - (EDGE if c in lines else 0.0)
             for b, d in zip(vs, vs[1:]):
+                if cell(*P((a + c) / 2, (b + d) / 2, 0)[:2]) in hole:
+                    continue
                 quad(bm, (P(ia, b, 0), P(ic, b, 0), P(ic, d, 0), P(ia, d, 0)), plot(a, b))
                 for e0, e1 in ((ga, ia), (ic, gc)):          # rough grass along the ditch
                     if e1 > e0:
@@ -112,7 +135,16 @@ def polder(regions, roads, grass, mud, water, coll, variants):
             cuts = sorted({v0, v1, *[x for iv in grassy for x in iv], *vs})
             for b, d in zip(cuts, cuts[1:]):
                 mid = (b + d) / 2
-                if any(a <= mid <= e for a, e in grassy):
+                side = [cell(*P(U + s * 50.0, mid, 0)[:2]) in hole for s in (-1, 1)]
+                if all(side):
+                    continue
+                if any(side):           # next to the city: only the field's half of the strip, no ditch
+                    s0, s1 = (0.0, HALF) if side[0] else (-HALF, 0.0)
+                    quad(bm, (P(U + s0, b, 0), P(U + s1, b, 0), P(U + s1, d, 0), P(U + s0, d, 0)), 4)
+                    continue
+                pa, pb = P(U, b, 0)[:2], P(U, d, 0)[:2]
+                if any(a <= mid <= e for a, e in grassy) or any(
+                        seg_dist(pa, pb, q0, q1) < w / 2 + 8.0 + HALF for q0, q1, w in segs):
                     quad(bm, (P(U - HALF, b, 0), P(U + HALF, b, 0), P(U + HALF, d, 0), P(U - HALF, d, 0)), 4)
                     continue
                 for s in (-1, 1):                          # the two banks
@@ -171,8 +203,31 @@ def strip(name, p0, p1, w, z, mat, coll, off=0.0):
     return bs.mesh_obj(name, bm, mat, coll)
 
 
-def build(coll, rng):
+def v2_city():
+    """The v2 city: the 100 m cells of its tiles plus the old 2 x 2 km box (Wijk, museum), and the plan's roads cut to
+    the parts outside it, in pieces of <= 20 m (plan frame)."""
+    tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
+    hole = {cell(t["bounds"][0] + 1, t["bounds"][1] + 1) for t in tiles.values()}
+    hole |= {(i, j) for i in range(-10, 10) for j in range(-10, 10)}
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
+    segs = []
+    for r in plan["roads"]:
+        pts = r["line"]
+        for p, q in zip(pts, pts[1:]):
+            n = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / 20.0) + 1)
+            for i in range(n):
+                a = (p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n)
+                b = (p[0] + (q[0] - p[0]) * (i + 1) / n, p[1] + (q[1] - p[1]) * (i + 1) / n)
+                if cell((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) not in hole:
+                    segs.append((a, b, float(r["width"]), r["kind"]))
+    return plan, frozenset(hole), segs
+
+
+def build(coll, rng, v2=False):
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    hole, segs = frozenset(), []
+    if v2:
+        plan, hole, segs = v2_city()
     grass = bs.lib("weiland", "Rand_gras")
     # v2: fields in three greens (fresh, mown yellow-green, lush dark) and darker rough grass along the ditches
     variants = [bs.lib("weiland", "Rand_gras_maai", color=(1.10, 1.05, 0.55)),
@@ -183,12 +238,25 @@ def build(coll, rng):
     asf = bs.lib("asfalt", "Rand_asfalt", dirt=0.3, wear=0.3)
     line = bs.simple("Rand_line", (0.80, 0.80, 0.76), 0.6, noise=0.4, scale=30.0)
     rail = bs.simple("Rand_rail", (0.55, 0.56, 0.57), 0.35, metallic=0.9)
-    roads = [(tuple(ex["at"]), DIRS[ex["dir"]], WIDTH.get(ex["name"], 7.0)) for ex in plan["exits"]]
+    roads = [(tuple(ex["at"]), DIRS[ex["dir"]], WIDTH.get(ex["name"], 7.0)) for ex in plan["exits"]
+             if ex["dir"] in DIRS and not ex["name"].startswith("Havenmond")]     # v2: the harbour mouth is by boat
     land, sloot = polder([((-OUT, -OUT, OUT, -CITY), 0), ((-OUT, CITY, OUT, OUT), 0), ((-OUT, -CITY, -CITY, CITY), 1),
-                          ((CITY, -CITY, OUT, CITY), 1)], roads, grass, mud, water, coll, variants)
+                          ((CITY, -CITY, OUT, CITY), 1)], roads, grass, mud, water, coll, variants, hole,
+                         [(a, b, w) for a, b, w, _ in segs])
     objs = [land]
     trees = []
-    for ex in plan["exits"]:
+    for i, (a, b, w, kind) in enumerate(segs):           # v2: the plan's roads outside the city tiles
+        objs.append(strip(f"Rand_weg2_{i}", a, b, w, 0.04, asf, coll))
+        if kind not in ("snelweg", "ring"):
+            n_ = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 12.0))
+            ux, uy = (b[0] - a[0]) / math.hypot(b[0] - a[0], b[1] - a[1]), (b[1] - a[1]) / math.hypot(b[0] - a[0], b[1] - a[1])
+            for k in range(n_):
+                t = (k + rng.uniform(0.3, 0.7)) * 12.0
+                for sd in (-1, 1):
+                    px, py = a[0] + ux * t - uy * sd * (w / 2 + 3.0), a[1] + uy * t + ux * sd * (w / 2 + 3.0)
+                    if cell(px, py) not in hole:
+                        trees.append(dict(pos=(round(px, 2), round(py, 2), 0.0), proto=rng.randrange(6), yaw=rng.uniform(0, 360)))
+    for ex in [e for e in plan["exits"] if not e["name"].startswith("Havenmond")]:
         x0, y0 = ex["at"]
         ux, uy = DIRS[ex["dir"]]
         # start on the city box edge, run out to the edge of the polder
@@ -243,7 +311,7 @@ def export(objs, sloot, trees):
 def main():
     a = parse()
     sc = st.setup(argparse.Namespace(samples=a.samples))
-    objs, sloot, trees = build(sc.collection, random.Random(5))
+    objs, sloot, trees = build(sc.collection, random.Random(5), a.v2)
     assert len(trees) > 200, f"only {len(trees)} trees along the country roads"
     print(f"[rand] {len(objs)} parts, {len(trees)} trees", flush=True)
     if a.export:
