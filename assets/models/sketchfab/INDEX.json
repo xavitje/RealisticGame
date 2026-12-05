@@ -38,6 +38,32 @@
   "materials": 9,
   "alpha_leaves": true
  },
+ "kastanje_1": {
+  "uid": "06a085b1e9a3456a8e27b8231e01a336",
+  "title": "Realistic HD Red horse chestnut (20/30)",
+  "author": "PlantCatalog",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/realistic-hd-red-horse-chestnut-2030-06a085b1e9a3456a8e27b8231e01a336",
+  "triangles": 535641,
+  "height_m": 13.59,
+  "width_m": 11.95,
+  "meshes": 14,
+  "materials": 7,
+  "alpha_leaves": true
+ },
+ "kastanje_2": {
+  "uid": "69441a0498324e399329439f907c1e18",
+  "title": "Realistic HD Red horse chestnut (25/30)",
+  "author": "PlantCatalog",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/realistic-hd-red-horse-chestnut-2530-69441a0498324e399329439f907c1e18",
+  "triangles": 400096,
+  "height_m": 11.65,
+  "width_m": 11.52,
+  "meshes": 13,
+  "materials": 7,
+  "alpha_leaves": true
+ },
  "koe_1": {
   "uid": "0bd2f1c0c79a4b5b9d36e67f0f700c5e",
   "title": "Realistic Holstein Cow - Game Ready Asset",
@@ -63,6 +89,32 @@
   "meshes": 1,
   "materials": 1,
   "alpha_leaves": false
+ },
+ "linde_1": {
+  "uid": "c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+  "title": "Linden tree",
+  "author": "intice184",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+  "triangles": 46236,
+  "height_m": 18.04,
+  "width_m": 10.4,
+  "meshes": 2,
+  "materials": 2,
+  "alpha_leaves": true
+ },
+ "linde_2": {
+  "uid": "5d2541d5e24f424ca87f610955eebc9d",
+  "title": "Linden",
+  "author": "asiam",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/linden-5d2541d5e24f424ca87f610955eebc9d",
+  "triangles": 8265,
+  "height_m": 10.57,
+  "width_m": 9.7,
+  "meshes": 2,
+  "materials": 2,
+  "alpha_leaves": true
  },
  "paard_1": {
   "uid": "37a3c3237aba43d5970fb25fc022bbb3",
@@ -194,5 +246,5 @@
   "materials": 13,
   "alpha_leaves": true
  },
- "_note": "Downloaded glbs live in assets/models/sketchfab/<name>/<name>.glb on the PC (not in git). Heights as imported by Blender's glTF importer: the animals are not in metres (koe/paard_1/schaap_1 normalised to ~1 m long, schaap_2 and paard_2 ~7x too big) and must be scaled to a real height. schaap_1: 1.19M triangles in 11 meshes (Sketchfab lists 16k)."
+ "_note": "Downloaded glbs live in assets/models/sketchfab/<name>/<name>.glb on the PC (not in git). Heights as imported by Blender's glTF importer: the animals are not in metres (koe/paard_1/schaap_1 normalised to ~1 m long, schaap_2 and paard_2 ~7x too big) and must be scaled to a real height. schaap_1: 1.19M triangles in 11 meshes (Sketchfab lists 16k). kastanje = red horse chestnut (Aesculus x carnea), PlantCatalog has no common horse chestnut; no PlantCatalog linden on Sketchfab, linde_2 is a simple 8k-triangle model."
 }
