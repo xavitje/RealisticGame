@@ -64,6 +64,19 @@
   "materials": 7,
   "alpha_leaves": true
  },
+ "knotwilg_1": {
+  "uid": "ffe695786bea4dd48fa0831f07612b89",
+  "title": "Salix Alba Pollarded LD_LOD5",
+  "author": "henry-212",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/salix-alba-pollarded-ld-lod5-ffe695786bea4dd48fa0831f07612b89",
+  "triangles": 53352,
+  "height_m": 4.3,
+  "width_m": 4.67,
+  "meshes": 9,
+  "materials": 9,
+  "alpha_leaves": true
+ },
  "koe_1": {
   "uid": "0bd2f1c0c79a4b5b9d36e67f0f700c5e",
   "title": "Realistic Holstein Cow - Game Ready Asset",
