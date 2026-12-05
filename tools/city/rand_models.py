@@ -123,14 +123,14 @@ def boerderij(name, loc, yaw, coll, rng):
     out = []
     W, D, Hh = 12.0, 9.0, 3.4
     out.append(bs.slab("RB_huis_body", (nb.BACK, nb.BACK, 0), (W - nb.BACK, D, Hh), wall, coll=coll))  # rooms free on 3 sides
-    for side, yaw, at in (("L", -math.pi / 2, (0.0, D, 0.0)), ("R", math.pi / 2, (W, 0.0, 0.0))):
+    for side, turn, at in (("L", -math.pi / 2, (0.0, D, 0.0)), ("R", math.pi / 2, (W, 0.0, 0.0))):
         # side walls built as a front facade (u along the wall, outside at -v) and turned onto the gable
         gw = [(1.5, 1.0, 2.5, 2.4), (D - 2.5, 1.0, D - 1.5, 2.4)]
         part = [gevel.outline_wall(f"RB_kop{side}", [(0, 0), (D, 0), (D, Hh), (0, Hh)], wall, coll, 0.0, cutters=gw)]
         for k, (u0, z0, u1, z1) in enumerate(gw):
             part += nb.window(f"RB_kopraam{side}{k}", 0.0, u0, z0, u1, z1, frame, mats, coll, rng, cols=2)
         for o in part:
-            o.rotation_euler.z, o.location = yaw, at
+            o.rotation_euler.z, o.location = turn, at
         out += part
     wins = [(x, 1.0, x + 1.2, 2.6) for x in (1.2, 3.4, 8.0, 10.2)]
     out.append(gevel.outline_wall("RB_gevel", [(0, 0), (W, 0), (W, Hh), (0, Hh)], wall, coll, 0.0,

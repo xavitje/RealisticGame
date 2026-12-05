@@ -624,7 +624,7 @@ def village(coll, rng, cx, cy):
             x, y = cx + col * 75 + rng.uniform(-6, 6), cy + row * 42
             parts, _ = (nb_.rijtjes_70(0.0, rng, mats, coll, n=rng.randint(4, 7)) if rng.random() < 0.6 else
                         nb_.tweekap(0.0, rng, mats, coll))
-            rmo.group(f"P_dorp{k}", parts, (x, y, 0.0), math.pi if row < 0 else 0.0, coll)
+            rmo.group(f"P_dorp{k}", parts, (x, y, 0.0), 0.0, coll)   # fronts south, to the polder
             for j in range(2):
                 tree(("linde", "kastanje", "rode_eik")[(k + j) % 3], f"P_dorpboom{k}_{j}",
                      (x + rng.uniform(-30, 30), y + rng.uniform(16, 24) * (1 if row >= 0 else -1), 0.0), rng, coll,
