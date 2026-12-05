@@ -482,6 +482,86 @@ def maize(f, coll, cams, rng):
     return len(verts)
 
 
+# ---------------------------------------------------------------------------- scanned models (Sketchfab, CC BY)
+SCANS = rm.ROOT / "assets" / "models" / "sketchfab"       # downloaded on the PC (not in git), INDEX.json lists them
+
+
+def scan_lib(prefix):
+    """The downloaded models whose folder starts with prefix (zwarte_populier, italiaanse_populier, rode_eik, koe,
+    schaap, paard), each imported once into a hidden collection with its base at the origin; [] if none are here."""
+    out = []
+    for d in sorted(SCANS.glob(prefix + "_*")) if SCANS.exists() else []:
+        cname = f"S_{d.name}"
+        if cname in bpy.data.collections:
+            out.append(bpy.data.collections[cname])
+            continue
+        glb = next(d.glob("*.glb"), None) or next(d.glob("*.gltf"), None)
+        if glb is None:
+            continue
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=str(glb))
+        new = [o for o in bpy.data.objects if o not in before]
+        coll = bpy.data.collections.new(cname)
+        for o in new:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            coll.objects.link(o)
+        bpy.context.view_layer.update()
+        meshes = [o for o in new if o.type == "MESH"]
+        zs = [(o.matrix_world @ Vector(c)) for o in meshes for c in o.bound_box]
+        z0 = min(v.z for v in zs)
+        cx, cy = sum(v.x for v in zs) / len(zs), sum(v.y for v in zs) / len(zs)
+        for o in new:
+            if o.parent is None:
+                o.location -= Vector((cx, cy, z0))
+        coll["height"] = max(v.z for v in zs) - z0
+        out.append(coll)
+        print(f"[polder] scan {d.name}: {len(meshes)} meshes, {coll['height']:.1f} m", flush=True)
+    return out
+
+
+def place_scan(libs, name, loc, yaw, coll, rng, height=None):
+    """A linked copy (collection instance) of one of the libs; height = wanted height in m (scaled), else as is."""
+    lib = rng.choice(libs)
+    o = bpy.data.objects.new(name, None)
+    o.instance_type, o.instance_collection = "COLLECTION", lib
+    coll.objects.link(o)
+    s = (height / lib["height"]) if height else 1.0
+    o.location, o.rotation_euler, o.scale = loc, (0, 0, yaw), (s, s, s)
+    return o
+
+
+def tree(kind, name, loc, rng, coll, height):
+    """A scanned tree if one is downloaded, else the old procedural one (so the script still runs anywhere)."""
+    libs = scan_lib(kind)
+    if libs:
+        return [place_scan(libs, name, loc, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
+    if "populier" in kind:
+        return rmo.populier(name, loc[:2], rng, coll)
+    return sp.tree(name, loc, rng, sp.materials(), coll)
+
+
+def animals(fields, coll, rng):
+    """Cows in the pastures (a herd of 15-40, loosely together, all grazing more or less one way), sheep in one
+    smaller field, two or three horses in another."""
+    koe, schaap, paard = scan_lib("koe"), scan_lib("schaap"), scan_lib("paard")
+    wei = [f for f in fields if f["use"] in ("wei", "wei2")]
+    n = 0
+    for k, f in enumerate(wei):
+        kind = (koe, schaap, koe, paard)[k % 4]
+        if not kind:
+            continue
+        cnt = {0: rng.randint(18, 35), 1: rng.randint(20, 40), 2: rng.randint(12, 25), 3: rng.randint(2, 3)}[k % 4]
+        cx, cy = rng.uniform(f["x0"] + 30, f["x1"] - 30), rng.uniform(f["y0"] + 20, f["y1"] - 20)
+        heading = rng.uniform(0, 6.28)
+        for i in range(cnt):
+            x = min(max(cx + rng.gauss(0, 18), f["x0"] + 4), f["x1"] - 4)
+            y = min(max(cy + rng.gauss(0, 12), f["y0"] + 4), f["y1"] - 4)
+            place_scan(kind, f"P_dier{k}_{i}", (x, y, 0.1), heading + rng.gauss(0, 0.8), coll, rng)
+            n += 1
+    return n
+
+
 # ---------------------------------------------------------------------------- farmyard
 def stal(name, x, y, yaw, coll, rng):
     """Modern free-stall cow shed (ligboxenstal), 60 x 32 m: a 1.2 m concrete plinth, a band of dark green windbreak
@@ -522,7 +602,8 @@ def erf(coll, m, rng):
     for k, (x, y) in enumerate([(190, ROAD_Y - 10), (190, ROAD_Y - 30), (190, ROAD_Y - 52), (190, ROAD_Y - 75),
                                 (190, ROAD_Y - 100), (210, ROAD_Y - 112), (245, ROAD_Y - 112), (285, ROAD_Y - 112),
                                 (325, ROAD_Y - 108), (338, ROAD_Y - 80), (338, ROAD_Y - 45), (338, ROAD_Y - 14)]):
-        out += sp.tree(f"P_erfboom{k}", (x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), 0.0), rng, mats, coll)
+        out += tree(("rode_eik", "zwarte_populier")[k % 2], f"P_erfboom{k}",
+                    (x + rng.uniform(-2, 2), y + rng.uniform(-2, 2), 0.0), rng, coll, (16.0, 24.0)[k % 2])
     return out
 
 
@@ -535,7 +616,7 @@ def far(coll, m, rng):
     for k, (x, y, yaw) in enumerate(((1400, 900, 0.4), (-600, 1500, -0.2), (900, 2200, 0.1))):
         rmo.boerderij(f"P_verboer{k}", (x, y, 0.0), yaw, coll, rng)
         for j in range(14):
-            rmo.populier(f"P_verpop{k}_{j}", (x - 25 + j * 6.5, y + 40), rng, coll)
+            tree("italiaanse_populier", f"P_verpop{k}_{j}", (x - 25 + j * 6.5, y + 40, 0.0), rng, coll, 26.0)
     nb_ = rmo.nb
     toren = mat("P_toren", lambda n: bs.lib("baksteen", n, dirt=0.4))
     bs.slab("P_kerk", (2600, 3300, 0), (2608, 3308, 22), toren, coll=coll)
@@ -584,6 +665,7 @@ def main():
             dam(f"P_dam{gx:.0f}", gx, 0.0, coll, m)
     erf(coll, m, rng)
     far(coll, m, rng)
+    print(f"[polder] animals: {animals(fields, coll, rng)}", flush=True)
     groen.meadow("PG_berm_n", verges[0], coll, cams, "ruig", seed=5, r_full=40.0, r_end=160.0)
     groen.meadow("PG_berm_z", verges[1], coll, cams, "weiland", seed=6, r_full=40.0, r_end=140.0)
     for k, b in enumerate(banks):
