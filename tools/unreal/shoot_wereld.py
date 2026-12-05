@@ -124,6 +124,18 @@ def setup():
         for a in hit:
             a.set_is_temporarily_hidden_in_editor(True)
         print(f"[shoot] LAB_HIDE: {len(hit)} actors hidden", flush=True)
+    radius = float(os.environ.get("LAB_RADIUS", 0)) * 100   # test: hide what is farther than R m from every view (as WP
+    if radius:                                                # streaming does in game), so the 2 GB Nanite pool holds the close tiles
+        eyes = [bl.ue(VIEWS[n][0]) for n in names]
+        n = 0
+        for a in eas.get_all_level_actors():
+            if not isinstance(a, unreal.StaticMeshActor):
+                continue
+            o, e = a.get_actor_bounds(False)
+            if all(max(abs(p.x - o.x) - e.x, 0) ** 2 + max(abs(p.y - o.y) - e.y, 0) ** 2 > radius ** 2 for p in eyes):
+                a.set_is_temporarily_hidden_in_editor(True)
+                n += 1
+        print(f"[shoot] LAB_RADIUS: {n} far actors hidden", flush=True)
     if os.environ.get("LAB_EXPO"):      # exposure test without touching the map's PPV (EV offset, e.g. -1)
         unreal.SystemLibrary.execute_console_command(None, f"r.ExposureOffset {float(os.environ['LAB_EXPO'])}")
     c = eas.spawn_actor_from_class(unreal.CineCameraActor, unreal.Vector(0, 0, 0))
