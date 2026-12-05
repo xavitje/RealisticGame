@@ -317,24 +317,120 @@ def master_glass_clear():
     return m
 
 
-def master_leaf():
-    m = new_material("M_Leaf")
-    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
-    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
-    m.set_editor_property("two_sided", True)
+def master_leaf(name="M_Leaf", foliage=True):
+    """Leaf cards: masked two-sided foliage. Tint, Rough, Spec and Trans are parameters (defaults = the old constants).
+    foliage=False (M_LeafBark): the same image as opaque default-lit bark - scan trunks under the foliage model
+    transmitted the sun and came out white from a distance (polder 05-12)."""
+    m = new_material(name)
+    if foliage:
+        m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+        m.set_editor_property("two_sided", True)
     t = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -400, 0, parameter_name="Diff",
              texture=unreal.load_asset(DEFAULT_TEX["Diff"]))
-    mel.connect_material_property(t, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
-    mel.connect_material_property(t, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
-    sub = expr(m, unreal.MaterialExpressionMultiply, -100, 200)
-    k = expr(m, unreal.MaterialExpressionConstant, -300, 260, r=0.6)
-    mel.connect_material_expressions(t, "RGB", sub, "A")
-    mel.connect_material_expressions(k, "", sub, "B")
-    mel.connect_material_property(sub, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
-    r = expr(m, unreal.MaterialExpressionConstant, -300, 120, r=0.55)
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -400, -200, parameter_name="Tint",
+                default_value=unreal.LinearColor(1, 1, 1, 1))
+    col = expr(m, unreal.MaterialExpressionMultiply, -150, -100)
+    mel.connect_material_expressions(t, "RGB", col, "A")
+    mel.connect_material_expressions(tint, "", col, "B")
+    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    if foliage:
+        mel.connect_material_property(t, "A", unreal.MaterialProperty.MP_OPACITY_MASK)
+        sub = expr(m, unreal.MaterialExpressionMultiply, -100, 200)
+        k = expr(m, unreal.MaterialExpressionScalarParameter, -300, 260, parameter_name="Trans", default_value=0.6)
+        mel.connect_material_expressions(col, "", sub, "A")
+        mel.connect_material_expressions(k, "", sub, "B")
+        mel.connect_material_property(sub, "", unreal.MaterialProperty.MP_SUBSURFACE_COLOR)
+    r = expr(m, unreal.MaterialExpressionScalarParameter, -300, 120, parameter_name="Rough",
+             default_value=0.55 if foliage else 0.85)
     mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    s = expr(m, unreal.MaterialExpressionScalarParameter, -300, 360, parameter_name="Spec", default_value=0.5)
+    mel.connect_material_property(s, "", unreal.MaterialProperty.MP_SPECULAR)
     mel.recompile_material(m)
     eal.save_loaded_asset(m)        # created assets are not on disk until saved (lesson: the first run had none)
+    return m
+
+
+def master_field():
+    """Polder ground (Rafi 05-12: "flat glossy lime"), as polder2.field_mat: two scans projected from above in world
+    space (Size m a tile; the tile meshes have no usable UVs), blended by world noise of Macro m (BLo..BHi = share of
+    B), a slower value drift, Tint; roughness RoughMin..1 and low Spec: grass and soil never shine. World-space normal
+    (the scan normal of a horizontal ground taken as is: no tangents needed)."""
+    m = new_material("M_Field")
+    m.set_editor_property("tangent_space_normal", False)
+    S, V, C = unreal.MaterialExpressionScalarParameter, unreal.MaterialExpressionVectorParameter, unreal.MaterialExpressionConstant
+
+    def op(cls, a, b, x, y, ia="A", ib="B"):
+        e = expr(m, cls, x, y)
+        mel.connect_material_expressions(a, "", e, ia)
+        mel.connect_material_expressions(b, "", e, ib)
+        return e
+
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1600, 0)
+    xy = expr(m, unreal.MaterialExpressionComponentMask, -1400, 0, r=True, g=True, b=False, a=False)
+    mel.connect_material_expressions(wp, "", xy, "")
+    size = expr(m, S, -1600, 200, parameter_name="Size", default_value=2.0)
+    uva = op(unreal.MaterialExpressionDivide, xy, op(unreal.MaterialExpressionMultiply, size,
+                                                     expr(m, C, -1600, 300, r=100.0), -1400, 200), -1200, 100)
+    uvb = op(unreal.MaterialExpressionAdd, op(unreal.MaterialExpressionMultiply, uva, expr(m, C, -1200, 300, r=0.73),
+                                              -1000, 250),
+             expr(m, unreal.MaterialExpressionConstant2Vector, -1000, 400, r=0.37, g=0.11), -850, 250)
+    smp = {}
+    for j, (lay, uv) in enumerate((("A", uva), ("B", uvb))):
+        for i, (pn, st) in enumerate((("Diff", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                                      ("Norm", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL),
+                                      ("Rough", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+            s = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -650, (j * 3 + i) * 220,
+                     parameter_name=pn + lay, sampler_type=st,
+                     texture=unreal.load_asset(DEFAULT_TEX["Normal" if pn == "Norm" else pn]))
+            mel.connect_material_expressions(uv, "", s, "UVs")
+            smp[pn + lay] = s
+    macro = op(unreal.MaterialExpressionMultiply, expr(m, S, -1600, 700, parameter_name="Macro", default_value=30.0),
+               expr(m, C, -1600, 800, r=100.0), -1400, 700)
+    nf = getattr(unreal.NoiseFunction, "NOISEFUNCTION_GRADIENT_ALU", None)
+    noises = []
+    for i, (k, lo, hi) in enumerate(((1.0, 0.0, 1.0), (1.0 / 1.7, 0.88, 1.06))):
+        pos = op(unreal.MaterialExpressionDivide, wp, op(unreal.MaterialExpressionDivide, macro,
+                                                         expr(m, C, -1400, 900 + i * 200, r=k), -1200, 900 + i * 200),
+                 -1000, 700 + i * 200)
+        nz = expr(m, unreal.MaterialExpressionNoise, -800, 700 + i * 200, scale=1.0, levels=5, output_min=lo,
+                  output_max=hi, turbulence=False)
+        if nf is not None:
+            nz.set_editor_property("noise_function", nf)
+        mel.connect_material_expressions(pos, "", nz, "Position")
+        noises.append(nz)
+    blo = expr(m, S, -800, 1100, parameter_name="BLo", default_value=0.5)
+    bhi = expr(m, S, -800, 1200, parameter_name="BHi", default_value=0.75)
+    f = expr(m, unreal.MaterialExpressionSaturate, -400, 900)
+    mel.connect_material_expressions(op(unreal.MaterialExpressionDivide,
+                                        op(unreal.MaterialExpressionSubtract, noises[0], blo, -600, 800),
+                                        op(unreal.MaterialExpressionSubtract, bhi, blo, -600, 1000), -500, 900), "", f, "")
+
+    def lerp(a, b, x, y, pin="RGB"):
+        e = expr(m, unreal.MaterialExpressionLinearInterpolate, x, y)
+        mel.connect_material_expressions(a, pin, e, "A")
+        mel.connect_material_expressions(b, pin, e, "B")
+        mel.connect_material_expressions(f, "", e, "Alpha")
+        return e
+
+    col = expr(m, unreal.MaterialExpressionDesaturation, -200, 0)     # the grass scans are greener than a Dutch meadow
+    mel.connect_material_expressions(lerp(smp["DiffA"], smp["DiffB"], -300, 0), "", col, "")
+    mel.connect_material_expressions(expr(m, S, -300, 150, parameter_name="Desat", default_value=0.0), "", col, "Fraction")
+    tint = expr(m, V, -300, -200, parameter_name="Tint", default_value=unreal.LinearColor(1, 1, 1, 1))
+    base = op(unreal.MaterialExpressionMultiply, op(unreal.MaterialExpressionMultiply, col, tint, -150, -100),
+              noises[1], 0, -50)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rmin = expr(m, S, -300, 500, parameter_name="RoughMin", default_value=0.82)
+    rl = lerp(smp["RoughA"], smp["RoughB"], -300, 400, pin="R")
+    rough = op(unreal.MaterialExpressionAdd, rmin, op(unreal.MaterialExpressionMultiply, rl,
+                                                      op(unreal.MaterialExpressionSubtract, expr(m, C, -300, 650, r=1.0),
+                                                         rmin, -150, 600), -50, 450), 100, 450)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(lerp(smp["NormA"], smp["NormB"], -300, 250), "", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(expr(m, S, 0, 700, parameter_name="Spec", default_value=0.2), "",
+                                  unreal.MaterialProperty.MP_SPECULAR)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
     return m
 
 
@@ -357,7 +453,7 @@ def master_bark():
         ok = mel.connect_material_expressions(to, "", fc, "TextureObject") and             mel.connect_material_expressions(size, "", fc, "TextureSize")
         log("M_Bark", fn, "connected" if ok else "NOT CONNECTED")
         outs[key] = fc
-    tint = expr(m, unreal.MaterialExpressionConstant3Vector, -400, -200, constant=unreal.LinearColor(0.8, 0.78, 0.74, 1))
+    tint = expr(m, unreal.MaterialExpressionConstant3Vector, -400, -200, constant=unreal.LinearColor(0.55, 0.52, 0.48, 1))   # 05-12: 0.8 read white in the sun
     mul = expr(m, unreal.MaterialExpressionMultiply, -100, -100)
     mel.connect_material_expressions(outs["diff"], "XYZ Texture", mul, "A")
     mel.connect_material_expressions(tint, "", mul, "B")
