@@ -535,7 +535,8 @@ def tree(kind, name, loc, rng, coll, height):
     """A scanned tree if one is downloaded, else the old procedural one (so the script still runs anywhere)."""
     libs = scan_lib(kind) or scan_lib("rode_eik")          # kastanje/linde may not be downloaded on every machine
     if libs:
-        return [place_scan(libs, name, loc, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
+        sunk = (loc[0], loc[1], loc[2] - 0.45)        # the scans include their root flare: sink it into the ground
+        return [place_scan(libs, name, sunk, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
     if "populier" in kind:
         return rmo.populier(name, loc[:2], rng, coll)
     return sp.tree(name, loc, rng, sp.materials(), coll)
