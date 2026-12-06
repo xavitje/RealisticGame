@@ -9,6 +9,7 @@ Writes media/niveau7/game_fps.json (average and 1 % lowest fps over the last hal
 import argparse
 import csv
 import json
+import os
 import re
 import pathlib
 import subprocess
@@ -16,8 +17,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 UE = r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe"
-PROJ = ROOT / "unreal" / "RealismLab" / "RealismLab.uproject"
-CSV = ROOT / "unreal" / "RealismLab" / "Saved" / "Profiling" / "CSV"
+# LAB_UEPROJ: the project dir to run (as run_ue.py), e.g. D:/RealisticGame/unreal/RealismLab
+PROJ = pathlib.Path(os.environ.get("LAB_UEPROJ", ROOT / "unreal" / "RealismLab")) / "RealismLab.uproject"
+CSV = PROJ.parent / "Saved" / "Profiling" / "CSV"
 
 
 def gpu_used_mb():

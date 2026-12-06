@@ -34,7 +34,7 @@ N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coa
 # kind: ground material slots, cull (start, end) cm, hi-gen grid, generation radius cm
 KINDS = dict(
     berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
-    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(1500, 3000), grid="GRID32", radius=4500.0, src="grass_field"),
+    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field"),
 )
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
