@@ -37,6 +37,8 @@ eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 # rand trees within SWAP_R m of a polder test tile become these scanned protos (in turn)
 SWAP = ("zwarte_populier_2", "knotwilg_1", "linde_1", "zwarte_populier_3", "rode_eik_1", "knotwilg_1")
 SWAP_R = 450.0
+# the baked blades of the test tiles; off: the runtime PCG grass (polder_pcg.py) covers the whole polder (06-12)
+BAKED = os.environ.get("LAB_POLDER_BAKED_GRASS") == "1"
 
 
 def mark(a, label, collide=True):
@@ -104,7 +106,7 @@ def main():
             a = mark(eas.spawn_actor_from_object(sm, bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"])), f"Polder_{k}_{i}")
             a.set_actor_scale3d(unreal.Vector(p["scale"], p["scale"], p["scale"]))
             n_i += 1
-        for key_, cull in (("grass", (8000, 14000)), ("grass_field", (1500, 3000))):   # pasture tufts fade sooner
+        for key_, cull in (("grass", (8000, 14000)), ("grass_field", (1500, 3000))) if BAKED else ():
             for proto, pts in t.get(key_, {}).items():       # the Blender meadow blades: one HISM per plant
                 sm = unreal.load_asset(f"{G}/Meshes/SM_{proto}")
                 if sm is None:

@@ -15,6 +15,7 @@ Run: blender -b --factory-startup -P tools/city/polder2.py -- --full [--views ..
 Writes renders/stad/polder_full/<view>.png. Review render only (Unreal comes after Rafi's OK).
 """
 import json
+import os
 import math
 import zlib
 import random
@@ -1483,7 +1484,11 @@ def main(a):
             (pe.OUT / "plan.json").write_text(json.dumps(plan, indent=0), encoding="utf-8")
             print(f"[polder_full] tile plan: { {k: len(v) for k, v in plan.items()} }", flush=True)
             want = a.tiles.partition(":")[2].split("+")       # sector:west, sector:west+zuid, sector:west/2 (first 2)
-            keys = [k for sec in want if sec for k in plan[sec.split("/")[0]][:int(sec.split("/")[1]) if "/" in sec else None]]             if a.tiles == "auto" else a.tiles.split(",")
+            pe.GRASS = False                              # sector tiles: grass from runtime PCG (polder_pcg.py)
+            keys = [k for sec in want if sec for k in plan[sec.split("/")[0]][:int(sec.split("/")[1]) if "/" in sec else None]]
+        elif a.tiles != "auto":
+            keys = a.tiles.split(",")
+            pe.GRASS = not os.environ.get("LAB_NO_GRASS")
         print(f"[polder_full] export tiles {keys}", flush=True)
         pe.ROADS = [np.array(r["line"])[:, :2] for r in roads]            # pasture blades only near these
         pe.run(keys, coll, farms, V)

@@ -224,6 +224,7 @@ GRASS_KEEP = dict(verge=1.0, berm_erf=0.85, erf=0.5, field=1.0)
 GRASS_SHORT = dict(verge=1.0, berm_erf=0.7, erf=0.55, field=0.6)   # scale on the Blender blade size
 FIELD_ROAD = 40.0                             # 06-12: pasture blades only this close to a road (m, to its centre line)
 ROADS = []                                    # road centre lines [(n, 2) arrays], set by polder_full before run()
+GRASS = True                                 # False: no baked blades (the whole polder: runtime PCG grass in Unreal)
 GRASS_MAX = 300000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
 
 
@@ -423,7 +424,7 @@ def export_tile(key, coll, farms):
         tris[g] = export_ue.export_group(g, items, OUT, {n: n for n in infos})
     for cname in sorted({f"S_{p['proto']}" for p in protos}):
         export_proto(cname)
-    gr, grf = grass(b, np.random.default_rng(11), farms)
+    gr, grf = grass(b, np.random.default_rng(11), farms) if GRASS else ({}, {})
     (OUT / f"tile_{key}.json").write_text(json.dumps(dict(tile=key, bounds=b, triangles=tris, trees=[], protos=protos,
                                                           grass=gr, grass_field=grf, materials=infos)),
                                          encoding="utf-8")
