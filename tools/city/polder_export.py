@@ -470,7 +470,9 @@ def run(keys, coll, farms, views=None):
         print(f"[polder_export] tile {n + 1}/{len(keys)} {k}: {time.time() - t0:.1f} s", flush=True)
     print(f"[polder_export] done, {len(keys) - len(FAILED)} tiles, guard refused {FAILED}", flush=True)
     if views:
-        out = {f"polder_{n}": [list(views[n][0]), list(views[n][1])] for n in ("boer", "dijkweg") if n in views}
+        old = OUT / "views.json"                     # merge: a sector run keeps the views of earlier sectors
+        out = json.loads(old.read_text(encoding="utf-8")) if old.exists() else {}
+        out.update({f"polder_{n}": [list(views[n][0]), list(views[n][1])] for n in ("boer", "dijkweg") if n in views})
         for k in keys:
             x0, y0, x1, y1 = bounds(k)
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
