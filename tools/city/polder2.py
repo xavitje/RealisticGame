@@ -518,6 +518,13 @@ def tone_scan(name, objs):
     print(f"[polder] scan {name}: toned {sorted(done)}", flush=True)
 
 
+# 06-12: how deep each scanned tree goes into the soil, in its own metres (scaled with it): measured where the 95th
+# percentile radius of the lowest 2 m falls to half its root-plate maximum, so the root flare sits in the ground
+SINK = dict(italiaanse_populier_1=0.8, italiaanse_populier_2=1.0, italiaanse_populier_3=0.5, kastanje_1=0.3,
+            kastanje_2=0.3, knotwilg_1=0.15, linde_1=0.45, linde_2=0.3, rode_eik_1=0.6, rode_eik_2=0.45,
+            rode_eik_3=0.45, zwarte_populier_2=0.9, zwarte_populier_3=1.0)
+
+
 def scan_lib(prefix):
     """The downloaded models whose folder starts with prefix (zwarte_populier, italiaanse_populier, rode_eik, koe,
     schaap, paard), each imported once into a hidden collection with its base at the origin; [] if none are here."""
@@ -547,6 +554,7 @@ def scan_lib(prefix):
             if o.parent is None:
                 o.location -= Vector((cx, cy, z0))
         coll["height"] = max(v.z for v in zs) - z0
+        coll["sink"] = SINK.get(d.name, 0.0)          # animals stand on the ground
         tone_scan(d.name, new)
         out.append(coll)
         print(f"[polder] scan {d.name}: {len(meshes)} meshes, {coll['height']:.1f} m", flush=True)
@@ -560,7 +568,7 @@ def place_scan(libs, name, loc, yaw, coll, rng, height=None):
     o.instance_type, o.instance_collection = "COLLECTION", lib
     coll.objects.link(o)
     s = (height / lib["height"]) if height else 1.0
-    o.location, o.rotation_euler, o.scale = loc, (0, 0, yaw), (s, s, s)
+    o.location, o.rotation_euler, o.scale = (loc[0], loc[1], loc[2] - s * lib.get("sink", 0.0)), (0, 0, yaw), (s, s, s)
     return o
 
 
@@ -568,8 +576,7 @@ def tree(kind, name, loc, rng, coll, height):
     """A scanned tree if one is downloaded, else the old procedural one (so the script still runs anywhere)."""
     libs = scan_lib(kind) or scan_lib("rode_eik")          # kastanje/linde may not be downloaded on every machine
     if libs:
-        sunk = (loc[0], loc[1], loc[2] - 0.45)        # the scans include their root flare: sink it into the ground
-        return [place_scan(libs, name, sunk, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
+        return [place_scan(libs, name, loc, rng.uniform(0, 6.28), coll, rng, height * rng.uniform(0.85, 1.1))]
     if "populier" in kind:
         return rmo.populier(name, loc[:2], rng, coll)
     return sp.tree(name, loc, rng, sp.materials(), coll)
@@ -620,6 +627,12 @@ def stal(name, x, y, yaw, coll, rng):
     return rmo.group(name, parts, (x, y, 0.0), yaw, coll)
 
 
+# the yard's concrete (x0, y0, x1, y1) and the buildings on it, in this file's frame (polder_full keeps grass off both)
+ERF_PAVE = ((228.0, ROAD_Y - 53.0, 270.0, ROAD_Y - 19.0), (258.0, ROAD_Y - 19.0, 266.0, ROAD_Y - 6.0),
+            (200.0, ROAD_Y - 68.0, 270.0, ROAD_Y - 53.0), (270.0, ROAD_Y - 68.0, 326.0, ROAD_Y - 44.0))
+ERF_BUILT = ((205.0, ROAD_Y - 95.0, 265.0, ROAD_Y - 63.0),)                     # the cow shed
+
+
 def erf(coll, m, rng):
     """The farmyard south of the road at x 220-330: house + barn, the cow shed behind, silage clamp, trees."""
     out = []
@@ -628,12 +641,20 @@ def erf(coll, m, rng):
     clamp = prism("P_kuil", [(ROAD_Y - 60, 0.0), (ROAD_Y - 58.5, 2.2), (ROAD_Y - 48.5, 2.3), (ROAD_Y - 47, 0.0)],
                   275.0, 320.0, m["folie_z"], coll)
     out.append(clamp)
-    for k in range(40):                                                         # tyres on the plastic
-        x, y = rng.uniform(276, 319), rng.uniform(ROAD_Y - 58.5, ROAD_Y - 48.5)
-        out.append(bs.lathe(f"P_band{k}", [(0.25, -0.1), (0.42, -0.1), (0.42, 0.1), (0.25, 0.1), (0.25, -0.1)],
-                            sp.materials()["rubber"], (x, y, 2.3), segs=14, coll=coll))
+    k = 0
+    for x in np.arange(276.5, 319.0, 1.15):                                     # tyres on the plastic, side by side
+        for y in np.arange(ROAD_Y - 58.0, ROAD_Y - 48.6, 1.15):
+            out.append(bs.lathe(f"P_band{k}", [(0.25, -0.1), (0.42, -0.1), (0.42, 0.1), (0.25, 0.1), (0.25, -0.1)],
+                                sp.materials()["rubber"], (x + rng.uniform(-0.15, 0.15), y + rng.uniform(-0.15, 0.15),
+                                                          2.3), segs=10, coll=coll))
+            k += 1
     pave = mat("P_erfbeton", lambda n: bs.lib("beton", n, dirt=0.9, wear=0.6))
-    out.append(bs.slab("P_erfvloer", (195.0, ROAD_Y - 100.0, 0.0), (330.0, ROAD_Y - 6.0, 0.04), pave, coll=coll))
+    for j, y0 in enumerate((ROAD_Y - 60.4, ROAD_Y - 47.0)):                     # the clamp's concrete side walls
+        out.append(bs.slab(f"P_kuilwand{j}", (274.5, y0, 0.0), (320.5, y0 + 0.4, 2.5), pave, coll=coll))
+    # 06-12: no longer one 135 x 94 m slab: concrete where the work is (round house and barn, the lane from the road,
+    # the feed alley before the shed, the clamp pad); the rest of the yard is the farm's grass (polder_full erfgrond)
+    for j, (x0, y0, x1, y1) in enumerate(ERF_PAVE):
+        out.append(bs.slab(f"P_erfvloer{j}", (x0, y0, 0.0), (x1, y1, 0.04), pave, coll=coll))
     mats = sp.materials()
     for k, (x, y) in enumerate([(190, ROAD_Y - 10), (190, ROAD_Y - 30), (190, ROAD_Y - 52), (190, ROAD_Y - 75),
                                 (190, ROAD_Y - 100), (210, ROAD_Y - 112), (245, ROAD_Y - 112), (285, ROAD_Y - 112),

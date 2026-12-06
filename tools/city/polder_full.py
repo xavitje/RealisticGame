@@ -1419,7 +1419,9 @@ def main(a):
             def off_yard(x, y, f=f):
                 dx, dy = x - f["O"][0], y - f["O"][1]
                 lx, ly = dx * f["X"][0] + dy * f["X"][1], dx * f["Y"][0] + dy * f["Y"][1]
-                return 0.0 if (-66.6 < lx < 67.6 and -95.6 < ly < -2.4) or (abs(lx) < 3.2 and ly > -3.0) else 1.0
+                px, py = lx + 262.0, ly + p2.ROAD_Y - 4.0       # back to polder2's erf frame (farm_libs)
+                on = any(x0 - 0.4 < px < x1 + 0.4 and y0 - 0.4 < py < y1 + 0.4 for x0, y0, x1, y1 in p2.ERF_PAVE + p2.ERF_BUILT)
+                return 0.0 if on or (abs(lx) < 3.2 and ly > -3.0) else 1.0
             groen.meadow(f"PG_{f['fill'].name}", f["fill"], coll, ground, "weiland", seed=40, r_full=35.0, r_end=150.0,
                          mask=off_yard)
     for k, o in enumerate(out["verges"] + out["banks"]):

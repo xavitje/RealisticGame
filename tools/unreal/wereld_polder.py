@@ -68,7 +68,8 @@ def main():
         if min(math.hypot(x - cx, y - cy) for cx, cy in centres) < SWAP_R:
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_proto_{SWAP[i % len(SWAP)]}")
             if sm:
-                pos = (x, y, tr["pos"][2] - 0.3)    # the scans' root flares sit half in the ground (as in Blender)
+                sink = json.loads((EXP / f"tile_proto_{SWAP[i % len(SWAP)]}.json").read_text(encoding="utf-8")).get("sink", 0.45)
+                pos = (x, y, tr["pos"][2] - sink)   # the root flare in the soil, per scan (polder2.SINK)
                 a = mark(eas.spawn_actor_from_object(sm, bl.ue(pos), unreal.Rotator(0, 0, tr["yaw"])), f"rand_scan{i}")
                 n_swap += 1
                 continue

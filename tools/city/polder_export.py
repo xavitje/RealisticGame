@@ -210,7 +210,7 @@ def export_proto(cname):
             infos[m.name] = dict(master="M_Leaf", params=dict(image=str(path).replace("\\", "/")))
     tris = export_ue.export_group(name, real, OUT, {n: n for n in infos})
     (OUT / f"{name}.json").write_text(json.dumps(dict(tile=f"proto_{scan}", proto=True, triangles=tris, ratio=ratio,
-                                                      trees=[], materials=infos)), encoding="utf-8")
+                                                      sink=lib.get("sink", 0.0), trees=[], materials=infos)), encoding="utf-8")
     print(f"[polder_export] {name}: {total:,} -> {tris:,} tris (leaf cards kept {kl:.3f}, wood {kw:.3f}), "
           f"{len(infos)} materials", flush=True)
 
