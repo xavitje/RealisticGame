@@ -215,6 +215,101 @@ def export_proto(cname):
           f"{len(infos)} materials", flush=True)
 
 
+# share of the Blender blades kept: verges/banks (PG_rand*) and the farm's grass ground all; pastures none for now
+# (06-12: a thinned pasture reads as dark spots on bare ground; the full pasture is a performance question)
+GRASS_KEEP = dict(verge=1.0, field=0.0)
+GRASS_MAX = 150000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
+
+
+def card_png(m, path):
+    """Poly Haven plants keep colour and alpha in two images (<x>_diff, <x>_alpha), linked from their library .blend:
+    load both from disk and write one RGBA PNG. False when the material has no colour image."""
+    imgs = [n.image for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image] if m.use_nodes else []
+    if not imgs:
+        for g in (n for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree):
+            imgs += [n.image for n in g.node_tree.nodes if n.type == "TEX_IMAGE" and n.image]
+    disk = lambda im: bpy.path.abspath(im.filepath, library=im.library)  # noqa: E731
+    diff = next((im for im in imgs if "diff" in im.name.lower() or "col" in im.name.lower()), None)
+    alpha = next((im for im in imgs if "alpha" in im.name.lower() or "opac" in im.name.lower()), None)
+    if diff is None:
+        return False
+    d = bpy.data.images.load(disk(diff), check_existing=False)
+    px = np.empty(d.size[0] * d.size[1] * 4, np.float32)
+    d.pixels.foreach_get(px)
+    px = px.reshape(-1, 4)
+    if alpha is not None:
+        a = bpy.data.images.load(disk(alpha), check_existing=False)
+        if tuple(a.size) == tuple(d.size):
+            ap = np.empty(a.size[0] * a.size[1] * 4, np.float32)
+            a.pixels.foreach_get(ap)
+            px[:, 3] = ap.reshape(-1, 4)[:, 0]
+        bpy.data.images.remove(a)
+    out = bpy.data.images.new(path.stem, d.size[0], d.size[1], alpha=True)
+    out.pixels.foreach_set(px.ravel())
+    out.filepath_raw = str(path)
+    out.file_format = "PNG"
+    out.save()
+    bpy.data.images.remove(out)
+    bpy.data.images.remove(d)
+    return True
+
+
+def export_grass_proto(o):
+    """One groen.variants plant object -> tile_proto_gras_<name>.fbx (non-Nanite in Unreal), its card image as PNG."""
+    safe = "".join(ch if ch.isalnum() else "_" for ch in o.name)
+    name = f"tile_proto_gras_{safe}"
+    if name in _DONE:
+        return name
+    _DONE.add(name)
+    t = bpy.data.objects.new(f"tmp_{safe}", o.data.copy())
+    bpy.context.scene.collection.objects.link(t)
+    real = export_ue.realize_all({name: [t]})[name]
+    bpy.data.objects.remove(t)
+    (OUT / "tex").mkdir(parents=True, exist_ok=True)
+    infos = {}
+    for me, _ in real:
+        for m in me.materials:
+            if m is None or m.name in infos:
+                continue
+            path = OUT / "tex" / f"gras_{safe}_{''.join(ch if ch.isalnum() else '_' for ch in m.name)}.png"
+            if not card_png(m, path):
+                infos[m.name] = export_ue.material_info(m)
+                continue
+            infos[m.name] = dict(master="M_Leaf", params=dict(image=str(path).replace("\\", "/"), foliage=1))
+    tris = export_ue.export_group(name, real, OUT, {n: n for n in infos})
+    (OUT / f"{name}.json").write_text(json.dumps(dict(tile=name[5:], proto=True, triangles=tris, trees=[],
+                                                      materials=infos)), encoding="utf-8")
+    print(f"[polder_export] {name}: {tris:,} tris", flush=True)
+    return name
+
+
+def grass(b, rng):
+    """The groen.meadow blades (PG_* geometry-nodes scatters) in the cell b as instances {proto: [[x, y, z, yaw, s]]}:
+    the verges and ditch banks whole, the pastures thinned (GRASS_KEEP), at most GRASS_MAX."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    pg = {o.name for o in bpy.data.objects if o.name.startswith("PG_") and overlaps(world_bbox(o), b, pad=2.0)}
+    out, n = {}, 0
+    for inst in dg.object_instances:
+        if not inst.is_instance or inst.parent is None or inst.parent.original.name not in pg:
+            continue
+        mw = inst.matrix_world
+        x, y = mw.translation.x, mw.translation.y
+        if not (b[0] <= x < b[2] and b[1] <= y < b[3]):
+            continue
+        pn = inst.parent.original.name       # the farm's grass ground (erfgrond) is the boer foreground: whole too
+        if rng.random() > GRASS_KEEP["verge" if pn.startswith("PG_rand") or "erfgrond" in pn else "field"]:
+            continue
+        src = inst.object.original
+        loc, rot, sc = mw.decompose()
+        out.setdefault(src, []).append([round(x, 3), round(y, 3), round(loc.z, 3),
+                                        round(math.degrees(rot.to_euler().z), 1), round(sc.x, 3)])
+        n += 1
+    if n > GRASS_MAX:                      # keep the verges, thin evenly
+        k = GRASS_MAX / n
+        out = {s: [p for p in v if rng.random() < k] for s, v in out.items()}
+    return {export_grass_proto(s): v for s, v in out.items() if v}
+
+
 def export_tile(key, coll, farms):
     b = bounds(key)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -288,8 +383,10 @@ def export_tile(key, coll, farms):
         tris[g] = export_ue.export_group(g, items, OUT, {n: n for n in infos})
     for cname in sorted({f"S_{p['proto']}" for p in protos}):
         export_proto(cname)
+    gr = grass(b, np.random.default_rng(11))
     (OUT / f"tile_{key}.json").write_text(json.dumps(dict(tile=key, bounds=b, triangles=tris, trees=[], protos=protos,
-                                                          materials=infos)), encoding="utf-8")
+                                                          grass=gr, materials=infos)), encoding="utf-8")
+    print(f"[polder_export] {key}: grass {sum(len(v) for v in gr.values())} instances of {len(gr)} plants", flush=True)
     print(f"[polder_export] {key}: {len(statics)} statics, {len(reeds)} reeds, {len(protos)} instances "
           f"({sorted({p['proto'] for p in protos})}), {tris} tris, {len(infos)} materials", flush=True)
     for o in made:                        # the made-real farm goes again (the next tile may not have it)

@@ -1437,7 +1437,8 @@ def main(a):
     if getattr(a, "tiles", ""):
         import polder_export as pe
         fc = (f0["O"][0] - f0["Y"][0] * 50, f0["O"][1] - f0["Y"][1] * 50)      # the boer farm's yard
-        keys = [pe.key_of(*fc), pe.key_of(*V["dijkweg"][0][:2])] if a.tiles == "auto" else a.tiles.split(",")
+        # auto: the boer farm's yard cell, the cell the boer camera stands in (its foreground, 06-12) and the dijkweg
+        keys = list(dict.fromkeys([pe.key_of(*fc), pe.key_of(*V["boer"][0][:2]), pe.key_of(*V["dijkweg"][0][:2])]))             if a.tiles == "auto" else a.tiles.split(",")
         print(f"[polder_full] export tiles {keys}", flush=True)
         pe.run(keys, coll, farms, V)
         return

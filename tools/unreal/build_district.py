@@ -28,6 +28,7 @@ NAME = os.environ.get("LAB_TILES") or "grachtengordel_oost"
 EXP = ROOT / "unreal" / "export" / NAME
 G = {"stad": "/Game/StadTegels", "stad2": "/Game/Stad2Tegels", "polder": "/Game/PolderTegels"}.get(NAME, "/Game/Wijk")   # stad2: stadsplan v2 (step 6)
 MAP = "/Game/Maps/Wijk"
+# yard: asphalt_04 is the grey smooth concrete, concrete_floor_02 (grimy, beige) only as dirt patches (06-12)
 # polder ground (LAB_TILES=polder): material -> M_Field (scan A, scan B, share of B as in polder2.field_mat, Size m,
 # Macro m, Tint), the layers of polder2.M() / polder_full; yard concrete and klinkers projected the same way
 FIELD = dict(P_wei=("Grass001", "Grass002", 0.4, 2.0, 28, (1, 1, 1)),
@@ -35,15 +36,15 @@ FIELD = dict(P_wei=("Grass001", "Grass002", 0.4, 2.0, 28, (1, 1, 1)),
              P_maai=("Grass003", "Grass001", 0.6, 2.0, 30, (1.05, 1.05, 0.85)),
              P_ver=("Grass001", "Grass002", 0.7, 2.5, 120, (1, 1, 1)),
              P_akker=("brown_mud_02", "farm_soil", 0.6, 3.0, 40, (0.86, 0.78, 0.60)),
-             P_berm=("Grass003", "withered_grass", -0.3, 2.0, 8, (1, 1, 1)),
+             P_berm=("Grass001", "Grass003", 0.2, 2.0, 8, (0.8, 0.85, 0.7)),     # 06-12: withered_grass read as gravel
              P_hooi=("withered_grass", "Grass003", -1.5, 1.5, 6, (0.85, 0.90, 0.62)),
              PF_maistop=("Grass002", "Grass001", 0.3, 3.0, 25, (1, 1, 1)),
              PF_zwad=("withered_grass", "Grass003", 0.2, 1.5, 5, (1, 1, 1)),
              P_slib=("brown_mud_02", "brown_mud_02", 0.0, 1.3, 10, (0.8, 0.78, 0.74)),
-             P_erfbeton=("concrete_floor_02", "brown_mud_02", -1.0, 2.0, 7, (0.50, 0.52, 0.57)),
-             PF_erfbeton=("concrete_floor_02", "brown_mud_02", -1.0, 2.0, 7, (0.50, 0.52, 0.57)),
-             P_beton=("concrete_floor_02", "brown_mud_02", -0.6, 2.0, 9, (0.62, 0.63, 0.65)),
-             RB_grind=("concrete_floor_02", "floor_klinkers_01", -0.6, 2.0, 7, (0.48, 0.49, 0.52)))
+             P_erfbeton=("asphalt_04", "concrete_floor_02", -0.3, 3.0, 6, (0.88, 0.88, 0.88)),
+             PF_erfbeton=("asphalt_04", "concrete_floor_02", -0.3, 3.0, 6, (0.88, 0.88, 0.88)),
+             P_beton=("asphalt_04", "concrete_floor_02", -0.6, 3.0, 9, (0.9, 0.9, 0.9)),
+             RB_grind=("asphalt_04", "concrete_floor_02", -0.3, 3.0, 6, (0.85, 0.85, 0.85)))
 DESAT = 0.35       # grass scans desaturated toward the yellow-green of the Blender meadows
 LEAFY = ("leaf", "lf_", "twig", "blad", "needle", "m_branch")   # scan images that are cards (alpha); the rest is bark
 eal = unreal.EditorAssetLibrary
@@ -125,7 +126,7 @@ def stage_assets():
                                                             ScaleU=p["size_u"], ScaleV=p["size_v"]))
         elif m == "M_Paint":
             mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
-        elif m == "M_Leaf" and NAME == "polder" and not any(k in bname.lower() for k in LEAFY):
+        elif m == "M_Leaf" and NAME == "polder" and not p.get("foliage") and not any(k in bname.lower() for k in LEAFY):
             mi[bname] = bl.instance(safe, masters["M_LeafBark"], dict(Diff=bl.texture(bl.DEC / p["image"])))
         elif m == "M_Leaf" and NAME == "polder":    # scan leaves: darker, matter, less sun through (white from afar)
             tex = bl.texture(bl.DEC / p["image"])
@@ -135,8 +136,11 @@ def stage_assets():
             tex.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0, 0, 0, 0.33))
             bl.eal.save_loaded_asset(tex)
             twig = "twig" in bname.lower()
-            mi[bname] = bl.instance(safe, masters[m], dict(Diff=tex, Tint=(0.55, 0.55, 0.5) if twig else (0.8, 0.82, 0.78),
-                                                            Trans=0.25, Rough=0.8, Spec=0.25))
+            if p.get("foliage"):                    # meadow blades (Poly Haven, olive 0.36): lighter, sun through
+                look = dict(Tint=(1.2, 1.25, 1.0), Trans=0.5, Rough=0.7, Spec=0.3)
+            else:
+                look = dict(Tint=(0.55, 0.55, 0.5) if twig else (0.8, 0.82, 0.78), Trans=0.25, Rough=0.8, Spec=0.25)
+            mi[bname] = bl.instance(safe, masters[m], dict(Diff=tex, **look))
         elif NAME == "polder" and bname.split(".")[0] == "G_plant":    # reeds: the Blender tint attribute is not in the FBX
             mi[bname] = bl.instance(safe, masters["M_Plant"], dict(Color=(0.30, 0.33, 0.17), Roughness=0.75, Metallic=0.0))
         elif m == "M_Leaf":

@@ -13,6 +13,7 @@ Polder_<k> (Nanite, walkable), Polder_<k>_riet (no Nanite, classic LODs, no coll
 and animals as instances of SM_tile_proto_<scan> (Polder_<k>_<i>), all tagged lab_polder. Saves.
 """
 import json
+import math
 import os
 import pathlib
 import sys
@@ -31,6 +32,9 @@ TAG, G = "lab_polder", "/Game/PolderTegels"
 EXP = ROOT / "unreal" / "export" / "polder"
 KEYS = [k for k in os.environ.get("LAB_POLDER_KEYS", "-23_-2,6_-17").split(",") if k]
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+# rand trees within SWAP_R m of a polder test tile become these scanned protos (in turn)
+SWAP = ("zwarte_populier_2", "knotwilg_1", "linde_1", "zwarte_populier_3", "rode_eik_1", "knotwilg_1")
+SWAP_R = 450.0
 
 
 def mark(a, label, collide=True):
@@ -43,6 +47,7 @@ def mark(a, label, collide=True):
 
 
 def main():
+    global reed_lods
     reed_lods = _reed_lods
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
@@ -55,11 +60,22 @@ def main():
     bwc.mark(eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_rand"), o, r), "Rand")
     bwc.swim(bwc.mark(eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_rand_water"), o, r), "rand_sloot"))
     trees = json.loads((ROOT / "unreal" / "export" / "rand" / "rand.json").read_text(encoding="utf-8"))["trees"]
+    centres = [((int(k.split("_")[0]) + 0.5) * 100, (int(k.split("_")[1]) + 0.5) * 100) for k in KEYS]
+    n_swap = 0
     for i, tr in enumerate(trees):
+        # 06-12: the old pale lab trees near the polder tiles become scanned trees (as in the Blender polder)
+        x, y = tr["pos"][0], tr["pos"][1]
+        if min(math.hypot(x - cx, y - cy) for cx, cy in centres) < SWAP_R:
+            sm = unreal.load_asset(f"{G}/Meshes/SM_tile_proto_{SWAP[i % len(SWAP)]}")
+            if sm:
+                pos = (x, y, tr["pos"][2] - 0.3)    # the scans' root flares sit half in the ground (as in Blender)
+                a = mark(eas.spawn_actor_from_object(sm, bl.ue(pos), unreal.Rotator(0, 0, tr["yaw"])), f"rand_scan{i}")
+                n_swap += 1
+                continue
         tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
         if tm:
             bwc.mark(eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"])), f"rand_boom{i}")
-    n_t = n_i = 0
+    n_t = n_i = n_g = 0
     missing = []
     for k in KEYS:
         t = json.loads((EXP / f"tile_{k}.json").read_text(encoding="utf-8"))
@@ -81,10 +97,39 @@ def main():
             a = mark(eas.spawn_actor_from_object(sm, bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"])), f"Polder_{k}_{i}")
             a.set_actor_scale3d(unreal.Vector(p["scale"], p["scale"], p["scale"]))
             n_i += 1
+        for proto, pts in t.get("grass", {}).items():        # the Blender meadow blades: one HISM per plant
+            sm = unreal.load_asset(f"{G}/Meshes/SM_{proto}")
+            if sm is None:
+                missing.append(proto)
+                continue
+            reed_lods(sm)
+            n_g += hism(sm, pts, f"Polder_{k}_{proto[len('tile_proto_'):]}")
     assert n_t == len(KEYS), f"only {n_t} of {len(KEYS)} polder tiles placed, missing {missing}"
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] Wereld polder: Rand re-placed with {len(trees)} trees, {n_t} polder tiles {KEYS}, "
-                       f"{n_i} scan instances; missing {sorted(set(missing))}; saved")
+                       f"{n_i} scan instances, {n_g} grass blades, {n_swap} rand trees scanned; missing {sorted(set(missing))}; saved")
+
+
+def hism(sm, pts, label):
+    """A StaticMeshActor carrying one HierarchicalInstancedStaticMeshComponent with pts [[x, y, z, yaw, s]] (plan m):
+    no collision, culled from 80 to 140 m (the Blender meadow has blades out to 150 m of the cameras)."""
+    a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    root = sds.k2_gather_subobject_data_for_instance(a)[0]
+    h, fail = sds.add_new_subobject(unreal.AddNewSubobjectParams(
+        parent_handle=root, new_class=unreal.HierarchicalInstancedStaticMeshComponent))
+    if str(fail):
+        raise RuntimeError(f"[ue] HISM for {label}: {fail}")
+    c = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
+    c.set_static_mesh(sm)
+    c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    c.set_editor_property("instance_start_cull_distance", 8000)
+    c.set_editor_property("instance_end_cull_distance", 14000)
+    c.set_editor_property("cast_shadow", True)
+    xs = [unreal.Transform(bl.ue(p[:3]), unreal.Rotator(0, 0, -p[3]), unreal.Vector(p[4], p[4], p[4])) for p in pts]
+    c.add_instances(xs, False, True)
+    mark(a, label, collide=False)
+    return len(xs)
 
 
 def _reed_lods(sm):
