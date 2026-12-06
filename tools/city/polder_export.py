@@ -17,6 +17,7 @@ Not here: grass blades (millions of instances), the maize plants (instances of t
 """
 import json
 import math
+import os
 import pathlib
 import sys
 
@@ -224,6 +225,7 @@ GRASS_KEEP = dict(verge=1.0, berm_erf=0.85, erf=0.5, field=1.0)
 GRASS_SHORT = dict(verge=1.0, berm_erf=0.7, erf=0.55, field=0.6)   # scale on the Blender blade size
 FIELD_ROAD = 40.0                             # 06-12: pasture blades only this close to a road (m, to its centre line)
 ROADS = []                                    # road centre lines [(n, 2) arrays], set by polder_full before run()
+FAILED = []                                  # tiles tile_guard refused (the run goes on)
 GRASS = True                                 # False: no baked blades (the whole polder: runtime PCG grass in Unreal)
 GRASS_MAX = 300000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
 
@@ -411,11 +413,18 @@ def export_tile(key, coll, farms):
             else:
                 bpy.data.meshes.remove(me)
         real[g] = keep
+    # a farm is whole in the tile of its yard centre; its yard (up to 135 m) may reach 40 m past the guard's 50 m
+    fb = (b[0] - 40.0, b[1] - 40.0, b[2] + 40.0, b[3] + 40.0)
+    bad = tile_guard.check(key, b, {g: v for g, v in real.items() if g != "farm"}) + \
+        tile_guard.check(key, fb, {"farm": real["farm"]})
     real[f"tile_{key}"] += real.pop("farm")
-    bad = tile_guard.check(key, b, real)
     if bad:
         print("\n".join(f"[guard] {p}" for p in bad), flush=True)
-        raise SystemExit(f"[polder_export] {key}: tile_guard found {len(bad)} problems, not exported")
+        print(f"[polder_export] {key}: tile_guard found {len(bad)} problems, not exported", flush=True)
+        FAILED.append(key)
+        for o in made:
+            bpy.data.objects.remove(o)
+        return
     tag_materials()
     mats = {m for items in real.values() for me, _ in items for m in me.materials if m}
     infos = material_infos(mats, {})
@@ -453,10 +462,13 @@ def run(keys, coll, farms, views=None):
     per tile go to OUT/views.json for tools/unreal/shoot_polder.py."""
     self_test()
     import time
+    if os.environ.get("LAB_SKIP_EXISTING"):          # resume a sector run: tiles with a json are done
+        keys = [k for k in keys if not (OUT / f"tile_{k}.json").exists()]
     for n, k in enumerate(keys):
         t0 = time.time()
         export_tile(k, coll, farms)
         print(f"[polder_export] tile {n + 1}/{len(keys)} {k}: {time.time() - t0:.1f} s", flush=True)
+    print(f"[polder_export] done, {len(keys) - len(FAILED)} tiles, guard refused {FAILED}", flush=True)
     if views:
         out = {f"polder_{n}": [list(views[n][0]), list(views[n][1])] for n in ("boer", "dijkweg") if n in views}
         for k in keys:
