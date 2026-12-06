@@ -69,6 +69,35 @@ VIEWS.update(EXTRA)
 state = dict(i=0, frame=-200)          # 200 drawn frames before the first view
 
 
+PCG_LOCAL = []
+
+
+def local_pcg(eye):
+    """The polder grass round this view, as the player's runtime generation makes it (polder_pcg.py graphs and radii):
+    the editor's runtime scheduler only ticks with an active editor viewport, which a scripted run does not have."""
+    for a in PCG_LOCAL:
+        eas.destroy_actor(a)
+    PCG_LOCAL.clear()
+    for kind, half in (("berm", 16000.0), ("wei", 4500.0)):      # polder_pcg.KINDS radius
+        a = eas.spawn_actor_from_class(unreal.PCGVolume, unreal.Vector(eye.x, eye.y, 0))
+        a.set_actor_scale3d(unreal.Vector(half / 100, half / 100, 60))   # the brush is 200 cm; z +-60 m
+        c = a.get_component_by_class(unreal.PCGComponent)
+        c.set_graph(unreal.load_asset(f"/Game/PolderTegels/PCG/PG_Gras_{kind}"))
+        c.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND)
+        c.set_editor_property("is_component_partitioned", True)     # every hi-gen cell in the radius, as in game
+        c.generate(True)
+        PCG_LOCAL.append(a)
+
+
+def ism_info(isms):
+    i = next((i for i in isms if i.get_instance_count()), None)
+    if not i:
+        return None
+    return (f"{i.get_editor_property('static_mesh').get_name()} visible {i.is_visible()} "
+            f"cull {i.get_editor_property('instance_end_cull_distance')} "
+            f"{[str(i.get_instance_transform(q, True)) for q in range(min(2, i.get_instance_count()))]}")
+
+
 def tick(dt):
     global cam
     if cam is None:
@@ -94,12 +123,40 @@ def tick(dt):
         rot = unreal.Vector(tgt[0] - eye[0], -(tgt[1] - eye[1]), tgt[2] - eye[2]).rotator()   # as build_grey_city CAMS
         cam.set_actor_location_and_rotation(bl.ue(eye), rot, False, False)
         ues.set_level_viewport_camera_info(bl.ue(eye), rot)
+        if os.environ.get("LAB_PCG_LOCAL"):
+            local_pcg(bl.ue(eye))
         state["t0"] = time.time()
     elif f == SETTLE and time.time() - state["t0"] < SETTLE_S:
         return                       # hold at SETTLE (frame not counted on) until the seconds have passed too
     elif f == SETTLE:
         unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png", camera=cam)   # without a camera nothing is written
         unreal.log_warning(f"[ue] shot {name} at frame {n}")
+        for a in PCG_LOCAL:
+            isms = a.get_components_by_class(unreal.InstancedStaticMeshComponent)
+            unreal.log_warning(f"[ue] pcg local {a.get_component_by_class(unreal.PCGComponent).get_graph().get_name()}: "
+                               f"{sum(i.get_instance_count() for i in isms)} instances in {len(isms)} ISMs, "
+                               f"first {ism_info(isms)}")
+        for a in PCG_LOCAL:
+            c = a.get_component_by_class(unreal.PCGComponent)
+            unreal.log_warning(f"[ue] pcg local {c.get_graph().get_name()}: in progress "
+                               f"{c.get_editor_property('generation_in_progress')}, generated {c.get_editor_property('generated')}")
+        if PCG_LOCAL:
+            e = bl.ue(VIEWS[name][0])
+            for dx in (-800, 0, 800):
+                for dy in (-800, 0, 800):
+                    s = unreal.Vector(e.x + dx, e.y + dy, 4000)
+                    h = unreal.SystemLibrary.line_trace_single(cam, s, unreal.Vector(s.x, s.y, -4000),
+                                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [],
+                                                               unreal.DrawDebugTrace.NONE, True)
+                    t = h.to_tuple() if h else None
+                    if t and t[10]:
+                        m = t[10].get_material_from_collision_face_index(t[13])
+                        unreal.log_warning(f"[ue] probe {dx},{dy}: z {t[4].z:.1f} {t[9].get_actor_label()} tags {list(t[9].tags)}")
+                    else:
+                        unreal.log_warning(f"[ue] probe {dx},{dy}: no hit")
+            hit = unreal.SystemLibrary.line_trace_single(cam, e, unreal.Vector(e.x, e.y, e.z - 5000),
+                                                         unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+            unreal.log_warning(f"[ue] ground under {name}: {hit.to_tuple()[4] if hit else None} {hit.to_tuple()[9].get_actor_label() if hit and hit.to_tuple()[9] else None}")
     elif f >= SETTLE + AFTER:
         state["i"] += 1
         state["frame"] = -1

@@ -16,6 +16,7 @@ per mesh (the check that the material filter works), then places the runtime vol
 """
 import collections
 import json
+import re
 import os
 import pathlib
 
@@ -26,13 +27,14 @@ EXP = ROOT / "unreal" / "export" / "polder"
 G = "/Game/PolderTegels"
 PCG_DIR = f"{G}/PCG"
 TAG = "lab_polder_pcg"
+GROUND = "lab_polder_grond"        # the tile ground actors (Polder_<k>): the only thing the rays may hit
 MAP = "/Game/Maps/Wereld"
-COARSE = 50.0                    # cm between the first rays
-N_CLUSTER = 3                    # NxN blades per coarse cell: (3 / 0.5 m)^2 = 36 per m2 (verge 38, pasture ~32 baked)
+COARSE = float(os.environ.get("LAB_PCG_COARSE", 16.67))   # cm between rays (06-12: one ray per blade, 36/m2)
+N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coarse ray (lost ~80% of the blades)
 # kind: ground material slots, cull (start, end) cm, hi-gen grid, generation radius cm
 KINDS = dict(
-    berm=dict(slots=("P_berm",), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
-    wei=dict(slots=("P_wei", "P_wei2"), cull=(1500, 3000), grid="GRID32", radius=4500.0, src="grass_field"),
+    berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
+    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(1500, 3000), grid="GRID32", radius=4500.0, src="grass_field"),
 )
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -57,24 +59,13 @@ def recipe(kind):
 
 
 def ground_materials(kind):
-    """The material instance paths of the kind's slots on the test tile meshes (slots share instances)."""
-    paths = set()
-    for k in ("6_-17", "-23_-1", "-23_-2"):
-        sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
-        if sm is None:
-            continue
-        for s in sm.get_editor_property("static_materials"):
-            if str(s.material_slot_name).split(".")[0] in KINDS[kind]["slots"] and s.material_interface:
-                paths.add(s.material_interface.get_path_name())
+    """The material instances of the kind's slots: MI_<slot> (06-12, full polder import: every slot its own instance;
+    the import shares instances with equal parameters: P_berm renders MI_P_maai, P_wei2 MI_PF_maistop)."""
+    paths = sorted(unreal.load_asset(f"{G}/Materials/Instances/MI_{s}").get_path_name() for s in KINDS[kind]["slots"]
+                   if unreal.EditorAssetLibrary.does_asset_exist(f"{G}/Materials/Instances/MI_{s}"))
     assert paths, f"no ground material for {kind}"
-    others = set()                       # the same instance on another slot gets grass too: say so
-    for k in ("6_-17", "-23_-1", "-23_-2"):
-        sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
-        for s in (sm.get_editor_property("static_materials") if sm else []):
-            if s.material_interface and s.material_interface.get_path_name() in paths:
-                others.add(str(s.material_slot_name))
-    log(f"[ue] pcg {kind}: materials {sorted(paths)} (slots {sorted(others)})")
-    return sorted(paths)
+    log(f"[ue] pcg {kind}: materials {paths}")
+    return paths
 
 
 def pins(node, out):
@@ -107,7 +98,8 @@ def selector(name):
 def raycast(g):
     n, s = node(g, unreal.PCGWorldRaycastElementSettings, unbounded=True)
     q = s.get_editor_property("world_query_params")
-    for k, v in dict(trace_complex=True, get_reference_to_render_material=True, ignore_pcg_hits=True).items():
+    for k, v in dict(trace_complex=True, get_reference_to_render_material=True, ignore_pcg_hits=True,
+                     actor_tag_filter=unreal.PCGWorldQueryFilter.INCLUDE, actor_tags_list=GROUND).items():  # past tree crowns
         q.set_editor_property(k, v)
     s.set_editor_property("world_query_params", q)
     return n
@@ -146,10 +138,25 @@ def build_graph(kind, mats):
     grid, _ = node(g, unreal.PCGCreatePointsGridSettings, grid_extents=unreal.Vector(half, half, 0),
                    cell_size=unreal.Vector(COARSE, COARSE, 100), coordinate_space=unreal.PCGCoordinateSpace.LOCAL_COMPONENT,
                    cull_points_outside_volume=True, point_position=unreal.PCGPointPosition.CELL_CENTER)
-    up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(0, 0, 4000), offset_max=unreal.Vector(0, 0, 4000))
+    j = COARSE / 2 if N_CLUSTER <= 1 else 0.0        # one ray per blade: jitter the grid itself
+    up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(-j, -j, 4000), offset_max=unreal.Vector(j, j, 4000))
     edge(g, grid, up)
     coarse = edge(g, up, raycast(g))
     kept = keep_materials(g, (coarse, None), mats)
+    if N_CLUSTER <= 1:                   # one ray per blade: no cluster copy
+        blades = kept
+    else:
+        blades = cluster(g, kept, mats)
+    dn, _ = node(g, unreal.PCGDensityNoiseSettings)
+    edge(g, blades[0], dn, blades[1])
+    families(g, kind, dn)
+    radii(g, kind)
+    unreal.EditorAssetLibrary.save_loaded_asset(g)
+    return g
+
+
+def cluster(g, kept, mats):
+    """NxN jittered blades per kept coarse point, each with its own ray and material check."""
     step = COARSE / N_CLUSTER
     ext = COARSE / 2 - step / 2
     cl, _ = node(g, unreal.PCGCreatePointsGridSettings, grid_extents=unreal.Vector(ext + 1, ext + 1, 0),
@@ -163,9 +170,10 @@ def build_graph(kind, mats):
                   rotation_min=unreal.Rotator(0, 0, 0), rotation_max=unreal.Rotator(0, 0, 0))
     edge(g, cp, jit)
     fine = edge(g, jit, raycast(g))
-    blades = keep_materials(g, (fine, None), mats)
-    dn, _ = node(g, unreal.PCGDensityNoiseSettings)
-    edge(g, blades[0], dn, blades[1])
+    return keep_materials(g, (fine, None), mats)
+
+
+def families(g, kind, dn):
     lo = 0.0
     for f, (share, smin, smax, w) in sorted(recipe(kind).items()):
         hi = min(1.0, lo + share)
@@ -193,14 +201,15 @@ def build_graph(kind, mats):
         sel.set_editor_property("mesh_entries", entries)
         edge(g, tr, sp)
         log(f"[ue] pcg {kind} {f}: share {share:.3f}, scale {smin:.2f}-{smax:.2f}, {len(entries)} meshes")
+
+
+def radii(g, kind):
     rad = g.get_editor_property("generation_radii")
     key = f"radius{int(KINDS[kind]['grid'][4:]) * 100}"
     pq = rad.get_editor_property(key)
     pq.set_editor_property("default", KINDS[kind]["radius"])     # PerQualityLevelFloat: the same on every quality
     rad.set_editor_property(key, pq)
     g.set_editor_property("generation_radii", rad)
-    unreal.EditorAssetLibrary.save_loaded_asset(g)
-    return g
 
 
 def volume(g, centre, half, label, runtime):
@@ -220,9 +229,15 @@ def main():
     assert unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(MAP), MAP
     wpl = unreal.WorldPartitionBlueprintLibrary
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors are found and hit by rays
+    n = 0
     for a in eas.get_all_level_actors():
         if TAG in [str(t) for t in a.tags]:
             eas.destroy_actor(a)
+        elif re.fullmatch(r"Polder_-?\d+_-?\d+(x\d+)?", a.get_actor_label()) and GROUND not in [str(t) for t in a.tags]:
+            a.modify()                                   # else the WP actor package is not saved
+            a.tags = list(a.tags) + [GROUND]           # tiles placed before wereld_polder.py tagged them
+            n += 1
+    log(f"[ue] pcg: {n} tile actors tagged {GROUND}")
     graphs = {k: build_graph(k, ground_materials(k)) for k in KINDS}
     test = os.environ.get("LAB_POLDER_PCG_TEST", "")
     tests = []

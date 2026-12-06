@@ -96,7 +96,9 @@ def main():
                 continue
             if suf == "_riet":
                 reed_lods(sm)
-            mark(eas.spawn_actor_from_object(sm, o, r), f"Polder_{k}{suf}", collide)
+            a = mark(eas.spawn_actor_from_object(sm, o, r), f"Polder_{k}{suf}", collide)
+            if suf == "":
+                a.tags = list(a.tags) + ["lab_polder_grond"]     # polder_pcg.py: the grass rays hit only these
             n_t += suf == ""
         for i, p in enumerate(t["protos"]):
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_proto_{p['proto']}")
