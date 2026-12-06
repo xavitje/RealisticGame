@@ -228,7 +228,11 @@ def v2_city():
 def build(coll, rng, v2=False, holes=()):
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
     hole, segs = frozenset(), []
-    extra = {tuple(int(v) for v in k.split("_")) for k in holes}
+    extra = set()
+    for k in holes:                       # i_j, or i_jxN = the N x N cells from (i, j) (polder big tiles)
+        c, _, n = k.partition("x")
+        i, j = (int(v) for v in c.split("_"))
+        extra |= {(i + u, j + v) for u in range(int(n or 1)) for v in range(int(n or 1))}
     if v2:
         plan, hole, segs = v2_city()
         hole = hole | extra
@@ -318,7 +322,7 @@ def export(objs, sloot, trees):
 def main():
     a = parse()
     sc = st.setup(argparse.Namespace(samples=a.samples))
-    objs, sloot, trees = build(sc.collection, random.Random(5), a.v2, [k for k in a.holes.split(",") if k])
+    objs, sloot, trees = build(sc.collection, random.Random(5), a.v2, [k for k in (pathlib.Path(a.holes[1:]).read_text().split() if a.holes.startswith("@") else a.holes.split(",")) if k])
     assert len(trees) > 200, f"only {len(trees)} trees along the country roads"
     print(f"[rand] {len(objs)} parts, {len(trees)} trees", flush=True)
     if a.export:

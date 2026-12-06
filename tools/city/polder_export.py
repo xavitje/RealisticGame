@@ -42,8 +42,11 @@ LEAFY = ("leaf", "lf_", "twig", "blad", "branch")
 
 
 def bounds(key):
-    i, j = (int(v) for v in key.split("_"))
-    return (i * CELL, j * CELL, (i + 1) * CELL, (j + 1) * CELL)
+    """Key i_j = the 100 m cell (i, j); i_jxN = the N x N cells from it (big tiles far from roads, farms, the city)."""
+    k, _, n = key.partition("x")
+    i, j = (int(v) for v in k.split("_"))
+    n = int(n or 1)
+    return (i * CELL, j * CELL, (i + n) * CELL, (j + n) * CELL)
 
 
 def key_of(x, y):
@@ -217,8 +220,8 @@ def export_proto(cname):
 
 # share of the Blender blades kept: verges/banks (PG_rand*) and the farm's grass ground all; pastures none for now
 # (06-12: a thinned pasture reads as dark spots on bare ground; the full pasture is a performance question)
-GRASS_KEEP = dict(verge=0.85, erf=0.5, field=1.0)
-GRASS_SHORT = dict(verge=0.7, erf=0.55, field=0.6)   # scale on the Blender blade size
+GRASS_KEEP = dict(verge=1.0, berm_erf=0.85, erf=0.5, field=1.0)
+GRASS_SHORT = dict(verge=1.0, berm_erf=0.7, erf=0.55, field=0.6)   # scale on the Blender blade size
 FIELD_ROAD = 40.0                             # 06-12: pasture blades only this close to a road (m, to its centre line)
 ROADS = []                                    # road centre lines [(n, 2) arrays], set by polder_full before run()
 GRASS_MAX = 300000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
@@ -310,13 +313,15 @@ assert abs(road_dist(5.0, 3.0, np.array([[0.0, 0.0, 10.0, 0.0]])) - 3.0) < 1e-9 
 assert abs(road_dist(13.0, 4.0, np.array([[0.0, 0.0, 10.0, 0.0]])) - 5.0) < 1e-9
 
 
-def grass(b, rng):
+def grass(b, rng, farms=()):
     """The groen.meadow blades (PG_* geometry-nodes scatters) in the cell b as instances {proto: [[x, y, z, yaw, s]]}:
     the verges and ditch banks whole, the pastures thinned (GRASS_KEEP), at most GRASS_MAX."""
     dg = bpy.context.evaluated_depsgraph_get()
     pg = {o.name for o in bpy.data.objects if o.name.startswith("PG_") and overlaps(world_bbox(o), b, pad=2.0)}
     out, n = {}, 0
     segs = road_segs(b, FIELD_ROAD + 5.0)
+    fboxes = [(min(c[0] for c in f["corners"]) - 20, min(c[1] for c in f["corners"]) - 20,
+               max(c[0] for c in f["corners"]) + 20, max(c[1] for c in f["corners"]) + 20) for f in farms]
     for inst in dg.object_instances:
         if not inst.is_instance or inst.parent is None or inst.parent.original.name not in pg:
             continue
@@ -326,6 +331,8 @@ def grass(b, rng):
             continue
         pn = inst.parent.original.name       # the farm's grass ground (erfgrond) is the boer foreground: whole too
         kind = "verge" if pn.startswith("PG_rand") else "erf" if "erfgrond" in pn else "field"
+        if kind == "verge" and any(x0 < x < x1 and y0 < y < y1 for x0, y0, x1, y1 in fboxes):
+            kind = "berm_erf"                # the mown verge along a farm's front: shorter (round 4); elsewhere round 3
         if rng.random() > GRASS_KEEP[kind] or (kind == "field" and road_dist(x, y, segs) > FIELD_ROAD):
             continue
         # 06-12 round 4: the farm lawn and the pastures read as a dark crop: shorter tufts (the odd tall weed stays)
@@ -349,7 +356,7 @@ def export_tile(key, coll, farms):
     made, farm_protos = [], []
     for f in farms:                       # the farm whose yard centre is in this tile: its buildings become real here
         cx, cy = f["O"][0] - f["Y"][0] * 50, f["O"][1] - f["Y"][1] * 50
-        if key_of(cx, cy) != key:
+        if not (b[0] <= cx < b[2] and b[1] <= cy < b[3]):
             continue
         fm = f["obj"].matrix_world.copy()
         for o in f["obj"].instance_collection.all_objects:
@@ -416,7 +423,7 @@ def export_tile(key, coll, farms):
         tris[g] = export_ue.export_group(g, items, OUT, {n: n for n in infos})
     for cname in sorted({f"S_{p['proto']}" for p in protos}):
         export_proto(cname)
-    gr, grf = grass(b, np.random.default_rng(11))
+    gr, grf = grass(b, np.random.default_rng(11), farms)
     (OUT / f"tile_{key}.json").write_text(json.dumps(dict(tile=key, bounds=b, triangles=tris, trees=[], protos=protos,
                                                           grass=gr, grass_field=grf, materials=infos)),
                                          encoding="utf-8")
@@ -430,6 +437,7 @@ def export_tile(key, coll, farms):
 
 def self_test():
     assert bounds("-23_-1") == (-2300.0, -100.0, -2200.0, 0.0) and key_of(-2250.0, -0.5) == "-23_-1"
+    assert bounds("-24_-8x4") == (-2400.0, -800.0, -2000.0, -400.0)
     me = bpy.data.meshes.new("t")
     me.from_pydata([(-50, -50, 0), (150, -50, 0), (150, 50, 0), (-50, 50, 0)], [], [(0, 1, 2, 3)])
     assert clip(me, (0, 0, 100, 100))
@@ -443,8 +451,11 @@ def run(keys, coll, farms, views=None):
     """views: the Blender cameras {name: (eye, target, focal)}; the ground views of the test tiles and one aerial
     per tile go to OUT/views.json for tools/unreal/shoot_polder.py."""
     self_test()
-    for k in keys:
+    import time
+    for n, k in enumerate(keys):
+        t0 = time.time()
         export_tile(k, coll, farms)
+        print(f"[polder_export] tile {n + 1}/{len(keys)} {k}: {time.time() - t0:.1f} s", flush=True)
     if views:
         out = {f"polder_{n}": [list(views[n][0]), list(views[n][1])] for n in ("boer", "dijkweg") if n in views}
         for k in keys:

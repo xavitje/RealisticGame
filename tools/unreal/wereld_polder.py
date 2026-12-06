@@ -31,6 +31,8 @@ import build_world_city as bwc  # noqa: E402
 TAG, G = "lab_polder", "/Game/PolderTegels"
 EXP = ROOT / "unreal" / "export" / "polder"
 KEYS = [k for k in os.environ.get("LAB_POLDER_KEYS", "-23_-2,6_-17").split(",") if k]
+if KEYS == ["all"]:                       # every exported polder tile (the whole polder, sector by sector)
+    KEYS = sorted(p.stem[5:] for p in EXP.glob("tile_*.json") if not p.stem.startswith("tile_proto"))
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 # rand trees within SWAP_R m of a polder test tile become these scanned protos (in turn)
 SWAP = ("zwarte_populier_2", "knotwilg_1", "linde_1", "zwarte_populier_3", "rode_eik_1", "knotwilg_1")
@@ -60,7 +62,11 @@ def main():
     bwc.mark(eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_rand"), o, r), "Rand")
     bwc.swim(bwc.mark(eas.spawn_actor_from_object(unreal.load_asset("/Game/Stad/Meshes/SM_rand_water"), o, r), "rand_sloot"))
     trees = json.loads((ROOT / "unreal" / "export" / "rand" / "rand.json").read_text(encoding="utf-8"))["trees"]
-    centres = [((int(k.split("_")[0]) + 0.5) * 100, (int(k.split("_")[1]) + 0.5) * 100) for k in KEYS]
+    centres = []
+    for k in KEYS:                        # i_j or i_jxN (polder_export.bounds)
+        c, _, n = k.partition("x")
+        i, j = (int(v) for v in c.split("_"))
+        centres.append(((i + int(n or 1) / 2) * 100, (j + int(n or 1) / 2) * 100))
     n_swap = 0
     for i, tr in enumerate(trees):
         # 06-12: the old pale lab trees near the polder tiles become scanned trees (as in the Blender polder)

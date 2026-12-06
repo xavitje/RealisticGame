@@ -706,6 +706,38 @@ def place_farms(w, roads, libs, coll, m, rng):
     return farms
 
 
+# ---------------------------------------------------------------------------- Unreal tiles of the whole polder
+def tile_plan(w, roads, farms, pe):
+    """{sector: [tile keys]} for every 100 m cell with polder land: 100 m tiles near roads, farms and the city edge,
+    one 400 m tile (key i_jx4, on the 400 m grid) where all 16 cells are far from them. Sectors: west (x < -2000),
+    zuid (y < -2000), oost (x >= 2000), midden (the rest, up to the coast)."""
+    segs = np.vstack([np.hstack([np.array(r["line"])[:-1, :2], np.array(r["line"])[1:, :2]]) for r in roads
+                      if len(r["line"]) > 1])
+    def cell_land(i, j):
+        return any(w.land((i + u) * CELL, (j + v) * CELL) for u, v in ((0.5, 0.5), (0.1, 0.1), (0.9, 0.1),
+                                                                      (0.1, 0.9), (0.9, 0.9)))
+    def far(i, j):
+        x, y = (i + 0.5) * CELL, (j + 0.5) * CELL
+        return (pe.road_dist(x, y, segs) > 120.0 and w.hole_dist(x, y) > 150.0
+                and all(math.dist((x, y), f["O"][:2]) > 220.0 for f in farms))
+    def sector(x, y):
+        return "west" if x < -2000 else "zuid" if y < -2000 else "oost" if x >= 2000 else "midden"
+    plan = {s_: [] for s_ in ("west", "zuid", "oost", "midden")}
+    i0, i1, j0, j1 = int(XW // CELL), int(XE // CELL), int(YS // CELL), int(YN // CELL)
+    for bi in range(i0 - i0 % 4, i1, 4):
+        for bj in range(j0 - j0 % 4, j1, 4):
+            cells = [(i, j) for i in range(bi, bi + 4) for j in range(bj, bj + 4)
+                     if i0 <= i < i1 and j0 <= j < j1 and (i, j) not in w.hole and cell_land(i, j)]
+            if not cells:
+                continue
+            sec = sector((bi + 2) * CELL, (bj + 2) * CELL)
+            if len(cells) == 16 and all(far(i, j) for i, j in cells):
+                plan[sec].append(f"{bi}_{bj}x4")
+            else:
+                plan[sec] += [f"{i}_{j}" for i, j in cells]
+    return plan
+
+
 # ---------------------------------------------------------------------------- fields and ditches
 def regions():
     """(x0, y0, x1, y1, axis): axis 0 = ditches on x = const lines (parcels run N-S), 1 = on y = const."""
@@ -1445,7 +1477,13 @@ def main(a):
         (cx_, cy_, _), (tx_, ty_, _) = V["boer"][0], V["boer"][1]
         d_ = math.hypot(tx_ - cx_, ty_ - cy_)
         fg = (cx_ + (tx_ - cx_) * 12.0 / d_, cy_ + (ty_ - cy_) * 12.0 / d_)
-        keys = list(dict.fromkeys([pe.key_of(*fc), pe.key_of(*fg), pe.key_of(*V["dijkweg"][0][:2])]))             if a.tiles == "auto" else a.tiles.split(",")
+        keys = list(dict.fromkeys([pe.key_of(*fc), pe.key_of(*fg), pe.key_of(*V["dijkweg"][0][:2])]))
+        if a.tiles.startswith(("sector:", "plan")):     # the whole polder (Rafi 06-12): tiles per sector
+            plan = tile_plan(w, roads, farms, pe)
+            (pe.OUT / "plan.json").write_text(json.dumps(plan, indent=0), encoding="utf-8")
+            print(f"[polder_full] tile plan: { {k: len(v) for k, v in plan.items()} }", flush=True)
+            want = a.tiles.partition(":")[2].split("+")       # sector:west, sector:west+zuid, sector:west/2 (first 2)
+            keys = [k for sec in want if sec for k in plan[sec.split("/")[0]][:int(sec.split("/")[1]) if "/" in sec else None]]             if a.tiles == "auto" else a.tiles.split(",")
         print(f"[polder_full] export tiles {keys}", flush=True)
         pe.ROADS = [np.array(r["line"])[:, :2] for r in roads]            # pasture blades only near these
         pe.run(keys, coll, farms, V)
