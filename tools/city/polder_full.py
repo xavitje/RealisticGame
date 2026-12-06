@@ -1439,9 +1439,14 @@ def main(a):
     if getattr(a, "tiles", ""):
         import polder_export as pe
         fc = (f0["O"][0] - f0["Y"][0] * 50, f0["O"][1] - f0["Y"][1] * 50)      # the boer farm's yard
-        # auto: the boer farm's yard cell, the cell the boer camera stands in (its foreground, 06-12) and the dijkweg
-        keys = list(dict.fromkeys([pe.key_of(*fc), pe.key_of(*V["boer"][0][:2]), pe.key_of(*V["dijkweg"][0][:2])]))             if a.tiles == "auto" else a.tiles.split(",")
+        # auto: the boer farm's yard cell, the boer camera's foreground (12 m ahead of it: the camera stands on a cell
+        # edge, 06-12) and the dijkweg camera's cell
+        (cx_, cy_, _), (tx_, ty_, _) = V["boer"][0], V["boer"][1]
+        d_ = math.hypot(tx_ - cx_, ty_ - cy_)
+        fg = (cx_ + (tx_ - cx_) * 12.0 / d_, cy_ + (ty_ - cy_) * 12.0 / d_)
+        keys = list(dict.fromkeys([pe.key_of(*fc), pe.key_of(*fg), pe.key_of(*V["dijkweg"][0][:2])]))             if a.tiles == "auto" else a.tiles.split(",")
         print(f"[polder_full] export tiles {keys}", flush=True)
+        pe.ROADS = [np.array(r["line"])[:, :2] for r in roads]            # pasture blades only near these
         pe.run(keys, coll, farms, V)
         return
     rx, ry = (int(v) for v in a.res.split("x"))

@@ -217,8 +217,10 @@ def export_proto(cname):
 
 # share of the Blender blades kept: verges/banks (PG_rand*) and the farm's grass ground all; pastures none for now
 # (06-12: a thinned pasture reads as dark spots on bare ground; the full pasture is a performance question)
-GRASS_KEEP = dict(verge=1.0, field=0.0)
-GRASS_MAX = 150000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
+GRASS_KEEP = dict(verge=1.0, field=1.0)
+FIELD_ROAD = 40.0                             # 06-12: pasture blades only this close to a road (m, to its centre line)
+ROADS = []                                    # road centre lines [(n, 2) arrays], set by polder_full before run()
+GRASS_MAX = 300000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
 
 
 def card_png(m, path):
@@ -283,12 +285,37 @@ def export_grass_proto(o):
     return name
 
 
+def road_segs(b, pad):
+    """The road pieces (x0, y0, x1, y1 rows) near the cell b."""
+    out = [np.hstack([ln[:-1], ln[1:]]) for ln in ROADS if len(ln) > 1]
+    if not out:
+        return np.zeros((0, 4))
+    s = np.vstack(out)
+    keep = ((np.maximum(s[:, 0], s[:, 2]) > b[0] - pad) & (np.minimum(s[:, 0], s[:, 2]) < b[2] + pad)
+            & (np.maximum(s[:, 1], s[:, 3]) > b[1] - pad) & (np.minimum(s[:, 1], s[:, 3]) < b[3] + pad))
+    return s[keep]
+
+
+def road_dist(x, y, segs):
+    """Distance from (x, y) to the nearest of the road pieces (inf if none)."""
+    if not len(segs):
+        return math.inf
+    a, d = segs[:, :2], segs[:, 2:] - segs[:, :2]
+    t = np.clip(((x - a[:, 0]) * d[:, 0] + (y - a[:, 1]) * d[:, 1]) / np.maximum((d * d).sum(1), 1e-9), 0.0, 1.0)
+    return float(np.hypot(a[:, 0] + t * d[:, 0] - x, a[:, 1] + t * d[:, 1] - y).min())
+
+
+assert abs(road_dist(5.0, 3.0, np.array([[0.0, 0.0, 10.0, 0.0]])) - 3.0) < 1e-9          # self-check
+assert abs(road_dist(13.0, 4.0, np.array([[0.0, 0.0, 10.0, 0.0]])) - 5.0) < 1e-9
+
+
 def grass(b, rng):
     """The groen.meadow blades (PG_* geometry-nodes scatters) in the cell b as instances {proto: [[x, y, z, yaw, s]]}:
     the verges and ditch banks whole, the pastures thinned (GRASS_KEEP), at most GRASS_MAX."""
     dg = bpy.context.evaluated_depsgraph_get()
     pg = {o.name for o in bpy.data.objects if o.name.startswith("PG_") and overlaps(world_bbox(o), b, pad=2.0)}
     out, n = {}, 0
+    segs = road_segs(b, FIELD_ROAD + 5.0)
     for inst in dg.object_instances:
         if not inst.is_instance or inst.parent is None or inst.parent.original.name not in pg:
             continue
@@ -297,16 +324,18 @@ def grass(b, rng):
         if not (b[0] <= x < b[2] and b[1] <= y < b[3]):
             continue
         pn = inst.parent.original.name       # the farm's grass ground (erfgrond) is the boer foreground: whole too
-        if rng.random() > GRASS_KEEP["verge" if pn.startswith("PG_rand") or "erfgrond" in pn else "field"]:
+        kind = "verge" if pn.startswith("PG_rand") or "erfgrond" in pn else "field"
+        if rng.random() > GRASS_KEEP[kind] or (kind == "field" and road_dist(x, y, segs) > FIELD_ROAD):
             continue
         src = inst.object.original
         loc, rot, sc = mw.decompose()
         out.setdefault(src, []).append([round(x, 3), round(y, 3), round(loc.z, 3),
-                                        round(math.degrees(rot.to_euler().z), 1), round(sc.x, 3)])
+                                        round(math.degrees(rot.to_euler().z), 1), round(sc.x, 3), kind == "field"])
         n += 1
-    if n > GRASS_MAX:                      # keep the verges, thin evenly
-        k = GRASS_MAX / n
-        out = {s: [p for p in v if rng.random() < k] for s, v in out.items()}
+    nf = sum(p[5] for v in out.values() for p in v)
+    k = min(1.0, max(0.0, GRASS_MAX - (n - nf)) / max(nf, 1))     # over the cap: thin the pastures, keep the verges
+    out = {s: [p[:5] for p in v if not p[5] or rng.random() < k] for s, v in out.items()}
+    print(f"[polder_export] grass: {n - nf} verge + {nf} pasture blades, pastures kept {k:.2f}", flush=True)
     return {export_grass_proto(s): v for s, v in out.items() if v}
 
 
