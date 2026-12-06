@@ -98,20 +98,21 @@ def main():
             a = mark(eas.spawn_actor_from_object(sm, bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"])), f"Polder_{k}_{i}")
             a.set_actor_scale3d(unreal.Vector(p["scale"], p["scale"], p["scale"]))
             n_i += 1
-        for proto, pts in t.get("grass", {}).items():        # the Blender meadow blades: one HISM per plant
-            sm = unreal.load_asset(f"{G}/Meshes/SM_{proto}")
-            if sm is None:
-                missing.append(proto)
-                continue
-            reed_lods(sm)
-            n_g += hism(sm, pts, f"Polder_{k}_{proto[len('tile_proto_'):]}")
+        for key_, cull in (("grass", (8000, 14000)), ("grass_field", (1500, 3000))):   # pasture tufts fade sooner
+            for proto, pts in t.get(key_, {}).items():       # the Blender meadow blades: one HISM per plant
+                sm = unreal.load_asset(f"{G}/Meshes/SM_{proto}")
+                if sm is None:
+                    missing.append(proto)
+                    continue
+                reed_lods(sm)
+                n_g += hism(sm, pts, f"Polder_{k}_{key_}_{proto[len('tile_proto_'):]}", cull)
     assert n_t == len(KEYS), f"only {n_t} of {len(KEYS)} polder tiles placed, missing {missing}"
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] Wereld polder: Rand re-placed with {len(trees)} trees, {n_t} polder tiles {KEYS}, "
                        f"{n_i} scan instances, {n_g} grass blades, {n_swap} rand trees scanned; missing {sorted(set(missing))}; saved")
 
 
-def hism(sm, pts, label):
+def hism(sm, pts, label, cull=(8000, 14000)):
     """A StaticMeshActor carrying one HierarchicalInstancedStaticMeshComponent with pts [[x, y, z, yaw, s]] (plan m):
     no collision, culled from 80 to 140 m (the Blender meadow has blades out to 150 m of the cameras)."""
     a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
@@ -124,8 +125,8 @@ def hism(sm, pts, label):
     c = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
     c.set_static_mesh(sm)
     c.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
-    c.set_editor_property("instance_start_cull_distance", 8000)
-    c.set_editor_property("instance_end_cull_distance", 14000)
+    c.set_editor_property("instance_start_cull_distance", cull[0])
+    c.set_editor_property("instance_end_cull_distance", cull[1])
     c.set_editor_property("cast_shadow", True)
     xs = [unreal.Transform(bl.ue(p[:3]), unreal.Rotator(0, 0, -p[3]), unreal.Vector(p[4], p[4], p[4])) for p in pts]
     c.add_instances(xs, False, True)

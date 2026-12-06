@@ -31,12 +31,12 @@ MAP = "/Game/Maps/Wijk"
 # yard: asphalt_04 is the grey smooth concrete, concrete_floor_02 (grimy, beige) only as dirt patches (06-12)
 # polder ground (LAB_TILES=polder): material -> M_Field (scan A, scan B, share of B as in polder2.field_mat, Size m,
 # Macro m, Tint), the layers of polder2.M() / polder_full; yard concrete and klinkers projected the same way
-FIELD = dict(P_wei=("Grass001", "Grass002", 0.4, 2.0, 28, (1, 1, 1)),
-             P_wei2=("Grass002", "Grass001", 0.2, 2.0, 22, (0.95, 1.0, 0.92)),
+FIELD = dict(P_wei=("Grass001", "Grass002", 0.4, 2.0, 28, (0.84, 0.95, 0.74)),       # 06-12: greener, to meet the tufts
+             P_wei2=("Grass002", "Grass001", 0.2, 2.0, 22, (0.8, 0.93, 0.72)),
              P_maai=("Grass003", "Grass001", 0.6, 2.0, 30, (1.05, 1.05, 0.85)),
              P_ver=("Grass001", "Grass002", 0.7, 2.5, 120, (1, 1, 1)),
              P_akker=("brown_mud_02", "farm_soil", 0.6, 3.0, 40, (0.86, 0.78, 0.60)),
-             P_berm=("Grass001", "Grass003", 0.2, 2.0, 8, (0.8, 0.85, 0.7)),     # 06-12: withered_grass read as gravel
+             P_berm=("Grass001", "Grass003", 0.2, 2.0, 8, (0.66, 0.76, 0.52)),  # 06-12: withered_grass read as gravel; darker, under the tufts
              P_hooi=("withered_grass", "Grass003", -1.5, 1.5, 6, (0.85, 0.90, 0.62)),
              PF_maistop=("Grass002", "Grass001", 0.3, 3.0, 25, (1, 1, 1)),
              PF_zwad=("withered_grass", "Grass003", 0.2, 1.5, 5, (1, 1, 1)),
@@ -137,7 +137,7 @@ def stage_assets():
             bl.eal.save_loaded_asset(tex)
             twig = "twig" in bname.lower()
             if p.get("foliage"):                    # meadow blades (Poly Haven, olive 0.36): lighter, sun through
-                look = dict(Tint=(1.2, 1.25, 1.0), Trans=0.5, Rough=0.7, Spec=0.3)
+                look = dict(Tint=(1.5, 1.5, 1.15), Trans=0.6, Rough=0.75, Spec=0.3)
             else:
                 look = dict(Tint=(0.55, 0.55, 0.5) if twig else (0.8, 0.82, 0.78), Trans=0.25, Rough=0.8, Spec=0.25)
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tex, **look))

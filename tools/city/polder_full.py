@@ -16,6 +16,7 @@ Writes renders/stad/polder_full/<view>.png. Review render only (Unreal comes aft
 """
 import json
 import math
+import zlib
 import random
 
 import bpy  # noqa: I001
@@ -541,7 +542,7 @@ def road_side(w, roads, farms, coll, m, rng, out):
             # pollard willows on the verge: one side per stretch of 400-900 m, with gaps
             if not (r["trees"] and willow):
                 continue
-            rr = random.Random(hash(r["id"]) & 0xffff)     # same side pattern for both passes
+            rr = random.Random(zlib.crc32(r["id"].encode()) & 0xffff)   # same side pattern both passes; not hash(): salted per run
             at, side_until, side = rr.uniform(0, 8), 0.0, rr.choice((-1, 1))
             tree_off = a / 2 + 2.0
             gz = 0.27 - (tree_off - a / 2 - 0.5) / (V - 0.5) * 0.25      # verge height there

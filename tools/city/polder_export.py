@@ -217,7 +217,8 @@ def export_proto(cname):
 
 # share of the Blender blades kept: verges/banks (PG_rand*) and the farm's grass ground all; pastures none for now
 # (06-12: a thinned pasture reads as dark spots on bare ground; the full pasture is a performance question)
-GRASS_KEEP = dict(verge=1.0, field=1.0)
+GRASS_KEEP = dict(verge=0.85, erf=0.5, field=1.0)
+GRASS_SHORT = dict(verge=0.7, erf=0.55, field=0.6)   # scale on the Blender blade size
 FIELD_ROAD = 40.0                             # 06-12: pasture blades only this close to a road (m, to its centre line)
 ROADS = []                                    # road centre lines [(n, 2) arrays], set by polder_full before run()
 GRASS_MAX = 300000                            # instances a tile at most (HISM in Unreal, culled past ~120 m)
@@ -324,19 +325,22 @@ def grass(b, rng):
         if not (b[0] <= x < b[2] and b[1] <= y < b[3]):
             continue
         pn = inst.parent.original.name       # the farm's grass ground (erfgrond) is the boer foreground: whole too
-        kind = "verge" if pn.startswith("PG_rand") or "erfgrond" in pn else "field"
+        kind = "verge" if pn.startswith("PG_rand") else "erf" if "erfgrond" in pn else "field"
         if rng.random() > GRASS_KEEP[kind] or (kind == "field" and road_dist(x, y, segs) > FIELD_ROAD):
             continue
+        # 06-12 round 4: the farm lawn and the pastures read as a dark crop: shorter tufts (the odd tall weed stays)
+        short = GRASS_SHORT[kind] if not (kind != "field" and rng.random() < 0.12) else 1.0
         src = inst.object.original
         loc, rot, sc = mw.decompose()
         out.setdefault(src, []).append([round(x, 3), round(y, 3), round(loc.z, 3),
-                                        round(math.degrees(rot.to_euler().z), 1), round(sc.x, 3), kind == "field"])
+                                        round(math.degrees(rot.to_euler().z), 1), round(sc.x * short, 3), kind == "field"])
         n += 1
     nf = sum(p[5] for v in out.values() for p in v)
     k = min(1.0, max(0.0, GRASS_MAX - (n - nf)) / max(nf, 1))     # over the cap: thin the pastures, keep the verges
-    out = {s: [p[:5] for p in v if not p[5] or rng.random() < k] for s, v in out.items()}
     print(f"[polder_export] grass: {n - nf} verge + {nf} pasture blades, pastures kept {k:.2f}", flush=True)
-    return {export_grass_proto(s): v for s, v in out.items() if v}
+    # (verges and farm lawn, pastures): the pastures get their own HISMs in Unreal, faded out sooner
+    return tuple({export_grass_proto(s): [p[:5] for p in v if p[5] == fld and (not fld or rng.random() < k)]
+                  for s, v in out.items() if any(p[5] == fld for p in v)} for fld in (False, True))
 
 
 def export_tile(key, coll, farms):
@@ -412,10 +416,12 @@ def export_tile(key, coll, farms):
         tris[g] = export_ue.export_group(g, items, OUT, {n: n for n in infos})
     for cname in sorted({f"S_{p['proto']}" for p in protos}):
         export_proto(cname)
-    gr = grass(b, np.random.default_rng(11))
+    gr, grf = grass(b, np.random.default_rng(11))
     (OUT / f"tile_{key}.json").write_text(json.dumps(dict(tile=key, bounds=b, triangles=tris, trees=[], protos=protos,
-                                                          grass=gr, materials=infos)), encoding="utf-8")
-    print(f"[polder_export] {key}: grass {sum(len(v) for v in gr.values())} instances of {len(gr)} plants", flush=True)
+                                                          grass=gr, grass_field=grf, materials=infos)),
+                                         encoding="utf-8")
+    print(f"[polder_export] {key}: grass {sum(len(v) for v in gr.values())} + pasture "
+          f"{sum(len(v) for v in grf.values())} instances", flush=True)
     print(f"[polder_export] {key}: {len(statics)} statics, {len(reeds)} reeds, {len(protos)} instances "
           f"({sorted({p['proto'] for p in protos})}), {tris} tris, {len(infos)} materials", flush=True)
     for o in made:                        # the made-real farm goes again (the next tile may not have it)

@@ -16,8 +16,8 @@ import build_level as bl  # noqa: E402
 
 bl.G = "/Game/PolderTegels"            # the scan textures are already there (build_district)
 # rand material -> (scan A, scan B, share of B, Size m, Macro m, Tint), as build_district.FIELD
-RAND = dict(Rand_gras=("Grass001", "Grass002", 0.4, 2.0, 28, (1, 1, 1)),
-            Rand_gras_vet=("Grass002", "Grass001", 0.2, 2.0, 22, (0.95, 1.0, 0.92)),
+RAND = dict(Rand_gras=("Grass001", "Grass002", 0.4, 2.0, 28, (0.84, 0.95, 0.74)),
+            Rand_gras_vet=("Grass002", "Grass001", 0.2, 2.0, 22, (0.8, 0.93, 0.72)),
             Rand_gras_maai=("Grass003", "Grass001", 0.6, 2.0, 30, (1.05, 1.05, 0.85)),
             Rand_gras_sloot=("Grass003", "withered_grass", -0.3, 2.0, 8, (0.85, 0.88, 0.8)))
 field = unreal.load_asset("/Game/PolderTegels/Materials/M_Field")
