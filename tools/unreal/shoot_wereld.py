@@ -126,6 +126,10 @@ def tick(dt):
         if os.environ.get("LAB_PCG_LOCAL"):
             local_pcg(bl.ue(eye))
         state["t0"] = time.time()
+    elif f == SETTLE // 2 and PCG_LOCAL and not state.get("regen"):
+        state["regen"] = True        # again once the tiles' collision exists: the first view's rays can miss
+        for a in PCG_LOCAL:
+            a.get_component_by_class(unreal.PCGComponent).generate(True)
     elif f == SETTLE and time.time() - state["t0"] < SETTLE_S:
         return                       # hold at SETTLE (frame not counted on) until the seconds have passed too
     elif f == SETTLE:
@@ -160,6 +164,7 @@ def tick(dt):
     elif f >= SETTLE + AFTER:
         state["i"] += 1
         state["frame"] = -1
+        state["regen"] = False
     state["frame"] += 1
 
 
