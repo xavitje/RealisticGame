@@ -57,6 +57,7 @@ def zone(x, y):
 
 
 stats = defaultdict(lambda: dict(n=0, zmin=1e9, zmax=-1e9, mats=defaultdict(int)))
+detail = []
 srcs = a.fbx.split(",") if a.fbx else [str(pathlib.Path(a.export) / f"tile_{t}.fbx") for t in a.tiles.split(",")]
 for f in srcs:
     t = pathlib.Path(f).stem
@@ -88,11 +89,23 @@ for f in srcs:
                 z = "plot (big face, centre outside)"     # large ground faces reach into the plot
             if not z:
                 continue
+            m = me.materials[p.material_index].name if me.materials and p.material_index < len(me.materials) else "-"
+            vs = [vw[i] for i in p.vertices]
+            bx0, bx1 = min(v.x for v in vs), max(v.x for v in vs)
+            by0, by1 = min(v.y for v in vs), max(v.y for v in vs)
+            vz0, vz1 = min(v.z for v in vs), max(v.z for v in vs)
+            near0 = vz0 <= 0.5 and vz1 >= -0.5 and any(bx0 <= x <= bx1 and by0 <= y <= by1 for x, y in poly)
+            if z in ("plot", "plot (big face, centre outside)") or near0:
+                nrm = (mw.to_3x3() @ p.normal).normalized()
+                detail.append(f"{t} {m}: normal ({nrm.x:.2f}, {nrm.y:.2f}, {nrm.z:.2f}), z {vz0:.3f}..{vz1:.3f}, "
+                              f"x {bx0:.2f}..{bx1:.2f} y {by0:.2f}..{by1:.2f}, area {p.area * mw.median_scale ** 2:.2f} m2"
+                              f"{'  [bbox over plot, z~0]' if near0 else ''}")
+            if not z:
+                continue
             s = stats[z]
             s["n"] += 1
             s["zmin"] = min(s["zmin"], c.z)
             s["zmax"] = max(s["zmax"], c.z)
-            m = me.materials[p.material_index].name if me.materials and p.material_index < len(me.materials) else "-"
             s["mats"][m] += 1
 print(f"[probe] plot {a.id}: front-left ({fx:.2f}, {fy:.2f}), front {L:.2f} m, poly {poly}", flush=True)
 for z in ("plot", "plot (big face, centre outside)", "front 0-4 m", "front 4-10 m"):
@@ -102,3 +115,6 @@ for z in ("plot", "plot (big face, centre outside)", "front 0-4 m", "front 4-10 
         continue
     top = sorted(s["mats"].items(), key=lambda kv: -kv[1])[:8]
     print(f"[probe] {z}: {s['n']} faces, centre z {s['zmin']:.3f}..{s['zmax']:.3f} m, materials {top}", flush=True)
+for d in detail[:60]:
+    print(f"[probe]   face {d}", flush=True)
+print(f"[probe] {len(detail)} detail faces", flush=True)
