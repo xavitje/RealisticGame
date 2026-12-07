@@ -41,6 +41,8 @@ def main():
     ap.add_argument("--exe", help="a packaged (cooked) game exe instead of the editor, e.g. D:/RG_build/Windows/RealismLab.exe")
     ap.add_argument("--out", default="game_fps.json")
     a = ap.parse_args()
+    # Git Bash turns /Game/... into C:/Program Files/Git/Game/... and the cook silently falls back to the default map
+    assert all(m.startswith("/Game/") and ":" not in m for m in a.map.split("+")), f"bad map path {a.map}: use MSYS_NO_PATHCONV=1"
     global CSV
     if a.exe:     # a packaged game writes its Saved/ next to the exe
         CSV = pathlib.Path(a.exe).parent / "RealismLab" / "Saved" / "Profiling" / "CSV"
@@ -55,7 +57,7 @@ def main():
         time.sleep(5)
         vram = max(vram, gpu_used_mb())
         new = [c for c in CSV.glob("*.csv") if c.stat().st_mtime > t0] if CSV.exists() else []
-        if new and p.poll() is not None:
+        if new and p.poll() is not None and not a.exe:     # a packaged RealismLab.exe is a launcher that exits at once
             f = max(new, key=lambda c: c.stat().st_mtime)
             break
         if new and time.time() - max(c.stat().st_mtime for c in new) > 20:
@@ -63,6 +65,9 @@ def main():
             break
     if p.poll() is None:
         p.kill()
+    if a.exe:     # the packaged game ignores -csvExitOnCompletion
+        subprocess.run(["taskkill", "/F", "/IM", "RealismLab*.exe"], capture_output=True)
+        time.sleep(5)     # the killed game still holds the CSV for a moment
     assert f, "no CSV profile written (check -csvCaptureFrames in this engine version)"
     rows = list(csv.DictReader(f.open(encoding="utf-8", errors="replace")))
     ft = [float(r["FrameTime"]) for r in rows if r.get("FrameTime", "").replace(".", "", 1).isdigit()]

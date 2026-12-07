@@ -157,8 +157,10 @@ def striping():
     return m
 
 
-def museum_extras(eas, info):
-    """museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
+def museum_extras(eas, info, tag=None, far=False):
+    """tag: put on every placed actor (build_world_city.py removes its own on a rerun). far (outdoor props in the
+    Wereld): no 60 m cull for anything over 2 m (boats, wrecks), small ones (tyres, drums) to 250 m.
+    museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
     so the scale is the height in m) and the doors (AMuseumDoor: rollers open with the button inside, the staff door
     with a code)."""
     if not (info.get("props") or info.get("doors")):
@@ -180,12 +182,20 @@ def museum_extras(eas, info):
                 comp.set_static_mesh(sm)
                 for t in tfs:
                     comp.add_instance(t, True)
+                if far:              # PropInstances culls at 60 m (museum rooms): from the street that hid every boat
+                    ext = sm.get_bounding_box().max - sm.get_bounding_box().min
+                    big = max(ext.x, ext.y, ext.z) / 100.0 * max(p["height"] for p in ps) > 2.0
+                    comp.set_cull_distances(0, 0 if big else 25000)
                 act.set_actor_label(f"Props_{name}_x{len(ps)}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
                 continue
             for k, t in enumerate(tfs):
                 act = eas.spawn_actor_from_object(sm, t.translation, t.rotation.rotator())
                 act.set_actor_scale3d(t.scale3d)
                 act.set_actor_label(f"Prop_{name}_{k}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
         n += len(ps) if sms else 0
     door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
     for k, d in enumerate(info.get("doors", [])):
@@ -260,6 +270,48 @@ def stage_level():
     place_city(eas)
 
 
+def place_real(eas, bname):
+    """A real building in the city frame (tools/buildings/<name>.py): mesh, glass, exposure rooms, props, police cars.
+    Stad v2 (wereld_stad2.py) calls it again for a building that moved to its new plot."""
+    pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
+    if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
+        return
+    info = json.loads(pol.read_text(encoding="utf-8"))
+    eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
+                                unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
+    gl = unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}_glas")
+    if gl:                                          # its glass: see-through, no shadow, so daylight comes in
+        ga = eas.spawn_actor_from_object(gl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+        ga.set_actor_label(f"{bname.capitalize()}_glas")
+        ga.static_mesh_component.set_editor_property("cast_shadow", False)
+    unreal.log(f"[ue] {bname} placed")
+    for k, r in enumerate(info.get("exposure_rooms", [])):
+        room_exposure(eas, bname, info["yaw_deg"], r, priority=1.0 + k)
+    museum_extras(eas, info)
+    if not info.get("cars"):
+        return
+    car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
+    if car:
+        g0, bl.G = bl.G, "/Game/Stad"
+        lak = striping()
+        # reuse M_Simple: recreating it orphans the building MIs made from it (the checker clock and spire)
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        bar = bl.instance("Politie_zwaailicht", simple, dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
+                                                                        Metallic=0.0))
+        cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
+        for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
+            a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
+            for i, sl in enumerate(car.get_editor_property("static_materials")):
+                if "paint" in str(sl.material_slot_name).lower():     # white with the blue/orange striping
+                    a.static_mesh_component.set_material(i, lak)
+            a.set_actor_label(f"Politie_auto_{k}")
+            lb = eas.spawn_actor_from_object(cube, bl.ue((x, y, z + 1.47)), unreal.Rotator(0, 0, -yaw))
+            lb.set_actor_scale3d(unreal.Vector(0.3, 1.1, 0.1))          # light bar across the roof
+            lb.static_mesh_component.set_material(0, bar)
+            lb.set_actor_label(f"Politie_zwaailicht_{k}")
+        bl.G = g0
+
+
 def place_city(eas):
     """Everything of the city into the open level; build_world.py calls this (with SUB) on /Game/Maps/Wereld."""
     n = 0
@@ -290,44 +342,8 @@ def place_city(eas):
             room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
         museum_extras(eas, dict(props=info.get("props", [])))   # only its free models (basis.py PROPS), not its lamps
         unreal.log("[ue] crew base placed")
-    for bname in ("politie", "museum", "parkeergarage"):   # real buildings in the city frame (tools/buildings/<name>.py)
-        pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
-        if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
-            continue
-        info = json.loads(pol.read_text(encoding="utf-8"))
-        eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
-                                    unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
-        gl = unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}_glas")
-        if gl:                                          # its glass: see-through, no shadow, so daylight comes in
-            ga = eas.spawn_actor_from_object(gl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-            ga.set_actor_label(f"{bname.capitalize()}_glas")
-            ga.static_mesh_component.set_editor_property("cast_shadow", False)
-        unreal.log(f"[ue] {bname} placed")
-        for k, r in enumerate(info.get("exposure_rooms", [])):
-            room_exposure(eas, bname, info["yaw_deg"], r, priority=1.0 + k)
-        museum_extras(eas, info)
-        if not info.get("cars"):
-            continue
-        car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
-        if car:
-            g0, bl.G = bl.G, "/Game/Stad"
-            lak = striping()
-            # reuse M_Simple: recreating it orphans the building MIs made from it (the checker clock and spire)
-            simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
-            bar = bl.instance("Politie_zwaailicht", simple, dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
-                                                                            Metallic=0.0))
-            cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
-            for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
-                a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
-                for i, sl in enumerate(car.get_editor_property("static_materials")):
-                    if "paint" in str(sl.material_slot_name).lower():     # white with the blue/orange striping
-                        a.static_mesh_component.set_material(i, lak)
-                a.set_actor_label(f"Politie_auto_{k}")
-                lb = eas.spawn_actor_from_object(cube, bl.ue((x, y, z + 1.47)), unreal.Rotator(0, 0, -yaw))
-                lb.set_actor_scale3d(unreal.Vector(0.3, 1.1, 0.1))          # light bar across the roof
-                lb.static_mesh_component.set_material(0, bar)
-                lb.set_actor_label(f"Politie_zwaailicht_{k}")
-            bl.G = g0
+    for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
+        place_real(eas, bname)
     n_t = n_tree = 0
     for p in [] if SUB else sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))

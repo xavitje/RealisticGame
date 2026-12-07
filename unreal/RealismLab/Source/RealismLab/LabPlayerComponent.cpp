@@ -77,6 +77,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
+	DOREPLIFETIME(ULabPlayerComponent, CardLevel);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -873,6 +874,114 @@ void ULabPlayerComponent::Interact()
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
+FString ULabPlayerComponent::GetInteractPrompt() const
+{
+	const ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C)
+	{
+		return FString();
+	}
+	constexpr float Reach = 250.f;       // as ServerInteract
+	const ULabCombatComponent* Mine = C->FindComponentByClass<ULabCombatComponent>();
+	if (Mine && Mine->IsDown())
+	{
+		return FString();
+	}
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			return TEXT("E: helpen");
+		}
+	}
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		const AMuseumDoor* D = *It;
+		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
+		{
+			continue;
+		}
+		if (D->IsOpen())
+		{
+			return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik dicht") : TEXT("E: deur dichtdoen");
+		}
+		if (D->GetCardLevel() > CardLevel)
+		{
+			return FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel());
+		}
+		if (D->NeedsCode())
+		{
+			return CardLevel > 0 ? TEXT("E: pas scannen") : TEXT("E: code intypen");
+		}
+		if (D->GetCardLevel() > 0)
+		{
+			return TEXT("E: pas scannen");
+		}
+		return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik open") : TEXT("E: deur openen");
+	}
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		if (It->Tags.Contains(FName("lab_note")))
+		{
+			return TEXT("E: briefje lezen");
+		}
+		if (It->Tags.Contains(FName("lab_card")))
+		{
+			return TEXT("E: pasje oppakken");
+		}
+		if (!Carried && It->Tags.Contains(FName("lab_pickup")) && !It->GetAttachParentActor())
+		{
+			return TEXT("E: tas oppakken");
+		}
+	}
+	return Carried ? TEXT("E: tas neerzetten") : FString();
+}
+
+void ULabPlayerComponent::ServerEnterCode_Implementation(AMuseumDoor* Door, const FString& Typed)
+{
+	const ACharacter* C = Owner();
+	// only at the door's keypad: no codes from across the street
+	const bool bOk = Door && C && FVector::Dist(C->GetActorLocation(), Door->UsePoint->GetComponentLocation()) <= Door->Reach + 100.f
+		&& Door->EnterCode(Typed);
+	ClientCodeResult(bOk);
+}
+
+void ULabPlayerComponent::ClientOpenKeypad_Implementation(AMuseumDoor* Door)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->OpenKeypad(Door);
+	}
+}
+
+void ULabPlayerComponent::ClientCodeResult_Implementation(bool bOk)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->KeypadResult(bOk);
+		if (bOk)
+		{
+			H->ShowNotice(TEXT("Code goed - de deur gaat open"));
+		}
+	}
+}
+
+void ULabPlayerComponent::ClientNotice_Implementation(const FString& Text)
+{
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->ShowNotice(Text);
+	}
+}
+
 void ULabPlayerComponent::ServerInteract_Implementation()
 {
 	ACharacter* C = Owner();
@@ -896,13 +1005,76 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 	}
-	// museum doors (stad thread, tag lab_use): a button or keypad within reach is used before anything is picked up
+	// museum doors (stad thread): a button, keypad or card reader within reach is used before anything is picked up.
+	// Rafi 1-12: a keypad door opens the keypad on screen; a card door wants a card of its level
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
 	{
-		if (It->TryUse(C))
+		AMuseumDoor* D = *It;
+		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
+		{
+			continue;
+		}
+		if (!D->IsOpen() && D->GetCardLevel() > CardLevel)
+		{
+			ClientNotice(FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel()));
+			return;
+		}
+		if (!D->IsOpen() && D->NeedsCode())
+		{
+			// Rafi 1-12: a guard's card opens the keypad doors too (swiped over the reader); otherwise type the code
+			if (CardLevel > 0 && D->EnterCode(D->Code))
+			{
+				ClientNotice(TEXT("Pas gescand - de deur gaat open"));
+				return;
+			}
+			ClientOpenKeypad(D);
+			return;
+		}
+		if (D->TryUse(C))
 		{
 			return;
 		}
+	}
+	// a note with the staff code (tag lab_note): it reads the code of the nearest keypad door
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_note")) || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		const AMuseumDoor* Near = nullptr;
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		{
+			if (D->NeedsCode() && (!Near || FVector::Dist(D->GetActorLocation(), It->GetActorLocation()) < FVector::Dist(Near->GetActorLocation(), It->GetActorLocation())))
+			{
+				Near = *D;
+			}
+		}
+		ClientNotice(Near ? FString::Printf(TEXT("Op het briefje staat: %s"), *Near->Code) : FString(TEXT("Een leeg briefje")));
+		return;
+	}
+	// an access card lying somewhere (tag lab_card, its level in a tag lab_card_level_N, else 1): taken at once
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_card")) || It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		{
+			continue;
+		}
+		int32 Level = 1;
+		for (const FName& T : It->Tags)
+		{
+			const FString S = T.ToString();
+			if (S.StartsWith(TEXT("lab_card_level_")))
+			{
+				Level = FCString::Atoi(*S.RightChop(15));
+			}
+		}
+		CardLevel = FMath::Max(CardLevel, Level);
+		It->SetActorHiddenInGame(true);
+		It->SetActorEnableCollision(false);
+		ClientNotice(FString::Printf(TEXT("Pasje opgepakt (niveau %d)"), Level));
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s took access card %s (level %d)"), *C->GetName(), *It->GetName(), Level);
+		return;
 	}
 	if (Carried)
 	{
@@ -1240,6 +1412,11 @@ void ULabPlayerComponent::TestArgs()
 			}
 			return false;
 		}), 60.f);
+	}
+	int32 TestCard = 0;     // -LabCard=1: start with an access card of that level (tests)
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabCard="), TestCard) && Owner() && Owner()->HasAuthority())
+	{
+		CardLevel = TestCard;
 	}
 	// -LabNear=Lotte: test shots of one kind of passer-by (before a -LabShot=75): after 72 s the player stands 3 m from the nearest BP_Lotte who stands still, looking at her
 	FString Near;

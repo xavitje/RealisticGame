@@ -22,9 +22,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_level as bl  # noqa: E402
 
-NAME = "grachtengordel_oost"
+# LAB_TILES=stad: the city tiles of tools/city/city_scene.py (stad stap 3) into /Game/StadTegels (stage 1 only; the
+# city goes into /Game/Maps/Wereld with build_world_city.py, not into a map of its own)
+NAME = os.environ.get("LAB_TILES") or "grachtengordel_oost"
 EXP = ROOT / "unreal" / "export" / NAME
-G = "/Game/Wijk"
+G = {"stad": "/Game/StadTegels", "stad2": "/Game/Stad2Tegels"}.get(NAME, "/Game/Wijk")   # stad2: stadsplan v2 (step 6)
 MAP = "/Game/Maps/Wijk"
 eal = unreal.EditorAssetLibrary
 # cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district
@@ -42,6 +44,11 @@ def tiles():
     return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(EXP.glob("tile_*.json"))]
 
 
+# Wereld ronde 3: under the Unreal sun and tonemapper the Blender tints read salmon from a distance (pantiles peach,
+# the plain 3DBAG walls pink): darker, more saturated here only (the Blender look stays). wereld_tint.py sets the same.
+UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35)}
+
+
 def stage_assets():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     bl.G = G                       # tile meshes and instances go to /Game/Wijk (niveau 6 stays in /Game/Lab)
@@ -49,9 +56,14 @@ def stage_assets():
     mats = {}
     for t in infos:
         mats.update(t["materials"])
-    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(),
+    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
-                   M_Bark=bl.master_bark())
+                   M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall())
+    for m in masters.values():     # recreated masters lose the Nanite usage flag: Map Check then blocks the screenshots
+        if not m.get_editor_property("used_with_nanite"):
+            m.set_editor_property("used_with_nanite", True)
+            unreal.MaterialEditingLibrary.recompile_material(m)
+            eal.save_loaded_asset(m)
     for k in range(6):             # the niveau 6 tree prototypes get the world-projected bark (Rafi 27-11: stretched bark)
         tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{k}")
         if tm:
@@ -76,15 +88,20 @@ def stage_assets():
             continue
         first[same] = bname
         safe = "".join(ch if ch.isalnum() else "_" for ch in bname)
-        if m == "M_Scan":
+        if m == "M_Scan" and bname.split(".")[0] == "Bag_wall":     # ronde 4: the window grid of background_wall()
+            tx = bl.scan_textures(p["tex"])
+            mi[bname] = bl.instance(safe, masters["M_BagWall"], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
+                                    Tint=UE_TINT["Bag_wall"], ScaleU=p["size_u"], ScaleV=p["size_v"]))
+        elif m == "M_Scan":
             tx = bl.scan_textures(p["tex"])
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
-                                                            Tint=p.get("tint", (1, 1, 1)), ScaleU=p["size_u"], ScaleV=p["size_v"]))
+                                                            Tint=UE_TINT.get(bname.split(".")[0], p.get("tint", (1, 1, 1))),
+                                                            ScaleU=p["size_u"], ScaleV=p["size_v"]))
         elif m == "M_Paint":
             mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
         elif m == "M_Leaf":
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=bl.texture(bl.DEC / (p.get("image") or "leaves_elm.png"))))
-        elif m == "M_Simple":
+        elif m in ("M_Simple", "M_Plant"):
             mi[bname] = bl.instance(safe, masters[m], dict(Color=p["color"], Roughness=p["roughness"], Metallic=p["metallic"]))
         else:
             mi[bname] = masters[m]
@@ -99,7 +116,7 @@ def stage_assets():
         fresh = ua.exists() and ua.stat().st_mtime > f.stat().st_mtime    # v2: only tiles whose FBX changed
         if not fresh and eal.does_asset_exist(path):
             eal.delete_asset(path)      # a reimport keeps the old material slots (index 96 > Nanite's 64)
-        sm = unreal.load_asset(path) if fresh else bl.import_fbx(f)
+        sm = unreal.load_asset(path) if fresh else bl.import_fbx(f, nanite=False)   # Nanite once, at the end
         if sm is None:
             unreal.log_warning(f"[ue] import failed {f.name}")
             continue
@@ -115,8 +132,11 @@ def stage_assets():
         sm.set_editor_property("static_materials", slots)
         # walkable: the player collides with the real triangles (streets, quays, fronts, bridges)
         bsu = sm.get_editor_property("body_setup")
-        if bsu:
-            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if bsu:     # tile_<k>_float (leaves, debris on the water): no simple shapes + simple-as-complex = no collision
+            bsu.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX
+                                    if f.stem.endswith(("_float", "_riet")) else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        if not fresh and not f.stem.endswith("_riet"):   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
+            bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")
                if x.material_interface is None or x.material_interface.get_name() == "WorldGridMaterial"]
@@ -197,7 +217,9 @@ def _save_then_shoot(dt):
     unreal.log(f"[ue] shoot registered, {len(shoot.cams)} cameras")
 
 
-if "district" in sys.argv:
+if os.environ.get("LAB_DISTRICT_LIB"):
+    pass                                         # imported by build_world_city.py for tiles()
+elif "district" in sys.argv:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
 else:

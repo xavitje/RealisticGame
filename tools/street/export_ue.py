@@ -51,13 +51,17 @@ def material_info(m):
         paint = knob("knob_paint", 0.0)
         p = dict(tex=tex, size_u=size * su, size_v=size * sv, tint=knob("knob_color", (1, 1, 1)), paint=paint)
         return dict(master="M_Paint" if paint and paint > 0.5 else "M_Scan", params=p)
-    if n.startswith("Prop_leaf") or n.startswith("Leaf_fallen"):
+    if n.startswith(("Prop_leaf", "Leaf_fallen", "NB_haagblad")):       # stad v2: hedge leaves are leaf cards too
         img = next((nd.image.name for nd in nodes if nd.type == "TEX_IMAGE"), None)
         return dict(master="M_Leaf", params=dict(image=img))
     if n.startswith("Prop_bark"):
         return dict(master="M_Bark")        # niveau 7: world-projected (curve UVs stretch the scan along a branch)
     if n == "Canal_water" or n.startswith("Scum"):     # scum is a noise-masked film: no UE equivalent yet, render as water
         return dict(master="M_Water")
+    dec = next((nd.image for nd in nodes if nd.type == "TEX_IMAGE" and nd.image and "decals" in nd.image.filepath.replace("\\", "/")), None)
+    if dec is not None:          # stad v2 aankleding: signs, house numbers, graffiti, posters (an image with alpha on a card)
+        rel = dec.filepath.replace("\\", "/").split("/decals/", 1)[-1]
+        return dict(master="M_Leaf", params=dict(image=rel))
     b = next((nd for nd in nodes if nd.type == "BSDF_PRINCIPLED"), None)
     col = (0.4, 0.4, 0.4)
     if b and not b.inputs["Base Color"].is_linked:
@@ -68,7 +72,7 @@ def material_info(m):
             col = tuple(src.inputs[0].default_value[:3])
     rough = b.inputs["Roughness"].default_value if b and not b.inputs["Roughness"].is_linked else 0.7
     metal = b.inputs["Metallic"].default_value if b and not b.inputs["Metallic"].is_linked else 0.0
-    return dict(master="M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
+    return dict(master="M_Plant" if m.get("plant") else "M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
 
 
 def realize_all(groups):

@@ -146,8 +146,134 @@ def master_paint():
     return m
 
 
-def master_simple():
-    m = new_material("M_Simple")
+def custom(m, x, y, code, inputs, out=unreal.CustomMaterialOutputType.CMOT_FLOAT3):
+    c = expr(m, unreal.MaterialExpressionCustom, x, y, code=code, output_type=out)
+    ins = []
+    for n in inputs:
+        ci = unreal.CustomInput()
+        ci.set_editor_property("input_name", n)
+        ins.append(ci)
+    c.set_editor_property("inputs", ins)
+    return c
+
+
+def master_paint_metal():
+    """Painted sheet metal (Wereld ronde 3: the autosloop halls and containers, the tank canopy read as flat boxes):
+    world-projected (no UVs needed), paint colour Tint with the grime of the metal_plate_02 scan in it, rust patches
+    from the rust_coarse_01 scan where Wear lets it through, and corrugation as a cosine in the world-space normal
+    (Pitch m, Depth 0 = flat; ribs vertical on walls, along x on roofs)."""
+    m = new_material("M_PaintMetal")
+    m.set_editor_property("tangent_space_normal", False)
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    vn = expr(m, unreal.MaterialExpressionVertexNormalWS, -1400, 120)
+    uv = custom(m, -1150, 0, "float3 n = normalize(VN); float3 w = WP / 100.0;\n"
+                "return abs(n.z) > 0.7 ? w.xy : float2(w.x + w.y, w.z);", ["WP", "VN"],
+                unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    for a, b in ((wp, "WP"), (vn, "VN")):
+        mel.connect_material_expressions(a, "", uv, b)
+    smp = {}
+    for i, (pn, tex, scale) in enumerate((("Plate", TEX / "metal_plate_02" / "metal_plate_02_diff_4k.jpg", 0.5),
+                                         ("Rust", TEX / "rust_coarse_01" / "rust_coarse_01_diff_4k.jpg", 0.25))):
+        mul = expr(m, unreal.MaterialExpressionMultiply, -900, i * 200, const_b=scale)
+        mel.connect_material_expressions(uv, "", mul, "A")
+        s = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, i * 200, parameter_name=pn,
+                 texture=texture(tex))
+        mel.connect_material_expressions(mul, "", s, "UVs")
+        smp[pn] = s
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -700, -250, parameter_name="Tint",
+                default_value=unreal.LinearColor(0.55, 0.55, 0.52, 1))
+    wear = expr(m, unreal.MaterialExpressionScalarParameter, -700, 420, parameter_name="Wear", default_value=0.4)
+    mask = "float l = dot(Rust, float3(0.3, 0.6, 0.1)); float k = saturate((0.028 + 0.03 * Wear - l) * 80.0);\n"
+    base = custom(m, -350, -100, mask + "float g = dot(Plate, float3(0.33, 0.33, 0.34)) / 0.063;\n"
+                  "return lerp(Tint * pow(g, 1.6), Rust * 1.3, k);", ["Tint", "Plate", "Rust", "Wear"])
+    rough = custom(m, -350, 100, mask + "return lerp(0.5, 0.9, k);", ["Rust", "Wear"],
+                   unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    for c, ins in ((base, (("Tint", tint), ("Plate", smp["Plate"]), ("Rust", smp["Rust"]), ("Wear", wear))),
+                   (rough, (("Rust", smp["Rust"]), ("Wear", wear)))):
+        for nm, src in ins:
+            mel.connect_material_expressions(src, "RGB" if nm in ("Plate", "Rust") else "", c, nm)
+    pitch = expr(m, unreal.MaterialExpressionScalarParameter, -700, 560, parameter_name="Pitch", default_value=0.2)
+    depth = expr(m, unreal.MaterialExpressionScalarParameter, -700, 660, parameter_name="Depth", default_value=0.0)
+    nrm = custom(m, -350, 400, "float3 n = normalize(VN); bool roof = abs(n.z) > 0.7;\n"
+                 "float3 t = roof ? float3(1, 0, 0) : normalize(cross(float3(0, 0, 1), n));\n"
+                 "float u = (roof ? WP.x : WP.x + WP.y) / 100.0;\n"
+                 "return normalize(n + Depth * cos(6.2831853 * u / max(Pitch, 0.01)) * t);",
+                 ["WP", "VN", "Pitch", "Depth"])
+    for nm, src in (("WP", wp), ("VN", vn), ("Pitch", pitch), ("Depth", depth)):
+        mel.connect_material_expressions(src, "", nrm, nm)
+    mel.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(nrm, "", unreal.MaterialProperty.MP_NORMAL)
+    m.set_editor_property("used_with_nanite", True)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
+def master_bag_wall():
+    """The blind 3DBAG walls (Bag_wall, Wereld ronde 4): brick with a grid of windows, as background_wall() in Blender
+    (build_real_street.py: there a node trick on the UV map that the export loses). World-aligned (u along the wall,
+    v = world height), so the mesh UVs do not matter: a bay of Bay m with a 1.2 m window, a floor of Floor m from 0.6 m,
+    windows from 1.2 m up; white frame with a mullion, a stone sill, per window a hash for glass darkness, curtains
+    (about 1 in 4), a warm lit room (1 in 16) and now and then a dark green frame."""
+    m = new_material("M_BagWall")
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1500, 0)
+    vn = expr(m, unreal.MaterialExpressionVertexNormalWS, -1500, 120)
+    uvw = custom(m, -1250, 0, "float3 n = normalize(VN); float2 t = normalize(float2(-n.y, n.x) + 1e-5);\n"
+                 "return float2(dot(WP.xy, t), WP.z) / 100.0;", ["WP", "VN"], unreal.CustomMaterialOutputType.CMOT_FLOAT2)
+    mel.connect_material_expressions(wp, "", uvw, "WP")
+    mel.connect_material_expressions(vn, "", uvw, "VN")
+    su = expr(m, unreal.MaterialExpressionScalarParameter, -1250, 160, parameter_name="ScaleU", default_value=2.0)
+    sv = expr(m, unreal.MaterialExpressionScalarParameter, -1250, 260, parameter_name="ScaleV", default_value=2.0)
+    app = expr(m, unreal.MaterialExpressionAppendVector, -1050, 200)
+    mel.connect_material_expressions(su, "", app, "A")
+    mel.connect_material_expressions(sv, "", app, "B")
+    div = expr(m, unreal.MaterialExpressionDivide, -900, 100)
+    mel.connect_material_expressions(uvw, "", div, "A")
+    mel.connect_material_expressions(app, "", div, "B")
+    smp = {}
+    for i, (pn, st) in enumerate((("Diff", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                                  ("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL),
+                                  ("Rough", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+        smp[pn] = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, i * 260, parameter_name=pn,
+                       sampler_type=st, texture=unreal.load_asset(DEFAULT_TEX[pn]))
+        mel.connect_material_expressions(div, "", smp[pn], "UVs")
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -700, -250, parameter_name="Tint",
+                default_value=unreal.LinearColor(0.55, 0.40, 0.35, 1))
+    bay = expr(m, unreal.MaterialExpressionScalarParameter, -700, 800, parameter_name="Bay", default_value=2.7)
+    flo = expr(m, unreal.MaterialExpressionScalarParameter, -700, 900, parameter_name="Floor", default_value=3.1)
+    WIN = """\nfloat2 cell = floor(float2(P.x / Bay, (P.y - 0.6) / Floor));\nfloat fu = frac(P.x / Bay), fv = frac((P.y - 0.6) / Floor);\nfloat h = frac(sin(dot(cell, float2(12.9898, 78.233))) * 43758.5453);\nfloat h2 = frac(h * 91.17 + 0.31);\nfloat hw = 0.6 / Bay, fw = 0.07 / Bay, up = step(1.2, P.y);\nfloat frame = step(0.5 - hw, fu) * step(fu, 0.5 + hw) * step(0.30, fv) * step(fv, 0.86) * up;\nfloat glass = step(0.5 - hw + fw, fu) * step(fu, 0.5 + hw - fw) * step(0.34, fv) * step(fv, 0.82) * frame;\nglass *= 1.0 - step(abs(fu - 0.5), 0.025 / Bay) * step(fv, 0.82);\nfloat sill = step(0.5 - hw - 0.05 / Bay, fu) * step(fu, 0.5 + hw + 0.05 / Bay) * step(0.265, fv) * step(fv, 0.30) * up;\n"""
+    col = custom(m, -350, -100, WIN + "float3 gl = lerp(0.012, 0.045, h2).xxx * float3(0.9, 1.0, 1.1);\n"
+                 "if (h > 0.74 && abs(fu - 0.5) > hw * 0.45) gl = float3(0.42, 0.37, 0.30);\n"
+                 "if (h < 0.06) gl = float3(0.60, 0.42, 0.20);\n"
+                 "float3 fr = (h > 0.44 && h < 0.52) ? float3(0.03, 0.09, 0.05) : float3(0.75, 0.74, 0.70);\n"
+                 "float3 c = lerp(Brick * Tint, fr, frame);\n c = lerp(c, gl, glass);\n"
+                 "return lerp(c, float3(0.50, 0.48, 0.45), sill);",
+                 ["P", "Brick", "Tint", "Bay", "Floor"])
+    rough = custom(m, -350, 150, WIN + "float r = lerp(R, 0.45, max(frame, sill));\n return lerp(r, 0.06, glass);",
+                   ["P", "R", "Bay", "Floor"], unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+    flat = custom(m, -350, 400, WIN + "return lerp(N, float3(0, 0, 1), max(frame, sill));", ["P", "N", "Bay", "Floor"])
+    for c, ins in ((col, (("P", uvw, ""), ("Brick", smp["Diff"], "RGB"), ("Tint", tint, ""), ("Bay", bay, ""),
+                          ("Floor", flo, ""))),
+                   (rough, (("P", uvw, ""), ("R", smp["Rough"], "R"), ("Bay", bay, ""), ("Floor", flo, ""))),
+                   (flat, (("P", uvw, ""), ("N", smp["Normal"], "RGB"), ("Bay", bay, ""), ("Floor", flo, "")))):
+        for nm, src, pin in ins:
+            mel.connect_material_expressions(src, pin, c, nm)
+    mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.connect_material_property(flat, "", unreal.MaterialProperty.MP_NORMAL)
+    m.set_editor_property("used_with_nanite", True)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
+def master_simple(name="M_Simple", plant=False):
+    """plant: two-sided foliage shading for thin plant geometry (reeds), lit from behind like leaves."""
+    m = new_material(name)
+    if plant:
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+        m.set_editor_property("two_sided", True)
     c = expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Color",
              default_value=unreal.LinearColor(0.4, 0.4, 0.4, 1))
     r = expr(m, unreal.MaterialExpressionScalarParameter, -400, 60, parameter_name="Roughness", default_value=0.7)
@@ -332,7 +458,9 @@ def ripple_texture():
 # ---------------------------------------------------------------------------- meshes and level
 
 
-def import_fbx(path):
+def import_fbx(path, nanite=True):
+    """nanite=False: import without building Nanite; the caller sets materials/collision and then calls
+    enable_nanite(sm) once (every nanite_settings or static_materials change rebuilds the whole Nanite mesh)."""
     opts = unreal.FbxImportUI()
     opts.set_editor_property("import_mesh", True)
     opts.set_editor_property("import_materials", False)
@@ -340,15 +468,24 @@ def import_fbx(path):
     opts.set_editor_property("import_as_skeletal", False)
     sd = opts.static_mesh_import_data
     sd.set_editor_property("combine_meshes", True)
-    sd.set_editor_property("build_nanite", True)
+    sd.set_editor_property("build_nanite", nanite)
     sd.set_editor_property("generate_lightmap_u_vs", False)
     sd.set_editor_property("auto_generate_collision", False)
     sd.set_editor_property("import_uniform_scale", 1.0)
     res = import_file(path, f"{G}/Meshes", opts, name="SM_" + path.stem)
     sm = next((r for r in res if isinstance(r, unreal.StaticMesh)), None)
-    if sm:
+    if sm and nanite:
         fallback(sm)
     return sm
+
+
+def enable_nanite(sm):
+    """Nanite on with the fine fallback in ONE settings change: one Nanite build."""
+    ns = sm.get_editor_property("nanite_settings")
+    ns.set_editor_property("enabled", True)
+    ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+    ns.set_editor_property("fallback_relative_error", FALLBACK_ERROR)
+    sm.set_editor_property("nanite_settings", ns)
 
 
 FALLBACK_ERROR = 0.1   # Rafi 29-11: the default (1.0) left holes in the fronts; the coarse version must be the same house

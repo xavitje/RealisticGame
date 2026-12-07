@@ -38,6 +38,7 @@ MATERIALS = {
                         shuffle=(1 / 6, 1 / 20, 0.0481)),  # 6 bricks x 20 courses per scan, mortar at v=0.048
     "baksteen_donker": dict(tex="brick_wall_10", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
                         scale=(0.72, 0.72)),   # measured (FFT of the height map): 86 mm courses -> waalformaat 62 mm
+    "baksteen_geel": dict(tex="yellow_brick", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028)),
     "klinkers_oud": dict(tex="floor_klinkers_01", disp=0.012, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020),
                         tint=(0.72, 0.58, 0.55)),   # yellow scan tinted to the grey-red of Amsterdam street klinkers
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
@@ -51,6 +52,8 @@ MATERIALS = {
     # blend2 turns half of the area 90 degrees so the cracks no longer line up
     "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
                         blend2=True),
+    # motorways (ring, Snelweg A): porous asphalt (ZOAB) is darker and even, without the city streets' cracks
+    "zoab":        dict(tex="asphalt_04",         disp=0.003, poro=0.45, worn_rough=0.70, dirt=(0.040, 0.037, 0.032)),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
     # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
@@ -61,20 +64,46 @@ MATERIALS = {
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
                         paint=True, rust="rust_coarse_01", metal=True),
     "glas":        dict(glass=True, dirt=(0.20, 0.18, 0.15)),
+    # park lawns and courtyards; v2 (Wereld ronde 2): the leafy_grass scan is mostly dead leaves (mean sRGB 151,131,89)
+    # and read as sand fields from the street and the air -> Grass004 (python tools/fetch_assets.py --acg Grass004 --size 2)
+    "gras":        dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
+                        tint=(0.85, 0.90, 0.72)),
+    # flat roofs (bitumen with grit); v2: was a plain colour without texture, a flat grey from the air
+    "bitumen":     dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.80, dirt=(0.040, 0.037, 0.032),
+                        tint=(0.38, 0.38, 0.40)),
+    # natural slate (church spire and roofs); python tools/fetch_assets.py --tex roof_slates_03
+    "leisteen":    dict(tex="roof_slates_03",     disp=0.020, poro=0.30, worn_rough=0.70, dirt=(0.030, 0.032, 0.030),
+                        tint=(0.30, 0.32, 0.37)),   # the scan is light grey (mean 0.44): real slate albedo is ~0.12, blue-grey
+    # green pasture for the polder round the city; python tools/fetch_assets.py --acg Grass004 --size 2
+    "weiland":     dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
+                        tint=(0.80, 0.90, 0.70)),   # olive scan (khaki in low sun); v2: (0.6, 1, 0.55) read lime under the Wereld sun
+    # stad v2 edges (Poly Haven CC0, fetched with tools/fetch_assets.py --tex <id>): soil, mud, sheds, ground under grass
+    "akker":       dict(tex="farm_soil",          disp=0.020, poro=0.85, worn_rough=0.95, dirt=(0.030, 0.026, 0.020)),
+    "slib":        dict(tex="brown_mud_02",       disp=0.010, poro=0.90, worn_rough=0.60, dirt=(0.030, 0.026, 0.020)),
+    "zand":        dict(tex="coast_sand_01",      disp=0.010, poro=0.90, worn_rough=0.90, dirt=(0.030, 0.028, 0.022)),
+    "basalt":      dict(tex="cobblestone_large_01", disp=0.020, poro=0.70, worn_rough=0.80, dirt=(0.020, 0.020, 0.018),
+                        tint=(0.35, 0.35, 0.37)),   # a basalt setting (zetting) reads as dark irregular cobbles
+    "graszode":    dict(tex="sparse_grass",       disp=0.010, poro=0.60, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
+    "planken_bruin": dict(tex="weathered_plank_siding", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_groen": dict(tex="green_rough_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_blauw": dict(tex="blue_painted_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_wit": dict(tex="distressed_painted_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
 }
 # How each material sits on the 2x2 m test plane
 ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wall", "glas": "wall",
-          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof"}
+          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof", "leisteen": "roof", "weiland": "floor", "bitumen": "floor"}
 
 # Named knob sets. A preset = material + knob values (the material graph stays the same).
 PRESETS = {
     "baksteen":       ("baksteen",    dict(wear=0.2, dirt=0.35, wet=0.0)),
     "baksteen_donker": ("baksteen_donker", dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_geel":  ("baksteen_geel", dict(wear=0.2, dirt=0.35, wet=0.0)),
     "klinkers_oud":   ("klinkers_oud", dict(wear=0.4, dirt=0.6, wet=0.0)),
     "stucwerk":       ("stucwerk",    dict(wear=0.1, dirt=0.35, wet=0.0)),
     "stoeptegels":    ("stoeptegels", dict(wear=0.3, dirt=0.4, wet=0.0)),
     "klinkers":       ("klinkers",    dict(wear=0.3, dirt=0.45, wet=0.0)),
     "asfalt":         ("asfalt",      dict(wear=0.3, dirt=0.3, wet=0.0)),
+    "zoab":           ("zoab",        dict(wear=0.1, dirt=0.25, wet=0.0)),
     "beton":          ("beton",       dict(wear=0.2, dirt=0.35, wet=0.0)),
     "hout_kaal":      ("hout",        dict(wear=0.3, dirt=0.3, wet=0.0, paint=0.0)),
     "hout_geverfd":   ("hout",        dict(color=(0.70, 0.68, 0.60), wear=0.35, dirt=0.3, wet=0.0, paint=1.0)),
@@ -83,6 +112,19 @@ PRESETS = {
                                            color=(0.10, 0.14, 0.12))),
     "glas":           ("glas",        dict(color=(0.93, 0.97, 0.95), wear=0.2, dirt=0.45, wet=0.0)),
     "dakpannen":      ("dakpannen",   dict(wear=0.2, dirt=0.45, wet=0.0)),
+    "gras":           ("gras",        dict(wear=0.0, dirt=0.2, wet=0.0)),
+    "leisteen":       ("leisteen",    dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "weiland":        ("weiland",     dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "bitumen":        ("bitumen",     dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "zand": ("zand", dict(wear=0.0, dirt=0.0, wet=0.0)),
+    "basalt": ("basalt", dict(wear=0.2, dirt=0.5, wet=0.0)),
+    "akker": ("akker", dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "slib": ("slib", dict(wear=0.0, dirt=0.0, wet=0.0)),
+    "graszode": ("graszode", dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "planken_bruin": ("planken_bruin", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_groen": ("planken_groen", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_blauw": ("planken_blauw", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_wit": ("planken_wit", dict(wear=0.0, dirt=0.35, wet=0.0)),
 }
 
 # ---------------------------------------------------------------------------- node helpers

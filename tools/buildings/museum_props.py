@@ -18,8 +18,47 @@ from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIR = ROOT / "assets" / "museum_props"
+EXT = ROOT / "assets" / "props_ext"      # the city props (tankstations, marina, scrapyard): EXT/<name>/<name>.glb|.gltf
 _cache = {}
 _packs = {}
+_stripped = set()
+
+
+def _strip_strays(meshes):
+    """City props (downloads): delete loose parts that reach far outside the model in plan, such as a sailing yacht's
+    rope line running hundreds of metres into the sky. Only x/y are tested, so a tall mast stays."""
+    import bmesh
+    import numpy as np
+    pts = np.array([tuple(o.matrix_world @ v.co)[:2] for o in meshes for v in o.data.vertices])
+    lo, hi = np.percentile(pts, 1, axis=0), np.percentile(pts, 99, axis=0)
+    pad = (hi - lo) * 0.5 + 0.1
+    lo, hi = lo - pad, hi + pad
+    gone = 0
+    for o in meshes:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        mw, seen, kill = o.matrix_world, set(), []
+        for v in bm.verts:
+            if v in seen:
+                continue
+            island, i = [v], 0
+            seen.add(v)
+            while i < len(island):
+                for e in island[i].link_edges:
+                    w = e.other_vert(island[i])
+                    if w not in seen:
+                        seen.add(w)
+                        island.append(w)
+                i += 1
+            if any(not (lo[0] <= c.x <= hi[0] and lo[1] <= c.y <= hi[1]) for c in (mw @ u.co for u in island)):
+                kill += island
+        if kill:
+            bmesh.ops.delete(bm, geom=kill, context="VERTS")
+            bm.to_mesh(o.data)
+            gone += len(kill)
+        bm.free()
+    if gone:
+        print(f"[props] removed {gone} stray vertices (loose parts outside the model)", flush=True)
 
 
 def safe(name):
@@ -65,7 +104,10 @@ def load(name):
     pack, _, spec = name.partition(":")
     if pack not in _packs:
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(DIR / f"{pack}.glb"))
+        src = DIR / f"{pack}.glb"
+        if not src.exists():
+            src = next((EXT / pack).glob(f"{pack}.gl*"), None) or next((EXT / pack).glob("*.gl*"))
+        bpy.ops.import_scene.gltf(filepath=str(src))
         objs = [o for o in bpy.data.objects if o not in before]
         coll = bpy.data.collections.new(f"Prop_{pack}")
         for o in objs:
@@ -75,6 +117,9 @@ def load(name):
         _packs[pack] = objs
     objs = _packs[pack]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
+    if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped:
+        _strip_strays(meshes)
+        _stripped.add(pack)
     lo, hi = _bbox(meshes)
     _cache[name] = (meshes, lo, hi)
     return _cache[name]
@@ -90,7 +135,9 @@ def place(scene_coll, name, x, y, z, yaw_deg=0.0, height=None, scale=None):
         @ Matrix.Translation(-base)
     for o in meshes:
         c = o.copy()
-        c.matrix_world = m @ o.matrix_world
+        w = m @ o.matrix_world
+        c.parent = None              # a copy kept the template's parent: its transform came on top (a 300 m forestay)
+        c.matrix_world = w
         scene_coll.objects.link(c)
     return s, [base.x, base.y, base.z]
 
@@ -120,6 +167,8 @@ def for_unreal(name, out_dir):
         bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
+    if j.data.shape_keys:
+        j.shape_key_clear()          # a shape key (Poly Haven rims) makes Unreal's glTF import a skeletal mesh
     bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{safe(name)}.glb"), use_selection=True, export_format="GLB",
                               export_apply=True, export_skins=False, export_animations=False)
     bpy.data.objects.remove(j)

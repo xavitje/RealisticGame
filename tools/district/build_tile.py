@@ -19,16 +19,49 @@ import sys
 import time
 
 import bpy
+import bmesh
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("street", "facade", "room", "lookdev", "materials", "aging"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
+sys.path.append(str(ROOT / "tools" / "city"))     # groen (reeds)
 import build_real_street as brs  # noqa: E402
 import bridge  # noqa: E402
 import export_ue  # noqa: E402
 import gevel  # noqa: E402
+import hal  # noqa: E402
 import street_props as sp  # noqa: E402
 import build_shed as bs  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "district"))
+import dress  # noqa: E402  (stad v2: nieuwbouw rows + street dressing)
+import tile_guard  # noqa: E402
+
+
+# stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
+FLOAT = ("Leaves_floating", "Twig_", "Bottle_", "Scum_")   # build_real_street floating_leaves() / debris()
+PORTIEK_BRICK = [(0.86, 0.62, 0.50), (0.78, 0.60, 0.56), (0.62, 0.42, 0.36), (0.70, 0.50, 0.40)]
+
+
+def style(s, f, b, rng):
+    """Adjust a fitted gevel spec to the plot's building type, so a district looks like its era."""
+    t, kind = f.get("type"), b.get("type")
+    rb = random.Random(b["id"])           # one brick and frame colour per building, also when its front is split
+    if kind == "woonblok_19e":            # 19th-century walk-up: cornice, plastered or brick, no stoop, no dormer
+        s.update(steps=rng.choice((0, 1)), dormer=False, stucco=rng.random() < 0.35, shop=s["bays"] >= 2 and rng.random() < 0.12)
+    elif b.get("shop") and t in ("gevel", "winkel"):   # v2 hoekwinkel / shop key building: a shop front
+        s.update(shop=s["bays"] >= 2, steps=0, dormer=False)
+    elif t == "winkel":                   # shops on every ground floor of the city centre
+        s.update(shop=s["bays"] >= 2, steps=0)
+    elif t == "portiek":                  # 1930s portiek flats: orange-brown brick, plain big windows, flat roof
+        bays = max(2, round(s["width"] / 2.6))       # wide plain windows, piers kept at 0.5 m
+        s.update(portiek=True, bays=bays, win_w=math.floor(min(1.75, (s["width"] - (bays + 1) * 0.5) / bays) * 100) / 100,
+                 chimney=False)
+        s.update(gable="lijst", brick=rb.choice(PORTIEK_BRICK), brick_tex="baksteen", stucco=False, steps=0, shop=False,
+                 bars=rb.choice(("geen", "2x2")), dormer=False, frame=rb.choice(((0.80, 0.80, 0.76), (0.85, 0.80, 0.66))))
+    elif t == "pakhuis":                  # 1880 warehouse: dark brick, loading doors up the middle, dark frames
+        s.update(warehouse=s["bays"] >= 2, brick_tex="baksteen_donker", stucco=False, steps=0, shop=False, dormer=False,
+                 bars=rb.choice(("6x6", "3x3")), frame=rb.choice(((0.05, 0.12, 0.08), (0.10, 0.10, 0.10), (0.30, 0.06, 0.04))))
+    return s
 
 
 def parse():
@@ -39,6 +72,45 @@ def parse():
     ap.add_argument("--out", default=None)
     ap.add_argument("--save", action="store_true", help="also save the tile as .blend (for control renders)")
     return ap.parse_args(argv)
+
+
+def bank(tile, coll, rng):
+    """Park lake (Rafi 04-12): a 4 m slope from the lawn into the water (grass above, mud at the waterline and under it)
+    and clumps of common reed in patches (groen.riet, one plain material: the vertex tint does not reach Unreal)."""
+    for kind, polys in tile.get("bank", {}).items():       # one mesh per band (gras above, slib at and under the water)
+        bm = bmesh.new()
+        for poly in polys:
+            edges = []
+            for ring in poly:
+                pts = ring[:-1] if ring[0] == ring[-1] else ring
+                vs = [bm.verts.new(p) for p in pts]
+                edges += [bm.edges.new((vs[i], vs[(i + 1) % len(vs)])) for i in range(len(vs))]
+            bmesh.ops.triangle_fill(bm, use_beauty=True, use_dissolve=False, edges=edges)
+        bm.normal_update()
+        for f in bm.faces:
+            if f.normal.z < 0:
+                f.normal_flip()
+        bs.uv_world(bm)
+        bs.mesh_obj(f"Bank_{kind}", bm, bs.lib("gras", "Real_grass", dirt=0.2) if kind == "gras" else bs.lib("slib", "Real_slib"), coll)
+    if tile.get("reeds"):
+        import groen
+        lib = groen.library("riet", 8, random.Random(5))
+        mat = bpy.data.materials.get("Riet") or bpy.data.materials.new("Riet")
+        mat.use_nodes = True
+        b = mat.node_tree.nodes["Principled BSDF"]
+        b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = (0.34, 0.34, 0.17, 1), 0.65   # 04-12: lighter, yellower (UE read too dark)
+        mat["plant"] = 1         # UE: two-sided foliage (single-sided blades vanished from behind)
+        for v in lib.objects:
+            v.data.materials[0] = mat
+        vr = random.Random(7)       # own stream: the tile rng also places the bikes after this
+        for x, y, z, yaw in tile["reeds"]:
+            # 04-12 (UE from afar: one even hedge): open spots and stands of different height along the shore
+            if math.sin(x / 11 + y / 17) + 0.7 * math.sin(x / 5.3 - y / 6.1) < -0.9:
+                continue
+            o = groen.place("riet", coll, (x, y, z), yaw, rng)
+            o.scale.z *= 0.85 + 0.17 * math.sin(x / 13 + y / 9) + vr.uniform(-0.1, 0.1)
+        for v in list(lib.objects):          # the variants live outside the scene; they must not be exported at 0,0
+            bpy.data.objects.remove(v)
 
 
 def main():
@@ -59,11 +131,26 @@ def main():
 
     # buildings: 3DBAG volume + a LOD 0 front on every street-facing wall
     wall_m, roof_m = brs.background_wall(), gmats["roof"]
-    flat_m = bs.simple("Roof_bitumen", (0.05, 0.05, 0.05), 0.85, noise=0.2, scale=4.0)
+    flat_m = bs.lib("bitumen", "Roof_bitumen")     # v2: scanned bitumen with grit (was a flat colour)
     n_front, bare = 0, 0.0         # bare = metres of street wall without a generated front (keuring)
     for bi in tile["buildings"]:
         b = scene["buildings"][bi]
         fronts = []
+        if b.get("type") == "bedrijfshal":   # a steel hall: cladding walls + roller doors, windows on its street side
+            for f in b["fronts"]:
+                (ax, ay), (bx, by) = f["a"], f["b"]
+                H = max(p[2] for w in b["walls"] for p in w)
+                objs = hal.build(math.hypot(bx - ax, by - ay), H, 1000 * ix + iy + bi, gmats, coll, shop=b.get("shop", False))
+                brs.place(objs, f, 0.0)
+                n_front += 1
+            brs.bag_building(b, hal.cladding(rng), roof_m, flat_m, coll, [], street0=True)
+            continue
+        if b.get("invul"):                 # v2: modern infill (nieuwbouw.invul_modern) on the plot's one front
+            f = dict(b["fronts"][0], top=15.6)
+            dress.invul(f"Invul_{bi}", f, gmats, coll, random.Random(b["id"]))
+            n_front += 1
+            brs.bag_building(b, wall_m, roof_m, flat_m, coll, [f], street0=True)
+            continue
         for f in b["fronts"]:
             k = math.ceil(f["width"] / 8.4)
             ax, ay = f["a"]
@@ -79,6 +166,7 @@ def main():
                     bare += sub["width"]
                     continue
                 s.update(age=rng.uniform(0.6, 1.0), dirt=rng.uniform(0.5, 0.9), wear=rng.uniform(0.3, 0.6))
+                style(s, sub, b, rng)
                 try:
                     gevel.check_spec(s)
                 except ValueError:
@@ -90,14 +178,34 @@ def main():
                 fronts.append(sub)
                 n_front += 1
         brs.bag_building(b, wall_m, roof_m, flat_m, coll, fronts, street0=True)   # every wall down to the street
+        if a.name != "grachtengordel_oost":   # v2 city: street dressing in front of the old-type fronts
+            for j, f in enumerate(fronts):
+                dress.front(f"Dress_{bi}_{j}", f, b, coll, rng, pmats)
+    for ri in tile.get("rows", []):        # v2: post-war and modern rows (nieuwbouw.py) with their own dressing
+        r = scene["rows"][ri]
+        dress.row(f"Row_{ri}", r, gmats, coll, random.Random(r["seed"]))
+        n_front += 1
+    for k in tile.get("tram", []):
+        dress.tram(f"Tram_{k}", scene["tram"][k], coll)
+    for k in tile.get("shelters", []):
+        dress.shelter(f"Abri_{k}", scene["shelters"][k], coll, rng)
 
     # ground, leaves, debris (the water surface itself is a plane in Unreal)
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
     tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
-    if tile["land"]:
-        brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5, side_mat=brs.quay_wall())
+    if tile["land"]:   # the park lake has a sloped bank in front of the land's side (bank() below), no quay wall
+        brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5,
+                      side_mat=bs.lib("slib", "Real_slib") if tile.get("bank") else brs.quay_wall())
+    if tile.get("bank") or tile.get("reeds"):
+        bank(tile, coll, rng)
     if tile["sidewalks"]:
         brs.poly_mesh("Sidewalks", tile["sidewalks"], 0.12, tiles_m, coll, depth=0.14)
+    if tile.get("meadow"):                # v2 edge cells: the polder's grass up to the cell edge (rand.py --v2)
+        brs.poly_mesh("Meadow", tile["meadow"], 0.0, bs.lib("weiland", "Rand_gras"), coll, depth=0.3)
+    if tile.get("grass"):                 # stad: park lawns
+        brs.poly_mesh("Grass", tile["grass"], 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
+    if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)
+        brs.poly_mesh("Asphalt", tile["asphalt"], 0.02, bs.lib("asfalt", "Real_asphalt", dirt=0.5, wear=0.4), coll, depth=0.04)
     # water of this tile and its 8 neighbours: trees keep 1.6 m from the quay edge, no street leaves over the water
     alltiles = json.loads((d / "tiles.json").read_text(encoding="utf-8"))
     wet = brs.ring_list([poly for dx in (-1, 0, 1) for dy in (-1, 0, 1)
@@ -114,6 +222,8 @@ def main():
         brs.debris(tile["water"], wz, coll, rng, n=int(area * 0.016))
     if "Leaf_fallen_0" not in bpy.data.materials:   # a tile without water still needs the fallen-leaf materials
         brs.floating_leaves([[[(0, 0), (1, 0), (1, 1)]]], wz, coll, rng, n=0)
+    if tile.get("asphalt") and a.name != "grachtengordel_oost":
+        dress.ground(f"Imp_{a.tile}", tile, coll, rng, brs)
     if trees and tile["land"]:
         brs.street_leaves(tile["land"], trees, coll, rng, per_tree=150, water=wet)
     for k in tile["bridges"]:
@@ -154,25 +264,55 @@ def main():
             o.modifiers["Dice"].show_viewport = False
     statics = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE") and o.users_collection
                and not o.name.startswith(("LeafCard", "Water"))]
-    realized = export_ue.realize_all({f"tile_{a.tile}": statics})
+    # 1-12 (swimming): leaves and debris floating on the water go in their own mesh without collision; in the tile
+    # mesh (complex-as-simple collision) they carried the player over the canals
+    floating = [o for o in statics if o.name.startswith(FLOAT)]
+    statics = [o for o in statics if not o.name.startswith(FLOAT)]
+    # 04-12: reeds in their own mesh without Nanite (Nanite simplified the 1 cm stalks away; preserve-area made sheets)
+    reeds = [o for o in statics if o.name.startswith("P_riet")]
+    statics = [o for o in statics if not o.name.startswith("P_riet")]
+    # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
+    props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
+    statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
+    groups = {f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating}
+    if props:
+        groups[f"tile_{a.tile}_props"] = props
+    if reeds:
+        groups[f"tile_{a.tile}_riet"] = reeds
+    realized = export_ue.realize_all(groups)
+    bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
+    if bad:
+        print("\n".join(f"[guard] {p}" for p in bad), flush=True)
+        raise SystemExit(f"[tile] {a.tile}: tile_guard found {len(bad)} problems, not exported")
     # v2: Nanite takes at most 64 material sections per mesh; v1 tiles had ~107 (one per house) and silently rendered
     # WITHOUT Nanite. Merge materials that look alike (same scan/master, colours rounded), coarser until <= 60.
-    used = sorted({m.name for me, _ in realized[f"tile_{a.tile}"] for m in me.materials if m})
-    infos = {n: export_ue.material_info(bpy.data.materials[n]) for n in used}
-    q = 0.02
-    while True:
-        def sig(i):
-            return json.dumps(i, sort_keys=True, default=str) if q == 0 else json.dumps(
-                json.loads(json.dumps(i, default=str), parse_float=lambda v: round(float(v) / q) * q), sort_keys=True)
-        canon = {}
-        rename = {n: canon.setdefault(sig(infos[n]), n) for n in used}
-        if len(canon) <= 60:
-            break
-        q *= 1.6
-    tris = export_ue.export_group(f"tile_{a.tile}", realized[f"tile_{a.tile}"], out, rename)
-    print(f"[tile] {a.tile}: {len(used)} materials merged into {len(canon)} (colour step {q:.2f})", flush=True)
+    infos, rename, tris, steps = {}, {}, 0, []
+    for g, items in realized.items():
+        used_g = sorted({m.name for me, _ in items for m in me.materials if m})
+        for n in used_g:
+            infos.setdefault(n, export_ue.material_info(bpy.data.materials[n]))
+        q = 0.02
+        while True:
+            def sig(i):
+                return json.dumps(i, sort_keys=True, default=str) if q == 0 else json.dumps(
+                    json.loads(json.dumps(i, default=str), parse_float=lambda v: round(float(v) / q) * q), sort_keys=True)
+            canon = {}
+            ren = {n: canon.setdefault(sig(infos[n]), n) for n in used_g}
+            if len(canon) <= 60:
+                break
+            q *= 1.6
+        # a material merged in one mesh keeps its own name in the other: rename per group
+        t_ = export_ue.export_group(g, items, out, ren)
+        if g == f"tile_{a.tile}":
+            tris = t_
+        rename.update({v: v for v in ren.values()})
+        steps.append(f"{g[len('tile_' + a.tile):] or 'main'} {len(used_g)}->{len(canon)} (step {q:.2f})")
+    used = sorted(infos)
+    canon = rename
+    print(f"[tile] {a.tile}: materials " + ", ".join(steps), flush=True)
     rng2 = random.Random(ix * 31 + iy)
     info = dict(tile=a.tile, bounds=tile["bounds"], fronts=n_front, buildings=len(tile["buildings"]), triangles=tris,
+                rows=len(tile.get("rows", [])), district=tile.get("district", ""),
                 trees=[dict(pos=(x, y, 0.0), proto=rng2.randrange(6), yaw=rng2.uniform(0, 360)) for x, y in trees],
                 bikes=len(bikes), build_s=round(t_build, 1), total_s=round(time.time() - t0, 1), bare_m=round(bare, 1),
                 materials={n: infos[n] for n in set(rename.values())}, merged=len(used))
