@@ -28,6 +28,8 @@ import matlib  # noqa: E402
 import build_street as st  # noqa: E402
 
 CITY, OUT, FAR = 1000.0, 10000.0, 40000.0   # ditched polder to 10 km, plain pasture to 40 km (past the horizon)
+COAST = 1100.0                  # v2 (07-12): north of this the sea (tools/city/zee_export.py: dike, beach, sea)
+VOORHAVEN = {(i, 10) for i in range(-8, 7)}     # v2: the Voorhaven (x -800..700, y 1000..1100) is water
 DIRS = dict(noord=(0, 1), zuid=(0, -1), west=(-1, 0), oost=(1, 0), zuidoost=(1 / math.sqrt(2), -1 / math.sqrt(2)))
 WIDTH = {"Snelweg (later de reis)": 26.0, "Snelweg A (later de reis)": 26.0}              # 2 x 2 lanes + verge; the others are 7 m country roads
 DITCH, HALF = 100.0, 2.5        # a ditch every 100 m (on the cell lines), 5 m wide from bank top to bank top
@@ -158,7 +160,7 @@ def polder(regions, roads, grass, mud, water, coll, variants, hole=frozenset(), 
                 # the ends of an open stretch: a vertical cap from bank to bank (the grass strip next to it is flat)
                 for e in (b, d):
                     quad(bm, (P(U - HALF, e, 0), P(U - 0.6, e, BED), P(U + 0.6, e, BED), P(U + HALF, e, 0)), 4)
-    for x0, y0, x1, y1 in ((-FAR, -FAR, FAR, -OUT), (-FAR, OUT, FAR, FAR), (-FAR, -OUT, -OUT, OUT), (OUT, -OUT, FAR, OUT)):
+    for x0, y0, x1, y1 in ((-FAR, -FAR, FAR, -OUT), (-FAR, -OUT, -OUT, COAST), (OUT, -OUT, FAR, COAST)):
         for a in np.arange(x0, x1, 2000.0):                # beyond: plain pasture in 2 km cells up to the horizon
             for c in np.arange(y0, y1, 2000.0):
                 quad(bm, ((a, c, 0), (min(a + 2000, x1), c, 0), (min(a + 2000, x1), min(c + 2000, y1), 0),
@@ -254,8 +256,11 @@ def build(coll, rng, v2=False, holes=()):
     line = bs.simple("Rand_line", (0.80, 0.80, 0.76), 0.6, noise=0.4, scale=30.0)
     rail = bs.simple("Rand_rail", (0.55, 0.56, 0.57), 0.35, metallic=0.9)
     roads = [(tuple(ex["at"]), DIRS[ex["dir"]], WIDTH.get(ex["name"], 7.0)) for ex in plan["exits"]
-             if ex["dir"] in DIRS and not ex["name"].startswith("Havenmond")]     # v2: the harbour mouth is by boat
-    land, sloot = polder([((-OUT, -OUT, OUT, -CITY), 0), ((-OUT, CITY, OUT, OUT), 0), ((-OUT, -CITY, -CITY, CITY), 1),
+             if ex["dir"] in DIRS and not ex["name"].startswith("Havenmond")     # v2: the harbour mouth is by boat
+             and not (v2 and ex["dir"] == "noord")]           # v2: north of the city is the Voorhaven, then the sea
+    if v2:
+        hole = hole | VOORHAVEN
+    land, sloot = polder([((-OUT, -OUT, OUT, -CITY), 0), ((-OUT, CITY, OUT, COAST), 0), ((-OUT, -CITY, -CITY, CITY), 1),
                           ((CITY, -CITY, OUT, CITY), 1)], roads, grass, mud, water, coll, variants, hole,
                          [(a, b, w) for a, b, w, _ in segs])
     objs = [land]
@@ -271,11 +276,13 @@ def build(coll, rng, v2=False, holes=()):
                     px, py = a[0] + ux * t - uy * sd * (w / 2 + 3.0), a[1] + uy * t + ux * sd * (w / 2 + 3.0)
                     if cell(px, py) not in hole:
                         trees.append(dict(pos=(round(px, 2), round(py, 2), 0.0), proto=rng.randrange(6), yaw=rng.uniform(0, 360)))
-    for ex in [e for e in plan["exits"] if not e["name"].startswith("Havenmond")]:
+    for ex in [e for e in plan["exits"] if not e["name"].startswith("Havenmond") and not (v2 and e["dir"] == "noord")]:
         x0, y0 = ex["at"]
         ux, uy = DIRS[ex["dir"]]
         # start on the city box edge, run out to the edge of the polder
         t1 = min((OUT - abs(x0)) / abs(ux) if ux else 1e9, (OUT - abs(y0)) / abs(uy) if uy else 1e9)
+        if uy > 0:                                                    # northwards: to the dike, not into the sea
+            t1 = min(t1, (COAST - y0) / uy)
         p0, p1 = (x0, y0), (x0 + ux * t1, y0 + uy * t1)
         w = WIDTH.get(ex["name"], 7.0)
         objs.append(strip(f"Rand_weg_{ex['dir']}", p0, p1, w, 0.04, asf, coll))
