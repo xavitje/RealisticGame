@@ -65,7 +65,8 @@ def tiles():
 
 # Wereld ronde 3: under the Unreal sun and tonemapper the Blender tints read salmon from a distance (pantiles peach,
 # the plain 3DBAG walls pink): darker, more saturated here only (the Blender look stays). wereld_tint.py sets the same.
-UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35)}
+UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35),
+           "koe_2": (0.40, 0.36, 0.60)}     # the Tripo cow texture is orange (Rafi 07-12): to a dark red-brown MRIJ
 
 
 def stage_assets():
@@ -127,7 +128,8 @@ def stage_assets():
         elif m == "M_Paint":
             mi[bname] = bl.instance(safe, masters[m], dict(Tint=p.get("tint", (0.8, 0.8, 0.76)), Normal=wood["nor"]))
         elif m == "M_Leaf" and NAME == "polder" and not p.get("foliage") and not any(k in bname.lower() for k in LEAFY):
-            mi[bname] = bl.instance(safe, masters["M_LeafBark"], dict(Diff=bl.texture(bl.DEC / p["image"])))
+            tint = next((v for k, v in UE_TINT.items() if os.path.basename(p["image"]).startswith(k + "_")), (1, 1, 1))
+            mi[bname] = bl.instance(safe, masters["M_LeafBark"], dict(Diff=bl.texture(bl.DEC / p["image"]), Tint=tint))
         elif m == "M_Leaf" and NAME == "polder":    # scan leaves: darker, matter, less sun through (white from afar)
             tex = bl.texture(bl.DEC / p["image"])
             # the leaf cards are ~70 % transparent: plain alpha mips fall under the clip far away and only the pale

@@ -37,6 +37,7 @@ KINDS = dict(
     wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field"),
 )
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
+YELLOW = ("dandelion_01", "celandine_01")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 log = unreal.log_warning
 
@@ -47,6 +48,8 @@ def recipe(kind):
     fam = collections.defaultdict(lambda: ([], {}))
     for proto, v in pts.items():
         f = next(f for f in FAMILIES if f in proto)
+        if kind == "wei" and f in YELLOW:     # grazed pasture: no flowers (Rafi 07-12: yellow dots up close)
+            continue
         fam[f][0].extend(p[4] for p in v)
         fam[f][1][proto] = len(v)
     n = sum(len(s) for s, _ in fam.values())

@@ -522,7 +522,7 @@ def tone_scan(name, objs):
 # percentile radius of the lowest 2 m falls to half its root-plate maximum, so the root flare sits in the ground
 SINK = dict(italiaanse_populier_1=0.8, italiaanse_populier_2=1.0, italiaanse_populier_3=0.5, kastanje_1=0.3,
             kastanje_2=0.3, knotwilg_1=0.15, linde_1=0.45, linde_2=0.3, rode_eik_1=0.6, rode_eik_2=0.45,
-            rode_eik_3=0.45, zwarte_populier_1=0.9, zwarte_populier_2=0.9, zwarte_populier_3=1.0)   # _1 as _2 (same root plate)
+            rode_eik_3=0.45, zwarte_populier_1=1.4, zwarte_populier_2=1.4, zwarte_populier_3=1.4)   # root plate fully under (Rafi 07-12: roots still showed at 0.9)
 
 
 def scan_lib(prefix):

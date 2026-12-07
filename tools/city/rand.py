@@ -11,6 +11,7 @@ LAB_BUILDING=rand tools/unreal/import_basis.py, build_world_city.py places it wi
 import argparse
 import json
 import math
+import os
 import pathlib
 import random
 import sys
@@ -210,6 +211,11 @@ def v2_city():
     the parts outside it, in pieces of <= 20 m (plan frame)."""
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
     hole = {cell(t["bounds"][0] + 1, t["bounds"][1] + 1) for t in tiles.values()}
+    built = os.environ.get("LAB_RAND_BUILT")     # dir of the exported city tiles: a planned cell without one gets
+    if built:                                    # rand grass, not a hole onto the bare base (Rafi 07-12: sand strip)
+        done = {tuple(int(v) for v in p.stem[5:].split("_")) for p in pathlib.Path(built).glob("tile_*_*.json")
+                if p.stem[5:].replace("-", "").replace("_", "").isdigit()}
+        hole &= done
     hole |= {(i, j) for i in range(-10, 10) for j in range(-10, 10)}
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     segs = []
