@@ -40,6 +40,7 @@ def main():
             o, e = a.get_actor_bounds(False)
             L(f"garage actor {a.get_actor_label()} at {a.get_actor_location()}, bounds z {o.z - e.z:.1f}..{o.z + e.z:.1f} cm")
     L(f"frame: front-left ({fx:.3f}, {fy:.3f}) m, theta {math.degrees(th):.3f} deg, ignoring {len(own)} own actors")
+    sel = []
     for lx, ly in PTS:
         cx = fx + lx * math.cos(th) - ly * math.sin(th)
         cy = fy + lx * math.sin(th) + ly * math.cos(th)
@@ -52,7 +53,49 @@ def main():
             t = h.to_tuple()
             a, c = t[9], t[10]
             out.append(f"z {t[4].z:.1f} {a.get_actor_label() if a else '?'}/{c.get_name() if c else '?'}")
+        sel.append(((lx, ly), (ux, uy))) if (lx, ly) in ((22, 35), (12, 10), (3, -2)) else None
         L(f"local ({lx}, {ly}) city ({cx:.2f}, {cy:.2f}) ue ({ux:.0f}, {uy:.0f}): {len(out)} hits {out}")
+    actors_at(eas, own, sel)
+    deck_material()
+
+
+def actors_at(eas, own, pts):
+    """Every actor whose world bounds hold the point in x/y and overlap z -300..300 cm."""
+    allacts = [a for a in eas.get_all_level_actors() if a not in own]
+    boxes = []
+    for a in allacts:
+        try:
+            o, e = a.get_actor_bounds(False)
+        except Exception:
+            continue
+        boxes.append((a, o, e))
+    for (lx, ly), (ux, uy) in pts:
+        n = 0
+        for a, o, e in boxes:
+            if e.x <= 0 and e.y <= 0:
+                continue
+            if abs(ux - o.x) <= e.x and abs(uy - o.y) <= e.y and o.z - e.z <= 300 and o.z + e.z >= -300:
+                n += 1
+                info = []
+                for c in a.get_components_by_class(unreal.StaticMeshComponent)[:3]:
+                    sm = c.get_editor_property("static_mesh")
+                    mats = [m.get_name() for m in c.get_materials() if m][:6]
+                    info.append(f"{sm.get_path_name() if sm else None} {mats}")
+                L(f"  at ({lx},{ly}): {a.get_actor_label()} [{a.get_class().get_name()}] z {o.z - e.z:.0f}..{o.z + e.z:.0f} {info}")
+        L(f"  at ({lx},{ly}): {n} actors")
+
+
+def deck_material():
+    sm = unreal.load_asset("/Game/Stad/Meshes/SM_parkeergarage")
+    for s in sm.get_editor_property("static_materials"):
+        mi = s.material_interface
+        L(f"slot {s.material_slot_name} -> {mi.get_path_name() if mi else None}")
+        if str(s.material_slot_name) == "Pg_deck" and isinstance(mi, unreal.MaterialInstance):
+            for tp in mi.get_editor_property("texture_parameter_values"):
+                t = tp.get_editor_property("parameter_value")
+                L(f"  Pg_deck texture {tp.get_editor_property('parameter_info').name}: {t.get_path_name() if t else None}")
+            par = mi.get_editor_property("parent")
+            L(f"  Pg_deck parent {par.get_path_name() if par else None}")
 
 
 main()
