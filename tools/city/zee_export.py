@@ -221,12 +221,24 @@ def armour(talud, protos, m, rng, dens=0.12):
                     continue
                 src = rng.choice(protos)
                 mw = (Matrix.Translation(p) @ Matrix.Rotation(rng.uniform(0, 6.283), 4, "Z")
-                      @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 4, "X") @ Matrix.Scale(rng.uniform(1.4, 2.6), 4))
+                      @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 4, "X") @ Matrix.Scale(rng.uniform(0.7, 1.2), 4))   # scans: real size
                 c = src.copy()
                 c.materials.clear()
                 c.materials.append(m["steen"])
                 items.append((c, mw))
     return items
+
+
+def lowpoly(me, tris=1500):
+    """A decimated copy of a scan mesh (LOD2 is ~50k tris: 1300 rocks made 67M triangles)."""
+    o = bpy.data.objects.new("tmp_" + me.name, me)
+    bpy.context.scene.collection.objects.link(o)
+    d = o.modifiers.new("dec", "DECIMATE")
+    d.ratio = min(1.0, tris / max(1, sum(len(pl.vertices) - 2 for pl in me.polygons)))
+    dg = bpy.context.evaluated_depsgraph_get()
+    out = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+    bpy.data.objects.remove(o)
+    return out
 
 
 def stones(rng, n=6):
@@ -292,10 +304,12 @@ def main():
     m["zand"] = bs.lib("zand", "Z_zand2", color=(0.82, 0.86, 0.95))       # coast_sand_01 is yellow: tint towards grey
     m["natzand"] = bs.lib("zand", "Z_natzand", color=(0.2, 0.21, 0.23))   # v6: darker still (coordinator; M_Scan has no gloss knob)
     m["schuim"] = bs.simple("Z_schuim2", (0.75, 0.77, 0.76), 0.8)
+    bs.matlib.set_knobs(m["zode"], color=(0.12, 0.18, 0.07))   # v7: the dike ground beyond the blades read mint green
     local_parts(m, loc, a.x0, a.x1, rng)
     talud = plan_parts(m, plan, a.x0, a.x1, rng)
     water = sea(plan, a.x0, a.x1)
-    protos = stones(rng)
+    # v7: the Poly Haven boulder scans (fetched 07-12 with Rafi's ok) instead of the icospheres, on the grey stone scan
+    protos = [lowpoly(o.data) for o in zm.rocks().objects]
     objs = lambda c: [o for o in c.all_objects if o.type in ("MESH", "CURVE") and o is not water]  # noqa: E731
     real = export_ue.realize_all({"lokaal": objs(loc), "zee": objs(plan), "zee_water": [water]})
     real["zee"] += bend(real.pop("lokaal"))
