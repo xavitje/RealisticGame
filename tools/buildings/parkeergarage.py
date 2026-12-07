@@ -34,6 +34,7 @@ import ext_props  # noqa: E402
 import gevel  # noqa: E402
 import street_props  # noqa: E402
 from politie import B, F  # noqa: E402
+from autosloop import cyl  # noqa: E402
 
 L, DP = 45.0, 70.0
 LEVELS = [0.0, 3.0, 6.0, 9.0, 12.0]
@@ -203,15 +204,22 @@ def entrance(b, m):
     for k, (x0, x1) in enumerate(((1.0, 4.6), (5.6, 9.2))):
         xc = (x0 + x1) / 2
         b.box("Island", (x1, 2.0, 0.0), (x1 + 1.0, 6.0, 0.15), m.concrete)
-        b.box("Height_post", (x0 - 0.15, -2.0, 0.0), (x0, -1.85, 2.5), m.steel)
-        b.box("Height_post", (x1, -2.0, 0.0), (x1 + 0.15, -1.85, 2.5), m.steel)
-        b.box("Height_bar", (x0 - 0.15, -2.0, 2.1), (x1 + 0.15, -1.85, 2.3), m.yellow)
-        for j in range(int((x1 - x0) / 0.6)):
-            if j % 2:
-                b.box("Height_black", (x0 + j * 0.6, -2.02, 2.1), (x0 + 0.6 + j * 0.6, -1.83, 2.3), m.black)
+        # height bar hung from the canopy on two chains: a striped steel tube (no posts on the pavement)
+        top, h, n = 3.0 - SLAB - 0.2, 2.15, 6
+        for j in range(n):
+            xa = x0 + (x1 - x0) * j / n
+            xb = x0 + (x1 - x0) * (j + 1) / n
+            cyl(b, "Height_bar", (xa + xb) / 2, -2.0, h - (xb - xa) / 2, h + (xb - xa) / 2, 0.055,
+                m.yellow if j % 2 == 0 else m.black, axis="X")
+        for x in (x0 + 0.3, x1 - 0.3):
+            cyl(b, "Height_chain", x, -2.0, h + 0.05, top, 0.012, m.steel, segs=8)
         b.box("Sign_in" if k == 0 else "Sign_out", (xc - 0.6, -0.42, 2.4), (xc + 0.6, -0.32, 2.65),
               m.blue if k == 0 else m.red)
     b.box("Canopy", (0.5, -2.5, 3.0 - SLAB - 0.2), (12.0, 0.0, 3.0 - SLAB), m.concrete)
+    # driveway: the floor is 0.3 m above the pavement and 0.42 m above the road; a concrete slope over the pavement
+    # in front of both lanes, from the road edge (y -3.5) up to the floor edge
+    b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, -0.45), (0.0, -0.45), (0.0, 0.0), (-3.5, -0.42)], 0.0, 9.7,
+            m.deck)
 
 
 def stair(b, m):
@@ -276,7 +284,7 @@ def props(pr):
         pr.put("afvalbak", ST[0] - 1.0, ST[3] + 0.6, z, 0.0)  # by the stair tower
     for k, x in enumerate((2.8, 7.4)):                         # entrance and exit: a camera on the canopy edge
         pr.put("camera_a", x, -2.3, 3.0 - SLAB - 0.25, 180.0)
-    pr.put("afvalbak", 11.0, -1.0, 0.0, 0.0)
+    pr.put("afvalbak", 11.0, -1.0, -SLAB, 0.0)
     # Sketchfab CC BY: barrier on each island, arm across the lane (the model's arm points along -y: yaw -90 -> -x;
     # scaled to a 1.4 m cabinet the arm is 3.6 m and the cabinet sits 1.52 m from the bbox centre)
     for x0, x1 in ((1.0, 4.6), (5.6, 9.2)):
@@ -286,7 +294,7 @@ def props(pr):
     for x in (39.0, 40.4):                                    # pay machines against the stair tower
         pr.put("automaat", x, ST[3] + 0.55, 0.0, 180.0, height=1.5)
     for k, (x, y) in enumerate(((10.4, -1.6), (10.5, -0.9), (10.4, -0.2))):   # cones beside the exit
-        pr.put("pion", x, y, 0.0, 20.0 * k)
+        pr.put("pion", x, y, -SLAB, 20.0 * k)
 
 
 def build(coll, mats, rng):
@@ -381,6 +389,7 @@ def main():
         "dak": ((40.0, 66.0, 13.7), (10.0, 10.0, 12.0), 20),
         "lucht": ((-50.0, -60.0, 60.0), (22.0, 35.0, 6.0), 35),
         "camera": ((17.0, 11.0, 4.8), (15.0, 13.6, 5.2), 30),      # a camera and an extinguisher on deck 1
+        "oprit": ((-4.0, -9.0, 1.6), (6.0, 0.0, 0.6), 24),          # driveway, height bar, cones from the street side
         "slagboom": ((2.0, -5.0, 1.6), (9.0, 4.5, 1.0), 24),        # barriers, ticket machine, booth
         "betalen": ((34.0, 16.0, 1.6), (39.5, 8.5, 1.0), 24),       # pay machines at the stair tower
     }
