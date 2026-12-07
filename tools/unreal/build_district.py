@@ -65,6 +65,8 @@ def tiles():
 
 # Wereld ronde 3: under the Unreal sun and tonemapper the Blender tints read salmon from a distance (pantiles peach,
 # the plain 3DBAG walls pink): darker, more saturated here only (the Blender look stays). wereld_tint.py sets the same.
+# meadow blades: was (1.5, 1.5, 1.15) / 0.6, yellow tufts in the sun up close (Rafi 07-12)
+GRASS_TINT, GRASS_TRANS = (1.05, 1.2, 0.8), 0.35
 UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35),
            "koe_2": (0.40, 0.36, 0.60)}     # the Tripo cow texture is orange (Rafi 07-12): to a dark red-brown MRIJ
 
@@ -139,7 +141,7 @@ def stage_assets():
             bl.eal.save_loaded_asset(tex)
             twig = "twig" in bname.lower()
             if p.get("foliage"):                    # meadow blades (Poly Haven, olive 0.36): lighter, sun through
-                look = dict(Tint=(1.5, 1.5, 1.15), Trans=0.6, Rough=0.75, Spec=0.3)
+                look = dict(Tint=GRASS_TINT, Trans=GRASS_TRANS, Rough=0.75, Spec=0.3)
             else:
                 look = dict(Tint=(0.55, 0.55, 0.5) if twig else (0.8, 0.82, 0.78), Trans=0.25, Rough=0.8, Spec=0.25)
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tex, **look))
