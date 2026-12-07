@@ -11,6 +11,7 @@
 #include "LabBodyAnimInstance.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Materials/MaterialInterface.h"
+#include "Camera/CameraActor.h"
 
 namespace
 {
@@ -76,6 +77,26 @@ void ULabSwimComponent::SetClip(const TCHAR* Name, bool bLoop)
 	A->SetSwim(Clip, bLoop);       // no clip imported yet: the walking pose stays (tools/unreal/import_swim.py)
 }
 
+void ULabSwimComponent::HoldCamera()
+{
+	// the sample's camera follows the body into the water: in the water our own shoulder camera, kept above the surface
+	ACharacter* C = Cast<ACharacter>(GetOwner());
+	ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>();
+	APlayerController* PC = Cast<APlayerController>(C->GetController());
+	if (!C->IsLocallyControlled() || !L || !PC || !L->ShoulderCam || L->bFirstPerson)
+	{
+		return;
+	}
+	L->PlaceShoulderCam();
+	FVector At = L->ShoulderCam->GetActorLocation();
+	At.Z = FMath::Max(At.Z, WaterZ + 40.f);
+	L->ShoulderCam->SetActorLocation(At);
+	if (PC->GetViewTarget() != L->ShoulderCam)
+	{
+		PC->SetViewTargetWithBlend(L->ShoulderCam, 0.3f, VTBlend_EaseInOut, 2.f);
+	}
+}
+
 void ULabSwimComponent::Enter()
 {
 	ACharacter* C = Cast<ACharacter>(GetOwner());
@@ -104,6 +125,10 @@ void ULabSwimComponent::Leave()
 	M->MaxFlySpeed = SavedWalkSpeed > 0.f ? SavedWalkSpeed : M->MaxFlySpeed;
 	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, BodyDrop));
 	M->SetMovementMode(MOVE_Walking);
+	if (ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>(); L && C->IsLocallyControlled())
+	{
+		L->ApplyView();                                    // back to the sample's camera
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[swim] %s out of the water"), *C->GetName());
 }
 
@@ -129,6 +154,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		const FVector At = ClimbT < 0.6f ? FMath::Lerp(ClimbFrom, Up, ClimbT / 0.6f) : FMath::Lerp(Up, ClimbTo, (ClimbT - 0.6f) / 0.4f);
 		C->SetActorLocation(At, false, nullptr, ETeleportType::None);
 		M->Velocity = FVector::ZeroVector;
+		HoldCamera();
 		if (ClimbT >= 1.f)
 		{
 			Leave();
@@ -173,6 +199,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		P.Z = FMath::FInterpTo(P.Z, Want, DeltaTime, 4.f);
 		C->SetActorLocation(P, true, nullptr, ETeleportType::None);
 	}
+	HoldCamera();
 	// standing ground under the feet again (a slipway, steps): walk out
 	FHitResult G;
 	if (GetWorld()->LineTraceSingleByChannel(G, P, P - FVector(0.f, 0.f, Half + 30.f), ECC_Visibility, Q) && G.ImpactPoint.Z > WaterZ - 40.f)

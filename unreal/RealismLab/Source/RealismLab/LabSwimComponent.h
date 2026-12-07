@@ -29,6 +29,7 @@ protected:
 private:
 	void Enter();
 	void Leave();
+	void HoldCamera();             // own shoulder camera above the water line while in the water
 	bool bSwimming = false;
 	float PushTime = 0.f;          // how long the swimmer has pushed against a wall he can climb
 	// climbing out: from where to where, and how far along
