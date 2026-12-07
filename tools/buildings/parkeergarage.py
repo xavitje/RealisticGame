@@ -346,7 +346,7 @@ def export(b, pr):
     city = lambda p: [round(v, 3) for v in (to_city @ Vector(p))[:3]]   # noqa: E731
     # tubes: 3000 lm 4000 K each (with every other one placed), the roof posts at their head (4.5 m)
     spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS]
-    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=3000.0, lamp_k=4000.0,
+    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=4000.0,
                 lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
@@ -355,7 +355,7 @@ def export(b, pr):
     # inside it is lit by the tubes: a fixed exposure like a lamp-lit room (EV 9.5 as the museum's staff entrance);
     # the open roof deck stays outside the zone and keeps the street's daylight exposure
     zt = LEVELS[-1] - SLAB
-    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=9.5)]
+    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=7.5)]   # 7.5: at 9.5 the deck was near black in -game (07-12)
     pr.for_unreal(out)
     (out / "parkeergarage.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[parkeergarage] export: {info['triangles']} triangles, {len(used)} materials", flush=True)
