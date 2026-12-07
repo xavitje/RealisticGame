@@ -1,6 +1,6 @@
 """Wereld ronde 2 stap 3: ground and roof materials of the city tiles, as material-instance edits only (no mesh rebuild).
 
-  * MI_Real_grass (park lawns + housing-block courtyards): the Poly Haven leafy_grass scan is mostly dead leaves
+  * MI_Real_grass (park lawns + housing-block courtyards; since 07-12 on M_Field, polder_rand_field.py: do not re-run this part): the Poly Haven leafy_grass scan is mostly dead leaves
     (mean sRGB 151,131,89), so from the street and the air every lawn read as a beige sand field -> Grass004
   * MI_Rand_gras (polder): its lime tint (0.6, 1.0, 0.55) -> a duller pasture green
   * MI_Roof_bitumen (every flat roof): a flat M_Simple colour without texture -> M_Scan with the asphalt_02 scan, dark

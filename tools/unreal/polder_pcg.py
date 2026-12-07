@@ -34,8 +34,10 @@ N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coa
 # kind: ground material slots, cull (start, end) cm, hi-gen grid, generation radius cm
 KINDS = dict(
     berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
-    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field"),
+    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field",
+             city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")),
 )
+CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
 YELLOW = ("dandelion_01", "celandine_01")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -64,8 +66,9 @@ def recipe(kind):
 def ground_materials(kind):
     """The material instances of the kind's slots: MI_<slot> (06-12, full polder import: every slot its own instance;
     the import shares instances with equal parameters: P_berm renders MI_P_maai, P_wei2 MI_PF_maistop)."""
-    paths = sorted(unreal.load_asset(f"{G}/Materials/Instances/MI_{s}").get_path_name() for s in KINDS[kind]["slots"]
-                   if unreal.EditorAssetLibrary.does_asset_exist(f"{G}/Materials/Instances/MI_{s}"))
+    paths = sorted(unreal.load_asset(p).get_path_name() for p in
+                   [f"{G}/Materials/Instances/MI_{s}" for s in KINDS[kind]["slots"]] + list(KINDS[kind].get("city", ()))
+                   if unreal.EditorAssetLibrary.does_asset_exist(p))
     assert paths, f"no ground material for {kind}"
     log(f"[ue] pcg {kind}: materials {paths}")
     return paths
@@ -236,7 +239,7 @@ def main():
     for a in eas.get_all_level_actors():
         if TAG in [str(t) for t in a.tags]:
             eas.destroy_actor(a)
-        elif re.fullmatch(r"Polder_-?\d+_-?\d+(x\d+)?", a.get_actor_label()) and GROUND not in [str(t) for t in a.tags]:
+        elif (re.fullmatch(r"Polder_-?\d+_-?\d+(x\d+)?", a.get_actor_label()) or re.fullmatch(CITY_TILE, a.get_actor_label()))                 and GROUND not in [str(t) for t in a.tags]:
             a.modify()                                   # else the WP actor package is not saved
             a.tags = list(a.tags) + [GROUND]           # tiles placed before wereld_polder.py tagged them
             n += 1
