@@ -30,7 +30,9 @@ for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
+import ext_props  # noqa: E402
 import gevel  # noqa: E402
+import street_props  # noqa: E402
 from politie import B, F  # noqa: E402
 
 L, DP = 45.0, 70.0
@@ -251,6 +253,38 @@ def stair(b, m):
         b.box("P_post", (x - 0.08, y0 - 0.15, top + 0.3), (x + 0.08, y0 + 0.01, top + 0.6), m.steel)
 
 
+def lamps():
+    """Spots of the ceiling tubes (Unreal point lights, every other tube: ~100 lights) and the roof lamp posts."""
+    out = []
+    for i in range(len(LEVELS) - 1):
+        zc = LEVELS[i + 1] - SLAB - 0.3
+        for a, lx in enumerate(np.arange(10.0, L, 7.5)):
+            for c, ly in enumerate(np.arange(3.5, DP, 7.0)):
+                if (a + c) % 2 == 0:
+                    out.append((float(lx), float(ly), zc))
+    return out
+
+
+ROOF_POSTS = [(x, y) for x in (12.0, 24.0, 36.0) for y in (8.0, 25.0, 45.0, 62.0)]
+
+
+def props(pr):
+    """Downloaded models (assets/props_ext, Poly Haven CC0): cameras, extinguishers, bins."""
+    top = len(LEVELS) - 1
+    for i, z in enumerate(LEVELS[:-1]):
+        zc = LEVELS[i + 1] - SLAB
+        # cameras on the column faces under the ceiling, looking along the aisles (arm points along -y at yaw 0)
+        for k, (cx, cy) in enumerate(((15.0, 14.0), (30.0, 42.0), (37.5, 63.0), (22.5, 28.0))):
+            yaw = 0.0 if k % 2 == 0 else 180.0
+            pr.put("camera_b", cx, cy - 0.25 if yaw == 0.0 else cy + 0.25, zc - 0.45, yaw)
+        pr.put("blusser", L - 0.45, 31.4, z, 90.0)            # beside the hose cabinets
+        pr.put("blusser", 0.45, 61.4, z, -90.0)
+        pr.put("afvalbak", ST[0] - 1.0, ST[3] + 0.6, z, 0.0)  # by the stair tower
+    for k, x in enumerate((2.8, 7.4)):                         # entrance and exit: a camera on the canopy edge
+        pr.put("camera_a", x, -2.3, 3.0 - SLAB - 0.25, 180.0)
+    pr.put("afvalbak", 11.0, -1.0, 0.0, 0.0)
+
+
 def build(coll, mats, rng):
     m = M(mats)
     b = B(coll)
@@ -261,7 +295,12 @@ def build(coll, mats, rng):
     facade(b, m, rng)
     entrance(b, m)
     stair(b, m)
-    return b, m
+    pr = ext_props.Props(coll)
+    props(pr)
+    sp = street_props.materials()
+    for k, (x, y) in enumerate(ROOF_POSTS):           # the city's own lamp post (the streets have the same)
+        b.objs += street_props.lamp_post(f"Roof_lamp{k}", (x, y, LEVELS[-1]), sp, coll)
+    return b, m, pr
 
 
 def context(coll):
@@ -275,7 +314,7 @@ def context(coll):
     return out
 
 
-def export(b):
+def export(b, pr):
     """One Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json -> unreal/export/parkeergarage/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
@@ -292,11 +331,20 @@ def export(b):
     real = export_ue.realize_all({"parkeergarage": objs})
     real["parkeergarage"] = [(me, to_city @ mw) for me, mw in real["parkeergarage"]]
     used = sorted({mt.name for me, _ in real["parkeergarage"] for mt in me.materials if mt})
-    info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
+    city = lambda p: [round(v, 3) for v in (to_city @ Vector(p))[:3]]   # noqa: E731
+    # tubes: 3000 lm 4000 K each (with every other one placed), the roof posts at their head (4.5 m)
+    spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS]
+    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=3000.0, lamp_k=4000.0,
+                lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
     info["triangles"]["parkeergarage"] = export_ue.export_group("parkeergarage", real["parkeergarage"], out,
                                                                 {n: n for n in used})
+    # inside it is lit by the tubes: a fixed exposure like a lamp-lit room (EV 9.5 as the museum's staff entrance);
+    # the open roof deck stays outside the zone and keeps the street's daylight exposure
+    zt = LEVELS[-1] - SLAB
+    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=9.5)]
+    pr.for_unreal(out)
     (out / "parkeergarage.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[parkeergarage] export: {info['triangles']} triangles, {len(used)} materials", flush=True)
 
@@ -307,11 +355,16 @@ def main():
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m = build(sc.collection, mats, random.Random(1974))
+    b, m, pr = build(sc.collection, mats, random.Random(1974))
     print(f"[parkeergarage] {len(b.objs)} parts", flush=True)
     if a.export:
-        export(b)
+        export(b, pr)
     context(sc.collection)
+    for p in lamps():                                   # the tubes for the Blender renders (Unreal: point lights)
+        bpy.ops.object.light_add(type="AREA", location=p)
+        li = bpy.context.object
+        li.data.shape, li.data.size, li.data.size_y = "RECTANGLE", 1.2, 0.16
+        li.data.energy, li.data.color = 60.0, (0.95, 0.97, 1.0)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
@@ -323,6 +376,7 @@ def main():
         "helling": ((6.4, 12.0, 1.5), (2.8, 40.0, 2.5), 20),
         "dak": ((40.0, 66.0, 13.7), (10.0, 10.0, 12.0), 20),
         "lucht": ((-50.0, -60.0, 60.0), (22.0, 35.0, 6.0), 35),
+        "camera": ((17.0, 11.0, 4.8), (15.0, 13.6, 5.2), 30),      # a camera and an extinguisher on deck 1
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:

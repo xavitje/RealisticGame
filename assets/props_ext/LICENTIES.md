@@ -25,3 +25,7 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | bootwrak | https://sketchfab.com/3d-models/wreck-of-a-white-motorboat-8126413e6a054a77b4625ce1e48f28bd | orphanrtg | CC BY 4.0 | 49,904 |
 | pomp_a | https://www.fab.com/listings/1c4c71b3-bcd5-4a3f-88a6-a5b285dc6aeb | Quixel Megascans | Fab Standard License | 6,454 |
 | compressor | https://www.fab.com/listings/d35c0151-6820-4092-9c8a-b2eb75a90bde | Quixel Megascans | Fab Standard License | 9,632 |
+| camera_a | https://polyhaven.com/a/security_camera_01 | Poly Haven | CC0 | - |
+| camera_b | https://polyhaven.com/a/security_camera_02 | Poly Haven | CC0 | - |
+| afvalbak | https://polyhaven.com/a/metal_trash_can (alleen de schone bak) | Poly Haven | CC0 | - |
+| blusser | https://polyhaven.com/a/korean_fire_extinguisher_01 | Poly Haven | CC0 | - |

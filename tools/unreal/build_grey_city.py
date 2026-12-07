@@ -248,12 +248,14 @@ def museum_extras(eas, info, tag=None, far=False):
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
         lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
-        lc.set_editor_property("intensity", 6000.0)
+        lc.set_editor_property("intensity", float(info.get("lamp_lm", 6000.0)))    # parkeergarage: tubes, 4000 K
         lc.set_editor_property("use_temperature", True)
-        lc.set_editor_property("temperature", 3200.0)
+        lc.set_editor_property("temperature", float(info.get("lamp_k", 3200.0)))
         lc.set_editor_property("attenuation_radius", 1400.0)
         lc.set_editor_property("cast_shadows", False)
-        li.set_actor_label(f"Museum_Lamp_{k}")
+        li.set_actor_label(f"{info.get('lamp_label', 'Museum_Lamp')}_{k}")
+        if tag:
+            li.tags = list(li.tags) + [tag]
     unreal.log_warning(f"[ue] museum: {len(info.get('lamps', []))} lamps, {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
 
 
@@ -408,6 +410,7 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
     unreal.log_warning(f"[ue] exposure {r['name']}: EV100 {r['ev100']}, extent {ext}")
+    return v
 
 
 def nanite_usage():
