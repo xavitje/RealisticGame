@@ -69,12 +69,15 @@ def cap(name, x, prof, m, coll):
     return bs.mesh_obj(name, bm, m, coll)
 
 
-def quads(name, rects, z, m, coll):
+def quads(name, rects, z, m, coll, uv=True):
     bm = bmesh.new()
     for x0, y0, x1, y1 in rects:
         bm.faces.new([bm.verts.new(p) for p in ((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z))])
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.01)
-    bs.uv_world(bm)
+    if uv:
+        bs.uv_world(bm)
+    else:   # the sea's material is world-projected: no 24 km world UVs (16-bit in UE, suspected of the edge lines)
+        bm.loops.layers.uv.new()
     return bs.mesh_obj(name, bm, m, coll)
 
 
@@ -269,7 +272,9 @@ def sea(coll, x0, x1):
     fx, fy = np.arange(-12000.0, 12001.0, 100.0), np.r_[COAST, np.arange(1200.0, 4001.0, 100.0)]
     rects += [(a, c, b, d) for a, b in zip(fx, fx[1:]) for c, d in zip(fy, fy[1:])]
     rects.append((HAVEN[0], HAVEN[2], HAVEN[1], COAST))
-    return quads("Z_zeewater", rects, SEA + 0.06, mw, coll)   # the city's water plane lies at SEA under it: z-fight lines
+    # v6: the harbour basins (stadsplan_v2 water) get the sea too: the city's dark canal water there met it in a hard band
+    rects += [(-640.0, 790.0, -420.0, HAVEN[2]), (180.0, 770.0, 420.0, HAVEN[2]), (560.0, 890.0, 760.0, HAVEN[2])]
+    return quads("Z_zeewater", rects, SEA + 0.06, mw, coll, uv=False)   # the city's water plane lies at SEA under it: z-fight lines
 
 
 def main():
@@ -285,7 +290,7 @@ def main():
     m["kern"] = m["steen"] = bs.lib("beton", "Z_breuksteen", color=(0.42, 0.44, 0.5))   # "basalt" is brown cobbles
     # coordinator 07-12: Dutch North Sea sand is pale grey-beige, not yellow; wet sand darker below the drift line
     m["zand"] = bs.lib("zand", "Z_zand2", color=(0.82, 0.86, 0.95))       # coast_sand_01 is yellow: tint towards grey
-    m["natzand"] = bs.lib("zand", "Z_natzand", color=(0.3, 0.31, 0.34))
+    m["natzand"] = bs.lib("zand", "Z_natzand", color=(0.2, 0.21, 0.23))   # v6: darker still (coordinator; M_Scan has no gloss knob)
     m["schuim"] = bs.simple("Z_schuim2", (0.75, 0.77, 0.76), 0.8)
     local_parts(m, loc, a.x0, a.x1, rng)
     talud = plan_parts(m, plan, a.x0, a.x1, rng)

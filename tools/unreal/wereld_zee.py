@@ -25,6 +25,8 @@ for a in [a for a in eas.get_all_level_actors() if a.get_actor_label() in [lb fo
 o, r = unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)
 for sm, label in PARTS:
     a = bwc.mark(eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/{sm}"), o, r), label)
+    if label == "Zee":            # polder_pcg.py's rays may hit it: grass v2 blades on the dike's grass slopes
+        a.tags = list(a.tags) + ["lab_polder_grond"]
     if label == "zee_water":
         bwc.swim(a)
         smc = a.get_component_by_class(unreal.StaticMeshComponent)
