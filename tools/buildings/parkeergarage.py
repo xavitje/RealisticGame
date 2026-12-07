@@ -199,17 +199,10 @@ def facade(b, m, rng):
 
 
 def entrance(b, m):
-    """In and out at the front (west lanes): barriers, ticket column, height bar, canopy, signs."""
+    """In and out at the front (west lanes): islands, height bar, canopy, signs (barriers and ticket machine: props())."""
     for k, (x0, x1) in enumerate(((1.0, 4.6), (5.6, 9.2))):
         xc = (x0 + x1) / 2
         b.box("Island", (x1, 2.0, 0.0), (x1 + 1.0, 6.0, 0.15), m.concrete)
-        b.box("Ticket", (x1 + 0.2, 3.4, 0.15), (x1 + 0.7, 3.8, 1.4), m.steel)
-        b.box("Ticket_face", (x1 + 0.15, 3.45, 0.9), (x1 + 0.2, 3.75, 1.3), m.black)
-        b.box("Barrier_box", (x1 + 0.2, 4.5, 0.15), (x1 + 0.6, 4.9, 1.2), m.yellow)
-        b.box("Barrier_arm", (x0 + 0.2, 4.65, 1.0), (x1 + 0.2, 4.75, 1.1), m.white)
-        for j in range(int((x1 - x0) / 0.5)):
-            if j % 2 == 0:
-                b.box("Barrier_red", (x0 + 0.2 + j * 0.5, 4.64, 1.0), (x0 + 0.7 + j * 0.5, 4.76, 1.1), m.red)
         b.box("Height_post", (x0 - 0.15, -2.0, 0.0), (x0, -1.85, 2.5), m.steel)
         b.box("Height_post", (x1, -2.0, 0.0), (x1 + 0.15, -1.85, 2.5), m.steel)
         b.box("Height_bar", (x0 - 0.15, -2.0, 2.1), (x1 + 0.15, -1.85, 2.3), m.yellow)
@@ -269,7 +262,8 @@ ROOF_POSTS = [(x, y) for x in (12.0, 24.0, 36.0) for y in (8.0, 25.0, 45.0, 62.0
 
 
 def props(pr):
-    """Downloaded models (assets/props_ext, Poly Haven CC0): cameras, extinguishers, bins."""
+    """Downloaded models (assets/props_ext): cameras, extinguishers, bins (Poly Haven CC0); barriers, ticket/pay
+    machines, booth, cones (Sketchfab CC BY)."""
     top = len(LEVELS) - 1
     for i, z in enumerate(LEVELS[:-1]):
         zc = LEVELS[i + 1] - SLAB
@@ -283,6 +277,16 @@ def props(pr):
     for k, x in enumerate((2.8, 7.4)):                         # entrance and exit: a camera on the canopy edge
         pr.put("camera_a", x, -2.3, 3.0 - SLAB - 0.25, 180.0)
     pr.put("afvalbak", 11.0, -1.0, 0.0, 0.0)
+    # Sketchfab CC BY: barrier on each island, arm across the lane (the model's arm points along -y: yaw -90 -> -x;
+    # scaled to a 1.4 m cabinet the arm is 3.6 m and the cabinet sits 1.52 m from the bbox centre)
+    for x0, x1 in ((1.0, 4.6), (5.6, 9.2)):
+        pr.put("slagboom", x1 + 0.5 - 1.52, 4.7, 0.15, -90.0, height=1.4)
+    pr.put("automaat", 4.6 + 0.5, 3.3, 0.15, -90.0, height=1.5)   # ticket machine facing the entrance lane
+    pr.put("hokje", 12.2, 3.2, 0.0, -90.0)                     # attendant booth, windows to the lanes (camera off)
+    for x in (39.0, 40.4):                                    # pay machines against the stair tower
+        pr.put("automaat", x, ST[3] + 0.55, 0.0, 180.0, height=1.5)
+    for k, (x, y) in enumerate(((10.4, -1.6), (10.5, -0.9), (10.4, -0.2))):   # cones beside the exit
+        pr.put("pion", x, y, 0.0, 20.0 * k)
 
 
 def build(coll, mats, rng):
@@ -377,6 +381,8 @@ def main():
         "dak": ((40.0, 66.0, 13.7), (10.0, 10.0, 12.0), 20),
         "lucht": ((-50.0, -60.0, 60.0), (22.0, 35.0, 6.0), 35),
         "camera": ((17.0, 11.0, 4.8), (15.0, 13.6, 5.2), 30),      # a camera and an extinguisher on deck 1
+        "slagboom": ((2.0, -5.0, 1.6), (9.0, 4.5, 1.0), 24),        # barriers, ticket machine, booth
+        "betalen": ((34.0, 16.0, 1.6), (39.5, 8.5, 1.0), 24),       # pay machines at the stair tower
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:

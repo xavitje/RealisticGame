@@ -24,6 +24,9 @@ _packs = {}
 _stripped = set()
 
 
+KEEP_LOOSE = {"slagboom"}      # long thin parts that belong (the barrier arm: few vertices, 7 m from the cabinet)
+
+
 def _strip_strays(meshes):
     """City props (downloads): delete loose parts that reach far outside the model in plan, such as a sailing yacht's
     rope line running hundreds of metres into the sky. Only x/y are tested, so a tall mast stays."""
@@ -117,7 +120,7 @@ def load(name):
         _packs[pack] = objs
     objs = _packs[pack]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
-    if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped:
+    if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped | KEEP_LOOSE:
         _strip_strays(meshes)
         _stripped.add(pack)
     lo, hi = _bbox(meshes)
