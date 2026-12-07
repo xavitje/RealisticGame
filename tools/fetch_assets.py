@@ -3,6 +3,7 @@
 Usage: python tools/fetch_assets.py [--4k] [ids...]          HDRIs -> assets/hdri/
        python tools/fetch_assets.py --tex ID [--res 2k]       PBR texture -> assets/textures/<id>/
        python tools/fetch_assets.py --model ID [ID ...]       model .blend + textures -> assets/models/<id>/
+         (zee pier armour rock: boulder_01 namaqualand_boulder_02 namaqualand_boulder_04 namaqualand_boulder_05 rock_07)
        python tools/fetch_assets.py --ref "File:Name.jpg"     CC0 photo -> refs/ (refuses anything not CC0)
        python tools/fetch_assets.py --acg Grass004 --size 2   ambientCG CC0 texture (size in m) -> assets/textures/<id>/
 Each download gets a .json (name, url, authors, license) for ATTRIBUTION.md.
