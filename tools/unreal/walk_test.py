@@ -21,7 +21,8 @@ PROJ = pathlib.Path(os.environ.get("LAB_UEPROJ", pathlib.Path(__file__).resolve(
 UPROJ = next(PROJ.glob("*.uproject"))
 # name: (x, y, ground z cm) in stadsplan metres (UE x = 100 x, UE y = -100 y), ground from the collision probe of 07-12
 SPOTS = dict(stad2_binnenstad=(50.0, 550.0, 3), stad2_nieuwbouw=(-1350.0, -950.0, 12), stad_oud=(-950.0, -950.0, 0),
-             polder_weg=(678.3, -1650.0, 60), polder_wei=(-650.0, -3150.0, 18), gracht=(-1150.0, -850.0, 0))
+             polder_weg=(678.3, -1650.0, 60), polder_wei=(-650.0, -3150.0, 18), gracht=(-1150.0, -850.0, 0),
+             polder_gras=(-3150.0, 150.0, 18))     # the gras_v2 pasture view; 07-12 the player fell through there (streaming)
 
 
 def run(name, x, y, gz):
@@ -32,6 +33,8 @@ def run(name, x, y, gz):
     cmd = [UE, str(UPROJ), "/Game/Maps/Wereld", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-nosplash",
            "-LabNoMenu", f"-LabTeleport={tele}", *(["-LabRun"] if os.environ.get("LAB_WALK_RUN", "1") == "1" else []), "-LabDebugSwim", f"-LabShot={os.environ.get('LAB_WALK_SHOT', 40)}", f"-LabShotFile={shot}",
            "-dpcvars=r.Nanite.Streaming.StreamingPoolSize=" + os.environ.get("LAB_WALK_POOL", "1536") + os.environ.get("LAB_WALK_CVARS", ""), f"-abslog={log}"]
+    if os.environ.get("LAB_WALK_EXEC"):          # e.g. "stat unit": the overlay lands in the screenshot (fps in the game)
+        cmd.append(f"-ExecCmds={os.environ['LAB_WALK_EXEC']}")
     p = subprocess.Popen(cmd)
     t0 = time.time()
     while time.time() - t0 < 240:

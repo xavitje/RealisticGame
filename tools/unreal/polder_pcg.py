@@ -190,7 +190,8 @@ def families(g, kind, dn):
     lo = 0.0
     pk = KINDS[kind].get("patch")
     sc = KINDS[kind].get("scale", (0.9, 1.15))
-    rec = {pk: (1.0, *sc, {f"/Game/Gras/Meshes/SM_Gras_{pk}_{v}": 1 for v in range(3)})} if pk else recipe(kind)
+    w = {0: 8, 1: 8, 2: 8, 3: 1, 4: 1, 5: 1} if pk == "gazon" else {0: 1, 1: 1, 2: 1}   # gazon 3-4 clover, 5 a weed
+    rec = {pk: (1.0, *sc, {f"/Game/Gras/Meshes/SM_Gras_{pk}_{v}": n for v, n in w.items()})} if pk else recipe(kind)
     for f, (share, smin, smax, w) in sorted(rec.items()):
         hi = min(1.0, lo + share)
         df, _ = node(g, unreal.PCGDensityFilterSettings, lower_bound=lo, upper_bound=hi)

@@ -36,7 +36,8 @@ c = lerp(c, c.gbr * float3(0.9, 1.0, 1.0) + c * 0.1, (vc.g - 0.5) * VarAmt);   /
 float dry = saturate(vc.b * 0.8 + (n - 0.5) * DryPatch * 2.0);
 c = lerp(c, Dry * lerp(0.55, 1.0, t), dry);
 c *= lerp(0.85, 1.1, n) * lerp(1.0 - PatchVar, 1.0 + PatchVar, pr);    // patches; per instance (0.6 m) value
-return max(c, 0.0);
+float3 lf = Leaf * lerp(0.8, 1.2, vc.g) * lerp(0.9, 1.1, n);          // clover / weed leaves (vertex alpha 1)
+return max(lerp(c, lf, saturate(sp)), 0.0);
 """
 WIND = r"""
 float s = sin(time * Speed + dot(wp.xy, float2(0.011, 0.007))) * 0.6 + sin(time * Speed * 2.3 + dot(wp.xy, float2(-0.023, 0.017))) * 0.4;
@@ -82,7 +83,8 @@ def material(name="M_GrasBlad", wind=True):
         ("Tip", vector(m, "Tip", (0.11, 0.19, 0.045), -900, -200)), ("Dry", vector(m, "Dry", (0.28, 0.25, 0.12), -900, -100)),
         ("VarAmt", scalar(m, "VarAmt", 0.18, -900, 0)), ("DryPatch", scalar(m, "DryPatch", 0.3, -900, 100)),
         ("PatchSize", scalar(m, "PatchSize", 14.0, -900, 200)), ("PatchVar", scalar(m, "PatchVar", 0.08, -900, 260)),
-        ("pr", bl.expr(m, unreal.MaterialExpressionPerInstanceRandom, -1200, 300))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        ("pr", bl.expr(m, unreal.MaterialExpressionPerInstanceRandom, -1200, 300)), ("sp", (vc, "A")),
+        ("Leaf", vector(m, "Leaf", (0.022, 0.055, 0.02), -900, 320))], unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     mel.connect_material_property(col, "", E.MP_BASE_COLOR)
     tr = bl.expr(m, unreal.MaterialExpressionMultiply, -200, 300)
     mel.connect_material_expressions(col, "", tr, "A")
