@@ -29,3 +29,7 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | camera_b | https://polyhaven.com/a/security_camera_02 | Poly Haven | CC0 | - |
 | afvalbak | https://polyhaven.com/a/metal_trash_can (alleen de schone bak) | Poly Haven | CC0 | - |
 | blusser | https://polyhaven.com/a/korean_fire_extinguisher_01 | Poly Haven | CC0 | - |
+| automaat | https://sketchfab.com/3d-models/pay-station-kiosk-084a535f5fb542c99eb3564a28195e3e | djeustice | CC BY 4.0 | 2,580 |
+| hokje | https://sketchfab.com/3d-models/4f557163e6ad4a63ad12c9182ceba0be | AspectStudio | CC BY 4.0 | 1,998 |
+| slagboom | https://sketchfab.com/3d-models/0013365d67f84b8bb22d62e128f69fa2 | maihupronoob | CC BY 4.0 | 3,372 |
+| pion | https://sketchfab.com/3d-models/1cbffb4169684e5a84ba186882bd55d7 | kuuttisiitonen | CC BY 4.0 | 1,136 |
