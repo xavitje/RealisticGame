@@ -3,6 +3,8 @@
 feet every 2 s (-LabDebugSwim); a screenshot at 40 s. A spot passes when the player lands and stays on a tile
 (mode 1 = walking) instead of falling on (mode 3 with z dropping) or swimming.
   python tools/unreal/walk_test.py [spot,...]       (LAB_UEPROJ = the project dir; one game at a time, ~70 s a spot)
+The uncooked game runs at ~1 fps for its first ~60 s (World Partition loading): a shot in that minute shows coarse Nanite
+clusters (big coloured shards on facades, 07-12), not broken tiles. For a look shot: LAB_WALK_RUN=0 LAB_WALK_SHOT=100.
 """
 import os
 import pathlib
@@ -10,6 +12,9 @@ import re
 import subprocess
 import sys
 import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "people"))
+from run_ue import front  # noqa: E402  (a game window in the background keeps Nanite at its coarsest: wedge facades)
 
 UE = r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe"
 PROJ = pathlib.Path(os.environ.get("LAB_UEPROJ", pathlib.Path(__file__).resolve().parents[2] / "unreal" / "RealismLab"))
@@ -21,16 +26,17 @@ SPOTS = dict(stad2_binnenstad=(50.0, 550.0, 3), stad2_nieuwbouw=(-1350.0, -950.0
 
 def run(name, x, y, gz):
     log = PROJ / "Saved" / "Logs" / f"lab_walk_{name}.log"
-    shot = f"walk_{name}.png"
+    shot = f"walk_{name}{os.environ.get('LAB_WALK_TAG', '')}.png"
     drop = float(os.environ.get("LAB_WALK_DROP", 150))   # cm above the ground; high = time to stream in while falling
     tele = f"{x * 100:.0f}_{-y * 100:.0f}_{gz + drop:.0f}"
     cmd = [UE, str(UPROJ), "/Game/Maps/Wereld", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-nosplash",
-           "-LabNoMenu", f"-LabTeleport={tele}", "-LabRun", "-LabDebugSwim", f"-LabShot={os.environ.get('LAB_WALK_SHOT', 40)}", f"-LabShotFile={shot}",
-           "-dpcvars=r.Nanite.Streaming.StreamingPoolSize=1536", f"-abslog={log}"]
+           "-LabNoMenu", f"-LabTeleport={tele}", *(["-LabRun"] if os.environ.get("LAB_WALK_RUN", "1") == "1" else []), "-LabDebugSwim", f"-LabShot={os.environ.get('LAB_WALK_SHOT', 40)}", f"-LabShotFile={shot}",
+           "-dpcvars=r.Nanite.Streaming.StreamingPoolSize=" + os.environ.get("LAB_WALK_POOL", "1536") + os.environ.get("LAB_WALK_CVARS", ""), f"-abslog={log}"]
     p = subprocess.Popen(cmd)
     t0 = time.time()
     while time.time() - t0 < 240:
         time.sleep(5)
+        front(p.pid)
         if log.exists() and "[lab] screenshot walk_" in log.read_text(encoding="utf-8", errors="ignore"):
             time.sleep(8)       # a few more 2 s samples after the shot
             break
