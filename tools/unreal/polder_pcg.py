@@ -35,7 +35,13 @@ N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coa
 KINDS = dict(
     berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
     wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field",
-             city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")),
+             coarse=33.0),        # 07-12 grass v2: weeds and tufts on top of the blade sward, a quarter of the old density
+    # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
+    # the ground near the camera; the ground material beyond the cull matches their colour
+    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=50.0, patch="gazon",
+               city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")),
+    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(2200, 3200), grid="GRID32",
+              radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4)),
 )
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
@@ -141,14 +147,15 @@ def build_graph(kind, mats):
     g.set_editor_property("use_hierarchical_generation", True)
     g.set_editor_property("hi_gen_grid_size", getattr(unreal.PCGHiGenGrid, KINDS[kind]["grid"]))
     half = int(KINDS[kind]["grid"][4:]) * 50.0
+    coarse = KINDS[kind].get("coarse", COARSE)
     grid, _ = node(g, unreal.PCGCreatePointsGridSettings, grid_extents=unreal.Vector(half, half, 0),
-                   cell_size=unreal.Vector(COARSE, COARSE, 100), coordinate_space=unreal.PCGCoordinateSpace.LOCAL_COMPONENT,
+                   cell_size=unreal.Vector(coarse, coarse, 100), coordinate_space=unreal.PCGCoordinateSpace.LOCAL_COMPONENT,
                    cull_points_outside_volume=True, point_position=unreal.PCGPointPosition.CELL_CENTER)
-    j = COARSE / 2 if N_CLUSTER <= 1 else 0.0        # one ray per blade: jitter the grid itself
+    j = coarse / 2 if N_CLUSTER <= 1 else 0.0        # one ray per blade: jitter the grid itself
     up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(-j, -j, 4000), offset_max=unreal.Vector(j, j, 4000))
     edge(g, grid, up)
-    coarse = edge(g, up, raycast(g))
-    kept = keep_materials(g, (coarse, None), mats)
+    hit = edge(g, up, raycast(g))
+    kept = keep_materials(g, (hit, None), mats)
     if N_CLUSTER <= 1:                   # one ray per blade: no cluster copy
         blades = kept
     else:
@@ -181,25 +188,31 @@ def cluster(g, kept, mats):
 
 def families(g, kind, dn):
     lo = 0.0
-    for f, (share, smin, smax, w) in sorted(recipe(kind).items()):
+    pk = KINDS[kind].get("patch")
+    sc = KINDS[kind].get("scale", (0.9, 1.15))
+    rec = {pk: (1.0, *sc, {f"/Game/Gras/Meshes/SM_Gras_{pk}_{v}": 1 for v in range(3)})} if pk else recipe(kind)
+    for f, (share, smin, smax, w) in sorted(rec.items()):
         hi = min(1.0, lo + share)
         df, _ = node(g, unreal.PCGDensityFilterSettings, lower_bound=lo, upper_bound=hi)
         edge(g, dn, df)
         lo = hi
         tr, _ = node(g, unreal.PCGTransformPointsSettings, uniform_scale=True, absolute_scale=True,
                      scale_min=unreal.Vector(smin, smin, smin), scale_max=unreal.Vector(smax, smax, smax),
-                     absolute_rotation=True, rotation_min=unreal.Rotator(-7, -7, 0), rotation_max=unreal.Rotator(7, 7, 360))
+                     absolute_rotation=True, rotation_min=unreal.Rotator(-7, -7, 0) if not pk else unreal.Rotator(-2, -2, 0),
+                     rotation_max=unreal.Rotator(7, 7, 360) if not pk else unreal.Rotator(2, 2, 360))
         edge(g, df, tr)
         sp, ss = node(g, unreal.PCGStaticMeshSpawnerSettings)
         sel = ss.get_editor_property("mesh_selector_parameters")
         entries = []
         for proto, weight in sorted(w.items()):
-            sm = unreal.load_asset(f"{G}/Meshes/SM_{proto}")
+            sm = unreal.load_asset(proto if proto.startswith("/") else f"{G}/Meshes/SM_{proto}")
             assert sm, proto
             d = unreal.PCGSoftISMComponentDescriptor()
             for k, v in dict(static_mesh=sm, instance_start_cull_distance=KINDS[kind]["cull"][0],
                              instance_end_cull_distance=KINDS[kind]["cull"][1], cast_shadow=True).items():
                 d.set_editor_property(k, v)
+            if pk and not entries:
+                log(f"[ue] pcg descriptor fields: {sorted(d.to_dict())}")
             e = unreal.PCGMeshSelectorWeightedEntry()
             e.set_editor_property("descriptor", d)
             e.set_editor_property("weight", max(1, weight))
