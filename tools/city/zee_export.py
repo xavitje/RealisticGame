@@ -102,7 +102,7 @@ def beach_strip(m, coll, x0, x1):
     for i in range(nx):
         for j in range(len(ys) - 1):
             f = bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]))
-            f.material_index = 0 if f.calc_center_median().z > SEA + 1.0 else 1
+            f.material_index = 0 if f.calc_center_median().z > SEA + 1.5 else 1   # v4: wider wet band (was +1.0, unseen)
     bm.normal_update()
     bs.uv_world(bm)
     o = bs.mesh_obj(f"Z_strandv2_{x0:.0f}", bm, m["zand"], coll)
@@ -117,17 +117,17 @@ def foam(m, coll, x0, x1, yp, zp):
     for line, base in ((0, 0.0), (1, 38.0)):
         x = x0
         while x < x1:
-            L = 6.0 + 10.0 * (0.5 + 0.5 * math.sin(x * 0.7 + line))
+            L = 12.0 + 20.0 * (0.5 + 0.5 * math.sin(x * 0.7 + line))
             for k in range(int(L / 2.0)):
                 xa, xb = x + k * 2.0, x + (k + 1) * 2.0
                 if xb > x1:
                     break
                 yw = [next(y for y in np.arange(60.0, 300.0, 0.5)
                            if float(np.interp(y, yp, zp)) + sand_dz(xx, y) < SEA) + base for xx in (xa, xb)]
-                wd = (1.2 if line == 0 else 0.6) * (1.0 + 0.6 * math.sin(xa * 0.31 + line * 2))
-                bm.faces.new([bm.verts.new(p) for p in ((xa, yw[0], SEA + 0.03), (xb, yw[1], SEA + 0.03),
-                                                        (xb, yw[1] + wd, SEA + 0.03), (xa, yw[0] + wd, SEA + 0.03))])
-            x += L + 3.0 + 6.0 * (0.5 + 0.5 * math.sin(x * 1.3 + line))
+                wd = (4.0 if line == 0 else 2.0) * (1.0 + 0.5 * math.sin(xa * 0.31 + line * 2))   # v4: 1.2 m was sub-pixel at 200 m
+                bm.faces.new([bm.verts.new(p) for p in ((xa, yw[0], SEA + 0.06), (xb, yw[1], SEA + 0.06),
+                                                        (xb, yw[1] + wd, SEA + 0.06), (xa, yw[0] + wd, SEA + 0.06))])
+            x += L + 2.0 + 5.0 * (0.5 + 0.5 * math.sin(x * 1.3 + line))
     bs.uv_world(bm)
     return bs.mesh_obj(f"Z_schuim_{x0:.0f}", bm, m["schuim"], coll)
 
@@ -263,7 +263,11 @@ def sea(coll, x0, x1):
     mw = bpy.data.materials.get("Canal_water") or bs.simple("Canal_water", (0.02, 0.04, 0.05), 0.05)
     ks = np.arange(-FAR, FAR + 1, 1000.0)
     ys = np.r_[COAST, np.arange(2000.0, FAR + 1, 1000.0)]
-    rects = [(a, c, b, d) for a, b in zip(ks, ks[1:]) for c, d in zip(ys, ys[1:])]
+    # v4: 100 m quads off the coast (x +-12 km, to y 4 km): the 1 km triangles showed their edges in the near water
+    near = lambda a, c: -12000.0 <= a < 12000.0 and c < 4000.0  # noqa: E731
+    rects = [(a, c, b, d) for a, b in zip(ks, ks[1:]) for c, d in zip(ys, ys[1:]) if not near(a, c)]
+    fx, fy = np.arange(-12000.0, 12001.0, 100.0), np.r_[COAST, np.arange(1200.0, 4001.0, 100.0)]
+    rects += [(a, c, b, d) for a, b in zip(fx, fx[1:]) for c, d in zip(fy, fy[1:])]
     rects.append((HAVEN[0], HAVEN[2], HAVEN[1], COAST))
     return quads("Z_zeewater", rects, SEA, mw, coll)
 
@@ -281,8 +285,8 @@ def main():
     m["kern"] = m["steen"] = bs.lib("beton", "Z_breuksteen", color=(0.42, 0.44, 0.5))   # "basalt" is brown cobbles
     # coordinator 07-12: Dutch North Sea sand is pale grey-beige, not yellow; wet sand darker below the drift line
     m["zand"] = bs.lib("zand", "Z_zand2", color=(0.82, 0.86, 0.95))       # coast_sand_01 is yellow: tint towards grey
-    m["natzand"] = bs.lib("zand", "Z_natzand", color=(0.45, 0.47, 0.5))
-    m["schuim"] = bs.simple("Z_schuim2", (0.62, 0.64, 0.62), 0.75)
+    m["natzand"] = bs.lib("zand", "Z_natzand", color=(0.3, 0.31, 0.34))
+    m["schuim"] = bs.simple("Z_schuim2", (0.75, 0.77, 0.76), 0.8)
     local_parts(m, loc, a.x0, a.x1, rng)
     talud = plan_parts(m, plan, a.x0, a.x1, rng)
     water = sea(plan, a.x0, a.x1)
