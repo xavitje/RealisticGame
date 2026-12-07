@@ -20,7 +20,7 @@ OUT = ROOT / "unreal" / "export" / "gras"
 PATCH = 0.6
 KINDS = dict(
     # blades per patch, height (min, mode, max) m, base width m, tip width fraction, lean deg max, segments, stalks share
-    gazon=dict(n=900, h=(0.045, 0.07, 0.10), w=(0.003, 0.0045), tip=0.55, lean=28, seg=3, stalk=0.0),
+    gazon=dict(n=1150, h=(0.03, 0.048, 0.07), w=(0.003, 0.0045), tip=0.6, lean=30, seg=3, stalk=0.0),   # v3: read 15 cm
     # pasture in tussocks (v2 test 07-12: an even sward read as a carpet): blades around TUFT centres, each tussock its
     # own height, the open ground between them shorter
     weide=dict(n=520, h=(0.07, 0.2, 0.42), w=(0.004, 0.0075), tip=0.0, lean=45, seg=4, stalk=0.04, tufts=9),

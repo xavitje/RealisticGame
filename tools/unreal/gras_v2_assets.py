@@ -41,7 +41,11 @@ return max(c, 0.0);
 WIND = r"""
 float s = sin(time * Speed + dot(wp.xy, float2(0.011, 0.007))) * 0.6 + sin(time * Speed * 2.3 + dot(wp.xy, float2(-0.023, 0.017))) * 0.4;
 float2 d = float2(0.8, 0.6);
-return float3(d * (s * 0.5 + 0.5) * Amp * t * t, 0.0);
+float3 o = float3(d * (s * 0.5 + 0.5) * Amp * t * t, 0.0);
+// sink the blades into the ground with distance instead of popping at the cull (v3 07-12: a hard line at ~30 m)
+float f = saturate((length(wp - cam) - FadeStart) / (FadeEnd - FadeStart));
+o.z -= (wp.z - op.z) * f;
+return o;
 """
 
 
@@ -102,7 +106,11 @@ def material(name="M_GrasBlad", wind=True):
     vcr = bl.expr(m, unreal.MaterialExpressionComponentMask, -800, 1200, r=True, g=False, b=False, a=False)
     mel.connect_material_expressions(vc, "", vcr, "")
     wind = custom(m, -500, 1100, WIND, [("time", tm), ("wp", wp), ("t", vcr), ("Amp", scalar(m, "WindAmp", 2.0, -800, 1300)),
-                                       ("Speed", scalar(m, "WindSpeed", 1.6, -800, 1400))],
+                                       ("Speed", scalar(m, "WindSpeed", 1.6, -800, 1400)),
+                                       ("cam", bl.expr(m, unreal.MaterialExpressionCameraPositionWS, -800, 1500)),
+                                       ("op", bl.expr(m, unreal.MaterialExpressionObjectPositionWS, -800, 1600)),
+                                       ("FadeStart", scalar(m, "FadeStart", 1800.0, -800, 1700)),
+                                       ("FadeEnd", scalar(m, "FadeEnd", 3000.0, -800, 1800))],
                   unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     mel.connect_material_property(wind, "", E.MP_WORLD_POSITION_OFFSET)
     mel.recompile_material(m)
@@ -112,9 +120,9 @@ def material(name="M_GrasBlad", wind=True):
 
 INST = dict(   # mown lawn: even, fresh, little straw, no wind; pasture: rougher, more dry blades and patches, wind
     # v2 07-12: v1 tips read lime/yellow next to real lawns: darker, bluer greens
-    gazon=dict(Root=(0.018, 0.036, 0.012), Tip=(0.065, 0.13, 0.035), Dry=(0.2, 0.19, 0.1), VarAmt=0.16, DryPatch=0.15,
+    gazon=dict(Root=(0.018, 0.036, 0.012), Tip=(0.05, 0.10, 0.028), Dry=(0.15, 0.15, 0.08), VarAmt=0.14, DryPatch=0.1,
                PatchSize=7.0, PatchVar=0.07),
-    weide=dict(Root=(0.02, 0.036, 0.012), Tip=(0.085, 0.145, 0.04), Dry=(0.26, 0.23, 0.12), VarAmt=0.22, DryPatch=0.35,
+    weide=dict(Root=(0.02, 0.036, 0.012), Tip=(0.065, 0.12, 0.035), Dry=(0.22, 0.2, 0.11), VarAmt=0.22, DryPatch=0.3,
                PatchSize=16.0, PatchVar=0.12, WindAmp=3.0),
 )
 

@@ -38,9 +38,9 @@ KINDS = dict(
              coarse=33.0),        # 07-12 grass v2: weeds and tufts on top of the blade sward, a quarter of the old density
     # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
     # the ground near the camera; the ground material beyond the cull matches their colour
-    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=50.0, patch="gazon",
+    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=40.0, patch="gazon",
                city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")),
-    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(2200, 3200), grid="GRID32",
+    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID32",
               radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4)),
 )
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)

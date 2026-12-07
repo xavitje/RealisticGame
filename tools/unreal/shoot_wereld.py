@@ -78,7 +78,7 @@ def local_pcg(eye):
     for a in PCG_LOCAL:
         eas.destroy_actor(a)
     PCG_LOCAL.clear()
-    for kind, half in (("berm", 16000.0), ("wei", 4500.0)):      # polder_pcg.KINDS radius
+    for kind, half in (("berm", 16000.0), ("wei", 4500.0), ("gazon", 3600.0), ("zode", 3600.0)):   # polder_pcg.KINDS radius
         a = eas.spawn_actor_from_class(unreal.PCGVolume, unreal.Vector(eye.x, eye.y, 0))
         a.set_actor_scale3d(unreal.Vector(half / 100, half / 100, 60))   # the brush is 200 cm; z +-60 m
         c = a.get_component_by_class(unreal.PCGComponent)
