@@ -27,6 +27,9 @@ for sm, label in PARTS:
     a = bwc.mark(eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/{sm}"), o, r), label)
     if label == "zee_water":
         bwc.swim(a)
+        smc = a.get_component_by_class(unreal.StaticMeshComponent)
+        smc.set_cast_shadow(False)          # a flat sea casting onto itself: suspected source of the edge lines (07-12)
+        smc.set_editor_property("affect_distance_field_lighting", False)
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 unreal.log_warning("[ue] Wereld zee: Zee, zee_stenen, zee_water placed; saved")
 unreal.SystemLibrary.quit_editor()
