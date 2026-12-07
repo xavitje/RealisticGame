@@ -39,6 +39,10 @@ from autosloop import cyl  # noqa: E402
 L, DP = 45.0, 70.0
 LEVELS = [0.0, 3.0, 6.0, 9.0, 12.0]
 SLAB = 0.3
+# the city around the plot (Stad2 tiles, measured 07-12): pavement top +0.12, road ~0; the floor goes 0.15 above
+# city 0 so the pavement slab that reaches into the plot (the front is skewed -12°) stays under it
+FLOOR_Z = 0.15
+PAVE, ROAD = 0.12 - FLOOR_Z, -FLOOR_Z               # in the garage frame
 COLS_X = [7.5 * i for i in range(7)]            # 0 .. 45
 COLS_Y = [7.0 * i for i in range(11)]           # 0 .. 70
 LANES = [(1.0, 4.6), (4.6, 8.2)]
@@ -216,9 +220,8 @@ def entrance(b, m):
         b.box("Sign_in" if k == 0 else "Sign_out", (xc - 0.6, -0.42, 2.4), (xc + 0.6, -0.32, 2.65),
               m.blue if k == 0 else m.red)
     b.box("Canopy", (0.5, -2.5, 3.0 - SLAB - 0.2), (12.0, 0.0, 3.0 - SLAB), m.concrete)
-    # driveway: the floor is 0.3 m above the pavement and 0.42 m above the road; a concrete slope over the pavement
-    # in front of both lanes, from the road edge (y -3.5) up to the floor edge
-    b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, -0.45), (0.0, -0.45), (0.0, 0.0), (-3.5, -0.42)], 0.0, 9.7,
+    # driveway: from the road (ROAD) up to the floor over the pavement in front of both lanes
+    b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, ROAD - 0.03), (0.0, ROAD - 0.03), (0.0, 0.0), (-3.5, ROAD)], 0.0, 9.7,
             m.deck)
 
 
@@ -284,7 +287,7 @@ def props(pr):
         pr.put("afvalbak", ST[0] - 1.0, ST[3] + 0.6, z, 0.0)  # by the stair tower
     for k, x in enumerate((2.8, 7.4)):                         # entrance and exit: a camera on the canopy edge
         pr.put("camera_a", x, -2.3, 3.0 - SLAB - 0.25, 180.0)
-    pr.put("afvalbak", 11.0, -1.0, -SLAB, 0.0)
+    pr.put("afvalbak", 11.0, -1.0, PAVE, 0.0)
     # Sketchfab CC BY: barrier on each island, arm across the lane (the model's arm points along -y: yaw -90 -> -x;
     # scaled to a 1.4 m cabinet the arm is 3.6 m and the cabinet sits 1.52 m from the bbox centre)
     for x0, x1 in ((1.0, 4.6), (5.6, 9.2)):
@@ -294,7 +297,7 @@ def props(pr):
     for x in (39.0, 40.4):                                    # pay machines against the stair tower
         pr.put("automaat", x, ST[3] + 0.55, 0.0, 180.0, height=1.5)
     for k, (x, y) in enumerate(((10.4, -1.6), (10.5, -0.9), (10.4, -0.2))):   # cones beside the exit
-        pr.put("pion", x, y, -SLAB, 20.0 * k)
+        pr.put("pion", x, y, PAVE, 20.0 * k)
 
 
 def build(coll, mats, rng):
@@ -319,8 +322,8 @@ def context(coll):
     asf = bs.lib("asfalt", "Ctx_asfalt", dirt=0.3, wear=0.3)
     tiles = bs.lib("stoeptegels", "Ctx_stoep", dirt=0.4, wear=0.3)
     grey = bs.simple("Ctx_grey", (0.30, 0.22, 0.18), 0.85)
-    out = [bs.slab("Ctx_road", (-200, -200, -0.45), (260, 250, -0.42), asf, coll=coll),
-           bs.slab("Ctx_pave", (-3.0, -3.5, -0.42), (L + 3.0, DP + 3.0, -SLAB), tiles, coll=coll)]
+    out = [bs.slab("Ctx_road", (-200, -200, ROAD - 0.03), (260, 250, ROAD), asf, coll=coll),
+           bs.slab("Ctx_pave", (-3.0, -3.5, ROAD), (L + 3.0, DP + 3.0, PAVE), tiles, coll=coll)]
     for lo, hi in (((-50, 5, 0), (-12, 65, 18)), ((L + 12, -5, 0), (L + 50, 65, 16)), ((-10, -70, 0), (60, -36, 17))):   # -36: camera "straat" stands at y -30
         out.append(bs.slab("Ctx_block", lo, hi, grey, coll=coll))
     return out
@@ -332,11 +335,11 @@ def export(b, pr):
     import export_ue
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(p["poly"] for p in plan["buildings"] if p["id"] == "parkeergarage")
-    fl, fr = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))
+    fl, fr = Vector((*poly[1], FLOOR_Z)), Vector((*poly[2], FLOOR_Z))
     theta = math.atan2(fr.y - fl.y, fr.x - fl.x)
     to_city = Matrix.Translation(fl) @ Matrix.Rotation(theta, 4, "Z")
     assert abs((fr - fl).length - L) < 0.1, "plan front differs from the model"
-    assert abs((Vector((*poly[0], 0.0)) - fl).length - DP) < 0.1, "plan depth differs from the model"
+    assert abs((Vector((*poly[0], FLOOR_Z)) - fl).length - DP) < 0.1, "plan depth differs from the model"
     objs = [o for o in b.objs if o.type == "MESH" and o.name in bpy.data.objects]
     out = ROOT / "unreal" / "export" / "parkeergarage"
     out.mkdir(parents=True, exist_ok=True)
@@ -344,9 +347,9 @@ def export(b, pr):
     real["parkeergarage"] = [(me, to_city @ mw) for me, mw in real["parkeergarage"]]
     used = sorted({mt.name for me, _ in real["parkeergarage"] for mt in me.materials if mt})
     city = lambda p: [round(v, 3) for v in (to_city @ Vector(p))[:3]]   # noqa: E731
-    # tubes: 3000 lm 4000 K each (with every other one placed), the roof posts at their head (4.5 m)
+    # tubes: 6000 lm 5000 K each (with every other one placed), the roof posts at their head (4.5 m)
     spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS]
-    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=4000.0,
+    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=5000.0,
                 lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
