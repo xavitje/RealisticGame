@@ -125,8 +125,8 @@ def foam(m, coll, x0, x1, yp, zp):
                 yw = [next(y for y in np.arange(60.0, 300.0, 0.5)
                            if float(np.interp(y, yp, zp)) + sand_dz(xx, y) < SEA) + base for xx in (xa, xb)]
                 wd = (4.0 if line == 0 else 2.0) * (1.0 + 0.5 * math.sin(xa * 0.31 + line * 2))   # v4: 1.2 m was sub-pixel at 200 m
-                bm.faces.new([bm.verts.new(p) for p in ((xa, yw[0], SEA + 0.06), (xb, yw[1], SEA + 0.06),
-                                                        (xb, yw[1] + wd, SEA + 0.06), (xa, yw[0] + wd, SEA + 0.06))])
+                bm.faces.new([bm.verts.new(p) for p in ((xa, yw[0], SEA + 0.14), (xb, yw[1], SEA + 0.14),
+                                                        (xb, yw[1] + wd, SEA + 0.14), (xa, yw[0] + wd, SEA + 0.14))])
             x += L + 2.0 + 5.0 * (0.5 + 0.5 * math.sin(x * 1.3 + line))
     bs.uv_world(bm)
     return bs.mesh_obj(f"Z_schuim_{x0:.0f}", bm, m["schuim"], coll)
@@ -269,7 +269,7 @@ def sea(coll, x0, x1):
     fx, fy = np.arange(-12000.0, 12001.0, 100.0), np.r_[COAST, np.arange(1200.0, 4001.0, 100.0)]
     rects += [(a, c, b, d) for a, b in zip(fx, fx[1:]) for c, d in zip(fy, fy[1:])]
     rects.append((HAVEN[0], HAVEN[2], HAVEN[1], COAST))
-    return quads("Z_zeewater", rects, SEA, mw, coll)
+    return quads("Z_zeewater", rects, SEA + 0.06, mw, coll)   # the city's water plane lies at SEA under it: z-fight lines
 
 
 def main():

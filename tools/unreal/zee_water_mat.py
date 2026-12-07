@@ -92,5 +92,8 @@ slots = list(sm.get_editor_property("static_materials"))
 for s in slots:
     s.set_editor_property("material_interface", m)
 sm.set_editor_property("static_materials", slots)
+ns = sm.get_editor_property("nanite_settings")     # 07-12 v4: as Nanite the flat sea showed dashed lines on every
+ns.set_editor_property("enabled", False)              # triangle edge (also the 100 m ones); a plain 20k-tri plane is cheap
+sm.set_editor_property("nanite_settings", ns)
 eal.save_loaded_asset(sm)
 unreal.log_warning(f"[ue] zee water: M_Zee on {len(slots)} slots of SM_zee_water (ripple {tex.get_path_name()})")
