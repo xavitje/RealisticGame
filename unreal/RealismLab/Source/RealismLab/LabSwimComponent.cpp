@@ -12,12 +12,31 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Materials/MaterialInterface.h"
 #include "Camera/CameraActor.h"
+#include "WaterBodyActor.h"
+#include "WaterBodyComponent.h"
+#include "WaterBodyOceanActor.h"
+#include "WaterSplineComponent.h"
 
 namespace
 {
 	constexpr float FloatDepth = 15.f;      // capsule centre just under the water line: the camera (on the capsule) stays above it
 	constexpr float BodyDrop = 45.f;        // ... and the body hangs this much lower in the capsule: the head just above the water
 	constexpr float SwimSpeed = 140.f;      // cm/s, a calm breaststroke
+	constexpr float WadeDepth = 130.f;      // walking into the sea: swimming once the water is this deep above the feet
+
+	bool Inside(const TArray<FVector2D>& Poly, const FVector2D& P)
+	{
+		bool bIn = false;
+		for (int32 i = 0, j = Poly.Num() - 1; i < Poly.Num(); j = i++)
+		{
+			if ((Poly[i].Y > P.Y) != (Poly[j].Y > P.Y)
+				&& P.X < (Poly[j].X - Poly[i].X) * (P.Y - Poly[i].Y) / (Poly[j].Y - Poly[i].Y) + Poly[i].X)
+			{
+				bIn = !bIn;
+			}
+		}
+		return bIn;
+	}
 	bool GWaterOpen = false;                // the water planes of this world no longer carry pawns (once per world)
 }
 
@@ -32,6 +51,22 @@ void ULabSwimComponent::BeginPlay()
 {
 	Super::BeginPlay();
 	FParse::Value(FCommandLine::Get(), TEXT("LabWaterZ="), WaterZ);
+	Surface = WaterZ;
+	for (TActorIterator<AWaterBodyOcean> It(GetWorld()); It; ++It)
+	{
+		Ocean = *It;
+		if (const UWaterSplineComponent* S = It->GetWaterSpline())
+		{
+			const int32 N = S->GetNumberOfSplinePoints() * 8;        // the loop, sampled every 1/8 point (curved quay corners)
+			for (int32 i = 0; i < N; ++i)
+			{
+				const FVector W = S->GetLocationAtTime(float(i) / N, ESplineCoordinateSpace::World, true);
+				Land.Add(FVector2D(W.X, W.Y));
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[swim] ocean %s, coast loop %d points"), *It->GetName(), Land.Num());
+		break;
+	}
 	static TWeakObjectPtr<UWorld> OpenedIn;
 	if (OpenedIn.Get() != GetWorld())
 	{
@@ -56,6 +91,24 @@ void ULabSwimComponent::BeginPlay()
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[swim] %d water planes open for swimming (water line %.0f cm)"), N, WaterZ);
 	}
+}
+
+float ULabSwimComponent::SurfaceAt(const FVector& P, bool& bOcean) const
+{
+	bOcean = false;
+	const AWaterBody* O = Ocean.Get();
+	if (!O || !O->GetWaterBodyComponent() || (Land.Num() > 2 && Inside(Land, FVector2D(P.X, P.Y))))
+	{
+		return WaterZ;
+	}
+	FVector At, Normal, Velocity;
+	float Depth = 0.f;
+	if (!O->GetWaterBodyComponent()->GetWaterSurfaceInfoAtLocation(P, At, Normal, Velocity, Depth, false))
+	{
+		return WaterZ;
+	}
+	bOcean = true;
+	return At.Z;           // with the Gerstner waves, and the tide (the ocean actor's own height)
 }
 
 void ULabSwimComponent::SetClip(const TCHAR* Name, bool bLoop)
@@ -89,7 +142,7 @@ void ULabSwimComponent::HoldCamera()
 	}
 	L->PlaceShoulderCam();
 	FVector At = L->ShoulderCam->GetActorLocation();
-	At.Z = FMath::Max(At.Z, WaterZ + 40.f);
+	At.Z = FMath::Max(At.Z, Surface + 40.f);
 	L->ShoulderCam->SetActorLocation(At);
 	if (PC->GetViewTarget() != L->ShoulderCam)
 	{
@@ -145,6 +198,8 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	const float Radius = C->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	FVector P = C->GetActorLocation();
 	FCollisionQueryParams Q(TEXT("LabSwim"), false, C);
+	bool bOcean = false;
+	Surface = SurfaceAt(P, bOcean);
 	if (bClimbing)
 	{
 		// pulled up the quay wall in ~1.6 s (the climbing clip): first up, then over the edge
@@ -167,7 +222,8 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		if (GetWorld()->GetTimeSeconds() > Next)
 		{
 			Next = GetWorld()->GetTimeSeconds() + 2.0;
-			UE_LOG(LogTemp, Warning, TEXT("[swim] at z %.0f, mode %d, vel z %.0f"), P.Z, (int32)M->MovementMode.GetValue(), M->Velocity.Z);
+			UE_LOG(LogTemp, Warning, TEXT("[swim] at z %.0f, mode %d, vel z %.0f, water %.0f (%s)"), P.Z, (int32)M->MovementMode.GetValue(), M->Velocity.Z,
+				Surface, bOcean ? TEXT("sea") : TEXT("plane"));
 			FHitResult F;
 			if (GetWorld()->LineTraceSingleByChannel(F, P, P - FVector(0.f, 0.f, Half + 50.f), ECC_Pawn, Q))
 			{
@@ -183,7 +239,12 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	if (!bSwimming)
 	{
 		// fallen in: the capsule's middle under the water line with nothing to stand on near the feet
-		if (P.Z < WaterZ - FloatDepth && M->MovementMode == MOVE_Falling)
+		if (P.Z < Surface - FloatDepth && M->MovementMode == MOVE_Falling)
+		{
+			Enter();
+		}
+		// or walked into the sea off the beach until the water is deep enough
+		else if (bOcean && M->MovementMode == MOVE_Walking && Surface - (P.Z - Half) > WadeDepth)
 		{
 			Enter();
 		}
@@ -193,7 +254,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	SetClip(M->Velocity.Size2D() > 40.f ? TEXT("swimming") : TEXT("treading_water"));
 	// afloat: hold the body at the water line (no gravity in flying mode), swimming only flat
 	M->Velocity.Z = 0.f;
-	const float Want = WaterZ - FloatDepth;
+	const float Want = Surface - FloatDepth;      // on the sea: rides the waves (the interp below keeps it calm)
 	if (FMath::Abs(P.Z - Want) > 1.f)
 	{
 		P.Z = FMath::FInterpTo(P.Z, Want, DeltaTime, 4.f);
@@ -202,7 +263,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	HoldCamera();
 	// standing ground under the feet again (a slipway, steps): walk out
 	FHitResult G;
-	if (GetWorld()->LineTraceSingleByChannel(G, P, P - FVector(0.f, 0.f, Half + 30.f), ECC_Visibility, Q) && G.ImpactPoint.Z > WaterZ - 40.f)
+	if (GetWorld()->LineTraceSingleByChannel(G, P, P - FVector(0.f, 0.f, Half + 30.f), ECC_Visibility, Q) && G.ImpactPoint.Z > Surface - 40.f)
 	{
 		Leave();
 		return;
@@ -214,8 +275,8 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		FHitResult Top;
 		const FVector Over = W.ImpactPoint + Dir * 45.f;
-		if (GetWorld()->LineTraceSingleByChannel(Top, FVector(Over.X, Over.Y, WaterZ + 220.f), FVector(Over.X, Over.Y, WaterZ - 10.f), ECC_Visibility, Q)
-			&& Top.ImpactPoint.Z > WaterZ + 10.f && Top.ImpactNormal.Z > 0.7f)
+		if (GetWorld()->LineTraceSingleByChannel(Top, FVector(Over.X, Over.Y, Surface + 220.f), FVector(Over.X, Over.Y, Surface - 10.f), ECC_Visibility, Q)
+			&& Top.ImpactPoint.Z > Surface + 10.f && Top.ImpactNormal.Z > 0.7f)
 		{
 			PushTime += DeltaTime;
 			if (PushTime > 0.3f)
