@@ -129,4 +129,15 @@ if rock:
     mel.update_material_instance(rock)
     eal.save_loaded_asset(rock)
     unreal.log_warning("[ue] zee: MI_Zee_Z_breuksteen darker")
+# the pier deck, quay and steps (Z_beton): darker weathered concrete instead of the fresh pale grey (review 08-12)
+deck = unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_beton")
+if deck:
+    names = [str(n) for n in mel.get_vector_parameter_names(deck)]
+    if "Tint" in names:
+        mel.set_material_instance_vector_parameter_value(deck, "Tint", unreal.LinearColor(0.3, 0.3, 0.29, 1.0))
+        mel.update_material_instance(deck)
+        eal.save_loaded_asset(deck)
+        unreal.log_warning("[ue] zee: MI_Zee_Z_beton darker")
+    else:
+        unreal.log_warning(f"[ue] zee: MI_Zee_Z_beton has no Tint ({names})")
 

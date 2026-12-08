@@ -16,6 +16,9 @@ SEA = -1.07 + 0.06                    # m, the static sea's level (zee_export.py
 TIDE = float(os.environ.get("LAB_TIDE", "0"))
 X0, X1, INLAND = -2600.0, 2600.0, 4500.0  # plan m: the test stretch and how far inland the land loop goes
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+# the North Sea: grey-green. In the plugin's water material the highest Absorption channel shows most (default
+# 10,150,350 is blue; 115,70,150 went purple, test 9)
+COLOUR = (("Absorption", (55.0, 100.0, 80.0)), ("Scattering", (0.3, 0.42, 0.32)))
 
 
 def ue(x, y, z):
@@ -89,8 +92,9 @@ if waves:
             L(f"[ocean] recompute: {e}")
     # a fresh waves object, so the generator's values are used (editing the asset's generator did not recompute)
     gen2 = unreal.new_object(unreal.GerstnerWaterWaveGeneratorSimple, outer=oc)
-    for k, v in dict(num_waves=16, min_wavelength=250.0, max_wavelength=3500.0, min_amplitude=3.0, max_amplitude=30.0,
-                     direction_angular_spread_deg=60.0, small_wave_steepness=0.45, large_wave_steepness=0.2,
+    # steepness 0.45 folded the short crests over into dark crease lines (test 8): lower, and more waves instead
+    for k, v in dict(num_waves=24, min_wavelength=250.0, max_wavelength=3500.0, min_amplitude=2.0, max_amplitude=22.0,
+                     direction_angular_spread_deg=60.0, small_wave_steepness=0.18, large_wave_steepness=0.1,
                      wind_angle_deg=-90.0).items():
         prop(gen2, k, v)
     gw2 = unreal.new_object(unreal.GerstnerWaterWaves, outer=oc)
@@ -101,19 +105,42 @@ if waves:
     except Exception as e:
         L(f"[ocean] max wave height: {e}")
 
-# a sea bed: the plugin colours and calms the water by its depth, and there is no ground under the sea or harbour
-bed = eas.spawn_actor_from_object(unreal.load_asset("/Engine/BasicShapes/Plane"), ue(0.0, 2500.0, -15.0),
-                                  unreal.Rotator(0, 0, 0))
-bed.set_actor_label("ocean_test_bed")
-bed.set_actor_scale3d(unreal.Vector(14000.0, 14000.0, 1.0))     # the 1 m plane -> 14 km
-bed.static_mesh_component.set_material(0, unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_natzand"))
+# a sea bed: the plugin colours and calms the water by its depth (waves fade where it is shallower than
+# target_wave_mask_depth), and there is no ground under the sea or harbour. Harbour and basins 6 m deep (calm), then
+# a slope from the quay line out to sea, 25 m deeper per km: small waves inside the piers, full ones offshore.
+SAND = unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_natzand")
+SLOPE, Y0, Y1 = 0.025, 1000.0, 6000.0
+
+
+def plane(label, x0, x1, y0, y1, z, roll=0.0):
+    a = eas.spawn_actor_from_object(unreal.load_asset("/Engine/BasicShapes/Plane"),
+                                    ue((x0 + x1) / 2, (y0 + y1) / 2, z), unreal.Rotator(roll, 0, 0))
+    a.set_actor_label(label)
+    a.set_actor_scale3d(unreal.Vector(x1 - x0, y1 - y0, 1.0))     # the 1 m plane -> m
+    a.static_mesh_component.set_material(0, SAND)
+    return a
+
+
+bed = plane("ocean_test_bed_haven", X0, X1, 700.0, Y0 + 1.0, -6.0)
+roll = __import__("math").degrees(__import__("math").atan(SLOPE))
+slope = plane("ocean_test_bed", X0, X1, Y0, Y1, -6.0 - SLOPE * (Y1 - Y0) / 2, roll)
+far = slope.get_actor_transform().transform_location(unreal.Vector(0, -50.0, 0)).z    # local -Y = plan north
+if far > slope.get_actor_location().z:          # tilted the wrong way: north must be deeper
+    slope.set_actor_rotation(unreal.Rotator(-roll, 0, 0), False)
+    far = slope.get_actor_transform().transform_location(unreal.Vector(0, -50.0, 0)).z
+L(f"[ocean] bed slope: centre {slope.get_actor_location().z / 100:.1f} m, far edge {far / 100:.1f} m")
 comp = oc.get_component_by_class(unreal.WaterBodyOceanComponent)
+try:
+    L(f"[ocean] target_wave_mask_depth was {comp.get_editor_property('target_wave_mask_depth')}")
+except Exception as e:
+    L(f"[ocean] target_wave_mask_depth: {e}")
+prop(comp, "target_wave_mask_depth", 3000.0)    # cm: waves full only where the sea is 30 m deep (1 km out), the harbour (6 m) calm
 for getter in ("get_water_material_instance", "get_water_material"):
     try:
         mi = getattr(comp, getter)()
         L(f"[ocean] {getter}: {mi}")
         if mi:      # North Sea: grey-green, murky (more absorption, sediment scatter) instead of the Caribbean default
-            for n, v in (("Absorption", (70.0, 110.0, 190.0)), ("Scattering", (0.45, 0.6, 0.45))):
+            for n, v in COLOUR:
                 try:
                     old = mi.get_vector_parameter_value(n)
                     L(f"[ocean] {n} was {old}")
