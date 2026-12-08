@@ -30,27 +30,40 @@ for a in [a for a in eas.get_all_level_actors() if a.get_actor_label().startswit
 if not os.environ.get("LAB_BOOT_REMOVE"):
     mesh = unreal.load_asset("/Game/Life/Boats/SM_roeiboot")
     box = mesh.get_bounding_box()
-    ext = (box.max - box.min) * 0.5
+    ext, c = (box.max - box.min) * 0.5, (box.max + box.min) * 0.5
     L(f"[boot] roeiboot extent {ext}")
+    # the pontoons can only be set on a class default (EditDefaultsOnly): a small Blueprint, StaticMeshActor + buoyancy
+    BP = "/Game/Life/Boats/BP_Lab_Roeiboot_Drijft"
+    if unreal.EditorAssetLibrary.does_asset_exist(BP):
+        unreal.EditorAssetLibrary.delete_asset(BP)
+    f = unreal.BlueprintFactory()
+    f.set_editor_property("parent_class", unreal.StaticMeshActor)
+    bp = unreal.AssetToolsHelpers.get_asset_tools().create_asset(BP.rsplit("/", 1)[1], BP.rsplit("/", 1)[0], None, f)
+    handles = sds.k2_gather_subobject_data_for_blueprint(bp)
+    h, fail = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=handles[0], new_class=unreal.BuoyancyComponent,
+                                                                 blueprint_context=bp))
+    L(f"[boot] add buoyancy: {fail}")
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    buoy = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
+    data = buoy.get_editor_property("buoyancy_data")
+    data.set_editor_property("pontoons", [
+        unreal.SphericalPontoon(relative_location=unreal.Vector(c.x + sx * ext.x * 0.7, c.y + sy * ext.y * 0.6, box.min.z + 10.0),
+                                radius=min(ext.x, ext.y) * 0.45) for sx in (-1, 1) for sy in (-1, 1)])
+    buoy.set_editor_property("buoyancy_data", data)
+    unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    unreal.EditorAssetLibrary.save_loaded_asset(bp)
+    cls = unreal.EditorAssetLibrary.load_blueprint_class(BP)
+    L(f"[boot] {BP}: {len(buoy.get_editor_property('buoyancy_data').get_editor_property('pontoons'))} pontoons")
     for name, (x, y) in SPOTS.items():
-        a = eas.spawn_actor_from_object(mesh, unreal.Vector(x * 100, -y * 100, SEA * 100 + 30), unreal.Rotator(0, 0, 30))
+        a = eas.spawn_actor_from_class(cls, unreal.Vector(x * 100, -y * 100, SEA * 100 + 30), unreal.Rotator(0, 0, 30))
         a.set_actor_label(f"zee_test_boot_{name}")
         a.tags = ["lab_zee_test"]
         smc = a.static_mesh_component
         smc.set_mobility(unreal.ComponentMobility.MOVABLE)
+        smc.set_static_mesh(mesh)
         smc.set_simulate_physics(True)
         smc.set_mass_override_in_kg("", 180.0, True)
-        root = sds.k2_gather_subobject_data_for_instance(a)[0]
-        h, fail = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=root, new_class=unreal.BuoyancyComponent))
-        buoy = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
-        c = (box.max + box.min) * 0.5
-        pts = [unreal.SphericalPontoon(relative_location=unreal.Vector(c.x + sx * ext.x * 0.7, c.y + sy * ext.y * 0.6, box.min.z + 10.0),
-                                       radius=min(ext.x, ext.y) * 0.45)
-               for sx in (-1, 1) for sy in (-1, 1)]
-        data = buoy.get_editor_property("buoyancy_data")
-        data.set_editor_property("pontoons", pts)
-        buoy.set_editor_property("buoyancy_data", data)
-        L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}, buoyancy {buoy}, {len(pts)} pontoons")
+        L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}")
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 L("[boot] saved")
 unreal.SystemLibrary.quit_editor()
