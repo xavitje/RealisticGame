@@ -3,6 +3,8 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
 #include "LabHUD.h"
+#include "LabSwimComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
@@ -28,6 +30,7 @@
 #include "Containers/Ticker.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
+#include "LabSettings.h"
 
 namespace
 {
@@ -97,6 +100,13 @@ void ULabPlayerComponent::BeginPlay()
 	{
 		return;
 	}
+	// Rafi 1-12: swimming in the canals (its own component: water, floating, climbing out)
+	if (!C->FindComponentByClass<ULabSwimComponent>())
+	{
+		ULabSwimComponent* Swim = NewObject<ULabSwimComponent>(C, TEXT("Swim"));
+		Swim->RegisterComponent();
+		Swim->SetComponentTickEnabled(true);
+	}
 	if (!BodyClass)
 	{
 		BodyClass = LoadClass<AActor>(nullptr, TEXT("/Game/MetaHumans/Pieter_Heist/BP_Pieter_Heist.BP_Pieter_Heist_C"));
@@ -122,7 +132,7 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		P.Owner = C;
 		FirstCam = GetWorld()->SpawnActor<ACameraActor>(P);
 		FirstCam->GetCameraComponent()->SetConstraintAspectRatio(false);
-		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
+		FirstCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")));
 		// not attached: placed every tick after the bones (attached to the head it turned with the head's late pose
 		// changes, and looking through the sights it rolled sideways, 30-11)
 		// aiming in third person: our own camera over the right shoulder (the sample's aim camera kept Pieter's head
@@ -146,7 +156,7 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		SetLoadout(Saved);
 		ShoulderCam = GetWorld()->SpawnActor<ACameraActor>(P);
 		ShoulderCam->GetCameraComponent()->SetConstraintAspectRatio(false);
-		ShoulderCam->GetCameraComponent()->SetFieldOfView(75.f);
+		ShoulderCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")) - 10.f);
 		BindInput();
 		TestArgs();
 	}
@@ -240,6 +250,11 @@ void ULabPlayerComponent::SpawnBody()
 		}
 	}
 	Visible = BodyMesh ? BodyMesh : Driver;
+	UE_LOG(LogTemp, Warning, TEXT("[scale] actor %s, capsule half %.1f x %s, driver world %s (mesh %s), body world %s, body mesh tall %.1f cm (ref bounds)"),
+		*C->GetActorScale3D().ToString(), C->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), *C->GetCapsuleComponent()->GetComponentScale().ToString(),
+		*Driver->GetComponentScale().ToString(), Driver->GetSkeletalMeshAsset() ? *Driver->GetSkeletalMeshAsset()->GetName() : TEXT("-"),
+		*Visible->GetComponentScale().ToString(),
+		Visible->GetSkeletalMeshAsset() ? Visible->GetSkeletalMeshAsset()->GetBounds().BoxExtent.Z * 2.f * Visible->GetComponentScale().Z : -1.f);
 	for (USkinnedMeshComponent* K : TInlineComponentArray<USkinnedMeshComponent*>(Body))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[lab] body part %s (%s) mesh %s leader %s visible %d"), *K->GetName(), *K->GetClass()->GetName(),
@@ -355,6 +370,16 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				PCP->PlayerCameraManager->ViewPitchMax = Hi;
 			}
 		}
+		if (APlayerController* PCA = Cast<APlayerController>(C->GetController()))
+		{
+			// Rafi 2-12 settings "Aim: toggle": one click aims, the next stops (the sample only knows holding)
+			if (FLabSettings::GetInt(TEXT("aimmode")) == 1)
+			{
+				bAimLatch = Gear.IsValidIndex(InHand) && (PCA->WasInputKeyJustPressed(EKeys::RightMouseButton) ? !bAimLatch : bAimLatch);
+				SetSampleFlag(TEXT("WantsToAim"), bAimLatch);
+			}
+			FLabSettings::ApplyLook(PCA, bAiming);
+		}
 		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim"));
 		if (bWant != bAiming)
 		{
@@ -413,8 +438,8 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		// scope picture), and the gun is held in front of the camera (PlaceViewModel), not by the body's hands
 		SightAlpha = FMath::FInterpConstantTo(SightAlpha, bAiming && Gear.IsValidIndex(InHand) ? 1.f : 0.f, DeltaTime, 6.f);
 		// zoom per sight: iron and holo a little (~1.3x), the scope ~3.5x, the pistol less
-		const float Zoom = InHand == 0 ? (Loadout.RifleSight == ELabSight::Scope ? 24.f : 62.f) : InHand == 1 ? 70.f : 85.f;
-		FirstCam->GetCameraComponent()->SetFieldOfView(FMath::Lerp(85.f, Zoom, FMath::SmoothStep(0.f, 1.f, SightAlpha)));
+		const float Zoom = InHand == 0 ? (Loadout.RifleSight == ELabSight::Scope ? 24.f : 62.f) : InHand == 1 ? 70.f : FLabSettings::Get(TEXT("fov"));
+		FirstCam->GetCameraComponent()->SetFieldOfView(FMath::Lerp(FLabSettings::Get(TEXT("fov")), FMath::Min(Zoom, FLabSettings::Get(TEXT("fov"))), FMath::SmoothStep(0.f, 1.f, SightAlpha)));
 		FirstCam->SetActorLocationAndRotation(Eye, V);
 		// the camera manager already made this frame's picture from where the camera stood last frame, while the gun on
 		// the camera is drawn where it stands now: turning, the gun ran ahead of the crosshair (Rafi 30-11). Read it again.
@@ -881,6 +906,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	{
 		return FString();
 	}
+	// Rafi 2-12 (settings): the interact key as bound, the words in the chosen language
+	auto E = [](const TCHAR* En, const TCHAR* Nl) { return FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use"))) + TEXT(": ") + FLabSettings::L(En, Nl); };
 	constexpr float Reach = 250.f;       // as ServerInteract
 	const ULabCombatComponent* Mine = C->FindComponentByClass<ULabCombatComponent>();
 	if (Mine && Mine->IsDown())
@@ -892,7 +919,7 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
 		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
 		{
-			return TEXT("E: helpen");
+			return E(TEXT("help up"), TEXT("helpen"));
 		}
 	}
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
@@ -904,21 +931,21 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		if (D->IsOpen())
 		{
-			return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik dicht") : TEXT("E: deur dichtdoen");
+			return D->Kind == EMuseumDoorKind::Roller ? E(TEXT("close shutter"), TEXT("rolluik dicht")) : E(TEXT("close door"), TEXT("deur dichtdoen"));
 		}
 		if (D->GetCardLevel() > CardLevel)
 		{
-			return FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel());
+			return FLabSettings::L(TEXT("Keycard needed (level %d)"), TEXT("Pasje nodig (niveau %d)")).Replace(TEXT("%d"), *FString::FromInt(D->GetCardLevel()));
 		}
 		if (D->NeedsCode())
 		{
-			return CardLevel > 0 ? TEXT("E: pas scannen") : TEXT("E: code intypen");
+			return CardLevel > 0 ? E(TEXT("scan card"), TEXT("pas scannen")) : E(TEXT("enter code"), TEXT("code intypen"));
 		}
 		if (D->GetCardLevel() > 0)
 		{
-			return TEXT("E: pas scannen");
+			return E(TEXT("scan card"), TEXT("pas scannen"));
 		}
-		return D->Kind == EMuseumDoorKind::Roller ? TEXT("E: rolluik open") : TEXT("E: deur openen");
+		return D->Kind == EMuseumDoorKind::Roller ? E(TEXT("open shutter"), TEXT("rolluik open")) : E(TEXT("open door"), TEXT("deur openen"));
 	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -928,18 +955,18 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		if (It->Tags.Contains(FName("lab_note")))
 		{
-			return TEXT("E: briefje lezen");
+			return E(TEXT("read note"), TEXT("briefje lezen"));
 		}
 		if (It->Tags.Contains(FName("lab_card")))
 		{
-			return TEXT("E: pasje oppakken");
+			return E(TEXT("pick up card"), TEXT("pasje oppakken"));
 		}
 		if (!Carried && It->Tags.Contains(FName("lab_pickup")) && !It->GetAttachParentActor())
 		{
-			return TEXT("E: tas oppakken");
+			return E(TEXT("pick up bag"), TEXT("tas oppakken"));
 		}
 	}
-	return Carried ? TEXT("E: tas neerzetten") : FString();
+	return Carried ? E(TEXT("put bag down"), TEXT("tas neerzetten")) : FString();
 }
 
 void ULabPlayerComponent::ServerEnterCode_Implementation(AMuseumDoor* Door, const FString& Typed)
@@ -968,7 +995,7 @@ void ULabPlayerComponent::ClientCodeResult_Implementation(bool bOk)
 		H->KeypadResult(bOk);
 		if (bOk)
 		{
-			H->ShowNotice(TEXT("Code goed - de deur gaat open"));
+			H->ShowNotice(FLabSettings::L(TEXT("Code correct - the door opens"), TEXT("Code goed - de deur gaat open")));
 		}
 	}
 }
@@ -1016,7 +1043,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		}
 		if (!D->IsOpen() && D->GetCardLevel() > CardLevel)
 		{
-			ClientNotice(FString::Printf(TEXT("Pasje nodig (niveau %d)"), D->GetCardLevel()));
+			ClientNotice(FLabSettings::L(TEXT("Keycard needed (level %d)"), TEXT("Pasje nodig (niveau %d)")).Replace(TEXT("%d"), *FString::FromInt(D->GetCardLevel())));
 			return;
 		}
 		if (!D->IsOpen() && D->NeedsCode())
@@ -1249,7 +1276,7 @@ void ULabPlayerComponent::ApplyView()
 	}
 	if (FirstCam)
 	{
-		FirstCam->GetCameraComponent()->SetFieldOfView(85.f);
+		FirstCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")));
 	}
 	ACharacter* C = Owner();
 	// third person is the sample's own camera rig (never switched off); first person views through FirstCam
@@ -1327,16 +1354,9 @@ void ULabPlayerComponent::BindInput()
 	InteractAction = NewAction(TEXT("IA_LabInteract"));
 	PauseAction = NewAction(TEXT("IA_LabPause"));
 	MapAction = NewAction(TEXT("IA_LabMap"));
-	Context->MapKey(MapAction, EKeys::M);
-	Context->MapKey(InteractAction, EKeys::E);
-	Context->MapKey(PauseAction, EKeys::Escape);
-	Context->MapKey(ViewAction, EKeys::V);
-	Context->MapKey(HolsterAction, EKeys::X);
-	const FKey Keys[] = {EKeys::One, EKeys::Two, EKeys::Three};
 	for (int32 i = 0; i < Gear.Num() && i < 3; ++i)
 	{
 		UInputAction* A = NewAction(*FString::Printf(TEXT("IA_LabGear%d"), i + 1));
-		Context->MapKey(A, Keys[i]);
 		GearActions.Add(A);
 		In->BindAction(A, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleGear, i);
 	}
@@ -1348,6 +1368,29 @@ void ULabPlayerComponent::BindInput()
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
+	}
+	MapKeys();
+	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
+}
+
+void ULabPlayerComponent::MapKeys()
+{
+	// Rafi 2-12: the keys of the settings menu (rebindable there); Esc stays the pause menu
+	Context->UnmapAll();
+	Context->MapKey(MapAction, FLabSettings::Key(TEXT("k_map")));
+	Context->MapKey(InteractAction, FLabSettings::Key(TEXT("k_use")));
+	Context->MapKey(PauseAction, EKeys::Escape);
+	Context->MapKey(ViewAction, FLabSettings::Key(TEXT("k_view")));
+	Context->MapKey(HolsterAction, FLabSettings::Key(TEXT("k_hol")));
+	static const TCHAR* GearKeys[] = {TEXT("k_gear1"), TEXT("k_gear2"), TEXT("k_gear3")};
+	for (int32 i = 0; i < GearActions.Num(); ++i)
+	{
+		Context->MapKey(GearActions[i], FLabSettings::Key(GearKeys[i]));
+	}
+	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (UEnhancedInputLocalPlayerSubsystem* S = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr)
+	{
+		S->RequestRebuildControlMappings();
 	}
 }
 
@@ -1373,7 +1416,7 @@ void ULabPlayerComponent::TestArgs()
 {
 	int32 GearNo = 0;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabGear="), GearNo)) ToggleGear(GearNo - 1);
-	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst"))) ToggleView();
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabFirst")) || FLabSettings::GetInt(TEXT("view")) == 0) ToggleView();    // settings: start view
 	// -LabFirst -LabLook=90: in first person turn the view after 100 s, back to third person after 115 s (after the start-up stall)
 	float Look = 0.f;
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabLook="), Look))
@@ -1417,6 +1460,42 @@ void ULabPlayerComponent::TestArgs()
 	if (FParse::Value(FCommandLine::Get(), TEXT("LabCard="), TestCard) && Owner() && Owner()->HasAuthority())
 	{
 		CardLevel = TestCard;
+	}
+	FString To;      // -LabTeleport=x,y,z (cm) after 20 s: like walking there, falling included (BugItGo leaves you flying)
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabTeleport="), To))
+	{
+		TArray<FString> Parts;
+		To.ParseIntoArray(Parts, TEXT("_"));       // FParse::Value stops at a comma: -LabTeleport=0_-80000_100
+		if (Parts.Num() == 3)
+		{
+			const FVector At(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+			TWeakObjectPtr<ULabPlayerComponent> Self(this);
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, At](float)
+			{
+				if (Self.IsValid() && Self->Owner())
+				{
+					Self->Owner()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+					Self->Owner()->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
+				}
+				return false;
+			}), 20.f);
+		}
+	}
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugScale")))
+	{
+		TWeakObjectPtr<ULabPlayerComponent> Self(this);
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self](float)
+		{
+			if (Self.IsValid() && Self->Visible && Self->Owner())
+			{
+				const ACharacter* Ch = Self->Owner();
+				const float Feet = Ch->GetActorLocation().Z - Ch->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+				UE_LOG(LogTemp, Warning, TEXT("[scale] standing: head top ~%.0f cm, eyes %.0f cm, pelvis %.0f cm above the floor; driver head %.0f cm"),
+					Self->Visible->GetSocketLocation(TEXT("head")).Z - Feet + 12.f, Self->Visible->GetSocketLocation(TEXT("FACIAL_L_Eye")).Z - Feet,
+					Self->Visible->GetSocketLocation(TEXT("pelvis")).Z - Feet, Ch->GetMesh()->GetSocketLocation(TEXT("head")).Z - Feet + 12.f);
+			}
+			return false;
+		}), 25.f);
 	}
 	// -LabNear=Lotte: test shots of one kind of passer-by (before a -LabShot=75): after 72 s the player stands 3 m from the nearest BP_Lotte who stands still, looking at her
 	FString Near;

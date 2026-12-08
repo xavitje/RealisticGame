@@ -34,6 +34,16 @@ ALabKeypadView::ALabKeypadView()
 	Cam = CreateDefaultSubobject<UCameraComponent>(TEXT("Cam"));
 	Cam->SetupAttachment(GetRootComponent());
 	Cam->SetFieldOfView(40.f);
+	// a fixed exposure for the close-up (1-12: switching to this view the wall came out white, 205/255): EV100 10, a
+	// shaded wall by day, written as luminance like build_life.exposure (0.125 * 2^EV cd/m2)
+	FPostProcessSettings& PP = Cam->PostProcessSettings;
+	PP.bOverride_AutoExposureMethod = PP.bOverride_AutoExposureMinBrightness = PP.bOverride_AutoExposureMaxBrightness = true;
+	PP.bOverride_AutoExposureBias = PP.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+	PP.AutoExposureMethod = AEM_Histogram;
+	PP.AutoExposureApplyPhysicalCameraExposure = false;
+	PP.AutoExposureBias = 0.f;
+	PP.AutoExposureMinBrightness = PP.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, 10.f);
+	Cam->PostProcessBlendWeight = 1.f;
 	bReplicates = false;
 }
 
@@ -159,9 +169,9 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 	Dots->SetTextRenderColor(FColor(90, 255, 120));
 	Dots->SetText(FText::FromString(TEXT("")));
 	UE_LOG(LogTemp, Warning, TEXT("[keypad] %s: keypad %.0f cm from the use point, face %s"), *InDoor->GetName(), BestD, *Face.ToString());
-	// the camera ~32 cm in front of the keypad, looking at it: the view glides there from the player's eyes
+	// the camera ~55 cm in front of the keypad, looking at it: the view glides there from the player's eyes
 	const FVector Mid = (KeyAt[1] + KeyAt[10]) * 0.5f;
-	SetActorLocationAndRotation(Mid + Face * 32.f, (-Face).Rotation());
+	SetActorLocationAndRotation(Mid + Face * 55.f, (-Face).Rotation());     // the whole keypad and a bit of wall (32 cm: only the keys)
 	{
 		FHitResult H;
 		FCollisionQueryParams Q(TEXT("KeypadView"), true);

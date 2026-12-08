@@ -5,6 +5,7 @@
 #include "Animation/AnimNode_SequencePlayer.h"
 #include "AnimNodes/AnimNode_CopyPoseFromMesh.h"
 #include "AnimNodes/AnimNode_LayeredBoneBlend.h"
+#include "AnimNodes/AnimNode_TwoWayBlend.h"
 #include "AnimNodes/AnimNode_ApplyAdditive.h"
 #include "Animation/AnimNodeSpaceConversions.h"
 #include "BoneControllers/AnimNode_TwoBoneIK.h"
@@ -42,6 +43,11 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	virtual bool Evaluate(FPoseContext& Output) override;
 
 	FAnimNode_CopyPoseFromMesh Copy;
+	// swimming (Rafi 1-12): a whole-body clip over the driver's pose (treading water / swimming / climbing out)
+	FAnimNode_SequencePlayer_Standalone Swim;
+	FAnimNode_TwoWayBlend SwimBlend;
+	UAnimSequenceBase* WantSwim = nullptr;
+	float SwimW = 0.f, TargetSwim = 0.f;
 	FAnimNode_SequencePlayer_Standalone Low;     // layer 0: weapon held forward at the hip (frozen frame)
 	FAnimNode_SequencePlayer_Standalone Aim;     // layer 1: raised to the eye (right mouse)
 	FAnimNode_LayeredBoneBlend Blend;            // low ready over the driver, local space (turns with the pelvis)
@@ -94,6 +100,8 @@ public:
 	/** Hands on the gun: wrist targets and elbow pole points in world space; Alpha 0 = the animation's own hand. */
 	void SetHandTargets(float AlphaR, const FVector& R, const FVector& PoleR, float AlphaL, const FVector& L, const FVector& PoleL,
 	                    bool bComponentSpace = false);
+	/** Swimming: a looping whole-body clip over the mannequin's pose (crossfades in 0.3 s); nullptr = back to walking. */
+	void SetSwim(UAnimSequenceBase* Clip, bool bLoop = true);
 	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */
 	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
 

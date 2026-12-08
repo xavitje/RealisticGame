@@ -104,6 +104,7 @@ private:
 	void BuildGear();
 	void SpawnBody();
 	void BindInput();
+	void MapKeys();
 	void ApplyView();
 	/** Eye = null: first person, held by the camera; else third person, held in front of the body's eyes (world). */
 	void PlaceViewModel(FLabGear& G, const FTransform* Eye = nullptr);
@@ -112,6 +113,7 @@ private:
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
 	void Holster() { ToggleGear(INDEX_NONE); }
+	friend class ULabSwimComponent;      // puts the gun away when you land in the water
 	void Pause();
 	void ToggleMap();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
@@ -181,6 +183,7 @@ private:
 	void ApplyLoadout();
 	void SetLoadout(const FLabLoadout& L);
 	bool bFirstPerson = false;
+	bool bAimLatch = false;          // settings "Aim: toggle"
 	bool bLocalSetup = false;
 	float EyeZ = 0.f;           // first-person eye height, smoothed
 	bool bDownView = false;     // first person but down: watching from third person

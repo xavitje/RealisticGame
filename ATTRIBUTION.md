@@ -129,3 +129,4 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
 in `refs/<naam>.json` (allemaal geschreven door `tools/fetch_assets.py`; `--ref` weigert alles wat niet CC0 is).
+| Lettertypen Barlow en Barlow Condensed (menu's) – `unreal/RealismLab/Content/Lab/Fonts/*.ttf`, licentietekst in `OFL.txt` daarnaast | https://github.com/google/fonts/tree/main/ofl/barlow | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 |

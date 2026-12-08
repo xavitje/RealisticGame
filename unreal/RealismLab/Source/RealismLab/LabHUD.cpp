@@ -3,6 +3,7 @@
 #include "Engine/Canvas.h"
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
+#include "LabSettings.h"
 #include "LabKeypadWidget.h"
 #include "LabKeypadView.h"
 #include "MuseumDoor.h"
@@ -25,6 +26,7 @@ void ALabHUD::BeginPlay()
 	{
 		return;
 	}
+	FLabSettings::ApplyLive();        // the saved settings (graphics, sound, colour, ...) from the start
 	StartMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
 	StartMenu->Setup(ELabMenu::Start);
 	PauseMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
@@ -38,6 +40,10 @@ void ALabHUD::BeginPlay()
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabPauseMenu")))
 	{
 		PauseMenu->Open();        // test: screenshot of the pause menu
+		if (FParse::Param(FCommandLine::Get(), TEXT("LabSettings")))
+		{
+			PauseMenu->OpenSettings();      // test: -LabSettingsTab=<0..5>
+		}
 	}
 	bMapOpen = FParse::Param(FCommandLine::Get(), TEXT("LabMap"));      // test: screenshot of the whole map
 }
@@ -66,7 +72,7 @@ void ALabHUD::DrawHUD()
 		}
 		bWorldReady = (Now - QuietSince > 2.0 && Now > 6.0) || Now > 45.0;
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.94f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		const FString T = FString::Printf(TEXT("THE LONG WAY OUT\n\nde wijk laden...  (%d)"), Wanting);
+		const FString T = FString::Printf(TEXT("THE LONG WAY OUT\n\n%s  (%d)"), *FLabSettings::L(TEXT("loading the district..."), TEXT("de wijk laden...")), Wanting);
 		float W, H;
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 1.6f);
 		DrawText(T, FLinearColor(0.8f, 0.78f, 0.74f), (Canvas->ClipX - W) * 0.5f, (Canvas->ClipY - H) * 0.5f, GEngine->GetLargeFont(), 1.6f);
@@ -89,6 +95,28 @@ void ALabHUD::DrawHUD()
 		return;
 	}
 	const ULabCombatComponent* K = P ? P->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	// Rafi 2-12 settings: HUD Full / Minimal / Off, fps and ping top right
+	const int32 Hud = FLabSettings::GetInt(TEXT("hud"));
+	{
+		FString Top;
+		if (FLabSettings::GetInt(TEXT("fpsshow")) == 1)
+		{
+			extern ENGINE_API float GAverageFPS;
+			Top += FString::Printf(TEXT("%d fps"), FMath::RoundToInt(GAverageFPS));
+		}
+		const APlayerState* MyPS = GetOwningPlayerController() ? GetOwningPlayerController()->PlayerState : nullptr;
+		if (FLabSettings::GetInt(TEXT("ping")) == 1 && MyPS && GetWorld()->GetNetMode() == NM_Client)
+		{
+			Top += FString::Printf(TEXT("%s%d ms"), Top.IsEmpty() ? TEXT("") : TEXT("   "), FMath::RoundToInt(MyPS->GetPingInMilliseconds()));
+		}
+		if (!Top.IsEmpty())
+		{
+			float W, H;
+			const float TS = Canvas->ClipY / 1080.f;
+			GetTextSize(Top, W, H, GEngine->GetSmallFont(), 1.2f * TS);
+			DrawText(Top, FLinearColor(1.f, 1.f, 1.f, 0.75f), Canvas->ClipX - W - 20.f * TS, 16.f * TS, GEngine->GetSmallFont(), 1.2f * TS);
+		}
+	}
 	if (K && K->GetHurt() > 0.f)
 	{
 		// hit: a red edge that fades in about a second
@@ -103,8 +131,8 @@ void ALabHUD::DrawHUD()
 	{
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		float W, H;
-		const FString T = K->IsBeingRevived() ? TEXT("je wordt geholpen...")
-		                                      : TEXT("NEERGESCHOTEN - wacht op hulp, of Enter: opnieuw beginnen");
+		const FString T = K->IsBeingRevived() ? FLabSettings::L(TEXT("being helped up..."), TEXT("je wordt geholpen..."))
+		                                      : FLabSettings::L(TEXT("DOWN - wait for help, or Enter: start over"), TEXT("NEERGESCHOTEN - wacht op hulp, of Enter: opnieuw beginnen"));
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;
@@ -140,12 +168,15 @@ void ALabHUD::DrawHUD()
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 14.f, Y - 8.f, W + 28.f, H + 16.f);
 		DrawText(Notice, FLinearColor(1.f, 1.f, 1.f, 0.95f), X, Y, GEngine->GetMediumFont(), NS);
 	}
-	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetCardLevel() > 0)
+	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetCardLevel() > 0 && Hud == 0)
 	{
 		const float CS = Canvas->ClipY / 1080.f;
-		DrawText(FString::Printf(TEXT("Pasje: niveau %d"), LP->GetCardLevel()), FLinearColor(0.75f, 0.9f, 1.f, 0.85f), 28.f * CS, Canvas->ClipY - 50.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
+		DrawText(FLabSettings::L(TEXT("Keycard: level %d"), TEXT("Pasje: niveau %d")).Replace(TEXT("%d"), *FString::FromInt(LP->GetCardLevel())), FLinearColor(0.75f, 0.9f, 1.f, 0.85f), 28.f * CS, Canvas->ClipY - 50.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
 	}
-	DrawMap(bMapOpen);
+	if (bMapOpen || (Hud == 0 && FLabSettings::GetInt(TEXT("minimap")) == 1))
+	{
+		DrawMap(bMapOpen);
+	}
 	if (bMapOpen)
 	{
 		return;       // no crosshair over the map
@@ -157,14 +188,14 @@ void ALabHUD::DrawHUD()
 	if (K && K->IsInCover())
 	{
 		const float Sc = Canvas->ClipY / 1080.f * 1.1f;
-		DrawText(TEXT("dekking (Q: los)"), FLinearColor(1.f, 1.f, 1.f, 0.7f), 40.f * Sc, Canvas->ClipY - 60.f * Sc, GEngine->GetMediumFont(), Sc);
+		DrawText(FLabSettings::L(TEXT("in cover (%s: let go)"), TEXT("dekking (%s: los)")).Replace(TEXT("%s"), *FLabSettings::KeyText(FLabSettings::Key(TEXT("k_cover")))), FLinearColor(1.f, 1.f, 1.f, 0.7f), 40.f * Sc, Canvas->ClipY - 60.f * Sc, GEngine->GetMediumFont(), Sc);
 	}
-	if (K && K->GetMag() >= 0)
+	if (K && K->GetMag() >= 0 && Hud < 2)
 	{
 		// ammo, bottom right: magazine / reserve (small, like a real HUD-less game would allow)
 		const float Sc = Canvas->ClipY / 1080.f * 1.4f;
 		// Rafi 30-11: also how many magazines are left: rounds in the gun, then one small bar per spare magazine
-		const FString T = K->IsReloading() ? TEXT("herladen...") : FString::Printf(TEXT("%d"), K->GetMag());
+		const FString T = K->IsReloading() ? FLabSettings::L(TEXT("reloading..."), TEXT("herladen...")) : FString::Printf(TEXT("%d"), K->GetMag());
 		float W, H;
 		GetTextSize(T, W, H, GEngine->GetMediumFont(), Sc);
 		const int32 Size = FMath::Max(1, K->GetMagSize());
@@ -182,7 +213,7 @@ void ALabHUD::DrawHUD()
 		}
 		if (Mags == 0 && K->GetMag() >= 0)
 		{
-			DrawText(TEXT("geen magazijnen meer"), FLinearColor(1.f, 0.3f, 0.2f, 0.9f), X + W + 12.f * Sc, Y + H * 0.2f, GEngine->GetSmallFont(), Sc);
+			DrawText(FLabSettings::L(TEXT("no magazines left"), TEXT("geen magazijnen meer")), FLinearColor(1.f, 0.3f, 0.2f, 0.9f), X + W + 12.f * Sc, Y + H * 0.2f, GEngine->GetSmallFont(), Sc);
 		}
 	}
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
@@ -225,6 +256,10 @@ void ALabHUD::DrawHUD()
 		DrawRect(Shadow, X - 1.f, Y - 1.f, W + 2.f, H + 2.f);
 		DrawRect(White, X, Y, W, H);
 	};
+	if (FLabSettings::GetInt(TEXT("cross")) == 1)
+	{
+		return;
+	}
 	const float Dot = 3.f * S;
 	Box(C.X - Dot * 0.5f, C.Y - Dot * 0.5f, Dot, Dot);
 	if (!L->IsAiming())
@@ -339,13 +374,13 @@ void ALabHUD::DrawMap(bool bFull)
 	DrawText(TEXT("N"), Cyan, X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
 	if (!bFull)
 	{
-		DrawText(TEXT("M: kaart"), FLinearColor(1.f, 1.f, 1.f, 0.7f), X, Y + Size + 6.f * S, Font, S);
+		DrawText(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))) + FLabSettings::L(TEXT(": map"), TEXT(": kaart")), FLinearColor(1.f, 1.f, 1.f, 0.7f), X, Y + Size + 6.f * S, Font, S);
 		return;
 	}
 	// legend, right of the map
 	const float LX = X + Size + 30.f * S;
 	float LY = Y + 10.f * S;
-	DrawText(TEXT("KAART"), Cyan, LX, LY, GEngine->GetLargeFont(), S);
+	DrawText(FLabSettings::L(TEXT("MAP"), TEXT("KAART")), Cyan, LX, LY, GEngine->GetLargeFont(), S);
 	LY += 50.f * S;
 	auto Row = [&](const FLinearColor& Col, const TCHAR* Text, bool bDot)
 	{
@@ -355,17 +390,17 @@ void ALabHUD::DrawMap(bool bFull)
 		DrawText(Text, FLinearColor(1.f, 1.f, 1.f, 0.95f), LX + Q + 12.f * S, LY - 2.f * S, Font, 1.3f * S);
 		LY += 34.f * S;
 	};
-	Row(FLinearColor(1.f, 1.f, 1.f), TEXT("Jij (pijl: kijkrichting)"), false);
-	Row(Others, TEXT("Andere spelers"), true);
+	Row(FLinearColor(1.f, 1.f, 1.f), *FLabSettings::L(TEXT("You (arrow: facing)"), TEXT("Jij (pijl: kijkrichting)")), false);
+	Row(Others, *FLabSettings::L(TEXT("Other players"), TEXT("Andere spelers")), true);
 	// the picture's own colours (tools/life/map_styles.py tactisch)
 	auto C8 = [](int32 R8, int32 G8, int32 B8) { return FLinearColor(FColor(R8, G8, B8)); };
-	Row(C8(52, 58, 66), TEXT("Gebouwen"), false);
-	Row(C8(78, 86, 94), TEXT("Straten"), false);
-	Row(C8(44, 50, 56), TEXT("Stoepen en kades"), false);
-	Row(C8(18, 44, 58), TEXT("Water"), false);
-	Row(C8(46, 74, 52), TEXT("Bomen"), true);
+	Row(C8(52, 58, 66), *FLabSettings::L(TEXT("Buildings"), TEXT("Gebouwen")), false);
+	Row(C8(78, 86, 94), *FLabSettings::L(TEXT("Streets"), TEXT("Straten")), false);
+	Row(C8(44, 50, 56), *FLabSettings::L(TEXT("Pavements and quays"), TEXT("Stoepen en kades")), false);
+	Row(C8(18, 44, 58), *FLabSettings::L(TEXT("Water"), TEXT("Water")), false);
+	Row(C8(46, 74, 52), *FLabSettings::L(TEXT("Trees"), TEXT("Bomen")), true);
 	LY += 20.f * S;
-	DrawText(TEXT("M: sluiten"), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
+	DrawText(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))) + FLabSettings::L(TEXT(": close"), TEXT(": sluiten")), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
 }
 
 void ALabHUD::ShowNotice(const FString& Text, float Seconds)

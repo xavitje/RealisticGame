@@ -16,7 +16,12 @@ out = sys.argv[2] if len(sys.argv) > 2 else str(ROOT / "renders" / "m0_game_peek
 log = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / "lab_game_peek.log"
 p = subprocess.Popen([UE, str(PROJ), os.environ.get("LAB_MAP", "/Game/Maps/Wijk"), "-game", "-windowed", "-ResX=1920", "-ResY=1080", "-nosplash",
                       f"-abslog={log}", *sys.argv[3:]])
-time.sleep(wait)
+sys.path.insert(0, str(ROOT / "tools" / "people"))
+from run_ue import front  # noqa: E402
+end = time.time() + wait
+while time.time() < end:          # in the background the game runs at ~3 fps (memory: unreal-foreground)
+    front(p.pid)
+    time.sleep(5)
 
 
 def grab_window(prefix="RealismLab"):

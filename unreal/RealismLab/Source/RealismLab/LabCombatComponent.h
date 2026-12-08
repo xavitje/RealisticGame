@@ -65,6 +65,7 @@ private:
 	int32 WeaponInHand() const;          // 0 rifle, 1 pistol, else INDEX_NONE
 	FVector Muzzle(int32 Weapon) const;
 	void BindInput();
+	void MapKeys();
 	void TriggerDown();
 	void TriggerUp() { bTrigger = false; }
 	void FireLocal();
