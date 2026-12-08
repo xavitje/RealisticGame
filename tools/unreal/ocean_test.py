@@ -2,7 +2,7 @@
 a WaterZone + WaterBodyOcean with Gerstner waves over the Voorhaven, the piers and ~2 km of coast, spawned unsaved
 after the Wereld is loaded (shoot_wereld.py LAB_SETUP_PY). The static sea (zee_water) is hidden with LAB_HIDE.
 LAB_TIDE = tide in m relative to mean sea level (e.g. 1.0 high water, -1.0 low water; the Dutch coast: ~+-0.9 m).
-Needs -EnablePlugins=Water on the command line (Rafi's uproject does not enable it yet).
+The Water plugin is on in Rafi's editor (a dependency of another plugin); -EnablePlugins=Water for the command line.
 """
 import json
 import os
@@ -14,7 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 L = unreal.log_warning
 SEA = -1.07 + 0.06                    # m, the static sea's level (zee_export.py)
 TIDE = float(os.environ.get("LAB_TIDE", "0"))
-X0, X1, INLAND = -2600.0, 2600.0, 4500.0  # plan m: the test stretch and how far inland the land loop goes
+HALF = float(os.environ.get("LAB_OCEAN_X", "2600"))   # plan m: ocean from -HALF to +HALF along the coast (the Wereld: 12000,
+X0, X1, INLAND = -HALF, HALF, 4500.0                   # as far as the static sea zee_water); how far inland the land loop goes
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 # the North Sea: grey-green. In the plugin's water material the highest Absorption channel shows most (default
 # 10,150,350 is blue; 115,70,150 went purple, test 9)
@@ -43,9 +44,14 @@ z = SEA + TIDE
 zone = eas.spawn_actor_from_class(unreal.WaterZone, ue(0.0, 2500.0, z), unreal.Rotator(0, 0, 0))
 zone.set_actor_label("ocean_test_zone")
 prop(zone, "zone_extent", unreal.Vector2D((X1 - X0) * 100, 7000.0 * 100))   # x: only the test stretch gets the ocean
-prop(zone, "render_target_resolution", unreal.IntPoint(2048, 2048))     # 2.5 m water-info texels instead of 5
+# water-info texels ~3 m along the coast and 3.4 m across (2048 over 7 km): the soft edge stays well under Q below
+RES_X = min(4096, max(2048, int((X1 - X0) / 3.0 / 256 + 0.5) * 256))   # 7936 left the sea flat blue in game (08-12)
+prop(zone, "render_target_resolution", unreal.IntPoint(RES_X, 2048))
 
-oc = eas.spawn_actor_from_class(unreal.WaterBodyOcean, ue(0.0, 1100.0, z), unreal.Rotator(0, 0, 0))
+# the actor centres the collision box (buoyancy, the plugin's own swim volume): over the sea, from the basins (y 700)
+# out to 6.3 km; not over the city, where cellars under -1 m would count as sea
+OCY, OCH = 3500.0, 2800.0
+oc = eas.spawn_actor_from_class(unreal.WaterBodyOcean, ue(0.0, OCY, z), unreal.Rotator(0, 0, 0))
 oc.set_actor_label("ocean_test")
 sp = oc.get_component_by_class(unreal.WaterSplineComponent)
 # the ocean's spline encloses the LAND (the ocean fills the zone outside it; diag 08-12: a loop round the sea left the
@@ -56,8 +62,10 @@ Q = 25.0     # m: the loop runs this far under the quays: the water info's soft 
 HARB = [(-800.0, 1000.0 - Q), (-640.0 - Q, 1000.0 - Q), (-640.0 - Q, 790.0 - Q), (-420.0 + Q, 790.0 - Q),
         (-420.0 + Q, 1000.0 - Q), (180.0 - Q, 1000.0 - Q), (180.0 - Q, 770.0 - Q), (420.0 + Q, 770.0 - Q),
         (420.0 + Q, 1000.0 - Q), (560.0 - Q, 1000.0 - Q), (560.0 - Q, 890.0 - Q), (760.0 + Q, 890.0 - Q)]
-pts = [(x, y + 40.0) for x, y in coast if X0 <= x < HARB[0][0]] + HARB
+pts = [(X0, coast[0][1] + 40.0)] if X0 < coast[0][0] else []      # past the plan's coast data: flat, as zee_export
+pts += [(x, y + 40.0) for x, y in coast if X0 <= x < HARB[0][0]] + HARB
 pts += [(x, y + 40.0) for x, y in coast if HARB[-1][0] < x <= X1]
+pts += [(X1, coast[-1][1] + 40.0)] if X1 > coast[-1][0] else []
 pts += [(X1, -INLAND), (X0, -INLAND)]
 sp.clear_spline_points(False)
 for x, y in pts:
@@ -108,7 +116,8 @@ if waves:
 # a sea bed: the plugin colours and calms the water by its depth (waves fade where it is shallower than
 # target_wave_mask_depth), and there is no ground under the sea or harbour. Harbour and basins 6 m deep (calm), then
 # a slope from the quay line out to sea, 25 m deeper per km: small waves inside the piers, full ones offshore.
-SAND = unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_natzand")
+# mud, not light sand: thin cracks between the water mesh's tiles showed the bright bed as light lines (08-12)
+SAND = unreal.load_asset("/Game/PolderTegels/Materials/Instances/MI_P_slib")
 SLOPE, Y0, Y1 = 0.025, 1000.0, 6000.0
 
 
@@ -134,6 +143,7 @@ try:
     L(f"[ocean] target_wave_mask_depth was {comp.get_editor_property('target_wave_mask_depth')}")
 except Exception as e:
     L(f"[ocean] target_wave_mask_depth: {e}")
+prop(comp, "collision_extents", unreal.Vector(HALF * 100.0, OCH * 100.0, 10000.0))   # half sizes, cm (default 500 m)
 prop(comp, "target_wave_mask_depth", 3000.0)    # cm: waves full only where the sea is 30 m deep (1 km out), the harbour (6 m) calm
 for getter in ("get_water_material_instance", "get_water_material"):
     try:

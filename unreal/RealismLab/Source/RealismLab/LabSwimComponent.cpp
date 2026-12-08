@@ -101,14 +101,15 @@ float ULabSwimComponent::SurfaceAt(const FVector& P, bool& bOcean) const
 	{
 		return WaterZ;
 	}
-	FVector At, Normal, Velocity;
-	float Depth = 0.f;
-	if (!O->GetWaterBodyComponent()->GetWaterSurfaceInfoAtLocation(P, At, Normal, Velocity, Depth, false))
+	// GetWaterSurfaceInfoAtLocation leaves the waves out: ask for them
+	const auto Q = O->GetWaterBodyComponent()->TryQueryWaterInfoClosestToWorldLocation(P,
+		EWaterBodyQueryFlags::ComputeLocation | EWaterBodyQueryFlags::IncludeWaves);
+	if (!Q.HasValue())
 	{
 		return WaterZ;
 	}
 	bOcean = true;
-	return At.Z;           // with the Gerstner waves, and the tide (the ocean actor's own height)
+	return Q.GetValue().GetWaterSurfaceLocation().Z;    // with the Gerstner waves, and the tide (the ocean actor's own height)
 }
 
 void ULabSwimComponent::SetClip(const TCHAR* Name, bool bLoop)
@@ -216,7 +217,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		}
 		return;
 	}
-	if (!bSwimming && FParse::Param(FCommandLine::Get(), TEXT("LabDebugSwim")))
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugSwim")))      // also while swimming: the sea height under the swimmer
 	{
 		static double Next = 0.0;
 		if (GetWorld()->GetTimeSeconds() > Next)
