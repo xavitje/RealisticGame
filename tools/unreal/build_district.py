@@ -158,7 +158,10 @@ def stage_assets():
     n = 0
     content = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
     empty = 0
+    keys = set(filter(None, os.environ.get("LAB_KEYS", "").split(",")))     # only these tiles (and their layers)
     for f in sorted(EXP.glob("tile_*.fbx")):
+        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "") not in keys:
+            continue
         path = f"{G}/Meshes/SM_{f.stem}"
         ua = content / G[len("/Game/"):] / "Meshes" / f"SM_{f.stem}.uasset"
         fresh = ua.exists() and ua.stat().st_mtime > f.stat().st_mtime    # v2: only tiles whose FBX changed

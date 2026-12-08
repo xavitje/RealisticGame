@@ -113,6 +113,68 @@ def bank(tile, coll, rng):
             bpy.data.objects.remove(v)
 
 
+def hall_fit(poly, f, W0, D0):
+    """The biggest hall rectangle (front on a -> b, depth inward) that stays inside the plot: width and depth shrink
+    together until it fits (the plots are convex quads: all four corners inside is enough; no shapely in Blender)."""
+    def inside(x, y):
+        hit = False
+        for (x1, y1), (x2, y2) in zip(poly, poly[-1:] + poly[:-1]):
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                hit = not hit
+        return hit
+    (ax, ay), (bx, by) = f["a"], f["b"]
+    L = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / L, (by - ay) / L
+    nx, ny = uy, -ux                    # outside is on the right of a -> b
+    W, D = W0, D0
+    for _ in range(40):
+        m = (L - W) / 2
+        c = [(ax + ux * (m + s) - nx * d, ay + uy * (m + s) - ny * d) for s, d in ((0.3, 0), (W - 0.3, 0), (W, D), (0, D))]
+        if all(inside(x - 0.3 * nx, y - 0.3 * ny) for x, y in c):    # front corners a hair inward (the front lies on the plot edge)
+            return W, D, (ax + ux * m, ay + uy * m), (ax + ux * (m + W), ay + uy * (m + W))
+        W, D = W * 0.96, D * 0.96
+    return None
+
+
+def hall(b, seed, coll):
+    """One of the three approved hall types on a bedrijfshal plot, chosen by the size that fits; False: the plot is
+    too small or odd for a hall (the old cladding box stays)."""
+    import hallen
+    f = max(b["fronts"], key=lambda q: q["width"])
+    pts = [p[:2] for p in b["roof"][0]]
+    (ax, ay), (bx, by) = f["a"], f["b"]
+    L = math.hypot(bx - ax, by - ay)
+    D0 = max(abs((x - ax) * (by - ay) / L - (y - ay) * (bx - ax) / L) for x, y in pts)
+    fit = hall_fit(pts, f, L - 1.0, D0 - 1.0)
+    print(f"[hal] {b['id']}: front {L:.0f} m, depth {D0:.0f} m, fit {fit and [round(v, 1) for v in fit[:2]]}", flush=True)
+    if not fit or fit[0] < 18 or fit[1] < 14:
+        return False
+    W, D, a, bb = fit
+    rng = random.Random(seed)
+    H0 = max(p[2] for p in b["roof"][0])
+    before = set(bpy.data.objects)
+    if W >= 50 and D >= 32:
+        hallen.distributiehal(0.0, rng, coll, W=W, D=D, H=max(H0, 10.0))
+    elif W < 40 or D < 26:
+        n = max(2, round(W / 10.0))
+        hallen.bedrijfsunits(0.0, rng, coll, n=n, UW=W / n, D=D, H=max(H0, 7.2))
+    else:
+        hallen.groothandel(0.0, rng, coll, W=W, D=D, H=max(H0, 8.0))
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:                       # letters are text curves: meshes for the export
+        if o.type in ("FONT", "CURVE"):
+            bpy.context.view_layer.objects.active = o
+            for x in bpy.context.view_layer.objects:
+                x.select_set(x is o)
+            bpy.ops.object.convert(target="MESH")
+    piv = bpy.data.objects.new(f"Hal_{b['id']}", None)
+    coll.objects.link(piv)
+    for o in [o for o in bpy.data.objects if o not in before and o.parent is None and o is not piv]:
+        o.parent = piv
+    brs.place([o for o in piv.children][:1] or [piv], dict(a=a, b=bb), 0.0)
+    return True
+
+
 def main():
     t0 = time.time()
     a = parse()
@@ -136,6 +198,9 @@ def main():
     for bi in tile["buildings"]:
         b = scene["buildings"][bi]
         fronts = []
+        if b.get("type") == "bedrijfshal" and b.get("fronts") and hall(b, 1000 * ix + iy + bi, coll):
+            n_front += 1               # Rafi 08-12 ("Ja is goed"): the approved halls (hallen.py) on their plot
+            continue
         if b.get("type") == "bedrijfshal":   # a steel hall: cladding walls + roller doors, windows on its street side
             for f in b["fronts"]:
                 (ax, ay), (bx, by) = f["a"], f["b"]
