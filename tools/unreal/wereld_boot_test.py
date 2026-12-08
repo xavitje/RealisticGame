@@ -21,6 +21,7 @@ L = unreal.log_warning
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
 SEA = -1.01
+MASS = 180.0       # kg, a wooden rowing boat
 SPOTS = {"haven": (-110.0, 1200.0), "buiten": (-110.0, 1750.0)}    # plan m: the Voorhaven, outside the piers
 
 assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
@@ -46,9 +47,18 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     buoy = unreal.SubobjectDataBlueprintFunctionLibrary.get_object(unreal.SubobjectDataBlueprintFunctionLibrary.get_data(h))
     data = buoy.get_editor_property("buoyancy_data")
+    # the plugin's lift per pontoon is (submerged sphere volume, cm3) x buoyancy_coefficient (default 0.1), in
+    # kg cm/s2: four 31 cm spheres at 0.1 give ~50 000 against 180 kg x 980 = 176 400, so the boats sank to the bed
+    # (08-12). Spheres resting on the keel, the coefficient so that the boat floats with 35 % of their height under.
+    R = min(ext.x, ext.y) * 0.45
     data.set_editor_property("pontoons", [
-        unreal.SphericalPontoon(relative_location=unreal.Vector(c.x + sx * ext.x * 0.7, c.y + sy * ext.y * 0.6, box.min.z + 10.0),
-                                radius=min(ext.x, ext.y) * 0.45) for sx in (-1, 1) for sy in (-1, 1)])
+        unreal.SphericalPontoon(relative_location=unreal.Vector(c.x + sx * ext.x * 0.7, c.y + sy * ext.y * 0.6, box.min.z + R),
+                                radius=R) for sx in (-1, 1) for sy in (-1, 1)])
+    d = 0.7 * R
+    coef = MASS * 980.0 / (4 * 3.14159 / 3 * d * d * (3 * R - d))
+    assert 0.2 < coef < 20, coef
+    data.set_editor_property("buoyancy_coefficient", coef)
+    L(f"[boot] pontoon radius {R:.0f} cm, buoyancy_coefficient {coef:.2f}")
     buoy.set_editor_property("buoyancy_data", data)
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
@@ -63,7 +73,7 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
         smc.set_static_mesh(mesh)
         smc.set_simulate_physics(True)
         smc.set_editor_property("generate_overlap_events", True)     # the buoyancy finds the ocean through overlaps (off on StaticMeshActors)
-        smc.set_mass_override_in_kg("", 180.0, True)
+        smc.set_mass_override_in_kg("", MASS, True)
         L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}")
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 L("[boot] saved")

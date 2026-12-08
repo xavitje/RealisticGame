@@ -339,7 +339,10 @@ def main():
             if not any(g.intersects(tb) for _, g in dist_of):
                 t["district"] = "ring"
     # the park lake has a natural bank (Rafi 04-12): a grass/mud slope instead of a quay wall, and reeds in patches
-    pond = next((multi(w["poly"]) for w in c["water"] if w["name"] == "Parkvijver"), None)
+    # the same bank for the nieuwbouw's vaart and pond (audit 08-12: a brick quay wall round a flat blue plane; a
+    # Vinex pond has a natural, planted bank)
+    natural = [multi(w["poly"]) for w in c["water"] if w["name"] in ("Parkvijver", "Vinexvaart en vijver")]
+    pond = unary_union(natural) if natural else None
     if pond is not None:
         shore = pond.boundary
         # two bands, each one material: per-face material on one strip gave a sawtooth (triangles span the whole slope)
