@@ -42,8 +42,9 @@ def parse():
     return ap.parse_args(argv)
 
 
-def street_scene(x0, x1, G, coll, rng):
-    """Pavement, kerb, asphalt, far pavement, grass beyond; lamps and young trees along the kerb."""
+def street_scene(x0, x1, G, coll, rng, tree=None):
+    """Pavement, kerb, asphalt, far pavement, grass beyond; lamps and young trees along the kerb (tree(name, pos):
+    another tree than the procedural elm)."""
     tiles = bs.lib("stoeptegels", "HT_stoep", dirt=0.45)
     asph = bs.lib("asfalt", "HT_asfalt", dirt=0.35)
     kerb = bs.lib("beton", "HT_band", color=(0.55, 0.54, 0.52), dirt=0.5)
@@ -62,7 +63,7 @@ def street_scene(x0, x1, G, coll, rng):
     x, k = x0 + rng.uniform(2, 5), 0
     while x < x1:
         out += street_props.lamp_post(f"HT_lamp{k}", (x, y - 1.9, 0.0), pm, coll) if k % 2 == 0 else \
-            street_props.tree(f"HT_boom{k}", (x, y - 1.6, 0.0), rng, pm, coll)
+            (tree or (lambda n, p: street_props.tree(n, p, rng, pm, coll)))(f"HT_boom{k}", (x, y - 1.6, 0.0))
         if rng.random() < 0.3:
             out += street_props.bike(f"HT_fiets{k}", (x + 1.0, y - 1.2, 0.0), math.radians(rng.uniform(-10, 10)),
                                      rng.uniform(6, 12), rng.choice(((0.02, 0.02, 0.02), (0.25, 0.03, 0.02))), pm, coll, rng)

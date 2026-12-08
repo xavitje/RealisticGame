@@ -31,10 +31,32 @@ BRANDS = ["VAN DER MEER LOGISTIEK", "HOLTKAMP TECHNIEK", "POLDERSTAAL", "DE GROO
 # ---------------------------------------------------------------------------- materials
 
 
+def coated(name, rgb):
+    """Factory polyester-coated steel (the coloured bands, the sign boards): an even colour with a satin sheen, no
+    paint-wear texture (the painted-metal preset's grain came out as blue pixel blocks on the 1.3 m bands, 08-12).
+    Only what a real coated panel shows: a fine orange-peel bump, a faint streak of dirt under the roof edge."""
+    m = bs.simple(name, rgb, 0.38)
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    for k, v in (("Coat Weight", 0.35), ("Coat Roughness", 0.25)):
+        if k in b.inputs:
+            b.inputs[k].default_value = v
+    g = bs.matlib.G(nt)
+    co = g.n("TexCoord").outputs["Object"]
+    peel = g.noise(co, 900.0, detail=2.0)                             # orange peel, sub-millimetre
+    nt.links.new(g.n("Bump", {"Strength": 0.03, "Height": peel}).outputs[0], b.inputs["Normal"])
+    # long vertical run-off streaks: stretched noise, only a few % darker
+    sep = g.n("SeparateXYZ", {0: co})
+    st = g.n("CombineXYZ", {0: sep.outputs[0], 1: sep.outputs[1], 2: g.n("Math", {0: sep.outputs[2], 1: 0.05}, operation="MULTIPLY").outputs[0]})
+    v = g.ramp(g.noise(st.outputs[0], 3.0, detail=3.0), 0.35, 0.75, 0.94, 1.0)
+    nt.links.new(g.n("VectorMath", {0: rgb, "Scale": v}, operation="SCALE").outputs[0], b.inputs["Base Color"])
+    return m
+
+
 def mats(rng, clad_rgb, accent_rgb):
     m = dict(
         clad=bs.lib("metaal_geverfd", f"HL_clad_{rng.random():.6f}", color=clad_rgb, wear=0.08, dirt=0.35, rust=0.02),
-        accent=bs.lib("metaal_geverfd", f"HL_acc_{rng.random():.6f}", color=accent_rgb, wear=0.1, dirt=0.3, rust=0.02),
+        accent=coated(f"HL_acc_{rng.random():.6f}", accent_rgb),
         steel=bs.lib("metaal_geverfd", "HL_steel", color=(0.10, 0.11, 0.12), wear=0.25, dirt=0.4, rust=0.08),
         alu=bs.simple("HL_alu", (0.55, 0.56, 0.57), 0.35, metallic=0.9, noise=0.1, scale=20.0),
         door=bs.lib("metaal_geverfd", f"HL_door_{rng.random():.6f}", color=rng.choice(((0.62, 0.62, 0.60), (0.22, 0.24, 0.26),
@@ -576,3 +598,40 @@ def import_model(path, loc, yaw, coll, paint=None):
     piv.location = (loc[0], loc[1], -zmin)
     piv.rotation_euler.z = yaw
     return new
+
+
+_TREES = {}
+
+
+def tree_model(path, loc, coll, height, rng):
+    """A real Dutch tree (assets/models/sketchfab: linde, populier, knotwilg), scaled to `height` m; the first call
+    imports it, later ones are linked copies (shared meshes), turned and sized a little apart."""
+    try:
+        _TREES.get(path, [bpy.context.scene])[0].name
+    except ReferenceError:              # a new scene (the next hall type) removed the template: import again
+        del _TREES[path]
+    if path not in _TREES:
+        new = import_model(path, (0.0, 0.0, 0.0), 0.0, coll)
+        if not new:
+            return []
+        tpl = new[0]
+        while tpl.parent:
+            tpl = tpl.parent
+        bpy.context.view_layer.update()
+        zs = [(o.matrix_world @ Vector(c)).z for o in new if o.type == "MESH" for c in o.bound_box]
+        _TREES[path] = (tpl, max(zs) - min(zs), tpl.location.z, new)
+        tpl.location.z = -9999.0          # the template stays out of sight under the ground
+    tpl, h0, gz, objs = _TREES[path]
+    piv = bpy.data.objects.new(f"boom_{pathlib.Path(path).stem}", None)
+    coll.objects.link(piv)
+    cp = {}
+    for o in objs:
+        cp[o] = o.copy()                  # shares the mesh data: cheap for Cycles and the file
+        coll.objects.link(cp[o])
+    for o, c in cp.items():
+        c.parent = piv if o.parent is tpl else cp.get(o.parent)
+    s = height * rng.uniform(0.9, 1.1) / h0
+    piv.scale = (s, s, s)
+    piv.location = (loc[0], loc[1], gz * s)
+    piv.rotation_euler.z = rng.uniform(0, 2 * math.pi)
+    return [piv]

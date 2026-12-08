@@ -49,7 +49,27 @@ def build(t, a):
     rng = random.Random(a.seed)
     objs, W, H, brand = TYPES[t](0.0, rng, coll)
     G = YARD[t]
-    huistypes.street_scene(-12.0, W + 12.0, G, coll, random.Random(a.seed + 5))
+    # Dutch trees, real models: linden along the street, a row of Italian poplars as the windbreak behind the
+    # terrain (the classic edge of a Dutch bedrijventerrein), black poplars at the corners
+    trees = ASSETS / "models" / "sketchfab"
+    trng = random.Random(a.seed + 9)
+    linde = [trees / f"linde_{i}" / f"linde_{i}.glb" for i in (1, 2) if (trees / f"linde_{i}" / f"linde_{i}.glb").exists()]
+    cam_x = W * 0.25 - 14.0         # the street view's camera: no tree right in front of the lens
+    street_tree = (lambda n, p: [] if abs(p[0] - cam_x) < 9.0 else hallen.tree_model(trng.choice(linde), p, coll, 11.0, trng))         if linde else None
+    huistypes.street_scene(-12.0, W + 12.0, G, coll, random.Random(a.seed + 5), tree=street_tree)
+    # the grass to the horizon (under the road, -0.2 m): the 400 m plane's edge showed as a dark band from the air
+    bs = street.bs
+    bs.slab("HT_verte", (-3000.0, -3000.0, -0.32), (3000.0, 3000.0, -0.30), bpy.data.materials["HT_gras"], coll=coll)
+    pop = trees / "italiaanse_populier_1" / "italiaanse_populier_1.glb"
+    if pop.exists():
+        x = -30.0
+        while x < W + 40.0:
+            hallen.tree_model(pop, (x + trng.uniform(-0.5, 0.5), 76.0, 0.0), coll, 22.0, trng)
+            x += 6.5
+    zw = trees / "zwarte_populier_1" / "zwarte_populier_1.glb"
+    if zw.exists():
+        for p in ((-24.0, 30.0), (W + 22.0, 45.0)):
+            hallen.tree_model(zw, (*p, 0.0), coll, 20.0, trng)
     hallen.yard(f"Y{t}", -12.0, W + 12.0, -G, 70.0, coll, rng, gate_x=W * 0.55)
     # life on the yard: a van at a roller door, cars on the bays, a container, pallets
     vans = [p for p in (CARS / "busje" / "full.fbx", CARS / "audi_q8" / "full.fbx", CARS / "volvo_s90" / "full.fbx") if p.exists()]
