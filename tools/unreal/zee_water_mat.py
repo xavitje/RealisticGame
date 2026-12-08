@@ -97,3 +97,36 @@ ns.set_editor_property("enabled", False)              # triangle edge (also the 
 sm.set_editor_property("nanite_settings", ns)
 eal.save_loaded_asset(sm)
 unreal.log_warning(f"[ue] zee water: M_Zee on {len(slots)} slots of SM_zee_water (ripple {tex.get_path_name()})")
+
+
+def copy_instance(dst, src):
+    """dst gets src's parent and parameter values (08-12: the dike ground MI_Zee_Z_zode as the city lawn's ground)."""
+    dst.set_editor_property("parent", src.get_editor_property("parent"))
+    for get_names, get_v, set_v in (
+            (mel.get_texture_parameter_names, mel.get_material_instance_texture_parameter_value,
+             mel.set_material_instance_texture_parameter_value),
+            (mel.get_vector_parameter_names, mel.get_material_instance_vector_parameter_value,
+             mel.set_material_instance_vector_parameter_value),
+            (mel.get_scalar_parameter_names, mel.get_material_instance_scalar_parameter_value,
+             mel.set_material_instance_scalar_parameter_value)):
+        for n in get_names(src):
+            set_v(dst, n, get_v(src, n))
+    mel.update_material_instance(dst)
+    eal.save_loaded_asset(dst)
+
+
+# the dike's grass slopes: the mown city lawn's ground (dark, matte, made to sit under the gazon blades) instead of the
+# review's weiland scan, which read mint green at a grazing angle beyond the blades
+dike = unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_zode")
+lawn = unreal.load_asset("/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")
+if dike and lawn:
+    copy_instance(dike, lawn)
+    unreal.log_warning("[ue] zee: MI_Zee_Z_zode = MI_Real_grass ground")
+# armour rock and pier core: darker (the beton scan tinted 0.42 came out light beige in the sun)
+rock = unreal.load_asset("/Game/Stad/Materials/Instances/MI_Zee_Z_breuksteen")
+if rock:
+    mel.set_material_instance_vector_parameter_value(rock, "Tint", unreal.LinearColor(0.16, 0.165, 0.18, 1.0))
+    mel.update_material_instance(rock)
+    eal.save_loaded_asset(rock)
+    unreal.log_warning("[ue] zee: MI_Zee_Z_breuksteen darker")
+

@@ -39,10 +39,11 @@ KINDS = dict(
     # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
     # the ground near the camera; the ground material beyond the cull matches their colour
     gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=40.0, patch="gazon",
-               city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass")),
+               city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass",
+                                         "/Game/Stad/Materials/Instances/MI_Zee_Z_zode")),   # 08-12: the sea dike is mown
     zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID32",
               radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4),
-              city=("/Game/Stad/Materials/Instances/MI_Zee_Z_zode",)),    # 07-12: the sea dike's grass slopes (Zee)
+              ),
 )
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
