@@ -62,6 +62,7 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
         smc.set_mobility(unreal.ComponentMobility.MOVABLE)
         smc.set_static_mesh(mesh)
         smc.set_simulate_physics(True)
+        smc.set_editor_property("generate_overlap_events", True)     # the buoyancy finds the ocean through overlaps (off on StaticMeshActors)
         smc.set_mass_override_in_kg("", 180.0, True)
         L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}")
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)

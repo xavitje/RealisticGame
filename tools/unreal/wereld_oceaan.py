@@ -92,6 +92,30 @@ for a in eas.get_all_level_actors():
     elif sea:
         kept.append(f"{a.get_actor_label()} ({sea} sea, {land} land)")
 unreal.log_warning(f"[ue] water planes in the sea hidden: {hid}; partly sea, kept: {kept}")
+
+# the beach's surf strips (zee_export foam(): material Z_schuim, 14 cm over the old static sea) floated on the ocean as
+# white blobs; the ocean's own waves replace them: the slot gets a fully masked material
+INV = "/Game/Stad/Materials/M_Lab_Onzichtbaar"
+if not unreal.EditorAssetLibrary.does_asset_exist(INV):
+    inv = unreal.AssetToolsHelpers.get_asset_tools().create_asset(INV.rsplit("/", 1)[1], INV.rsplit("/", 1)[0],
+                                                                  unreal.Material, unreal.MaterialFactoryNew())
+    inv.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    k = unreal.MaterialEditingLibrary.create_material_expression(inv, unreal.MaterialExpressionConstant, -300, 0)
+    k.set_editor_property("r", 0.0)
+    unreal.MaterialEditingLibrary.connect_material_property(k, "", unreal.MaterialProperty.MP_OPACITY_MASK)
+    unreal.MaterialEditingLibrary.recompile_material(inv)
+    unreal.EditorAssetLibrary.save_loaded_asset(inv)
+inv = unreal.load_asset(INV)
+n_foam = 0
+for a in eas.get_all_level_actors():
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        for s_i in range(c.get_num_materials()):
+            m = c.get_material(s_i)
+            if m and "schuim" in m.get_name().lower():
+                a.modify()
+                c.set_material(s_i, inv)
+                n_foam += 1
+unreal.log_warning(f"[ue] surf strips hidden: {n_foam} slots")
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 unreal.log_warning("[ue] Wereld oceaan: zee_oceaan zone, ocean and bed saved, zee_water hidden")
 unreal.SystemLibrary.quit_editor()
