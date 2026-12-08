@@ -175,6 +175,9 @@ def setup():
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors render in the editor
     unreal.SystemLibrary.execute_console_command(None, "t.MaxFPS 0")
     unreal.SystemLibrary.execute_console_command(None, "r.Streaming.FullyLoadUsedTextures 1")   # shots: full mips, not a mid-stream state
+    if os.environ.get("LAB_SETUP_PY"):   # test: a script that adds unsaved actors after the load (e.g. ocean_test.py)
+        import runpy
+        runpy.run_path(os.environ["LAB_SETUP_PY"], run_name="lab_setup")
     for cmd in filter(None, os.environ.get("LAB_CMDS", "").split(";")):   # test: extra console commands, e.g. r.Nanite 0
         unreal.SystemLibrary.execute_console_command(None, cmd)
     if os.environ.get("LAB_HIDE_V1"):   # test: hide the v1 city tiles (Stad_<k>), not saved; their bounds reach 0,0
