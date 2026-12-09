@@ -340,6 +340,8 @@ def main():
 
     # ground, leaves, debris (the water surface itself is a plane in Unreal)
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
+    if tile.get("district") == "bedrijven":   # grey asphalt yards, not the old red-brown klinkers (ochre from the air, Rafi 09-12)
+        klinkers = bs.lib("asfalt", "BT_erf", dirt=0.5, wear=0.4)
     tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
     if tile["land"]:   # the park lake has a sloped bank in front of the land's side (bank() below), no quay wall
         brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5,

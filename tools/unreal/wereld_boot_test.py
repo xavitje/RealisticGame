@@ -72,6 +72,7 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
         smc.set_mobility(unreal.ComponentMobility.MOVABLE)
         smc.set_static_mesh(mesh)
         smc.set_simulate_physics(True)
+        smc.set_collision_profile_name("PhysicsActor")   # BlockAll (the StaticMeshActor default) blocks the WaterBodyCollision channel: no overlap, no water for the pontoons (09-12)
         smc.set_editor_property("generate_overlap_events", True)     # the buoyancy finds the ocean through overlaps (off on StaticMeshActors)
         smc.set_mass_override_in_kg("", MASS, True)
         L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}")

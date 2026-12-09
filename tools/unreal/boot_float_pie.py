@@ -30,6 +30,13 @@ p = b.get_actor_location()
 cam = unreal.Vector(p.x - 900, p.y - 900, p.z + 350)
 ues.set_level_viewport_camera_info(cam, unreal.MathLibrary.find_look_at_rotation(cam, p))
 unreal.log_warning(f"[boot] {len(boats)} boats, camera on {b.get_actor_label()}; simulate")
+for a in boats:      # diagnosis: what the buoyancy has to work with
+    bc = a.get_component_by_class(unreal.BuoyancyComponent)
+    d = bc.get_editor_property("buoyancy_data") if bc else None
+    smc = a.static_mesh_component
+    unreal.log_warning(f"[boot] {a.get_actor_label()}: buoyancy {bool(bc)}, pontoons {len(d.get_editor_property('pontoons')) if d else '-'}, "
+                       f"coef {d.get_editor_property('buoyancy_coefficient') if d else '-'}, collision {smc.get_collision_enabled()}, "
+                       f"overlap events {smc.get_editor_property('generate_overlap_events')}, profile {smc.get_collision_profile_name()}")
 les.editor_play_simulate()
 S = dict(t0=None, rows=[], shot=False, done=False)
 
@@ -44,6 +51,12 @@ def tick(dt):
     if not S["rows"] or t - S["rows"][-1]["t"] >= 1.0:
         acts = unreal.GameplayStatics.get_all_actors_with_tag(w, "lab_zee_test")
         S["rows"].append(dict(t=round(t, 1), z={a.get_actor_label(): round(a.get_actor_location().z, 1) for a in acts}))
+        if len(S["rows"]) in (5, 15, 25):      # the boats stream in late (World Partition): not at the first rows
+            for a in acts:
+                bc = a.get_component_by_class(unreal.BuoyancyComponent)
+                inw = [f"{n}={getattr(bc, n)()}" for n in ("is_in_water_body", "is_overlapping_water_body") if bc and hasattr(bc, n)]
+                unreal.log_warning(f"[boot] t {t:.0f}: {a.get_actor_label()} z {a.get_actor_location().z:.0f}, {inw}, "
+                                   f"overlaps {[o.get_name() for o in a.get_overlapping_actors()]}")
     if t > 20 and not S["shot"]:
         unreal.AutomationLibrary.take_high_res_screenshot(1600, 900, "boot_pie.png")
         S["shot"] = True

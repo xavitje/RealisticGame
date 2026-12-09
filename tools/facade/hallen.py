@@ -177,7 +177,15 @@ def clad_wall(name, p0, p1, z0, z1, mat, coll, kind="trap", openings=(), pitch=N
                     bm.faces.new((grid[a][b], grid[a + 1][b], grid[a + 1][b + 1], grid[a][b + 1]))
     bm.normal_update()
     bs.uv_world(bm)
-    return bs.mesh_obj(name, bm, mat, coll)
+    o = bs.mesh_obj(name, bm, mat, coll)
+    # the rib flanks shaded only RIB_SHADE of their real tilt: 35-45 mm ribs every 18-25 cm are sub-pixel from ~40 m,
+    # and full-contrast flanks drew as big moire waves (zebra stripes) on the halls in Unreal (09-12)
+    me = o.data
+    me.normals_split_custom_set([(n * (1.0 - RIB_SHADE) + p.normal * RIB_SHADE).normalized() for p in me.polygons for _ in range(p.loop_total)])
+    return o
+
+
+RIB_SHADE = 0.35
 
 
 def wall_box(name, p0, p1, u0, u1, z0, z1, off0, off1, mat, coll):

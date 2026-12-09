@@ -81,7 +81,6 @@ def solid_wall(name, p0, p1, z0, z1, t, mat, coll, openings=()):
         vs = [bm.verts.new(a + d * u + n * o + Vector((0, 0, z))) for u in (u0, u1) for o in (-t, 0.0) for z in (za, zb)]
         for f in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
             bm.faces.new([vs[k] for k in f])
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bs.uv_world(bm)
     return bs.mesh_obj(name, bm, mat, coll)
@@ -785,7 +784,7 @@ NL = dict(kantoorkop="Hal met kantoorkop (bedrijfsvilla)", oudehal="Oudere hal (
 
 # ---------------------------------------------------------------------------- the plot around a hall
 
-GROUND = ("KV_inrit", "KV_parkeer", "KV_stoep", "KV_vakken", "KV_gras", "KV_strook")
+GROUND = ("KV_erf", "KV_inrit", "KV_parkeer", "KV_stoep", "KV_vakken", "KV_gras", "KV_strook")
 # thin things (5-25 mm bars and rods, leaf cards): in a tile they go in tile_<k>_dun without Nanite, which simplified
 # 1 cm geometry away (the reeds, 04-12)
 DUN = ("KV_spijl", "KV_gaas", "KV_haag", "KV_sh", "KV_heester", "KV_gas", "KV_fietsen", "BB_heras", "AB_vlag", "KK_vlag",
@@ -818,7 +817,7 @@ def kavel(t, W, D, G, info, coll, rng, nr, X0=-12.0, X1=None, YB=None, tile=Fals
     sL, sR = min(3.5, -X0 - 0.5), min(3.5, X1 - W - 0.5)     # green strips to the neighbours
     grass = bpy.data.materials.get("HT_gras") or ak.mat("KV_gras", lambda n: bs.lib("gras", n))
     asph = ak.mat("KV_asfalt", lambda n: bs.lib("asfalt", n, dirt=0.45, wear=0.4))
-    klink = ak.mat("KV_klinker", lambda n: bs.lib("klinkers", n, color=(0.42, 0.42, 0.42), dirt=0.4))
+    klink = ak.mat("KV_betontegel", lambda n: bs.lib("stoeptegels", n, dirt=0.4))   # grey concrete (klinkers = the red brick scan)
     paint = ak.mat("KV_verf", lambda n: bs.simple(n, (0.85, 0.85, 0.82), 0.6, noise=0.4, scale=4.0))
     kerb = ak.concrete()
     # the drive (8 m) at the right, parking bays in front of the building, the rest green
@@ -846,7 +845,7 @@ def kavel(t, W, D, G, info, coll, rng, nr, X0=-12.0, X1=None, YB=None, tile=Fals
     if park:
         out += shrubs("KV_heester_l", X0 + 1.0, px0 - 1.0, py0 + 0.5, fy - 1.0, coll, rng)
     out += shrubs("KV_heester_r", dx1 + 1.0, X1 - 1.0, hedge_y + 2.0, fy - 2.0, coll, rng)
-    if not tile:
+    if True:                  # also in a tile: its land is old brick klinkers, orange from above (Rafi 09-12: grey yards)
         out.append(bs.slab("KV_erf", (X0 + sL, fy, -0.03), (X1 - sR, YB - 2.0, 0.0), asph, coll=coll))
     for k, (a, b) in enumerate(((X0, X0 + sL), (X1 - sR, X1))):
         if b - a < 1.2:
