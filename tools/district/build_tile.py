@@ -20,6 +20,7 @@ import time
 
 import bpy
 import bmesh
+from mathutils import Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("street", "facade", "room", "lookdev", "materials", "aging"):
@@ -137,44 +138,113 @@ def hall_fit(poly, f, W0, D0, P=0.0):
     return None
 
 
+_MAIN = []
+
+
+def main_road(x, y):
+    """Whether (x, y) faces a main road of the plan (hoofdweg, ring, parallel road, motorway) within ~25 m."""
+    if not _MAIN:
+        plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
+        _MAIN.append([(r["line"], r["width"]) for r in plan["roads"] if r["kind"] in ("hoofdweg", "ring", "parallel", "snelweg")])
+    for line, w in _MAIN[0]:
+        for (x1, y1), (x2, y2) in zip(line, line[1:]):
+            dx, dy = x2 - x1, y2 - y1
+            t = max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / max(dx * dx + dy * dy, 1e-9)))
+            if math.hypot(x - x1 - t * dx, y - y1 - t * dy) < w / 2 + 25.0:
+                return True
+    return False
+
+
+# hall types on a plot (09-12, Rafi "Ja goed" on renders/stad/haltypes_v2): room left of / right of the hall, the front
+# zone (parking, the office head, occasions), the yard behind, the smallest hall, which plots it likes
+LAYOUT = dict(  # kind: (left, right, front, back, minW, minD, maxW)
+    kk=(4.0, 9.0, 20.0, 4.0, 30.0, 14.0, 70.0), ab=(4.0, 9.0, 22.0, 5.0, 30.0, 16.0, 60.0),
+    bb=(4.0, 23.0, 13.0, 8.0, 20.0, 14.0, 40.0), oh=(3.0, 7.0, 13.0, 5.0, 18.0, 16.0, 28.0),
+    dc=(4.0, 9.0, 14.0, 4.0, 48.0, 28.0, 999.0), gh=(4.0, 9.0, 16.0, 5.0, 36.0, 22.0, 999.0),
+    bu=(4.0, 9.0, 14.0, 5.0, 18.0, 12.0, 999.0), bk=(2.0, 6.0, 6.0, 2.0, 16.0, 10.0, 999.0))   # bk: units, small plot
+LIKES = dict(main=dict(ab=5, kk=4, dc=4, gh=3), corner=dict(kk=5, ab=3, gh=2, dc=2),
+             back=dict(oh=4, bb=4, bu=2))      # weights on top of 1 for every type that fits; bk only when nothing else does
+
+
 def hall(b, seed, coll):
-    """One of the three approved hall types on a bedrijfshal plot, chosen by the size that fits; False: the plot is
-    too small or odd for a hall (the old cladding box stays)."""
+    """A hall type with its dressed plot (hallen.py, hallen2.py) on a bedrijfshal plot: the type by where the plot
+    lies (main road: car dealer, office head; corner: office head; further in: older halls, builders, units) and
+    what fits; False: the plot is too small or odd for a hall (the old cladding box stays)."""
     import hallen
+    import hallen2
+    hallen2.CAR_TRIS = 12000
     f = max(b["fronts"], key=lambda q: q["width"])
     pts = [p[:2] for p in b["roof"][0]]
     (ax, ay), (bx, by) = f["a"], f["b"]
     L = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / L, (by - ay) / L
+    nx, ny = uy, -ux
     D0 = max(abs((x - ax) * (by - ay) / L - (y - ay) * (bx - ax) / L) for x, y in pts)
-    # what each type builds in front of its front line (facing -y): the distributiehal's office head with canopy ~12 m,
-    # the groothandel's entrance ~3 m, the units' canopies ~1 m. The whole hall stays on its plot: the front line
-    # moves that far inward (09-12, Rafi: "gebouwen in elkaar"; the office stuck 12 m into the plot in front)
-    def fit_for(P):
-        return hall_fit(pts, f, L - 1.0, D0 - 1.0 - P, P)
-    fit = fit_for(12.5)
-    kind = "dc" if fit and fit[0] >= 50 and fit[1] >= 32 else None
-    if not kind:
-        fit = fit_for(3.5)
-        kind = "gh" if fit and fit[0] >= 40 and fit[1] >= 26 else None
-    if not kind:
-        fit = fit_for(1.5)
-        kind = "bu"
-    print(f"[hal] {b['id']}: front {L:.0f} m, depth {D0:.0f} m, {kind} fit {fit and [round(v, 1) for v in fit[:2]]}", flush=True)
-    if not fit or fit[0] < 18 or fit[1] < 14:
-        return False
-    W, D, a, bb = fit
     rng = random.Random(seed)
     H0 = max(p[2] for p in b["roof"][0])
+    # the biggest rectangle on the plot: everything (hall and dressing) stays inside it, so on the plot (09-12, Rafi:
+    # "gebouwen in elkaar"; the distributiehal's office stuck 12 m into the plot in front)
+    rect = hall_fit(pts, f, L - 1.0, D0 - 1.0)
+    where = "main" if main_road((ax + bx) / 2, (ay + by) / 2) else ("corner" if b.get("corner") else "back")
+    fits = {}
+    if rect:
+        Wp, Dp = rect[:2]
+        for k, (l, r, P, bk, mw, md, xw) in LAYOUT.items():
+            W, D = min(Wp - l - r, xw), Dp - P - bk
+            if W >= mw and D >= md:
+                fits[k] = (l + (Wp - l - r - W), Wp - l - W - (Wp - l - r - W), P, bk, W, D)   # a capped hall gets the room on its left
+    pool = {k: 1 + LIKES[where].get(k, 0) for k in fits if k != "bk"} or {k: 1 for k in fits}
+    kind = rng.choices(list(pool), list(pool.values()))[0] if pool else None
+    print(f"[hal] {b['id']}: front {L:.0f} m, depth {D0:.0f} m, {where}, {kind} (fits {sorted(fits)})", flush=True)
     before = set(bpy.data.objects)
-    if kind == "dc":
-        hallen.distributiehal(0.0, rng, coll, W=W, D=D, H=max(H0, 10.0))
-    elif kind == "bu":
+    if kind:
+        l, r, P, bk, W, D = fits[kind]
+        a0 = rect[2]
+        a = (a0[0] + ux * l - nx * P, a0[1] + uy * l - ny * P)
+        t = dict(kk="kantoorkop", ab="autobedrijf", bb="bouwbedrijf", oh="oudehal").get(kind)
+        if t:
+            H = dict(kk=max(H0, 9.0), ab=max(H0, 7.0), bb=max(H0, 7.5), oh=6.0)[kind]
+            objs, W, H, brand, info = hallen2.TYPES[t](0.0, rng, coll, W=W, D=D, H=H)
+        else:
+            if kind == "dc":
+                res = hallen.distributiehal(0.0, rng, coll, W=W, D=D, H=max(H0, 10.0))
+            elif kind in ("bu", "bk"):
+                n = max(2, round(W / 10.0))
+                res = hallen.bedrijfsunits(0.0, rng, coll, n=n, UW=W / n, D=D, H=max(H0, 7.2))
+            else:
+                res = hallen.groothandel(0.0, rng, coll, W=W, D=D, H=max(H0, 8.0))
+            acc = hallen2.recolour([o for o in bpy.data.objects if o not in before], rng, kind)
+            t = dict(dc="distributiehal", bu="bedrijfsunits", bk="bedrijfsunits", gh="groothandel")[kind]
+            info = dict(front=dict(dc=-10.0, gh=-3.0, bu=-1.0, bk=-1.0)[kind], docks=[], name=res[3] or rng.choice(hallen.BRANDS), accent=acc)
+        hall_objs = set(bpy.data.objects)
+        hallen2.kavel(t, W, D, P, info, coll, rng, 2 + (seed % 97) * 2, X0=-l, X1=W + r, YB=D + bk, tile=True)
+        hallen2.type_extras(t, W, D, P, info, coll, rng, X0=-l)
+        dressing = [o for o in bpy.data.objects if o not in hall_objs]
+        bpy.context.view_layer.update()
+        # what sticks out of the plot rectangle (a lorry at a short side yard, a canopy item) is left out
+        def outside(o):
+            cs = [o.matrix_world @ Vector(c) for x in [o] + list(o.children_recursive) if x.type in ("MESH", "CURVE", "FONT")
+                  for c in x.bound_box]
+            return cs and any(c.x < -l - 0.05 or c.x > W + r + 0.05 or c.y < -P - 0.05 or c.y > D + bk + 0.05 for c in cs)
+        for o in [o for o in dressing if o.parent is None and outside(o)]:
+            for x in [o] + list(o.children_recursive):
+                bpy.data.objects.remove(x)
+        for o in bpy.data.objects:
+            if o not in hall_objs and o.name.startswith(hallen2.DUN):
+                o["dun"] = True
+        for o in bpy.data.objects:          # the children of a thin group too
+            if o not in hall_objs and o.parent and o.parent.get("dun"):
+                o["dun"] = True
+        bb = (a[0] + ux * W, a[1] + uy * W)
+    else:          # no dressed hall fits: the plain units, front on the plot edge (as before 09-12)
+        fit = hall_fit(pts, f, L - 1.0, D0 - 2.5, 1.5)
+        if not fit or fit[0] < 18 or fit[1] < 14:
+            return False
+        W, D, a, bb = fit
         n = max(2, round(W / 10.0))
         hallen.bedrijfsunits(0.0, rng, coll, n=n, UW=W / n, D=D, H=max(H0, 7.2))
-    else:
-        hallen.groothandel(0.0, rng, coll, W=W, D=D, H=max(H0, 8.0))
     new = [o for o in bpy.data.objects if o not in before]
-    for o in new:                       # letters are text curves: meshes for the export
+    for o in new:                       # letters and tubes are text curves / curves: meshes for the export
         if o.type in ("FONT", "CURVE"):
             bpy.context.view_layer.objects.active = o
             for x in bpy.context.view_layer.objects:
@@ -182,7 +252,7 @@ def hall(b, seed, coll):
             bpy.ops.object.convert(target="MESH")
     piv = bpy.data.objects.new(f"Hal_{b['id']}", None)
     coll.objects.link(piv)
-    for o in [o for o in bpy.data.objects if o not in before and o.parent is None and o is not piv]:
+    for o in [o for o in bpy.data.objects if o not in before and o.parent is None and o is not piv and o.users_collection]:
         o.parent = piv
     brs.place([o for o in piv.children][:1] or [piv], dict(a=a, b=bb), 0.0)
     return True
@@ -349,6 +419,9 @@ def main():
     # 04-12: reeds in their own mesh without Nanite (Nanite simplified the 1 cm stalks away; preserve-area made sheets)
     reeds = [o for o in statics if o.name.startswith("P_riet")]
     statics = [o for o in statics if not o.name.startswith("P_riet")]
+    # 09-12: the halls' thin dressing (bar and mesh fences, hedges, gas cage, bikes, flags) likewise without Nanite
+    dun = [o for o in statics if o.get("dun")]
+    statics = [o for o in statics if not o.get("dun")]
     # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
     props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
     statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
@@ -357,6 +430,8 @@ def main():
         groups[f"tile_{a.tile}_props"] = props
     if reeds:
         groups[f"tile_{a.tile}_riet"] = reeds
+    if dun:
+        groups[f"tile_{a.tile}_dun"] = dun
     realized = export_ue.realize_all(groups)
     bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
     if bad:

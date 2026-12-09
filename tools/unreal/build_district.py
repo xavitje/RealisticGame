@@ -160,7 +160,7 @@ def stage_assets():
     empty = 0
     keys = set(filter(None, os.environ.get("LAB_KEYS", "").split(",")))     # only these tiles (and their layers)
     for f in sorted(EXP.glob("tile_*.fbx")):
-        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "") not in keys:
+        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "").replace("_dun", "") not in keys:
             continue
         path = f"{G}/Meshes/SM_{f.stem}"
         ua = content / G[len("/Game/"):] / "Meshes" / f"SM_{f.stem}.uasset"
@@ -188,7 +188,7 @@ def stage_assets():
                                     if f.stem.endswith(("_float", "_riet")) or "_proto_" in f.stem
                                     else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         # polder: the decimated scans (tile_proto_<scan>, thinned leaf cards) stay non-Nanite like the reeds
-        if not fresh and not f.stem.endswith("_riet") and "_proto_" not in f.stem:   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
+        if not fresh and not f.stem.endswith(("_riet", "_dun")) and "_proto_" not in f.stem:   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")

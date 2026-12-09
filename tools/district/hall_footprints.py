@@ -53,7 +53,7 @@ for k in keys:
         pts = []
         names = set()
         for o in bpy.data.objects:
-            if o.type == "MESH":
+            if o.type == "MESH" and o.users_collection and not o.name.startswith(("LeafCard", "Water")):   # as build_tile exports
                 mw = o.matrix_world
                 pts += [tuple(round(c, 2) for c in (mw @ v.co).xy) for v in o.data.vertices]
                 names.add(o.name.split("_")[0])

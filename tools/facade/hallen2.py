@@ -506,10 +506,54 @@ def mast(tag, loc, coll, h=10.0):
     return ak.group(tag, out, loc, 0.0, coll)
 
 
+_CARS = {}
+CAR_TRIS = 0          # > 0: decimate each car model to about this many triangles
+
+
 def car(path_i, loc, yaw, coll, rng):
+    """A parked car (assets/life/cars) in one of the CAR_PAINT colours: each model and colour is imported once, then
+    linked copies (shared meshes); the template is in no collection, so it is neither rendered nor exported."""
     if not CARS:
         return []
-    return hallen.import_model(CARS[path_i % len(CARS)], loc, yaw, coll, paint=rng.choice(CAR_PAINT))
+    path, paint = CARS[path_i % len(CARS)], rng.choice(CAR_PAINT)
+    key = (str(path), paint)
+    try:
+        _CARS.get(key, [bpy.context.scene])[0].name
+    except ReferenceError:              # a new scene removed the template: import again
+        del _CARS[key]
+    if key not in _CARS:
+        new = hallen.import_model(path, (0.0, 0.0, 0.0), 0.0, coll, paint=paint)
+        if not new:
+            return []
+        tpl = new[0]
+        while tpl.parent:
+            tpl = tpl.parent
+        if CAR_TRIS:                    # in a district tile: ~110k triangles a car made the tiles 20x heavier
+            meshes = [o for o in new if o.type == "MESH"]
+            tot = sum(len(p.vertices) - 2 for o in meshes for p in o.data.polygons)
+            if tot > CAR_TRIS:
+                for o in meshes:
+                    o.modifiers.new("Dec", "DECIMATE").ratio = CAR_TRIS / tot
+                bpy.context.view_layer.update()
+                dg = bpy.context.evaluated_depsgraph_get()
+                for o in meshes:
+                    me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+                    o.modifiers.clear()
+                    o.data = me
+        for o in new + [tpl]:
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+        _CARS[key] = (tpl, tpl.location.z, new)
+    tpl, z, objs = _CARS[key]
+    piv = bpy.data.objects.new(f"auto_{path.parent.name}", None)
+    coll.objects.link(piv)
+    cp = {o: o.copy() for o in objs}
+    for o, c in cp.items():
+        coll.objects.link(c)
+        c.parent = piv if o.parent is tpl else cp.get(o.parent)
+    piv.location = (loc[0], loc[1], loc[2] + z)
+    piv.rotation_euler.z = yaw
+    return [piv]
 
 
 def shrubs(tag, x0, x1, y0, y1, coll, rng, h=(0.8, 1.6)):
@@ -741,74 +785,113 @@ NL = dict(kantoorkop="Hal met kantoorkop (bedrijfsvilla)", oudehal="Oudere hal (
 
 # ---------------------------------------------------------------------------- the plot around a hall
 
+GROUND = ("KV_inrit", "KV_parkeer", "KV_stoep", "KV_vakken", "KV_gras", "KV_strook")
+# thin things (5-25 mm bars and rods, leaf cards): in a tile they go in tile_<k>_dun without Nanite, which simplified
+# 1 cm geometry away (the reeds, 04-12)
+DUN = ("KV_spijl", "KV_gaas", "KV_haag", "KV_sh", "KV_heester", "KV_gas", "KV_fietsen", "BB_heras", "AB_vlag", "KK_vlag",
+       "BB_steiger")
 
-def kavel(t, W, D, G, info, coll, rng, nr):
-    """Dress the plot of a hall of width W, depth D, front zone G deep (street kerb at y = -G), sides 12 m.
-    info: from the type (front line, docks, name, accent colour)."""
+
+def recolour(objs, rng, kind):
+    """An approved hall type (hallen.py) in another matt colour: its cladding and accent materials swapped."""
+    cn = rng.choice(("witgrijs", "antraciet", "donkergroen", "roodbruin", "witgrijs"))
+    bn = rng.choice(list(BRAND))
+    clad, acc = matt(f"RC_clad_{cn}", CLAD[cn]), hallen.coated(f"RC_acc_{bn}", BRAND[bn])
+    for o in objs:
+        for sl in getattr(o, "material_slots", []):
+            if sl.material and sl.material.name.startswith("HL_clad"):
+                sl.material = clad
+            elif sl.material and sl.material.name.startswith(("HL_acc", "HL_letters")):
+                sl.material = acc
+    return BRAND[bn]
+
+
+def kavel(t, W, D, G, info, coll, rng, nr, X0=-12.0, X1=None, YB=None, tile=False):
+    """Dress the plot of a hall of width W, depth D: the front zone G deep (street at y = -G), the plot from x = X0 to
+    X1 and back to y = YB (default 12 m sides, 10 m behind). info: from the type (front line, docks, name, accent).
+    tile: in a district tile the ground (asphalt yard, ditch) is already there: the green, the drive and the parking go
+    on it 2 cm higher, no ditch."""
     out = []
+    X1 = W + 12.0 if X1 is None else X1
+    YB = D + 10.0 if YB is None else YB
     fy = info.get("front", 0.0)                   # the building line (villa front or hall front)
-    X0, X1 = -12.0, W + 12.0
+    sL, sR = min(3.5, -X0 - 0.5), min(3.5, X1 - W - 0.5)     # green strips to the neighbours
     grass = bpy.data.materials.get("HT_gras") or ak.mat("KV_gras", lambda n: bs.lib("gras", n))
     asph = ak.mat("KV_asfalt", lambda n: bs.lib("asfalt", n, dirt=0.45, wear=0.4))
     klink = ak.mat("KV_klinker", lambda n: bs.lib("klinkers", n, color=(0.42, 0.42, 0.42), dirt=0.4))
     paint = ak.mat("KV_verf", lambda n: bs.simple(n, (0.85, 0.85, 0.82), 0.6, noise=0.4, scale=4.0))
     kerb = ak.concrete()
     # the drive (8 m) at the right, parking bays in front of the building, the rest green
-    dx0, dx1 = W - 2.0, W + 6.0
-    out.append(bs.slab("KV_inrit", (dx0, -G, -0.03), (dx1, fy, 0.0), asph, coll=coll))
-    px0, px1 = (2.0, min(dx0 - 1.0, 2.0 + 2.5 * 10)) if t != "autobedrijf" else (-10.0, dx0 - 1.0)
+    dx0, dx1 = W - 2.0, min(W + 6.0, X1 - sR)
+    out.append(bs.slab("KV_inrit", (dx0, -G, -0.03), (dx1, fy, 0.01), asph, coll=coll))
+    px0, px1 = (2.0, min(dx0 - 1.0, 2.0 + 2.5 * 10)) if t != "autobedrijf" else (max(-10.0, X0 + sL + 1.0), dx0 - 1.0)
     py0, py1 = fy - 5.5 - 6.0, fy - 0.5           # bays 5.0 m + 6 m aisle
-    out.append(bs.slab("KV_parkeer", (px0, py0, -0.03), (px1, py1, 0.0), klink, coll=coll))
-    out.append(bs.slab("KV_stoep", (-2.0 if t != "kantoorkop" else 0.0, fy - 0.5, -0.02), (dx0, fy + 0.02, 0.1), kerb, coll=coll)) if t != "oudehal" else None
-    n_b = int((px1 - px0) / 2.5)
-    lines = [((px0 + k * 2.5, py1 - 5.0, 0.0), (px0 + k * 2.5 + 0.1, py1 - 0.3, 0.004)) for k in range(n_b + 1)]
-    out.append(boxes("KV_vakken", lines, paint, coll))
-    # green: between kerb and parking, the left side, and the strip between the plots
-    out.append(bs.slab("KV_gras_voor", (X0, -G, -0.04), (X1, -G + (G + py0) * 1.0, 0.0), grass, coll=coll))
-    out.append(bs.slab("KV_gras_l", (X0, py0, -0.04), (px0, fy, 0.0), grass, coll=coll))
+    park = py0 > -G + 1.5                         # room for the bays between the hedge and the building
+    if park:
+        out.append(bs.slab("KV_parkeer", (px0, py0, -0.03), (px1, py1, 0.01), klink, coll=coll))
+    if t != "oudehal":
+        out.append(bs.slab("KV_stoep", (-2.0 if t != "kantoorkop" else 0.0, fy - 0.5, -0.02), (dx0, fy + 0.02, 0.1), kerb, coll=coll))
+    n_b = int((px1 - px0) / 2.5) if park else 0
+    if park:
+        out.append(boxes("KV_vakken", [((px0 + k * 2.5, py1 - 5.0, 0.01), (px0 + k * 2.5 + 0.1, py1 - 0.3, 0.014)) for k in range(n_b + 1)], paint, coll))
+    # green: between kerb and parking, the left side, the right of the drive, the strips between the plots
+    gy = py0 if park else fy
+    out.append(bs.slab("KV_gras_voor", (X0, -G, -0.04), (X1, gy, 0.0), grass, coll=coll))
+    out.append(bs.slab("KV_gras_l", (X0, gy, -0.04), (px0 if park else 0.0, fy, 0.0), grass, coll=coll))
     out.append(bs.slab("KV_gras_r", (dx1, -G, -0.04), (X1, fy, 0.0), grass, coll=coll))
     hedge_y = -G + 1.0
     for k, (a, b) in enumerate(((X0 + 0.5, dx0 - 0.5), (dx1 + 0.5, X1 - 0.5))):
-        out += nb.shrub(f"KV_haag{k}", (a, hedge_y, 0.0), (b, hedge_y + 0.7, rng.uniform(0.55, 0.7)), coll, rng)
-    out += shrubs("KV_heester_l", X0 + 1.0, px0 - 1.0, py0 + 0.5, fy - 1.0, coll, rng)
+        if b - a > 1.0:
+            out += nb.shrub(f"KV_haag{k}", (a, hedge_y, 0.0), (b, hedge_y + 0.7, rng.uniform(0.55, 0.7)), coll, rng)
+    if park:
+        out += shrubs("KV_heester_l", X0 + 1.0, px0 - 1.0, py0 + 0.5, fy - 1.0, coll, rng)
     out += shrubs("KV_heester_r", dx1 + 1.0, X1 - 1.0, hedge_y + 2.0, fy - 2.0, coll, rng)
-    # the sides: 3.5 m green strip with shrubs to the neighbours (X0..X0+3.5, X1-3.5..X1), the yard between
-    out.append(bs.slab("KV_erf", (X0 + 3.5, fy, -0.03), (X1 - 3.5, D + 8.0, 0.0), asph, coll=coll))
-    for k, (a, b) in enumerate(((X0, X0 + 3.5), (X1 - 3.5, X1))):
-        out.append(bs.slab(f"KV_strook{k}", (a, fy, -0.04), (b, D + 10.0, 0.0), grass, coll=coll))
+    if not tile:
+        out.append(bs.slab("KV_erf", (X0 + sL, fy, -0.03), (X1 - sR, YB - 2.0, 0.0), asph, coll=coll))
+    for k, (a, b) in enumerate(((X0, X0 + sL), (X1 - sR, X1))):
+        if b - a < 1.2:
+            continue
+        out.append(bs.slab(f"KV_strook{k}", (a, fy, -0.04), (b, YB, 0.0), grass, coll=coll))
         y = fy + 3.0
         j = 0
-        while y < D + 7.0:
+        while y < YB - 3.0:
             hh = rng.uniform(0.9, 1.8)
-            out += nb.shrub(f"KV_sh{k}_{j}", (a + rng.uniform(0.3, 0.8), y, 0.0), (b - rng.uniform(0.3, 0.8), y + rng.uniform(1.0, 2.5), hh), coll, rng)
+            out += nb.shrub(f"KV_sh{k}_{j}", (a + rng.uniform(0.2, 0.5), y, 0.0), (b - rng.uniform(0.2, 0.5), y + rng.uniform(1.0, 2.5), hh), coll, rng)
             y += rng.uniform(2.0, 4.5)
             j += 1
-    # the ditch at the back: grass banks down to water
-    wy0, wy1 = D + 10.0, D + 16.0
-    out.append(bs.slab("KV_talud", (X0 - 30.0, D + 8.0, -0.04), (X1 + 30.0, wy0, 0.0), grass, coll=coll))
-    bank = ak.mat("KV_slib", lambda n: bs.lib("slib", n))
-    bm = bmesh.new()
-    pr = [(wy0, 0.0), (wy0 + 2.0, -1.1), (wy1 - 2.0, -1.1), (wy1, 0.0)]
-    vs = [[bm.verts.new((x, y, z)) for y, z in pr] for x in (X0 - 30.0, X1 + 30.0)]
-    for i in range(3):
-        bm.faces.new((vs[0][i], vs[1][i], vs[1][i + 1], vs[0][i + 1]))
-    bs.uv_world(bm)
-    out.append(bs.mesh_obj("KV_sloot", bm, bank, coll))
-    water = ak.mat("KV_water", lambda n: ak._water_mat(n))
-    out.append(bs.slab("KV_water", (X0 - 30.0, wy0 + 0.6, -0.75), (X1 + 30.0, wy1 - 0.6, -0.74), water, coll=coll))
-    out.append(bs.slab("KV_overkant", (X0 - 30.0, wy1, -0.04), (X1 + 30.0, wy1 + 80.0, 0.0), grass, coll=coll))
+    if not tile:              # the ditch at the back: grass banks down to water
+        wy0, wy1 = YB, YB + 6.0
+        out.append(bs.slab("KV_talud", (X0 - 30.0, YB - 2.0, -0.04), (X1 + 30.0, wy0, 0.0), grass, coll=coll))
+        bank = ak.mat("KV_slib", lambda n: bs.lib("slib", n))
+        bm = bmesh.new()
+        pr = [(wy0, 0.0), (wy0 + 2.0, -1.1), (wy1 - 2.0, -1.1), (wy1, 0.0)]
+        vs = [[bm.verts.new((x, y, z)) for y, z in pr] for x in (X0 - 30.0, X1 + 30.0)]
+        for i in range(3):
+            bm.faces.new((vs[0][i], vs[1][i], vs[1][i + 1], vs[0][i + 1]))
+        bs.uv_world(bm)
+        out.append(bs.mesh_obj("KV_sloot", bm, bank, coll))
+        water = ak.mat("KV_water", lambda n: ak._water_mat(n))
+        out.append(bs.slab("KV_water", (X0 - 30.0, wy0 + 0.6, -0.75), (X1 + 30.0, wy1 - 0.6, -0.74), water, coll=coll))
+        out.append(bs.slab("KV_overkant", (X0 - 30.0, wy1, -0.04), (X1 + 30.0, wy1 + 80.0, 0.0), grass, coll=coll))
+    if tile:                  # on the tile's own yard asphalt: 2 cm up, no z-fight
+        for o in out:
+            if o.name.startswith(GROUND):
+                o.location.z += 0.02
     # fences: the bar fence in line with the building's front, from the building to both side strips, a gate at
-    # the drive; the double-rod mesh with a sliding gate on the side and back
-    out += bar_fence("KV_spijl_l", X0 + 3.5, 0.0 if t != "bouwbedrijf" else -0.5, fy - 0.3, coll)
-    out += bar_fence("KV_spijl_r", W + 0.2, X1 - 3.5, fy - 0.3, coll, gate=(W + 0.5, W + 7.0) if t not in ("autobedrijf",) else None)
-    out += mesh_fence("KV_gaas_a", X0 + 3.5, X1 - 3.5, D + 7.5, coll)
+    # the drive; the double-rod mesh along the back
+    out += bar_fence("KV_spijl_l", X0 + sL, 0.0 if t != "bouwbedrijf" else -0.5, fy - 0.3, coll)
+    if X1 - sR > W + 7.5:
+        out += bar_fence("KV_spijl_r", W + 0.2, X1 - sR, fy - 0.3, coll, gate=(W + 0.5, W + 7.0) if t != "autobedrijf" else None)
+    if YB - 0.6 > D + 1.0:
+        out += mesh_fence("KV_gaas_a", X0 + sL, X1 - sR, YB - 0.6, coll)
     # advertising column at the drive
-    out += ad_column("KV_zuil", (dx1 + 1.5, -G + 3.0, 0.0), 0.0, coll, info["name"], nr, info["accent"])
+    out += ad_column("KV_zuil", (min(dx1 + 1.5, X1 - 0.6), -G + 3.0, 0.0), 0.0, coll, info["name"], nr, info["accent"])
     # cars parked in front (most bays full), a bicycle rack under the office windows, bins and a gas cage at the side
     for k in range(n_b):
         if rng.random() < (0.65 if t != "autobedrijf" else 0.9):
             out += car(k + nr, (px0 + 1.25 + k * 2.5, py1 - 2.6, 0.0), math.radians(90 + rng.uniform(-3, 3)), coll, rng)
-    out += ak.fietsenrek("KV_fietsen", (max(px0, 1.0) + 0.5, fy - 1.0 if t != "kantoorkop" else fy - 1.2, 0.0), 0.0, 6, coll, rng) if t != "autobedrijf" else []
+    if t != "autobedrijf":
+        out += ak.fietsenrek("KV_fietsen", (max(px0, 1.0) + 0.5, fy - 1.2 if park else fy - 0.9, 0.0), 0.0, 6, coll, rng)
     sx = W + 1.5
     for k in range(3):
         out += ak.kliko(f"KV_kliko{k}", (sx + 0.4 + k * 0.7, fy + 3.0, 0.0), math.pi / 2, rng.choice(("grijs", "groen")), coll, rng)
@@ -816,34 +899,38 @@ def kavel(t, W, D, G, info, coll, rng, nr):
         out += roll_container(f"KV_rc{k}", (sx + 0.8 + k * 1.5, fy + 5.0, 0.0), math.pi / 2 + rng.uniform(-0.2, 0.2), coll, rng)
     out += gas_cage("KV_gas", (sx + 1.2, fy + 8.5, 0.0), math.pi / 2, coll, rng)
     # yard light masts
-    for k, (x, y) in enumerate(((X0 + 4.5, D * 0.5), (X1 - 4.5, D * 0.3), (X1 - 4.5, D + 4.0))):
+    for k, (x, y) in enumerate(((X0 + sL * 0.6, D * 0.5), (X1 - sR * 0.6, D * 0.3), (X1 - sR * 0.6, min(D + 4.0, YB - 1.0)))):
         out += mast(f"KV_mast{k}", (x, y, 0.0), coll)
-    # docks: lorries with trailers backed up to them, pallets stacked by the dock
+    # docks: lorries with trailers backed up to them
     for k, (side, u) in enumerate(info.get("docks", [])):
         if side == "r" and k % 2 == 0:
             out += truck(f"KV_truck{k}", (W + 0.9, u + 1.5, 0.0), 0.0, coll, rng)
     pal = ASSETS / "museum_props" / "pallets.glb"
-    if pal.exists():
+    if pal.exists() and not tile:
         hallen.import_model(pal, (W + 2.0, D - 2.0, 0.0), 0.3, coll)
     return out
 
 
-def type_extras(t, W, D, G, info, coll, rng):
+def type_extras(t, W, D, G, info, coll, rng, X0=-12.0):
     """What only one type has on its plot."""
     out = []
+    xs = X0 + 1.5
     if t == "autobedrijf":                      # occasions in a row on the forecourt, flags, a price board
+        white = bpy.data.materials.get("HL_white") or bs.simple("HL_white", (0.8, 0.8, 0.78), 0.5)
         for k in range(7):
-            out += car(k + 2, (-9.0 + k * 2.8, -G + 5.5, 0.0), math.radians(90), coll, rng)
-            out.append(bs.slab(f"AB_prijs{k}", (-9.0 + k * 2.8 - 0.25, -G + 5.5 - 1.35, 1.05), (-9.0 + k * 2.8 + 0.25, -G + 5.5 - 1.3, 1.3),
-                               bpy.data.materials.get("HL_white") or bs.simple("HL_white", (0.8, 0.8, 0.78), 0.5), coll=coll))
+            x = xs + 1.2 + k * 2.8
+            if x > W - 4.0:
+                break
+            out += car(k + 2, (x, -G + 5.5, 0.0), math.radians(90), coll, rng)
+            out.append(bs.slab(f"AB_prijs{k}", (x - 0.25, -G + 4.15, 1.05), (x + 0.25, -G + 4.2, 1.3), white, coll=coll))
         for k in range(4):
-            out += flagpole(f"AB_vlag{k}", (-10.0 + k * 5.0, -G + 2.0, 0.0), coll, info["accent"] if k % 2 == 0 else (0.85, 0.85, 0.85), rng)
+            out += flagpole(f"AB_vlag{k}", (xs + 2.0 + k * 5.0, -G + 2.0, 0.0), coll, info["accent"] if k % 2 == 0 else (0.85, 0.85, 0.85), rng)
         sign = hallen.coated("AB_bordkleur", info["accent"])
-        out.append(bs.slab("AB_bord_paal0", (-11.5, -G + 8.5, 0.0), (-11.35, -G + 8.65, 3.6), ak.galv(), coll=coll))
-        out.append(bs.slab("AB_bord_paal1", (-7.65, -G + 8.5, 0.0), (-7.5, -G + 8.65, 3.6), ak.galv(), coll=coll))
-        out.append(bs.slab("AB_bord", (-11.6, -G + 8.4, 2.2), (-7.4, -G + 8.5, 3.6), sign, coll=coll))
-        out.append(letters("AB_bordtekst", "OCCASIONS", (-9.5, -G + 8.38, 2.95), 0.5, bpy.data.materials["HL_white"], coll))
-        out.append(letters("AB_bordtekst2", "APK  ONDERHOUD", (-9.5, -G + 8.38, 2.4), 0.3, bpy.data.materials["HL_white"], coll))
+        out.append(bs.slab("AB_bord_paal0", (xs, -G + 8.5, 0.0), (xs + 0.15, -G + 8.65, 3.6), ak.galv(), coll=coll))
+        out.append(bs.slab("AB_bord_paal1", (xs + 3.85, -G + 8.5, 0.0), (xs + 4.0, -G + 8.65, 3.6), ak.galv(), coll=coll))
+        out.append(bs.slab("AB_bord", (xs - 0.1, -G + 8.4, 2.2), (xs + 4.1, -G + 8.5, 3.6), sign, coll=coll))
+        out.append(letters("AB_bordtekst", "OCCASIONS", (xs + 2.0, -G + 8.38, 2.95), 0.5, white, coll))
+        out.append(letters("AB_bordtekst2", "APK  ONDERHOUD", (xs + 2.0, -G + 8.38, 2.4), 0.3, white, coll))
     if t == "bouwbedrijf":                      # the storage yard behind the canopy
         cx0, cx1, cy0, cy1 = info["canopy"]
         for k in range(6):
@@ -852,11 +939,11 @@ def type_extras(t, W, D, G, info, coll, rng):
         for k in range(4):
             out += brick_pallet(f"BB_bpy{k}", (cx0 + 6.0 + k * 1.3, D + 2.5, 0.0), 0.0, coll, rng)
         out += skip("BB_skip", (cx0 + 13.0, D + 3.0, 0.0), 0.0, coll, rng)
-        out += ak.bouwkeet("BB_keet", (-11.0, 4.0, 0.0), math.pi / 2, coll, rng)
+        out += ak.bouwkeet("BB_keet", (cx1 - 3.5, D + 5.5, 0.0), 0.0, coll, rng)
         for k in range(3):
             out += roll_container(f"BB_rc{k}", (cx0 + 8.0 + k * 1.5, cy0 - 1.2, 0.0), 0.0, coll, rng)
         out += ak.bouwhek("BB_heras", (cx1 + 0.5, cy0, 0.0), math.pi / 2, 4, coll, rng)
-        # scaffolding material: stacked frames and tubes in a rack
+        # scaffolding material: stacked tubes and frames by the fence
         rack = [[(cx0 + 15.0, D + 1.5 + (i % 8) * 0.07, 0.1 + (i // 8) * 0.07, 0.024), (cx0 + 15.0 + 6.0, D + 1.5 + (i % 8) * 0.07, 0.1 + (i // 8) * 0.07, 0.024)] for i in range(40)]
         out.append(sp._curve("BB_steigerbuizen", rack, ak.galv(), coll, res=2))
         frames = []
@@ -864,6 +951,6 @@ def type_extras(t, W, D, G, info, coll, rng):
             x = cx0 + 15.0 + k * 0.08
             frames.append([(x, D + 3.0, 0.05, 0.024), (x, D + 3.0, 2.0, 0.024), (x, D + 3.73, 2.0, 0.024), (x, D + 3.73, 0.05, 0.024)])
         out.append(sp._curve("BB_steigerframes", frames, ak.galv(), coll, res=2))
-    if t == "kantoorkop":                       # a flower bed and a flag at the entrance
+    if t == "kantoorkop":                       # a flag at the entrance
         out += flagpole("KK_vlag", (W * 0.45 - 1.0, info["front"] - 4.0, 0.0), coll, info["accent"], rng, h=7.0)
     return out

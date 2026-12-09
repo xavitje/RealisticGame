@@ -89,7 +89,7 @@ def main():
     bwc.load_all()
     own, real = ((), ()) if os.environ.get("LAB_KEYS") else MOVED[GROUP]
     alt = "|".join(re.escape(k) for k in keys)
-    pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_riet|_boom\d+)?$")
+    pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_riet|_dun|_boom\d+)?$")
     boxes = [old_plot(n) for n in own + real]
     gone = 0
     for a in eas.get_all_level_actors():
@@ -110,7 +110,7 @@ def main():
             missing.append(k)
             continue
         t = json.loads(f.read_text(encoding="utf-8"))
-        for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False)):
+        for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False), ("_dun", True)):
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{suf}")
             if sm and suf == "_riet":
                 reed_lods(sm)
@@ -141,6 +141,22 @@ def main():
     for name in real:
         bgc.place_real(eas, name)
     assert n_t >= 0.9 * len(keys), f"only {n_t} of {len(keys)} v2 tiles placed (missing {missing[:10]}): build/import first"
+    # 09-12: the 100 m water planes over dry land in this district off (a teleport landed the player on them, swimming
+    # until the tiles streamed in); tools/city/dry_water.py lists them
+    dry_f = ROOT / "assets" / "street" / "stad2" / "dry_water.json"
+    dry = {tuple(c) for c in json.loads(dry_f.read_text(encoding="utf-8")).get(GROUP, [])} if dry_f.exists() else set()
+    n_dry = 0
+    for a in eas.get_all_level_actors() if dry else []:
+        c = a.get_component_by_class(unreal.StaticMeshComponent)
+        if not c or not c.static_mesh or c.static_mesh.get_name() != "Plane":
+            continue
+        loc = a.get_actor_location()
+        if (round(loc.x / 100), round(-loc.y / 100)) in dry:
+            a.set_actor_hidden_in_game(True)
+            a.set_actor_enable_collision(False)
+            a.tags = [t for t in a.tags if str(t) != "lab_water"]
+            n_dry += 1
+    unreal.log_warning(f"[ue] Wereld {GROUP}: {n_dry} dry water planes off")
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] Wereld {GROUP}: removed {gone} v1 actors, placed {n_t} v2 tiles, {n_p} props meshes, "
                        f"{n_f} floating layers, {n_tree} trees, moved {list(own + real)}; missing {missing}; saved")

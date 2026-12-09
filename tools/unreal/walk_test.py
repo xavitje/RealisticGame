@@ -22,7 +22,8 @@ UPROJ = next(PROJ.glob("*.uproject"))
 # name: (x, y, ground z cm) in stadsplan metres (UE x = 100 x, UE y = -100 y), ground from the collision probe of 07-12
 SPOTS = dict(stad2_binnenstad=(50.0, 550.0, 3), stad2_nieuwbouw=(-1350.0, -950.0, 12), stad_oud=(-950.0, -950.0, 0),
              polder_weg=(678.3, -1650.0, 60), polder_wei=(-650.0, -3150.0, 18), gracht=(-1150.0, -850.0, 0),
-             polder_gras=(-3150.0, 150.0, 18))     # the gras_v2 pasture view; 07-12 the player fell through there (streaming)
+             polder_gras=(-3150.0, 150.0, 18),     # the gras_v2 pasture view; 07-12 the player fell through there (streaming)
+             bedr_a=(623.0, -639.6, 0), bedr_b=(831.8, -628.6, 0), bedr_c=(822.9, -458.9, 0))   # 09-12: Rafi swam on the bedrijventerrein
 
 
 def run(name, x, y, gz):
