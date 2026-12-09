@@ -26,8 +26,10 @@ import build_world_city as bwc    # noqa: E402
 G = "/Game/PolderTegels"
 PEXP = ROOT / "unreal" / "export" / "polder"
 SEXP = ROOT / "unreal" / "export" / "stad2"
-STREET = ("linde_1", "rode_eik_3", "kastanje_1", "rode_eik_1", "linde_1", "kastanje_2", "rode_eik_2")
-PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_1", "kastanje_2", "linde_1", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
+# 09-12 Unreal test: kastanje_1 showed bare twigs through the crown and huge leaf cards, linde_1's trunk base flared like
+# a skirt at eye level; the red oak scans hold up close, so streets get those until linde/kastanje are fixed
+STREET = ("rode_eik_1", "rode_eik_2", "rode_eik_3")
+PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_2", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
 MIXED = ("park", "tuinstad")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 

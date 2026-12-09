@@ -796,3 +796,5 @@
 {"type": "end", "id": "dry_ring", "result": "ok | ", "time": "2026-12-09T22:11:27.743414+01:00"}
 {"type": "start", "id": "unreal_test_snelweg", "title": "Snelweg shots", "desc": "na waterplaat uit", "time": "2026-12-09T22:11:35.084231+01:00"}
 {"type": "end", "id": "unreal_test_snelweg", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:21:50.708031+01:00"}
+{"type": "start", "id": "snelweg_reimport", "title": "Snelweg tegels", "desc": "met grond", "time": "2026-12-09T22:25:41.218047+01:00"}
+{"type": "end", "id": "snelweg_reimport", "result": "ok | Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T22:28:06.419625+01:00"}

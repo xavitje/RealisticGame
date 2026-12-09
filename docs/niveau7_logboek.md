@@ -392,8 +392,9 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 386 | Probe | 09-12 22:07:53 | 09-12 22:10:13 | 0:02:20 | water op snelweg | ok |  |
 | 387 | Droog snelweg | 09-12 22:10:42 | 09-12 22:11:27 | 0:00:45 | waterplaat 8_-10 uit | ok |  |
 | 388 | Snelweg shots | 09-12 22:11:35 | 09-12 22:21:50 | 0:10:15 | na waterplaat uit | ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden'] |
+| 389 | Snelweg tegels | 09-12 22:25:41 | 09-12 22:28:06 | 0:02:25 | met grond | ok | Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 |
 
-Totaal gelogde activiteitstijd: 1 day, 11:03:43
+Totaal gelogde activiteitstijd: 1 day, 11:06:08
 
 ## Notities (vondsten, fouten, beslissingen)
 
