@@ -113,9 +113,10 @@ def bank(tile, coll, rng):
             bpy.data.objects.remove(v)
 
 
-def hall_fit(poly, f, W0, D0):
+def hall_fit(poly, f, W0, D0, P=0.0):
     """The biggest hall rectangle (front on a -> b, depth inward) that stays inside the plot: width and depth shrink
-    together until it fits (the plots are convex quads: all four corners inside is enough; no shapely in Blender)."""
+    together until it fits (the plots are convex quads: all four corners inside is enough; no shapely in Blender).
+    P: the hall's front line lies that far inward (what it builds in front of it then stays on the plot too)."""
     def inside(x, y):
         hit = False
         for (x1, y1), (x2, y2) in zip(poly, poly[-1:] + poly[:-1]):
@@ -129,9 +130,9 @@ def hall_fit(poly, f, W0, D0):
     W, D = W0, D0
     for _ in range(40):
         m = (L - W) / 2
-        c = [(ax + ux * (m + s) - nx * d, ay + uy * (m + s) - ny * d) for s, d in ((0.3, 0), (W - 0.3, 0), (W, D), (0, D))]
+        c = [(ax + ux * (m + s) - nx * d, ay + uy * (m + s) - ny * d) for s, d in ((0.3, 0), (W - 0.3, 0), (W, D + P), (0, D + P))]
         if all(inside(x - 0.3 * nx, y - 0.3 * ny) for x, y in c):    # front corners a hair inward (the front lies on the plot edge)
-            return W, D, (ax + ux * m, ay + uy * m), (ax + ux * (m + W), ay + uy * (m + W))
+            return W, D, (ax + ux * m - nx * P, ay + uy * m - ny * P), (ax + ux * (m + W) - nx * P, ay + uy * (m + W) - ny * P)
         W, D = W * 0.96, D * 0.96
     return None
 
@@ -145,17 +146,29 @@ def hall(b, seed, coll):
     (ax, ay), (bx, by) = f["a"], f["b"]
     L = math.hypot(bx - ax, by - ay)
     D0 = max(abs((x - ax) * (by - ay) / L - (y - ay) * (bx - ax) / L) for x, y in pts)
-    fit = hall_fit(pts, f, L - 1.0, D0 - 1.0)
-    print(f"[hal] {b['id']}: front {L:.0f} m, depth {D0:.0f} m, fit {fit and [round(v, 1) for v in fit[:2]]}", flush=True)
+    # what each type builds in front of its front line (facing -y): the distributiehal's office head with canopy ~12 m,
+    # the groothandel's entrance ~3 m, the units' canopies ~1 m. The whole hall stays on its plot: the front line
+    # moves that far inward (09-12, Rafi: "gebouwen in elkaar"; the office stuck 12 m into the plot in front)
+    def fit_for(P):
+        return hall_fit(pts, f, L - 1.0, D0 - 1.0 - P, P)
+    fit = fit_for(12.5)
+    kind = "dc" if fit and fit[0] >= 50 and fit[1] >= 32 else None
+    if not kind:
+        fit = fit_for(3.5)
+        kind = "gh" if fit and fit[0] >= 40 and fit[1] >= 26 else None
+    if not kind:
+        fit = fit_for(1.5)
+        kind = "bu"
+    print(f"[hal] {b['id']}: front {L:.0f} m, depth {D0:.0f} m, {kind} fit {fit and [round(v, 1) for v in fit[:2]]}", flush=True)
     if not fit or fit[0] < 18 or fit[1] < 14:
         return False
     W, D, a, bb = fit
     rng = random.Random(seed)
     H0 = max(p[2] for p in b["roof"][0])
     before = set(bpy.data.objects)
-    if W >= 50 and D >= 32:
+    if kind == "dc":
         hallen.distributiehal(0.0, rng, coll, W=W, D=D, H=max(H0, 10.0))
-    elif W < 40 or D < 26:
+    elif kind == "bu":
         n = max(2, round(W / 10.0))
         hallen.bedrijfsunits(0.0, rng, coll, n=n, UW=W / n, D=D, H=max(H0, 7.2))
     else:
