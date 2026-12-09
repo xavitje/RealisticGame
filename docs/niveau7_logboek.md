@@ -381,9 +381,19 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 375 | Klinker tint | 09-12 21:22:40 | 09-12 21:23:20 | 0:00:40 | materials | ok | Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] / Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] |
 | 376 | Proto linde_1 | 09-12 21:24:30 | 09-12 21:24:50 | 0:00:20 | zonder steltwortels | MISLUKT: [2026.12.09-20.24.46:039][  0]LogPython: Error: Traceback (most recent call last): |  |
 | 377 | Proto linde_1 | 09-12 21:25:04 | 09-12 21:25:35 | 0:00:30 | zonder steltwortels | ok | Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 39 material instances / Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 |
-| 378 | Stad2 testtegels | 09-12 21:25:42 | – | loopt | 6 tegels incl _winkel/_waar |  |
+| 378 | Stad2 testtegels | 09-12 21:25:42 | 09-12 21:34:32 | 0:08:50 | 6 tegels incl _winkel/_waar | ok | Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0 |
+| 379 | Wereld testtegels | 09-12 21:34:40 | 09-12 21:36:26 | 0:01:46 | 6 testtegels | ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 164 v1 actors, placed 6 v2 tiles, 6 props meshes, 1 floating layers, 136 trees, moved []; missing []; saved |
+| 380 | Stadbomen | 09-12 21:36:31 | 09-12 21:37:06 | 0:00:35 | testtegels | MISLUKT: [2026.12.09-20.37.05:578][  0]LogPython: Error: Traceback (most recent call last): |  |
+| 381 | Stadbomen | 09-12 21:37:12 | 09-12 21:37:22 | 0:00:10 | testtegels | MISLUKT: [2026.12.09-20.37.21:701][  0]LogPython: Error: Traceback (most recent call last): |  |
+| 382 | Stadbomen | 09-12 21:37:31 | 09-12 21:39:56 | 0:02:24 | testtegels | MISLUKT: [2026.12.09-20.38.03:512][  0]LogPython: Error: Traceback (most recent call last): |  |
+| 383 | Stadbomen | 09-12 21:40:15 | 09-12 21:40:41 | 0:00:25 | testtegels | MISLUKT: [2026.12.09-20.40.39:816][  0]LogPython: Error: Traceback (most recent call last): |  |
+| 384 | Stadbomen | 09-12 21:40:48 | 09-12 21:42:19 | 0:01:30 | testtegels | ok |  |
+| 385 | Testtegels shots | 09-12 21:42:27 | 09-12 22:07:03 | 0:24:35 | 9 views | ok | Warning: [ue] shot snelweg_8_-9 at frame 35134, 50.2 fps / Warning: [ue] shot snelweg_rijden at frame 39840, 41.1 fps / Warning: [ue] wereld shots done: ['gordel_-1_-8', 'stadshart_1_5', 'plein_0_5', 'tegel_-9_0_a', 'tegel_-9_0_b', 'tegel_-2_-8_a', 'tegel_-2_-8_b', 'snelweg_8_-9', 'snelweg_rijden'] |
+| 386 | Probe | 09-12 22:07:53 | 09-12 22:10:13 | 0:02:20 | water op snelweg | ok |  |
+| 387 | Droog snelweg | 09-12 22:10:42 | 09-12 22:11:27 | 0:00:45 | waterplaat 8_-10 uit | ok |  |
+| 388 | Snelweg shots | 09-12 22:11:35 | 09-12 22:21:50 | 0:10:15 | na waterplaat uit | ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden'] |
 
-Totaal gelogde activiteitstijd: 1 day, 10:10:04
+Totaal gelogde activiteitstijd: 1 day, 11:03:43
 
 ## Notities (vondsten, fouten, beslissingen)
 

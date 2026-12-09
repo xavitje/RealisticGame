@@ -775,3 +775,24 @@
 {"type": "start", "id": "proto_linde", "title": "Proto linde_1", "desc": "zonder steltwortels", "time": "2026-12-09T21:25:04.788152+01:00"}
 {"type": "end", "id": "proto_linde", "result": "ok | Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 39 material instances / Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T21:25:35.104707+01:00"}
 {"type": "start", "id": "stad2_test_import", "title": "Stad2 testtegels", "desc": "6 tegels incl _winkel/_waar", "time": "2026-12-09T21:25:42.541546+01:00"}
+{"type": "end", "id": "stad2_test_import", "result": "ok | Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T21:34:32.695242+01:00"}
+{"type": "start", "id": "wereld_stad2_test", "title": "Wereld testtegels", "desc": "6 testtegels", "time": "2026-12-09T21:34:40.436196+01:00"}
+{"type": "end", "id": "wereld_stad2_test", "result": "ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 164 v1 actors, placed 6 v2 tiles, 6 props meshes, 1 floating layers, 136 trees, moved []; missing []; saved", "time": "2026-12-09T21:36:26.863957+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:36:31.887388+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.37.05:578][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:37:06.963048+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:37:12.517767+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.37.21:701][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:37:22.592908+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:37:31.663128+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.38.03:512][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:39:56.209338+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:40:15.616870+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.40.39:816][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:40:41.198722+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:40:48.781461+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "ok | ", "time": "2026-12-09T21:42:19.033438+01:00"}
+{"type": "start", "id": "unreal_test_shots", "title": "Testtegels shots", "desc": "9 views", "time": "2026-12-09T21:42:27.685896+01:00"}
+{"type": "end", "id": "unreal_test_shots", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 35134, 50.2 fps / Warning: [ue] shot snelweg_rijden at frame 39840, 41.1 fps / Warning: [ue] wereld shots done: ['gordel_-1_-8', 'stadshart_1_5', 'plein_0_5', 'tegel_-9_0_a', 'tegel_-9_0_b', 'tegel_-2_-8_a', 'tegel_-2_-8_b', 'snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:07:03.433288+01:00"}
+{"type": "start", "id": "probe_snelweg", "title": "Probe", "desc": "water op snelweg", "time": "2026-12-09T22:07:53.888967+01:00"}
+{"type": "end", "id": "probe_snelweg", "result": "ok | ", "time": "2026-12-09T22:10:13.976558+01:00"}
+{"type": "start", "id": "dry_ring", "title": "Droog snelweg", "desc": "waterplaat 8_-10 uit", "time": "2026-12-09T22:10:42.661691+01:00"}
+{"type": "end", "id": "dry_ring", "result": "ok | ", "time": "2026-12-09T22:11:27.743414+01:00"}
+{"type": "start", "id": "unreal_test_snelweg", "title": "Snelweg shots", "desc": "na waterplaat uit", "time": "2026-12-09T22:11:35.084231+01:00"}
+{"type": "end", "id": "unreal_test_snelweg", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:21:50.708031+01:00"}

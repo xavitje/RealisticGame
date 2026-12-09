@@ -83,7 +83,8 @@ def main():
     keys = groups[GROUP] + [f"rand_{side}" for side in RAND.get(GROUP, "")
                             if (ROOT / "unreal" / "export" / "stad2" / f"tile_rand_{side}.json").exists()]
     if os.environ.get("LAB_KEYS"):      # test tiles first (Rafi 03-12): only these keys, own buildings stay put
-        keys = [k for k in os.environ["LAB_KEYS"].split(",") if k in keys]
+        every = {k for g in groups.values() for k in g}     # test tiles of several districts in one run (09-12)
+        keys = [k for k in os.environ["LAB_KEYS"].split(",") if k in every]
     exp = ROOT / "unreal" / "export" / "stad2"
     assert bwc.les.load_level(MAP), f"cannot load {MAP}"
     bwc.load_all()
