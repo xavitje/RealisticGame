@@ -55,7 +55,9 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
         unreal.SphericalPontoon(relative_location=unreal.Vector(c.x + sx * ext.x * 0.7, c.y + sy * ext.y * 0.6, box.min.z + R),
                                 radius=R) for sx in (-1, 1) for sy in (-1, 1)])
     d = 0.7 * R
-    coef = MASS * 980.0 / (4 * 3.14159 / 3 * d * d * (3 * R - d))
+    # the plugin scales each pontoon's force by its sprung-mass share (ComputeSprungMasses, total 1: ~0.25 each with
+    # four), so the four together lift ONE pontoon's volume x coefficient: with /4 here they lifted a quarter (09-12)
+    coef = MASS * 980.0 / (3.14159 / 3 * d * d * (3 * R - d))
     assert 0.2 < coef < 20, coef
     data.set_editor_property("buoyancy_coefficient", coef)
     L(f"[boot] pontoon radius {R:.0f} cm, buoyancy_coefficient {coef:.2f}")

@@ -58,7 +58,7 @@ def mats(rng, clad_rgb, accent_rgb):
         clad=bs.lib("metaal_geverfd", f"HL_clad_{rng.random():.6f}", color=clad_rgb, wear=0.08, dirt=0.35, rust=0.02),
         accent=coated(f"HL_acc_{rng.random():.6f}", accent_rgb),
         steel=bs.lib("metaal_geverfd", "HL_steel", color=(0.10, 0.11, 0.12), wear=0.25, dirt=0.4, rust=0.08),
-        alu=bs.simple("HL_alu", (0.55, 0.56, 0.57), 0.35, metallic=0.9, noise=0.1, scale=20.0),
+        alu=bs.simple("HL_alu", (0.10, 0.10, 0.11), 0.55, noise=0.1, scale=20.0),   # anthracite coated: bare alu (0.55, metal 0.9) and even grey 0.37 drew the sunlit copings as a white outline in Unreal (09-12)
         door=bs.lib("metaal_geverfd", f"HL_door_{rng.random():.6f}", color=rng.choice(((0.62, 0.62, 0.60), (0.22, 0.24, 0.26),
                                                                                      (0.12, 0.22, 0.38))),
                     wear=0.3, dirt=0.45, rust=0.05),
