@@ -125,6 +125,25 @@ def _sandwich_knots(a, b, pitch):
     return sorted(out)
 
 
+def _golf(t, pitch, depth):
+    """Corrugated sheet (golfplaat, steel or fibre cement): a sine wave, 177 mm pitch on the old halls."""
+    return depth * 0.5 * (1.0 - math.cos(2.0 * math.pi * t / pitch))
+
+
+def _golf_knots(a, b, pitch):
+    out = {a, b}
+    k = math.floor(a / pitch * 6)
+    while k * pitch / 6 <= b:
+        if a < k * pitch / 6 < b:
+            out.add(k * pitch / 6)
+        k += 1
+    return sorted(out)
+
+
+PROFILES = dict(trap=(_trap, _trap_knots, 0.25, 0.035), sandwich=(_sandwich, _sandwich_knots, 1.0, 0.03),
+                golf=(_golf, _golf_knots, 0.177, 0.045))
+
+
 def clad_wall(name, p0, p1, z0, z1, mat, coll, kind="trap", openings=(), pitch=None):
     """A clad wall along p0 -> p1 (xy), outward normal to the right of the direction (front wall p0=(0,0), p1=(W,0)
     faces -y). kind 'trap': vertical trapezoid ribs; 'sandwich': horizontal panels. openings: (u0, u1, zo0, zo1)
@@ -133,9 +152,9 @@ def clad_wall(name, p0, p1, z0, z1, mat, coll, kind="trap", openings=(), pitch=N
     L = (p1 - p0).length
     d = (p1 - p0).normalized()
     n = Vector((d.y, -d.x, 0.0))
-    pitch = pitch or (0.25 if kind == "trap" else 1.0)
-    prof, knots = (_trap, _trap_knots) if kind == "trap" else (_sandwich, _sandwich_knots)
-    depth = 0.035 if kind == "trap" else 0.03
+    prof, knots, pitch0, depth = PROFILES[kind]
+    pitch = pitch or pitch0
+    vertical = kind != "sandwich"           # ribs run up the wall (trap, golf); sandwich panels lie horizontal
     us = sorted({0.0, L} | {max(0.0, min(L, v)) for o in openings for v in o[:2]})
     zs = sorted({z0, z1} | {max(z0, min(z1, v)) for o in openings for v in o[2:]})
     bm = bmesh.new()
@@ -147,11 +166,11 @@ def clad_wall(name, p0, p1, z0, z1, mat, coll, kind="trap", openings=(), pitch=N
             um, zm = (ua + ub) / 2, (za + zb) / 2
             if any(o[0] <= um <= o[1] and o[2] <= zm <= o[3] for o in openings):
                 continue
-            if kind == "trap":
+            if vertical:
                 uk, zk = knots(ua, ub, pitch), [za, zb]
             else:
                 uk, zk = [ua, ub], knots(za, zb, pitch)
-            grid = [[bm.verts.new(p0 + d * u + Vector((0, 0, z)) + n * prof(u if kind == "trap" else z, pitch, depth))
+            grid = [[bm.verts.new(p0 + d * u + Vector((0, 0, z)) + n * prof(u if vertical else z, pitch, depth))
                      for z in zk] for u in uk]
             for a in range(len(uk) - 1):
                 for b in range(len(zk) - 1):
