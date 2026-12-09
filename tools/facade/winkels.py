@@ -279,15 +279,17 @@ def window_floor(name, X0, X1, z0, coll, m=None):
     return [box(name + "_vloer", (X0 + 0.1, 0.18, z0 - 0.05), (X1 - 0.1, 1.0, z0), m, coll)]
 
 
-def dress(kind, name, ox, x0, z0, x1, z1, s, mats, coll, rng):
+def dress(kind, name, ox, x0, z0, x1, z1, s, mats, coll, rng, disp=None):
+    """disp: the display window's span (local x) beside the shop door; the sign and awning take the whole pui."""
     t = TYPES[kind]
-    X0, X1 = ox + x0, ox + x1
+    F0, F1 = ox + x0, ox + x1
+    X0, X1 = (ox + disp[0], ox + disp[1]) if disp else (F0, F1)
     W = X1 - X0
-    out = lettering(name, kind, X0, X1, z1, coll, t["lit"])
+    out = lettering(name, kind, F0, F1, z1, coll, t["lit"])
     if t["awning"]:
-        out += awning(name + "_scherm", X0 + 0.05, X1 - 0.05, z1, *t["awning"], coll)
+        out += awning(name + "_scherm", F0 + 0.05, F1 - 0.05, z1, *t["awning"], coll)
     if t.get("blade"):
-        out += blade(name + "_uithang", t["blade"], X1 + 0.35, z1 + 1.05, coll, lit=kind in ("apotheek",))
+        out += blade(name + "_uithang", t["blade"], F1 + 0.35, z1 + 1.05, coll, lit=kind in ("apotheek",))
     fn = globals().get("_" + kind)
     if fn:
         out += fn(name, X0, X1, W, z0, z1, coll, rng)
@@ -303,6 +305,9 @@ def dress(kind, name, ox, x0, z0, x1, z1, s, mats, coll, rng):
         if r.name not in seen:
             seen.add(r.name)
             roots.append(r)
+    for r in roots:                # build_tile exports these in their own mesh (tile_<k>_winkel, own material budget)
+        for o in [r] + list(r.children_recursive):
+            o["winkel"] = True
     return roots
 
 
@@ -559,3 +564,28 @@ def _bank(name, X0, X1, W, z0, z1, coll, rng):
     out += xcard(name + "_atm", xa + 0.1, xa + 0.85, -0.025, z0 - 0.05, z0 + 1.05, atm, coll)
     out.append(box(name + "_kap", (xa + 0.05, -0.2, z0 + 1.05), (xa + 0.9, -0.02, z0 + 1.10), stone, coll))
     return out
+
+
+# ---------------------------------------------------------------------------- over the city (Rafi 09-12 "ja goed")
+# weights per district: the centre has everything, the old town leans to tourists, the ring streets to daily shopping;
+# a corner shop in a residential block is a buurtsuper, bakker, kapper, snackbar, café on the corner or the like
+MIX = dict(
+    stadshart=dict(kleding=6, restaurant=5, cafe=4, souvenir=2, opticien=2, apotheek=2, bank=2, makelaar=1, kapsalon=2,
+                   barbier=2, bakker=2, snack=2, shoarma=2, tabak=2, super=2, bloemist=2, coffeeshop=1, slager=1, fiets=1),
+    oude_stad=dict(souvenir=5, cafe=5, restaurant=4, coffeeshop=3, snack=2, shoarma=2, kleding=3, tabak=2, barbier=2,
+                   bakker=1, bloemist=1, super=1, fiets=1, kapsalon=1, makelaar=1),
+    grachten_west=dict(cafe=4, restaurant=4, bakker=2, kapsalon=2, makelaar=2, kleding=2, bloemist=2, opticien=1,
+                       fiets=2, super=1, barbier=1, souvenir=1, slager=1),
+)
+CORNER = dict(super=5, bakker=3, cafe=3, kapsalon=3, snack=3, barbier=2, tabak=2, slager=1, shoarma=2, apotheek=1,
+              fiets=1, bloemist=1)
+_last = []      # the types given so far in this tile, in build order (fronts along a block come one after another)
+
+
+def pick(district, corner, rnd):
+    """A shop type for a plot: weighted by district, never the same type as the shop just before it."""
+    mix = CORNER if corner or district not in MIX else MIX[district]
+    kinds = [k for k in mix if not _last or k != _last[-1]]
+    k = rnd.choices(kinds, weights=[mix[k] for k in kinds])[0]
+    _last.append(k)
+    return k

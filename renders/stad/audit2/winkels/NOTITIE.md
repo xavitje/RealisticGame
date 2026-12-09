@@ -29,9 +29,20 @@ Types: restaurant, bruin café, coffeeshop, souvenirs, buurtsuper, kleding, barb
 
 De textures maakt `tools/facade/winkels_tex.py` (PIL); ze staan in `assets/decals/winkels/`.
 
-## Nog niet gedaan (pas na Rafi's akkoord)
+## Na Rafi's akkoord (09-12, "ja goed")
 
-1. **Verdeling over de stad**: nog niet aangesloten in `build_tile`. Plan: centrum- en winkelstraten krijgen dicht op elkaar alle types; in de woonwijken alleen op hoeken de buurtsuper, bakker, kapsalon, snackbar en tabak.
-2. **Meer variatie in gewone gevels** (kleuren, baksteen, lijsten, raamtypes): nog niet gedaan.
-3. **Pui-hoogte**: de etalage begint nu op 1,05 m (de bestaande plint van gevel.py). Echte winkelpuien hebben vaak glas vanaf ~0,4 m. Dat kan lager als Rafi het wil.
-4. **Winkeldeur**: elke winkel gebruikt nu de huisdeur naast de pui als ingang; er is geen aparte deur in de pui.
+- **Lage etalage**: het glas begint ~0,4 m boven de stoep, met een lage stallriser en een onderbroken hardstenen plint. De pui loopt nu van muur tot muur naast de huisdeur.
+- **Eigen winkeldeur**: aan het eind van de pui zit een glazen deur in een portiek van 0,85 m diep, met glazen zijwangen, een hardstenen vloer en een duwstang. De huisdeur blijft de opgang naar de bovenwoningen.
+- **Verdeling over de stad** (`winkels.pick`, aangeroepen vanuit `build_tile.style`):
+  - Stadshart: alles door elkaar, veel kleding, horeca, opticien, bank.
+  - Oude stad: souvenirs, cafés, restaurants, coffeeshops.
+  - Grachten west: horeca, bakker, kapper, makelaar, bloemist.
+  - Woonwijken (gordel, tuinstad): alleen hoekwinkels, zoals buurtsuper, bakker, café, kapper, snackbar en tabak.
+  - Twee gelijke types naast elkaar komen niet voor.
+- **Eigen tegelmesh**: de winkelspullen gaan als `tile_<k>_winkel` naar Unreal, met een eigen materiaalbudget van ≤60 voor Nanite. Zonder die scheiding werd het hoofdmesh te grof samengevoegd. `build_district` en `wereld_stad2` kennen het achtervoegsel, maar zijn nog niet gedraaid.
+- **Testtegels** -9_0 (oude stad) en -2_-8 (gordel): tile_guard schoon. Straatbeelden staan in `tegel_<k>_a/b.jpg`.
+
+## Open
+
+1. `_winkel` van -9_0 heeft 90 materialen; die worden samengevoegd tot 52 met stap 0,54. Fruit- en bloemkleuren lopen daardoor deels in elkaar over. Dat kan beter door minder losse kleuren te gebruiken.
+2. Het hoofdmesh blijft grof samengevoegd (-9_0: 240 naar 59 materialen, stap 0,21). Elk huis heeft zijn eigen baksteen-, kozijn- en deurmateriaal. Dat was al zo vóór de winkels.

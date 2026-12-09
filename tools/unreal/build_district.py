@@ -161,7 +161,7 @@ def stage_assets():
     empty = 0
     keys = set(filter(None, os.environ.get("LAB_KEYS", "").split(",")))     # only these tiles (and their layers)
     for f in sorted(EXP.glob("tile_*.fbx")):
-        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "").replace("_dun", "") not in keys:
+        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "").replace("_dun", "").replace("_winkel", "") not in keys:
             continue
         path = f"{G}/Meshes/SM_{f.stem}"
         ua = content / G[len("/Game/"):] / "Meshes" / f"SM_{f.stem}.uasset"

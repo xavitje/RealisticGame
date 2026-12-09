@@ -36,6 +36,7 @@ import build_shed as bs  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools" / "district"))
 import dress  # noqa: E402  (stad v2: nieuwbouw rows + street dressing)
 import tile_guard  # noqa: E402
+import winkels  # noqa: E402  (tools/facade: the shop types)
 
 
 # stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
@@ -62,6 +63,9 @@ def style(s, f, b, rng):
     elif t == "pakhuis":                  # 1880 warehouse: dark brick, loading doors up the middle, dark frames
         s.update(warehouse=s["bays"] >= 2, brick_tex="baksteen_donker", stucco=False, steps=0, shop=False, dormer=False,
                  bars=rb.choice(("6x6", "3x3")), frame=rb.choice(((0.05, 0.12, 0.08), (0.10, 0.10, 0.10), (0.30, 0.06, 0.04))))
+    if s.get("shop"):                     # Rafi 09-12 ("ja goed"): every shop one of the 19 winkel types (winkels.py)
+        corner = t != "winkel" and b.get("district") not in winkels.MIX or b.get("shop")
+        winkels.apply(s, winkels.pick(b.get("district", ""), corner, random.Random(f"{b['id']}{f['a']}")))
     return s
 
 
@@ -438,6 +442,9 @@ def main():
     # 09-12: the halls' thin dressing (bar and mesh fences, hedges, gas cage, bikes, flags) likewise without Nanite
     dun = [o for o in statics if o.get("dun")]
     statics = [o for o in statics if not o.get("dun")]
+    # Rafi 09-12: the shops' signs, displays and pavement goods (winkels.py) in their own mesh, ~19 types x 10 materials
+    winkel = [o for o in statics if o.get("winkel")]
+    statics = [o for o in statics if not o.get("winkel")]
     # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
     props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
     statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
@@ -448,6 +455,8 @@ def main():
         groups[f"tile_{a.tile}_riet"] = reeds
     if dun:
         groups[f"tile_{a.tile}_dun"] = dun
+    if winkel:
+        groups[f"tile_{a.tile}_winkel"] = winkel
     realized = export_ue.realize_all(groups)
     bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
     if bad:

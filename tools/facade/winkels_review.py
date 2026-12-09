@@ -36,6 +36,7 @@ def parse():
     ap.add_argument("--res", default="1920x1080")
     ap.add_argument("--views", default="")
     ap.add_argument("--look", default="AgX - Medium High Contrast")
+    ap.add_argument("--plain", action="store_true", help="ordinary houses (facade variety), no shops; out: gevels/")
     return ap.parse_args(argv)
 
 
@@ -46,7 +47,10 @@ def house(kind, x, side, rng, mats, coll):
     s["bays"] = 3 if s["width"] < 7.4 else 4
     s["win_w"] = math.floor(min(1.2, (s["width"] - (s["bays"] + 1) * gevel.PIER_MIN) / s["bays"]) * 100) / 100
     s.update(age=rng.uniform(0.4, 0.8), dirt=rng.uniform(0.4, 0.7), wear=rng.uniform(0.2, 0.5))
-    winkels.apply(s, kind)
+    if kind in winkels.TYPES:
+        winkels.apply(s, kind)
+    else:
+        s.update(shop=False)
     objs = gevel.build(s, x0=0.0, lod=0, mats=mats, coll=coll)
     piv = next(o for o in bpy.data.objects if o.name == f"House_H{s['seed']}_L0")
     W = s["width"]
@@ -71,7 +75,10 @@ def ground(x1, coll):
 
 
 def main():
+    global OUT, KINDS
     a = parse()
+    if a.plain:
+        OUT, KINDS = OUT.parent / "gevels", [f"huis{i}" for i in range(16)]
     OUT.mkdir(parents=True, exist_ok=True)
     sc = st.setup(a)
     coll = sc.collection
