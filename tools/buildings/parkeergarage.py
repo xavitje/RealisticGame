@@ -348,7 +348,9 @@ def export(b, pr):
     used = sorted({mt.name for me, _ in real["parkeergarage"] for mt in me.materials if mt})
     city = lambda p: [round(v, 3) for v in (to_city @ Vector(p))[:3]]   # noqa: E731
     # tubes: 6000 lm 5000 K each (with every other one placed), the roof posts at their head (4.5 m)
-    spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS]
+    canopy = [(x, -1.2, 3.0 - SLAB - 0.35) for x in (2.8, 7.4, 11.0)]     # entrance lights under the canopy:
+    # the ground floor was black from the sunny street (-game 09-12); real garages light their entrance
+    spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS] + canopy
     info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=5000.0,
                 lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
