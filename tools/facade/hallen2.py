@@ -137,7 +137,7 @@ def saddle_roof(tag, W, D, ze, zr, mat, trim, coll, ov=0.35):
         cols = [(bm.verts.new(Vector((xe, y, ze_)) + nz * (0.06 + prof(y, pitch, depth))),
                  bm.verts.new(Vector((xr, y, zr)) + nz * (0.06 + prof(y, pitch, depth)))) for y in knots(-ov, D + ov, pitch)]
         for (v0, v1), (w0, w1) in zip(cols, cols[1:]):
-            bm.faces.new((v0, w0, w1, v1) if side == 0 else (v0, v1, w1, w0))
+            bm.faces.new((v0, v1, w1, w0) if side == 0 else (v0, w0, w1, v1))    # normals up: the sheet is one-sided in Unreal
         bm.normal_update()
         bs.uv_world(bm)
         out.append(bs.mesh_obj(f"{tag}_dak{side}", bm, mat, coll))
