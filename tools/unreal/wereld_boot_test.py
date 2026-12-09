@@ -67,7 +67,7 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
     cls = unreal.EditorAssetLibrary.load_blueprint_class(BP)
     L(f"[boot] {BP}: {len(buoy.get_editor_property('buoyancy_data').get_editor_property('pontoons'))} pontoons")
     for name, (x, y) in SPOTS.items():
-        a = eas.spawn_actor_from_class(cls, unreal.Vector(x * 100, -y * 100, SEA * 100 + 30), unreal.Rotator(0, 0, 30))
+        a = eas.spawn_actor_from_class(cls, unreal.Vector(x * 100, -y * 100, SEA * 100 + 30), unreal.Rotator(roll=0.0, pitch=0.0, yaw=30.0))   # level: only turned 30 deg on the water
         a.set_actor_label(f"zee_test_boot_{name}")
         a.tags = ["lab_zee_test"]
         smc = a.static_mesh_component
@@ -77,6 +77,11 @@ if not os.environ.get("LAB_BOOT_REMOVE"):
         smc.set_collision_profile_name("PhysicsActor")   # BlockAll (the StaticMeshActor default) blocks the WaterBodyCollision channel: no overlap, no water for the pontoons (09-12)
         smc.set_editor_property("generate_overlap_events", True)     # the buoyancy finds the ocean through overlaps (off on StaticMeshActors)
         smc.set_mass_override_in_kg("", MASS, True)
+        # the pontoons sit on the keel, below the mesh's own centre of mass (mid-height of the hull): the boats floated
+        # but rolled over to 180 deg in 30 s in -game (09-12). The mass down at the keel (ballast, the rower on the
+        # floor) puts it below the lift, and some roll damping for the hull's water resistance
+        smc.set_center_of_mass(unreal.Vector(0.0, 0.0, -ext.z * 0.9), "")
+        smc.set_angular_damping(1.0)
         L(f"[boot] {name}: {a.get_actor_label()} at {a.get_actor_location()}")
 unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 L("[boot] saved")
