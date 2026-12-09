@@ -1,0 +1,27 @@
+# Stadshart: het plein (tegel 1_5), stadsaudit 09-12
+
+Renders (Cycles OPTIX, 128 samples, 1920x1080, nog níet in Unreal):
+
+- `straat.jpg`: lopend door de winkelstraat vanaf het zuiden. Rechts de terrassen, links de linden en fietsenrekken, achterin het plein en het water.
+- `terras.jpg`: vanaf het plein naast de fontein, kijkend naar de cafés aan de oostrij.
+- `overzicht.jpg`: vanaf een eerste verdieping aan de overkant van de weg. Je ziet het hele plein, de fontein, de kade en de gracht.
+
+## Wat er was
+
+Het stadsplan heeft in stadshart geen plein. Er lag een klinkerstraat van 8 m (x 104–112) tussen het westblok (0_5) en de winkelrij (oost). Ten noorden daarvan lag een grasveld tot aan het water.
+
+## Wat er nu is (`tools/district/plein.py`, `plein_tex.py`)
+
+- **Bestrating**: één voetgangersplein. Het beslaat de straat (y 531–554), het veld tot de weg (y 554–580) en een kadestrook langs de gracht (x 61–100). Rode gebakken klinkers liggen in keperverband; de textuur is procedureel met voegen van 4 mm (`assets/decals/plein/keper_*.png`). Er zijn banden van blauwe hardsteen, goten en een hardstenen kadeafdekking. Langs de weg ligt een granieten band met Amsterdammertjes, 1,6 m uit elkaar.
+- **Terrassen**: drie terrassen met rieten bistrostoelen en marmeren tafeltjes. Ze hebben parasols in drie kleuren: crème, donkergroen en bordeaux. Twee terrassen staan aan de oostrij, één aan de noordgevel van het westblok.
+- **Fontein**: een hardstenen bassin met een zuil en een schaal, met een bronzen reiger erop. Bewust bescheiden gehouden, en zonder bestaand beeld of logo.
+- **Straatmeubilair**: zes linden in gietijzeren boomroosters, zes lantaarns (dezelfde `lamp_post` als de rest van de stad) en vijf houten banken. Daarnaast vier groene afvalbakken en fietsenrekken vol fietsen: 2×4 nietjes in de straat en 3 aan de kade.
+- De eigen fietsen, lantaarns en aankleding van de tegel binnen het plein vallen weg; het plein brengt zijn eigen spullen mee.
+
+## Open punten / vragen aan Rafi
+
+1. **Plan**: het plein bestaat alleen in `plein.py`, nog niet in `stadsplan`/`tiles.json`. Voor Unreal moet `build_tile.py` het voor tegel 1_5 aanroepen, zoals de snelweg. Dat heb ik bewust nog niet aangesloten, omdat de review eerst moet.
+2. Moet de winkelstraat echt autovrij worden? Bevoorrading kan via de weg aan de noordkant.
+3. **Amsterdammertjes**: ze hebben de ossenbloedrode stadskleur. In laag zonlicht lezen ze oranje; als dat stoort, maak ik ze donkerder.
+4. **Bovenleiding**: de draden van de tram boven de weg (`overzicht`) komen uit de tegel en horen niet bij het plein.
+5. De fontein staat stil water; stromend water komt pas in Unreal (Niagara).
