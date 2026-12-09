@@ -220,6 +220,8 @@ def entrance(b, m):
         b.box("Sign_in" if k == 0 else "Sign_out", (xc - 0.6, -0.42, 2.4), (xc + 0.6, -0.32, 2.65),
               m.blue if k == 0 else m.red)
     b.box("Canopy", (0.5, -2.5, 3.0 - SLAB - 0.2), (12.0, 0.0, 3.0 - SLAB), m.concrete)
+    for x in (2.8, 7.4, 11.0):                     # tube fittings for the entrance lights (export: canopy spots)
+        b.box("Lamp", (x - 0.6, -1.28, 3.0 - SLAB - 0.28), (x + 0.6, -1.12, 3.0 - SLAB - 0.2), m.lamp)
     # driveway: from the road (ROAD) up to the floor over the pavement in front of both lanes
     b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, ROAD - 0.03), (0.0, ROAD - 0.03), (0.0, 0.0), (-3.5, ROAD)], 0.0, 9.7,
             m.deck)
