@@ -19,6 +19,7 @@ import os
 import math
 import zlib
 import random
+import sys
 
 import bpy  # noqa: I001
 import bmesh
@@ -28,6 +29,8 @@ from mathutils import Matrix, Vector
 import polder2 as p2
 import rand
 from polder2 import rm, st, groen, bs, sp, _curve, mat, rmo, HALF, BED, WL
+
+sys.path.insert(0, str(rm.ROOT / "tools" / "district"))   # snelweg.py
 
 XW, XE, YS, YN = -3900.0, 4900.0, -3800.0, 1100.0     # plan bounds [-2400,-2300,3400,2000] + 1.5 km; north: the sea
 FAR = 4000.0                                          # patchwork beyond, then texture slabs to the horizon
@@ -308,6 +311,7 @@ def materials():
                              tint=(0.62, 0.70, 0.45), hue_var=0.02)    # a day-old windrow: still half green
     m["stad"] = mat("PF_stad", lambda n: bs.lib("beton", n, dirt=0.6))
     m["lijn"] = mat("PF_lijn", lambda n: bs.simple(n, (0.80, 0.80, 0.76), 0.6, noise=0.4, scale=30.0))
+    m["zoab"] = mat("PF_zoab", lambda n: bs.lib("zoab", n, color=(0.42, 0.43, 0.45), dirt=0.45, wear=0.35))
     m["rail"] = mat("PF_rail", lambda n: bs.simple(n, (0.55, 0.56, 0.57), 0.35, metallic=0.9))
     m["erf"] = mat("PF_erfbeton", lambda n: bs.lib("beton", n, dirt=0.9, wear=0.6))
     m["sloot"] = sloot_water("PF_slootwater")
@@ -411,20 +415,16 @@ def build_roads(w, roads, coll, m, out):
     for r in roads:
         a, V, line = r["a"], r["verge"], r["line"]
         z = 0.3 if r["style"] != "snelweg" else 0.5
-        out["asphalt"].append(sweep(f"PF_weg_{r['id']}", line, [(-a / 2, z), (a / 2, z)], m["asfalt"], coll, 25.0))
+        asf = m["zoab"] if r["style"] == "snelweg" else m["asfalt"]
+        out["asphalt"].append(sweep(f"PF_weg_{r['id']}", line, [(-a / 2, z), (a / 2, z)], asf, coll, 25.0))
         for s in (-1, 1):
             pr = [(s * (a / 2), z), (s * (a / 2 + 0.5), z - 0.03), (s * (a / 2 + V), 0.0)]
             if s < 0:
                 pr = pr[::-1]
             out["verges"].append(sweep(f"PF_berm_{r['id']}_{s}", line, pr, m["berm"], coll, 4.0))
-        if r["style"] == "snelweg":
-            for off in (-10.7, -0.9, 0.9, 10.7):
-                sweep(f"PF_lijn_{r['id']}_{off}", line, [(off - 0.08, z + 0.004), (off + 0.08, z + 0.004)], m["lijn"], coll,
-                      50.0)
-            for off in (-5.8, 5.8):
-                dashes(f"PF_streep_{r['id']}_{off}", line, off, z + 0.004, m["lijn"], coll)
-            sweep(f"PF_vangrail_{r['id']}", line, [(-0.15, z), (-0.15, z + 0.75), (0.15, z + 0.75), (0.15, z)], m["rail"],
-                  coll, 25.0)
+        if r["style"] == "snelweg":       # stadsaudit 09-12: real guardrails, markings, hm plates, portals
+            import snelweg
+            snelweg.dress(line, z, coll)
         elif r["style"] == "n":
             for off in (-a / 2 + 0.3, a / 2 - 0.3):
                 sweep(f"PF_kant_{r['id']}_{off:.1f}", line, [(off - 0.06, z + 0.004), (off + 0.06, z + 0.004)],

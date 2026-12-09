@@ -342,6 +342,8 @@ def main():
     klinkers = brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55))
     if tile.get("district") == "bedrijven":   # grey asphalt yards, not the old red-brown klinkers (ochre from the air, Rafi 09-12)
         klinkers = bs.lib("asfalt", "BT_erf", dirt=0.5, wear=0.4)
+    elif tile.get("district") == "ring":   # stadsaudit 09-12: by the ring and Snelweg A the leftover land is verge grass
+        klinkers = bs.lib("weiland", "Rand_gras")
     tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
     if tile["land"]:   # the park lake has a sloped bank in front of the land's side (bank() below), no quay wall
         brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5,
@@ -356,6 +358,10 @@ def main():
         brs.poly_mesh("Grass", tile["grass"], 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
     if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)
         brs.poly_mesh("Asphalt", tile["asphalt"], 0.02, bs.lib("asfalt", "Real_asphalt", dirt=0.5, wear=0.4), coll, depth=0.04)
+    import snelweg                        # stadsaudit 09-12: Snelweg A's guardrails, markings, signs on its stretch here
+    rng_s = snelweg.tile_range(snelweg.snelweg_line(), tile["bounds"])
+    if rng_s:
+        snelweg.dress(snelweg.snelweg_line(), 0.02, coll, s_range=rng_s)
     # water of this tile and its 8 neighbours: trees keep 1.6 m from the quay edge, no street leaves over the water
     alltiles = json.loads((d / "tiles.json").read_text(encoding="utf-8"))
     wet = brs.ring_list([poly for dx in (-1, 0, 1) for dy in (-1, 0, 1)
