@@ -68,7 +68,8 @@ def tiles():
 # meadow blades: was (1.5, 1.5, 1.15) / 0.6, yellow tufts in the sun up close (Rafi 07-12)
 GRASS_TINT, GRASS_TRANS = (1.05, 1.2, 0.8), 0.35
 UE_TINT = {"Gevel_roof": (0.85, 0.55, 0.45), "Bag_wall": (0.55, 0.40, 0.35),
-           "koe_2": (0.40, 0.36, 0.60)}     # the Tripo cow texture is orange (Rafi 07-12): to a dark red-brown MRIJ
+           "koe_2": (0.40, 0.36, 0.60),
+           "Real_klinkers": (0.50, 0.40, 0.70)}   # yellow klinker scan read ochre/sand in the city (audit 09-12, klinker_tint.py)     # the Tripo cow texture is orange (Rafi 07-12): to a dark red-brown MRIJ
 
 
 def stage_assets():
