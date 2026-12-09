@@ -378,8 +378,12 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 372 | N8 Play-test | 28-11 21:48:18 | 28-11 21:50:23 | 0:02:05 | eigen animaties 2 | ok | [ue] leven play herengracht_zonder_mensen: 84 fps, 1% low 23, pawn z 1.0 / [ue] leven play herengracht_zonder_leven: 103 fps, 1% low 33, pawn z 1.0 / [ue] leven play: 783 life actors in the game world -> D:/RealisticGame/unreal/RealismLab/Saved/life_fps.json |
 | 373 | N8 leven bouwen | 28-11 21:59:27 | 28-11 22:01:22 | 0:01:55 | boten met houtmaterialen | ok | [ue] leven: boat iddqd_a: bottom -0.01 m, height 0.97 m, draft 0.29 m / [ue] leven: boats: 521 moored / [ue] leven: klaar |
 | 374 | N8 Play-test | 28-11 22:01:22 | 28-11 22:03:27 | 0:02:05 | boten | ok | [ue] leven play herengracht_zonder_mensen: 86 fps, 1% low 30, pawn z 1.0 / [ue] leven play herengracht_zonder_leven: 103 fps, 1% low 33, pawn z 1.0 / [ue] leven play: 774 life actors in the game world -> D:/RealisticGame/unreal/RealismLab/Saved/life_fps.json |
+| 375 | Klinker tint | 09-12 21:22:40 | 09-12 21:23:20 | 0:00:40 | materials | ok | Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] / Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] |
+| 376 | Proto linde_1 | 09-12 21:24:30 | 09-12 21:24:50 | 0:00:20 | zonder steltwortels | MISLUKT: [2026.12.09-20.24.46:039][  0]LogPython: Error: Traceback (most recent call last): |  |
+| 377 | Proto linde_1 | 09-12 21:25:04 | 09-12 21:25:35 | 0:00:30 | zonder steltwortels | ok | Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 39 material instances / Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 |
+| 378 | Stad2 testtegels | 09-12 21:25:42 | – | loopt | 6 tegels incl _winkel/_waar |  |
 
-Totaal gelogde activiteitstijd: 1 day, 10:08:34
+Totaal gelogde activiteitstijd: 1 day, 10:10:04
 
 ## Notities (vondsten, fouten, beslissingen)
 

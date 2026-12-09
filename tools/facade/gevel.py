@@ -55,7 +55,7 @@ PALETTE_FRAME = [(0.80, 0.80, 0.76)] * 6 + [(0.78, 0.73, 0.60), (0.05, 0.12, 0.0
 PALETTE_DOOR = [(0.04, 0.12, 0.08), (0.03, 0.03, 0.03), (0.30, 0.04, 0.03), (0.10, 0.15, 0.20), (0.35, 0.22, 0.10)]
 PALETTE_STUCCO = [(0.85, 0.82, 0.74), (0.70, 0.70, 0.68), (0.82, 0.76, 0.62),
                   # stadsaudit 09-12: grey-green, warm yellow, pinkish beige, grey-blue plaster
-                  (0.72, 0.76, 0.70), (0.90, 0.82, 0.62), (0.86, 0.74, 0.68), (0.70, 0.74, 0.78)]
+                  (0.60, 0.70, 0.58), (0.92, 0.76, 0.46), (0.88, 0.64, 0.58), (0.58, 0.66, 0.78)]
 
 
 # ---------------------------------------------------------------------------- spec
@@ -70,7 +70,7 @@ def random_spec(rng, gable=None):
     win_w = math.floor(min(rng.uniform(1.05, 1.30), (width - (bays + 1) * PIER_MIN) / bays) * 100) / 100   # floor: piers stay >= PIER_MIN
     return dict(width=width, floors=floors, gable=g, bays=bays, win_w=win_w,
                 bars=rng.choice(("geen", "2x2", "2x2", "3x3", "6x6")),
-                brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.30 if g == "lijst" else 0.10)),
+                brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.40 if g == "lijst" else 0.15)),
                 frame=rng.choice(PALETTE_FRAME), door=rng.choice(PALETTE_DOOR), door_side=rng.randint(0, 1),
                 steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO),
                 brick_tex=rng.choice(("baksteen",) * 3 + ("baksteen_donker",) * 2 + ("baksteen_oud", "baksteen_bont")), age=rng.uniform(0.35, 0.9),

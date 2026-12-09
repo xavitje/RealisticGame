@@ -32,6 +32,7 @@ def parse():
     ap.add_argument("--tile", required=True)
     ap.add_argument("--samples", type=int, default=96)
     ap.add_argument("--res", default="1920x1080")
+    ap.add_argument("--views", help="write the two views (eye, target) to this json for Unreal and render nothing")
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     return ap.parse_args(argv)
 
@@ -99,7 +100,14 @@ def main():
         tgt = c + along * s * 10.0 + n * 1.0
         name = f"tegel_{a.tile}_{tag}"
         st.camera(sc, name, (cam.x, cam.y, z + 1.65), (tgt.x, tgt.y, z + 2.6), 26)
-        st.render(sc, name, OUT, np.random.default_rng(7), a.look, dict(view=name, tile=a.tile))
+        if a.views:              # the same views in Unreal (tools/unreal/shoot_wereld.py, LAB_VIEWS_JSON)
+            f = pathlib.Path(a.views)
+            v = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+            v[name] = [[cam.x, cam.y, z + 1.65], [tgt.x, tgt.y, z + 2.6]]
+            f.write_text(json.dumps(v, indent=1), encoding="utf-8")
+            continue
+        st.render(sc, name, OUT, np.random.default_rng(7), a.look,       # eye/tgt: the same view in Unreal (shoot_wereld)
+                  dict(view=name, tile=a.tile, eye=[cam.x, cam.y, z + 1.65], tgt=[tgt.x, tgt.y, z + 2.6]))
 
 
 if __name__ == "__main__":

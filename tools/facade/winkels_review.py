@@ -42,7 +42,8 @@ def parse():
 
 def house(kind, x, side, rng, mats, coll):
     """One shop house; side 0 at y = 0 facing -y, side 1 at y = -GAP facing +y. Returns (x0, x1) of its front."""
-    s = gevel.random_spec(rng, gable=rng.choice(("lijst", "lijst", "hals", "trap", "klok")))
+    s = gevel.random_spec(rng, gable=rng.choice(("lijst", "lijst", "hals", "trap", "klok") if kind in winkels.TYPES
+                                                 else gevel.GABLES))
     s["width"] = max(s["width"], 5.6)
     s["bays"] = 3 if s["width"] < 7.4 else 4
     s["win_w"] = math.floor(min(1.2, (s["width"] - (s["bays"] + 1) * gevel.PIER_MIN) / s["bays"]) * 100) / 100
@@ -99,22 +100,25 @@ def main():
     rx, ry = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = rx, ry
     views = {}
+    tz, fl = (1.7, 12) if a.plain else (3.4, 19)     # plain houses: the whole front up to the gable top
     for side, ks in ((0, KINDS[:half]), (1, KINDS[half:])):
         for j in range(0, len(ks), 3):
             grp = ks[j:j + 3]
             x0, x1 = fronts[grp[0]][1], fronts[grp[-1]][2]
             cx = (x0 + x1) / 2
             if side == 0:
-                views[f"lineup_{len(views)}"] = ((cx, -GAP + 1.6, 1.7), (cx, 0.0, 3.4), 19)
+                views[f"lineup_{len(views)}"] = ((cx, -GAP + 1.6, 1.7), (cx, 0.0, tz), fl)
             else:
                 cxx = cx
-                views[f"lineup_{len(views)}"] = ((cxx, -1.6, 1.7), (cxx, -GAP, 3.4), 19)
+                views[f"lineup_{len(views)}"] = ((cxx, -1.6, 1.7), (cxx, -GAP, tz), fl)
     views["straat_a"] = ((4.0, -4.2, 1.65), (30.0, -2.0, 2.6), 30)
     views["straat_b"] = ((max(xa, x) - 6.0, -GAP + 4.5, 1.7), (max(xa, x) - 40.0, -GAP + 1.0, 2.4), 28)
     want = a.views.split(",") if a.views else list(views)
     for v in want:
         loc, tgt, f = views[v]
         st.camera(sc, v, loc, tgt, f)
+        if a.plain and v.startswith("lineup"):     # level camera, lens shifted up: the fronts stay upright
+            sc.camera.data.shift_y = 0.18
         st.render(sc, v, OUT, np.random.default_rng(7), a.look, dict(view=v))
     print("[winkels] fronts:", {k: (s, round(a_, 1), round(b_, 1)) for k, (s, a_, b_) in fronts.items()}, flush=True)
 

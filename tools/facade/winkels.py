@@ -361,9 +361,12 @@ def _souvenir(name, X0, X1, W, z0, z1, coll, rng):
                 plain("WK_kleed", (0.55, 0.05, 0.04), 0.9), coll)]
     for k in range(6):                         # clogs in pairs on the table
         cx, cy = tx + 0.12 + (k // 2) * 0.38 + (k % 2) * 0.13, -0.5
-        out.append(bs.slab(f"{name}_klomp{k}", (cx - 0.05, cy - 0.15, PAVE + 0.74), (cx + 0.05, cy + 0.14, PAVE + 0.84), clog,
-                           coll=coll, bevel=0.03))
-    for k, rgb in enumerate(((0.75, 0.05, 0.08), (0.95, 0.75, 0.05), (0.85, 0.35, 0.55))):
+        o = blob(f"{name}_klomp{k}", (cx, cy, PAVE + 0.74), 0.06, 0.09, clog, coll)
+        o.scale.y = 2.4                # a klomp: long, round-toed, a dark opening on top
+        out.append(o)
+        out.append(blob(f"{name}_klompgat{k}", (cx, cy + 0.04, PAVE + 0.80), 0.035, 0.035, plain("WK_klompgat", (0.08, 0.05,
+                                                                                                          0.02), 0.8), coll))
+    for k, rgb in enumerate(((0.80, 0.05, 0.10), (0.95, 0.80, 0.10), (0.90, 0.45, 0.60))):   # = the bloemist's colours
         out += bucket_flowers(f"{name}_tulp{k}", X1 - 0.35 - k * 0.38, -0.35, rgb, coll, rng, n=12, h=0.45)
     plate = img("WK_delfts", "delfts.png", 0.15, alpha=False)
     for k in range(int(W / 0.5) - 1):          # Delft-blue plates standing in the window
@@ -451,8 +454,9 @@ def _slager(name, X0, X1, W, z0, z1, coll, rng):
     out = [box(name + "_toonbank", (X0 + 0.2, 0.5, z0 - 0.05), (X1 - 0.2, 1.3, z0 + 0.35), white, coll),
            box(name + "_glas", (X0 + 0.2, 0.48, z0 + 0.35), (X1 - 0.2, 0.5, z0 + 0.75), ak.glass(), coll)]
     for k in range(int((W - 0.5) / 0.28)):
-        out.append(box(f"{name}_stuk{k}", (X0 + 0.3 + k * 0.28, 0.6, z0 + 0.35), (X0 + 0.5 + k * 0.28, 0.85, z0 + 0.42), meat, coll,
-                       bevel=0.02))
+        o = blob(f"{name}_stuk{k}", (X0 + 0.4 + k * 0.28, 0.72, z0 + 0.35), 0.1, 0.06, meat, coll)
+        o.scale.y = 1.3                # cuts of meat in the counter: flat rounded pieces
+        out.append(o)
     return out
 
 
@@ -491,23 +495,29 @@ def _tabak(name, X0, X1, W, z0, z1, coll, rng):
     if W > 2.6:
         out += aboard(name + "_krant1", "krant_1.png", X1 - 0.5, -0.6, 0, coll)
     rack = plain("WK_rek", (0.1, 0.1, 0.1), 0.5, metallic=0.5)
-    mags = [plain(f"WK_blad{k}", c, 0.3) for k, c in enumerate(((0.8, 0.1, 0.1), (0.1, 0.3, 0.7), (0.9, 0.8, 0.2), (0.9, 0.9, 0.9)))]
     out.append(box(name + "_rek", (X0 + 0.2, 0.4, z0), (X1 - 0.2, 0.45, z0 + 1.4), rack, coll))
-    for r in range(3):
+    for r in range(3):                 # tijdschriften (printed covers, invented titles) on the rack's three ledges
+        out.append(box(f"{name}_richel{r}", (X0 + 0.2, 0.33, z0 + 0.08 + r * 0.45), (X1 - 0.2, 0.40, z0 + 0.1 + r * 0.45), rack,
+                       coll))
         for k in range(int((W - 0.4) / 0.25)):
-            out.append(box(f"{name}_tijdschrift{r}_{k}", (X0 + 0.25 + k * 0.25, 0.36, z0 + 0.1 + r * 0.45),
-                           (X0 + 0.45 + k * 0.25, 0.39, z0 + 0.38 + r * 0.45), rng.choice(mags), coll))
+            m = img(f"WK_blad{(k + 3 * r) % 8}", f"tijdschrift_{(k + 3 * r) % 8}.png", 0.35, alpha=False)
+            x = X0 + 0.25 + k * 0.25
+            out += card(f"{name}_tijdschrift{r}_{k}", [(x, 0.36, z0 + 0.1 + r * 0.45), (x + 0.21, 0.36, z0 + 0.1 + r * 0.45),
+                                                       (x + 0.21, 0.40, z0 + 0.38 + r * 0.45), (x, 0.40, z0 + 0.38 + r * 0.45)],
+                        m, coll)
     return out
 
 
 def _apotheek(name, X0, X1, W, z0, z1, coll, rng):
     white = plain("WK_apowit", (0.9, 0.9, 0.9), 0.3)
+    boxes = img("WK_doosjes", "doosjes.png", 0.4)
     out = window_floor(name, X0, X1, z0, coll, white)
-    for k in range(int((W - 0.4) / 0.2)):       # boxes of plasters, creams: white with a coloured band
-        c = plain(f"WK_doos{k % 3}", ((0.1, 0.4, 0.7), (0.1, 0.55, 0.3), (0.8, 0.3, 0.1))[k % 3], 0.4)
-        x = X0 + 0.25 + k * 0.2
-        out += [box(f"{name}_doos{k}", (x, 0.4, z0), (x + 0.14, 0.5, z0 + 0.22), white, coll),
-                box(f"{name}_band{k}", (x - 0.002, 0.398, z0 + 0.14), (x + 0.142, 0.502, z0 + 0.18), c, coll)]
+    for lvl, zz in enumerate((z0, z0 + 0.6)):     # two glass-and-white shelves of medicine boxes (a printed card)
+        if lvl:
+            out.append(box(f"{name}_plank{lvl}", (X0 + 0.15, 0.35, zz - 0.02), (X1 - 0.15, 0.6, zz), white, coll))
+        for k in range(int((W - 0.4) / 1.0)):     # the print is 4:1, one metre of shelf per copy: boxes 7-12 cm wide
+            x = X0 + 0.2 + k * 1.0
+            out += xcard(f"{name}_doosjes{lvl}_{k}", x, x + 1.0, 0.45 + 0.01 * (k % 2), zz, zz + 0.25, boxes, coll)
     return out
 
 

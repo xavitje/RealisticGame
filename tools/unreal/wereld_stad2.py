@@ -89,7 +89,7 @@ def main():
     bwc.load_all()
     own, real = ((), ()) if os.environ.get("LAB_KEYS") else MOVED[GROUP]
     alt = "|".join(re.escape(k) for k in keys)
-    pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_riet|_dun|_winkel|_boom\d+)?$")
+    pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_riet|_dun|_winkel|_waar|_boom\d+)?$")
     boxes = [old_plot(n) for n in own + real]
     gone = 0
     for a in eas.get_all_level_actors():
@@ -110,7 +110,7 @@ def main():
             missing.append(k)
             continue
         t = json.loads(f.read_text(encoding="utf-8"))
-        for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False), ("_dun", True), ("_winkel", True)):
+        for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False), ("_dun", True), ("_winkel", True), ("_waar", True)):
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{suf}")
             if sm and suf == "_riet":
                 reed_lods(sm)

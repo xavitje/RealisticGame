@@ -445,6 +445,11 @@ def main():
     # Rafi 09-12: the shops' signs, displays and pavement goods (winkels.py) in their own mesh, ~19 types x 10 materials
     winkel = [o for o in statics if o.get("winkel")]
     statics = [o for o in statics if not o.get("winkel")]
+
+    def printed(o):          # signs, menus, covers: one material per image, they never merge; the plain goods apart
+        return any(m and m.use_nodes and any(n.type == "TEX_IMAGE" for n in m.node_tree.nodes) for m in o.data.materials)
+    waar = [o for o in winkel if o.type == "MESH" and not printed(o)]
+    winkel = [o for o in winkel if not (o.type == "MESH" and not printed(o))]
     # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
     props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
     statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
@@ -457,6 +462,8 @@ def main():
         groups[f"tile_{a.tile}_dun"] = dun
     if winkel:
         groups[f"tile_{a.tile}_winkel"] = winkel
+    if waar:
+        groups[f"tile_{a.tile}_waar"] = waar
     realized = export_ue.realize_all(groups)
     bad = tile_guard.check(a.tile, tile["bounds"], realized)      # keuring before export: stop on a bad tile
     if bad:

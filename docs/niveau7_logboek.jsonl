@@ -768,3 +768,10 @@
 {"type": "end", "id": "n8_life", "result": "ok | [ue] leven: boat iddqd_a: bottom -0.01 m, height 0.97 m, draft 0.29 m / [ue] leven: boats: 521 moored / [ue] leven: klaar", "time": "2026-11-28T22:01:22.437552+01:00"}
 {"type": "start", "id": "n8_pie", "title": "N8 Play-test", "desc": "boten", "time": "2026-11-28T22:01:22.622448+01:00"}
 {"type": "end", "id": "n8_pie", "result": "ok | [ue] leven play herengracht_zonder_mensen: 86 fps, 1% low 30, pawn z 1.0 / [ue] leven play herengracht_zonder_leven: 103 fps, 1% low 33, pawn z 1.0 / [ue] leven play: 774 life actors in the game world -> D:/RealisticGame/unreal/RealismLab/Saved/life_fps.json", "time": "2026-11-28T22:03:27.747447+01:00"}
+{"type": "start", "id": "klinker_tint", "title": "Klinker tint", "desc": "materials", "time": "2026-12-09T21:22:40.629165+01:00"}
+{"type": "end", "id": "klinker_tint", "result": "ok | Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] / Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55']", "time": "2026-12-09T21:23:20.933288+01:00"}
+{"type": "start", "id": "proto_linde", "title": "Proto linde_1", "desc": "zonder steltwortels", "time": "2026-12-09T21:24:30.573479+01:00"}
+{"type": "end", "id": "proto_linde", "result": "MISLUKT: [2026.12.09-20.24.46:039][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:24:50.650318+01:00"}
+{"type": "start", "id": "proto_linde", "title": "Proto linde_1", "desc": "zonder steltwortels", "time": "2026-12-09T21:25:04.788152+01:00"}
+{"type": "end", "id": "proto_linde", "result": "ok | Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 39 material instances / Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T21:25:35.104707+01:00"}
+{"type": "start", "id": "stad2_test_import", "title": "Stad2 testtegels", "desc": "6 tegels incl _winkel/_waar", "time": "2026-12-09T21:25:42.541546+01:00"}

@@ -110,6 +110,9 @@ def tick(dt):
     if n == state.get("last"):
         return
     state["last"] = n
+    ts = state.setdefault("ts", [])          # drawn-frame times: fps over the last 120 frames before a shot
+    ts.append(time.time())
+    del ts[:-120]
     if state["i"] >= len(names):
         unreal.log_warning(f"[ue] wereld shots done: {names}")
         unreal.unregister_slate_post_tick_callback(handle)
@@ -134,7 +137,7 @@ def tick(dt):
         return                       # hold at SETTLE (frame not counted on) until the seconds have passed too
     elif f == SETTLE:
         unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png", camera=cam)   # without a camera nothing is written
-        unreal.log_warning(f"[ue] shot {name} at frame {n}")
+        unreal.log_warning(f"[ue] shot {name} at frame {n}, {(len(ts) - 1) / max(ts[-1] - ts[0], 1e-3):.1f} fps")
         for a in PCG_LOCAL:
             isms = a.get_components_by_class(unreal.InstancedStaticMeshComponent)
             unreal.log_warning(f"[ue] pcg local {a.get_component_by_class(unreal.PCGComponent).get_graph().get_name()}: "

@@ -267,6 +267,55 @@ def atm():
     im.save(OUT / "geldautomaat.png")
 
 
+def fit(d, s, fk, px, width):
+    """The largest font size up to px at which s fits in width."""
+    while px > 8 and d.textlength(s, font=font(fk, px)) > width:
+        px -= 1
+    return px
+
+
+MAGS = [("Wonen & Stijl", (196, 64, 52), "serif"), ("Het Weekblad", (230, 230, 225), "bodoni"), ("Fiets!", (250, 200, 30), "rock"),
+        ("Koken Nu", (60, 120, 70), "felix"), ("Puzzel Plus", (40, 90, 170), "sans"), ("Reizen", (20, 120, 150), "gill"),
+        ("Tuin & Buiten", (110, 150, 60), "century"), ("Muziek", (30, 30, 30), "stencil")]
+
+
+def magazines(rng):
+    """Tijdschriftomslagen (invented titles): masthead, a photo crop of our own renders, headlines."""
+    for k, (title, bg, fk) in enumerate(MAGS):
+        im = Image.new("RGB", (300, 400), bg)
+        x, y = rng.uniform(0, 0.5), rng.uniform(0.1, 0.45)
+        im.paste(crop(k, (x, y, x + 0.45, y + 0.5), (270, 250)), (15, 95))
+        d = ImageDraw.Draw(im)
+        fg = (20, 20, 20) if sum(bg) > 500 else (255, 255, 255)
+        txt(d, (150, 50), title, fk, fit(d, title, fk, 52, 276), fg)
+        d.rectangle((15, 300, 285, 385), fill=bg)
+        for j, line in enumerate(rng.sample(["NIEUW", "de 10 beste", "zomer special", "+ gratis gids", "interview",
+                                             "zo doe je dat", "test: 12 merken", "nr. %d" % rng.randint(2, 52)], 3)):
+            txt(d, (150, 318 + j * 27), line, "sans", 24, fg)
+        im.save(OUT / f"tijdschrift_{k}.png")
+
+
+def packaging(rng):
+    """Apotheek etalage: a shelf of medicine boxes, tubes and bottles as one printed card (white boxes, coloured bands)."""
+    im = Image.new("RGBA", (1024, 256), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    x = 6
+    names = ["Neusspray", "Paracet", "Vitamine C", "Handcrème", "Hoestdrank", "Zonnebrand", "Pleisters", "Keeltabl."]
+    while x < 1000:
+        w, h = rng.randint(70, 120), rng.randint(130, 240)
+        if x + w > 1018:
+            break
+        col = rng.choice([(30, 100, 180), (30, 140, 80), (200, 70, 30), (150, 40, 120), (230, 170, 20)])
+        d.rectangle((x, 256 - h, x + w, 255), fill=(244, 244, 240), outline=(200, 200, 196))
+        d.rectangle((x, 256 - h + 18, x + w, 256 - h + 48), fill=col)
+        nm = rng.choice(names)
+        txt(d, (x + w // 2, 256 - h + 33), nm, "sans", fit(d, nm, "sans", 17, w - 6), (255, 255, 255))
+        for j in range(3):
+            d.line((x + 8, 256 - h + 70 + j * 14, x + w - 8, 256 - h + 70 + j * 14), fill=(150, 150, 150), width=3)
+        x += w + rng.randint(4, 14)
+    im.save(OUT / "doosjes.png")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     rng = random.Random(9)
@@ -293,6 +342,8 @@ def main():
     posters(rng)
     frosted("folie_coffeeshop.png", (70, 90, 76))
     atm()
+    magazines(rng)
+    packaging(rng)
     print(f"[winkels_tex] {len(list(OUT.glob('*.png')))} textures in {OUT}")
 
 
