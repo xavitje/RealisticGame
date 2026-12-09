@@ -31,6 +31,21 @@ START = 28.0            # the dressing starts this far from the knooppunt (the r
 # W-beam: (depth toward traffic, height) from the beam's back plane, 310 mm high
 W = [(0.0, 0.0)] + [(0.008 + 0.0375 * (1 - math.cos(4 * math.pi * h / 0.31)), h)
                     for h in [0.31 * k / 28 for k in range(29)]] + [(0.0, 0.31)]
+def _thick(line, t):
+    """A closed outline around an open polyline [(a, b)], wall thickness t (sheet-steel sections)."""
+    nn = []
+    for i in range(len(line)):
+        p0, p1 = line[max(0, i - 1)], line[min(len(line) - 1, i + 1)]
+        dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+        L = math.hypot(dx, dy)
+        nn.append((-dy / L * t / 2, dx / L * t / 2))
+    return [(a + n[0], b + n[1]) for (a, b), n in zip(line, nn)] +         [(a - n[0], b - n[1]) for (a, b), n in reversed(list(zip(line, nn)))]
+
+
+# Sigma post 100 x 115 mm, 5 mm sheet (a across the road, b away from the traffic): the web faces the traffic with a
+# V-fold up the middle, flanges run back, lips turn in
+SIGMA = _thick([(-0.028, 0.115), (-0.05, 0.115), (-0.05, 0.0), (-0.016, 0.0), (0.0, 0.022), (0.016, 0.0), (0.05, 0.0),
+                (0.05, 0.115), (0.028, 0.115)], 0.005)
 BEAM_Z = 0.44           # beam bottom above the road
 
 
@@ -136,14 +151,20 @@ def card(name, corners, png, coll, emit=0.0, rough=0.35):
     return bs.mesh_obj(name, bm, m, coll)
 
 
-def facing_card(name, path, s, off, zc, w, h, side, png, coll, lift=0.0, emit=0.0):
-    """A sign facing the traffic of carriageway `side` (-1 outbound, +1 inbound): its normal is side * t."""
+def facing_card(name, path, s, off, zc, w, h, side, png, coll, lift=0.0, emit=0.0, back=True):
+    """A sign facing the traffic of carriageway `side` (-1 outbound, +1 inbound): its normal is side * t.
+    back: a plain aluminium plate 6 mm behind it (a single quad would show the print mirrored from behind)."""
     p, n, t = path.at(s)
     N = (side * t[0], side * t[1])
     r = (-N[1], N[0])                      # the viewer's right: forward (-N) x up
     c = (p[0] + n[0] * off + N[0] * lift, p[1] + n[1] * off + N[1] * lift)
     q = [(c[0] - r[0] * w / 2, c[1] - r[1] * w / 2), (c[0] + r[0] * w / 2, c[1] + r[1] * w / 2)]
     corners = [(*q[0], zc - h / 2), (*q[1], zc - h / 2), (*q[1], zc + h / 2), (*q[0], zc + h / 2)]
+    if back:
+        bm = bmesh.new()
+        box(bm, (c[0] - N[0] * 0.004, c[1] - N[1] * 0.004), r, N, w / 2, 0.003, zc - h / 2, zc + h / 2)
+        bs.uv_world(bm)
+        bs.mesh_obj(name + "_rug", bm, M()["bordrug"], coll)
     return card(name, corners, png, coll, emit=emit)
 
 
@@ -200,9 +221,7 @@ def guardrail(name, path, s0, s1, z, off, face, m, coll, ramp=(True, True)):
             b_ax = (n[0] * -face, n[1] * -face)    # away from the traffic
             post = (p[0] + n[0] * (off - face * 0.155), p[1] + n[1] * (off - face * 0.155))
             # C (sigma-like) post 100 x 120 mm, 5 mm wall, open away from the road
-            sig = [(-0.05, -0.06), (0.05, -0.06), (0.05, 0.06), (0.035, 0.06), (0.035, -0.045), (0.02, -0.03),
-                   (-0.02, -0.03), (-0.035, -0.045), (-0.035, 0.06), (-0.05, 0.06)]
-            prism(bm, sig, post, t, b_ax, z - 0.4, min(zb + 0.26, z + 0.72))
+            prism(bm, SIGMA, post, t, b_ax, z - 0.4, min(zb + 0.26, z + 0.72))
             spacer = (p[0] + n[0] * (off - face * 0.05), p[1] + n[1] * (off - face * 0.05))
             box(bm, spacer, t, b_ax, 0.04, 0.045, zb + 0.06, zb + 0.25)
             if k % 25 == 0:                          # reflector on the bolt every 50 m
@@ -292,14 +311,22 @@ def portal(name, path, s, z, m, coll, signs=(), msi=()):
     b = P(path, s, 13.4, 0)[:2]
     out.append(truss(f"{name}_vakwerk", a, b, zt, 1.4, 1.4, m, coll))
     for k, (png, off, side, w, h) in enumerate(signs):
-        out.append(facing_card(f"{name}_bord{k}", path, s, off, zt + 0.7, w, h, side, png, coll, lift=0.78, emit=0.08))
-        bm = bmesh.new()                           # aluminium back with stiffeners
+        out.append(facing_card(f"{name}_bord{k}", path, s, off, zt + 0.7, w, h, side, png, coll, lift=0.78, emit=0.08,
+                               back=False))
+        bm = bmesh.new()                           # aluminium back: plate, a folded rim, two Z-rails to the truss
         c = P(path, s, off, 0)[:2]
-        cc = (c[0] + side * t[0] * 0.76, c[1] + side * t[1] * 0.76)
-        box(bm, cc, n, t, w / 2, 0.015, zt + 0.7 - h / 2, zt + 0.7 + h / 2)
-        for dz in (-0.6, 0.6):
-            ccc = (c[0] + side * t[0] * 0.73, c[1] + side * t[1] * 0.73)
-            box(bm, ccc, n, t, w / 2, 0.03, zt + 0.7 + dz - 0.05, zt + 0.7 + dz + 0.05)
+        cc = (c[0] + side * t[0] * 0.772, c[1] + side * t[1] * 0.772)
+        zc = zt + 0.7
+        box(bm, cc, n, t, w / 2, 0.004, zc - h / 2, zc + h / 2)
+        rim = (c[0] + side * t[0] * 0.75, c[1] + side * t[1] * 0.75)
+        for dz in (-h / 2 + 0.02, h / 2 - 0.02):
+            box(bm, rim, n, t, w / 2, 0.022, zc + dz - 0.02, zc + dz + 0.02)
+        for dv in (-w / 2 + 0.02, w / 2 - 0.02):
+            rv = (rim[0] + n[0] * dv, rim[1] + n[1] * dv)
+            box(bm, rv, n, t, 0.02, 0.022, zc - h / 2, zc + h / 2)
+        for dv in (-w * 0.28, w * 0.28):              # Z-rails up to the truss chords
+            rv = (c[0] + n[0] * dv + side * t[0] * 0.73, c[1] + n[1] * dv + side * t[1] * 0.73)
+            box(bm, rv, n, t, 0.04, 0.04, zc - h / 2 - 0.05, zt + 1.45)
         bs.uv_world(bm)
         out.append(bs.mesh_obj(f"{name}_bordrug{k}", bm, m["bordrug"], coll))
     for k, (png, off, side) in enumerate(msi):
@@ -310,7 +337,7 @@ def portal(name, path, s, z, m, coll, signs=(), msi=()):
         bs.uv_world(bm)
         out.append(bs.mesh_obj(f"{name}_kast{k}", bm, m["kast"], coll))
         out.append(facing_card(f"{name}_msi{k}", path, s, off, zt - 0.75, 1.2, 1.2, side, png, coll, lift=0.305,
-                               emit=6.0))
+                               emit=6.0, back=False))
     return out
 
 
