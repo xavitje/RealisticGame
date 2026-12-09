@@ -4,8 +4,7 @@ First build the tiles as .blend (the shop rows, the street dressing):
   blender -b --factory-startup -P tools/district/build_tile.py -- --name stad2 --tile 1_5 --out DIR --save
   (same for 0_5, 1_6, 0_6)
 Then: blender -b --factory-startup -P tools/district/stadshart_review.py -- --tiles DIR [--samples 128] [--views ...]
-Writes renders/stad/audit2/stadshart/<view>.jpg. The tile's own bikes, lamps and dressing inside the square go (the
-square brings its own); the canal water is a plane at the scene's water level (in Unreal it is one per tile too).
+Writes renders/stad/audit2/stadshart/<view>.jpg. build_tile builds the square on tile 1_5 (plein.TILE); the canal water is a plane at the scene's water level (in Unreal it is one per tile too).
 """
 import argparse
 import json
@@ -51,27 +50,6 @@ def top(o):
     return o
 
 
-def clear_square(sc):
-    gone = set()
-    for o in list(sc.objects):
-        r = top(o)
-        if not r.name.split("_")[0].split(".")[0] in ("Bike", "Lamp", "Dress"):
-            continue
-        p = r.matrix_world.translation
-        if r.type == "MESH" and r.data.vertices:                 # merged meshes: use their bound-box centre
-            import mathutils
-            bb = [r.matrix_world @ mathutils.Vector(c) for c in r.bound_box]
-            p = sum(bb, mathutils.Vector()) / 8
-        if plein.inside((p.x, p.y)):
-            gone.add(r)
-    n = 0
-    for r in gone:
-        for o in [r] + list(r.children_recursive):
-            bpy.data.objects.remove(o)
-            n += 1
-    print(f"[stadshart] removed {n} tile objects inside the square", flush=True)
-
-
 def water(sc, m):
     scene = json.loads((ROOT / "assets" / "street" / "stad2" / "scene.json").read_text(encoding="utf-8"))
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
@@ -109,8 +87,13 @@ def main():
     for o in [o for o in sc.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o)
     st._light(sc)
-    clear_square(sc)
-    plein.build(sc.collection, random.Random(9))
+    if "PL_fontein" not in bpy.data.objects:       # tile blends from before build_tile built the square itself
+        print(f"[stadshart] removed {plein.clear(sc.objects)} tile objects inside the square", flush=True)
+        plein.build(sc.collection, random.Random(9))
+    else:                                           # build_tile leaves the limes to Unreal's tree instances
+        rng = random.Random(9)
+        for k, (x, y) in enumerate(plein.TREES):
+            plein.p2.tree("linde", f"PL_linde{k}", (x, y, plein.Z - 0.05), rng, sc.collection, rng.uniform(10.0, 13.0))
     water(sc, plein.M())
     rx, ry = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = rx, ry

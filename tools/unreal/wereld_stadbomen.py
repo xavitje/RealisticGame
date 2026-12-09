@@ -25,8 +25,8 @@ import build_world_city as bwc    # noqa: E402
 G = "/Game/PolderTegels"
 PEXP = ROOT / "unreal" / "export" / "polder"
 SEXP = ROOT / "unreal" / "export" / "stad2"
-STREET = ("linde_1", "linde_2", "kastanje_1", "rode_eik_1", "linde_1", "kastanje_2", "rode_eik_2")
-PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_1", "kastanje_2", "linde_1", "linde_2", "zwarte_populier_1")
+STREET = ("linde_1", "rode_eik_3", "kastanje_1", "rode_eik_1", "linde_1", "kastanje_2", "rode_eik_2")
+PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_1", "kastanje_2", "linde_1", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
 MIXED = ("park", "tuinstad")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 

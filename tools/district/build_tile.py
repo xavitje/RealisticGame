@@ -410,6 +410,14 @@ def main():
         sp.bike(f"Bike_{a.tile}_{k}", (bx, by, 0.0), yaw, rng.uniform(6, 10), col, pmats, coll, rng)
         obstacles += [(px, py, 0.3) for px, py in pts]
         bikes.append(dict(pos=(bx, by, 0.0)))
+    import plein                          # Rafi 09-12 ("Ja, autovrij"): the stadshart square on its tile
+    if (a.name, a.tile) == plein.TILE:
+        print(f"[tile] plein: {plein.clear(bpy.context.scene.objects)} tile props off the square", flush=True)
+        before = set(bpy.data.objects)
+        plein.build(coll, random.Random(9), trees)
+        for o in set(bpy.data.objects) - before:    # furniture in tile_<k>_props (own material budget), paving stays
+            if not o.name.startswith(("PL_plein", "PL_band", "PL_hardsteen")):
+                o["prop"] = True
     t_build = time.time() - t0
 
     if a.save:

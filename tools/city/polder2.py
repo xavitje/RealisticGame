@@ -525,11 +525,57 @@ SINK = dict(italiaanse_populier_1=0.8, italiaanse_populier_2=1.0, italiaanse_pop
             rode_eik_3=0.45, zwarte_populier_1=1.4, zwarte_populier_2=1.4, zwarte_populier_3=1.4)   # root plate fully under (Rafi 07-12: roots still showed at 0.9)
 
 
+# 09-12: linde_2 is a low-poly download (3.4k leaf cards of ~75 cm at street size: cartoon leaves up close), skip it
+SKIP = {"linde_2"}
+
+
+# 09-12: linde_1 stands on mangrove-like stilt roots (legs to ~1.1 m at street size; the coordinator saw "a trunk that
+# splays oddly"). They are loose tubes in the bark mesh: every mesh island that stays below z (own m) and does not
+# reach out past the trunk (0.7 m) goes; the trunk itself rises above z and keeps its own flare
+ROOTS = {"linde_1": 2.6}
+
+
+def drop_roots(objs, z1):
+    import bmesh
+    n = 0
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        mw = o.matrix_world
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        seen, gone = set(), []
+        for v0 in bm.verts:
+            if v0.index in seen:
+                continue
+            isl, stack = [], [v0]
+            seen.add(v0.index)
+            while stack:
+                v = stack.pop()
+                isl.append(v)
+                for e in v.link_edges:
+                    w = e.other_vert(v)
+                    if w.index not in seen:
+                        seen.add(w.index)
+                        stack.append(w)
+            ws = [mw @ v.co for v in isl]
+            if max(p.z for p in ws) < z1 and max(math.hypot(p.x, p.y) for p in ws) > 0.7:
+                gone += isl
+        if gone:
+            bmesh.ops.delete(bm, geom=gone, context="VERTS")
+            bm.to_mesh(o.data)
+            n += 1
+        bm.free()
+    return n
+
+
 def scan_lib(prefix):
     """The downloaded models whose folder starts with prefix (zwarte_populier, italiaanse_populier, rode_eik, koe,
     schaap, paard), each imported once into a hidden collection with its base at the origin; [] if none are here."""
     out = []
     for d in sorted(SCANS.glob(prefix + "_*")) if SCANS.exists() else []:
+        if d.name in SKIP:
+            continue
         cname = f"S_{d.name}"
         if cname in bpy.data.collections:
             out.append(bpy.data.collections[cname])
@@ -556,6 +602,8 @@ def scan_lib(prefix):
         coll["height"] = max(v.z for v in zs) - z0
         coll["sink"] = SINK.get(d.name, 0.0)          # animals stand on the ground
         tone_scan(d.name, new)
+        if d.name in ROOTS:
+            print(f"[polder] scan {d.name}: stilt roots off in {drop_roots(new, ROOTS[d.name])} meshes", flush=True)
         out.append(coll)
         print(f"[polder] scan {d.name}: {len(meshes)} meshes, {coll['height']:.1f} m", flush=True)
     return out

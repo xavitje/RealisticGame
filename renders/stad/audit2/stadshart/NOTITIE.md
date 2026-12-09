@@ -20,8 +20,8 @@ Het stadsplan heeft in stadshart geen plein. Er lag een klinkerstraat van 8 m (x
 
 ## Open punten / vragen aan Rafi
 
-1. **Plan**: het plein bestaat alleen in `plein.py`, nog niet in `stadsplan`/`tiles.json`. Voor Unreal moet `build_tile.py` het voor tegel 1_5 aanroepen, zoals de snelweg. Dat heb ik bewust nog niet aangesloten, omdat de review eerst moet.
-2. Moet de winkelstraat echt autovrij worden? Bevoorrading kan via de weg aan de noordkant.
+1. Aangesloten (Rafi koos 'Ja, autovrij'): `build_tile.py` bouwt het plein mee met tegel 1_5 (`plein.TILE`). Het meubilair zit in `tile_1_5_props` met een eigen materiaalbudget; de linden worden boomplekken voor de Unreal-bomen (`tile_1_5.json`). tile_guard is schoon. In het stadsplan zelf (`stadsplan_v2.json`) staat de straat nog als `aansluiting`; er is geen verkeersnet dat hem gebruikt.
+2. Bomen (09-12): `linde_2` is een low-poly download met bladkaarten van ~75 cm (stripfiguurblad) en is eruit (`polder2.SKIP`, ook in `wereld_stadbomen.py`). `linde_1` stond op losse steltwortels tot ~1,1 m; die vallen er nu af bij het importeren (`polder2.ROOTS`). Kastanje en rode eik kloppen van dichtbij. In Unreal moet het proto `SM_tile_proto_linde_1` daarvoor opnieuw worden geëxporteerd.
 3. **Amsterdammertjes**: ze hebben de ossenbloedrode stadskleur. In laag zonlicht lezen ze oranje; als dat stoort, maak ik ze donkerder.
 4. **Bovenleiding**: de draden van de tram boven de weg (`overzicht`) komen uit de tegel en horen niet bij het plein.
 5. De fontein staat stil water; stromend water komt pas in Unreal (Niagara).

@@ -24,11 +24,15 @@ import polder2 as p2  # noqa: E402  (scanned trees; puts tools/facade etc. on sy
 from polder2 import bs, sp, _curve  # noqa: E402
 import aankleding as ak  # noqa: E402
 
+TILE = ("stad2", "1_5")           # Rafi 09-12: car-free square + shop street, built with this tile (the quay strip reaches into 0_5)
 Z = 0.13                          # square level: flush over the old street, pavements and verges
 SQUARE = [(102.1, 531.0), (114.8, 531.0), (116.2, 579.8), (92.2, 580.0), (100.0, 560.0), (61.0, 560.0),
           (61.0, 554.3), (102.1, 554.3)]
 QUAY = [((61.0, 560.0), (100.0, 560.0)), ((100.0, 560.0), (92.2, 580.0))]
 FOUNTAIN = (105.5, 569.0)
+
+
+TREES = ((104.1, 535.0), (104.1, 547.0), (112.2, 575.2), (98.5, 573.5), (68.0, 557.6), (79.0, 557.6))   # limes in grates
 
 
 def inside(p, poly=SQUARE):
@@ -321,14 +325,17 @@ def fontein(name, m, coll):
 
 
 # ---------------------------------------------------------------------------- the square
-def build(coll, rng):
+def build(coll, rng, trees=None):
+    """trees: a list (build_tile) gets the lime spots for Unreal's tree instances; None places the scans here (review)."""
     m = M()
     out = ground(coll, m)
     ak.group("PL_fontein", fontein("PL_f", m, coll), (FOUNTAIN[0], FOUNTAIN[1], Z), 0.6, coll)
-    for k, (x, y) in enumerate(((104.1, 535.0), (104.1, 547.0), (112.2, 575.2), (98.5, 573.5), (68.0, 557.6),
-                                (79.0, 557.6))):
+    for k, (x, y) in enumerate(TREES):
         ak.group(f"PL_rooster{k}", boomrooster(f"PL_br{k}", m, coll), (x, y, Z), 0.0, coll)
-        p2.tree("linde", f"PL_linde{k}", (x, y, Z - 0.05), rng, coll, rng.uniform(10.0, 13.0))
+        if trees is None:
+            p2.tree("linde", f"PL_linde{k}", (x, y, Z - 0.05), rng, coll, rng.uniform(10.0, 13.0))
+        else:
+            trees.append((x, y))
     for k, (x, y) in enumerate(((103.3, 541.0), (103.3, 552.0), (96.0, 566.0), (110.6, 578.8), (73.9, 559.1),
                                 (90.5, 559.1))):
         sp.lamp_post(f"PL_lamp{k}", (x, y, Z), m["pmats"], coll)
@@ -344,3 +351,21 @@ def build(coll, rng):
         ak.fietsenrek(f"PL_rek{k}", (104.2, y0, Z), math.pi / 2, n, coll, rng)
     ak.fietsenrek("PL_rek_kade", (61.9, 558.9, Z), 0.0, 3, coll, rng)
     return out
+
+
+def clear(coll_objects):
+    """The tile's own lamps, bollards, front dressing and bikes on the square go: the square brings its own."""
+    import mathutils
+    gone = []
+    for o in list(coll_objects):
+        if o.parent or o.name.split("_")[0] not in ("Lamp", "Post", "Dress", "Bike"):
+            continue
+        p = o.matrix_world.translation
+        if o.type == "MESH" and len(o.data.vertices):
+            bb = [o.matrix_world @ mathutils.Vector(c) for c in o.bound_box]
+            p = sum(bb, mathutils.Vector()) / 8
+        if inside((p.x, p.y)):
+            gone += [o] + list(o.children_recursive)
+    for o in gone:
+        bpy.data.objects.remove(o)
+    return len(gone)
