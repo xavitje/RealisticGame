@@ -883,7 +883,7 @@ def weather_facade(objs, wall_m, rng):
     skip = ("Gevel_glass", "Gevel_window_far", "Gevel_room", "Gevel_curtain")
     mats = {sl.material for o in objs if o.type in ("MESH", "CURVE") for sl in o.material_slots if sl.material}
     for m in mats:
-        if m.name.startswith(skip) or m.get("glass") or "AGE" in m.node_tree.nodes:
+        if m.name.startswith(skip) or m.get("glass") or m.get("noage") or "AGE" in m.node_tree.nodes:
             continue
         age.wrap_material(m)
         a = getattr(weather_facade, "age", 0.55)
@@ -1043,4 +1043,7 @@ def shopfront(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod
     out.append(bs.slab(name + "_riser", (ox + x0, 0.02, PLINTH), (ox + x1, 0.12, z0), frame_m, bevel=0.004, coll=coll))
     out.append(bs.slab(name + "_fascia", (ox + x0 - 0.1, -0.06, z1), (ox + x1 + 0.1, 0.02, z1 + 0.42), door_m, bevel=0.006,
                        coll=coll))
+    if s.get("shop_type") and lod == 0:   # stadsaudit 09-12: the shop's own lettering, signs, display, pavement stuff
+        import winkels
+        out += winkels.dress(s["shop_type"], name, ox, x0, z0, x1, z1, s, mats, coll, rng)
     return out
