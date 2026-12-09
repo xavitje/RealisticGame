@@ -1,0 +1,78 @@
+"""Stadsaudit 09-12 (punt 7: "one tree species everywhere + bare grey trees"): the city's procedural elm protos
+(Stad2_<k>_boom<i>, /Game/Lab/Meshes/SM_tree_<0-5>) become the approved Sketchfab scans that already stand in the polder
+(/Game/PolderTegels/Meshes/SM_tile_proto_<scan>), with the per-scan root sink of polder2.SINK.
+
+Dutch practice: an avenue or street is planted with ONE species (so one species per tile on streets), parks and the
+garden suburb get a mix. Tiles keep their tree spots; only the mesh changes.
+
+  LAB_KEYS=<k,k|all> python tools/unreal/run_ue.py stadbomen "Stadbomen" "trees" --cmd tools/unreal/wereld_stadbomen.py
+Test tiles first (Rafi 03-12): e.g. LAB_KEYS=-1_-8,1_5 (gordel, stadshart).
+"""
+import json
+import os
+import pathlib
+import re
+import sys
+import zlib
+
+import unreal
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+import build_level as bl          # noqa: E402
+import build_world_city as bwc    # noqa: E402
+
+G = "/Game/PolderTegels"
+PEXP = ROOT / "unreal" / "export" / "polder"
+SEXP = ROOT / "unreal" / "export" / "stad2"
+STREET = ("linde_1", "linde_2", "kastanje_1", "rode_eik_1", "linde_1", "kastanje_2", "rode_eik_2")
+PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_1", "kastanje_2", "linde_1", "linde_2", "zwarte_populier_1")
+MIXED = ("park", "tuinstad")
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+
+def main():
+    assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
+    bwc.load_all()
+    protos = {}
+    for s in sorted(set(STREET + PARK)):
+        sm = unreal.load_asset(f"{G}/Meshes/SM_tile_proto_{s}")
+        f = PEXP / f"tile_proto_{s}.json"
+        if sm:
+            protos[s] = (sm, json.loads(f.read_text(encoding="utf-8")).get("sink", 0.45) if f.exists() else 0.45)
+    assert protos, "no scanned tree protos in /Game/PolderTegels: import the polder first"
+    street = [s for s in STREET if s in protos] or list(protos)
+    park = [s for s in PARK if s in protos] or list(protos)
+    keys = os.environ.get("LAB_KEYS", "")
+    pat = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom(\d+)$")
+    district = {}
+    n, per = 0, {}
+    for a in eas.get_all_level_actors():
+        m = pat.match(a.get_actor_label())
+        if not m or (keys != "all" and m.group(1) not in keys.split(",")):
+            continue
+        k, i = m.group(1), int(m.group(2))
+        if k not in district:
+            f = SEXP / f"tile_{k}.json"
+            district[k] = json.loads(f.read_text(encoding="utf-8")).get("district", "") if f.exists() else ""
+        h = zlib.crc32(f"{k}:{i}".encode())
+        s = park[h % len(park)] if district[k] in MIXED else street[zlib.crc32(k.encode()) % len(street)]
+        sm, sink = protos[s]
+        loc, rot = a.get_actor_location(), a.get_actor_rotation()
+        tags, label = list(a.tags), a.get_actor_label()
+        eas.destroy_actor(a)
+        loc.z -= sink * 100.0                    # the root flare in the soil (polder2.SINK, m -> cm)
+        b = eas.spawn_actor_from_object(sm, loc, rot)
+        b.set_actor_label(label)                 # same label: wereld_stad2.py still finds and replaces it
+        b.tags = tags
+        b.set_editor_property("is_spatially_loaded", True)
+        sc = 0.85 + 0.3 * ((h >> 8) % 1000) / 1000.0
+        b.set_actor_scale3d(unreal.Vector(sc, sc, sc))
+        n += 1
+        per[s] = per.get(s, 0) + 1
+    assert n, f"no Stad2_<k>_boom<i> actors for LAB_KEYS={keys!r}"
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    unreal.log_warning(f"[stadbomen] {n} trees -> scans {per}; districts {sorted(set(district.values()))}; saved")
+
+
+main()
