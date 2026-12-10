@@ -521,8 +521,9 @@ def tone_scan(name, objs):
 # 06-12: how deep each scanned tree goes into the soil, in its own metres (scaled with it): measured where the 95th
 # percentile radius of the lowest 2 m falls to half its root-plate maximum, so the root flare sits in the ground
 SINK = dict(italiaanse_populier_1=0.8, italiaanse_populier_2=1.0, italiaanse_populier_3=0.5, kastanje_1=0.3,
-            kastanje_2=0.3, knotwilg_1=0.15, linde_1=0.45, linde_2=0.3, rode_eik_1=1.3, rode_eik_2=1.2,
-            rode_eik_3=1.2, zwarte_populier_1=1.4, zwarte_populier_2=1.4, zwarte_populier_3=1.4)   # root plate fully under (Rafi 07-12: roots still showed at 0.9;
+            kastanje_2=0.3, knotwilg_1=0.15, linde_1=1.2, linde_2=0.3, rode_eik_1=1.3, rode_eik_2=1.2,
+            rode_eik_3=1.2, straat_iep_1=0.15, straat_iep_3=0.15, straat_esdoorn_1=0.15,
+            straat_esdoorn_2=0.15, straat_esdoorn_3=0.15, zwarte_populier_1=1.4, zwarte_populier_2=1.4, zwarte_populier_3=1.4)   # root plate fully under (Rafi 07-12: roots still showed at 0.9;
 # 10-12 rode eik per tree_rootplate.py, compromise 1.3/1.2/1.2 so the trunks keep their height)
 
 

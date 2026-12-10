@@ -39,7 +39,7 @@ FIELD_TEX = dict(P_wei="Grass001", P_wei2="Grass002", P_maai="Grass003", P_ver="
 WATER = ("PF_slootwater", "PF_water")
 SKIP = ("PF_stad", "PG_", "PF_mais", "PF_ver_", "PF_zee", "PF_kust", "PF_far", "PF_horizon")
 LEAF_TRIS, WOOD_TRIS = 30000, 12000    # LOD scan: leaf cards thinned to this, trunk/branches collapsed to this
-LEAFY = ("leaf", "lf_", "twig", "blad", "branch")
+LEAFY = ("leaf", "lf_", "twig", "blad", "branch", "foliage", "cluster")   # 10-12: street-tree packs
 
 
 def bounds(key):

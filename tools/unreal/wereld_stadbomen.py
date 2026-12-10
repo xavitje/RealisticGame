@@ -30,7 +30,10 @@ PEXP = ROOT / "unreal" / "export" / "polder"
 SEXP = ROOT / "unreal" / "export" / "stad2"
 # 09-12 Unreal test: kastanje_1 showed bare twigs through the crown and huge leaf cards, linde_1's trunk base flared like
 # a skirt at eye level; the red oak scans hold up close, so streets get those until linde/kastanje are fixed
-STREET = ("rode_eik_1", "rode_eik_2", "rode_eik_3")
+# 10-12 (Rafi, card): streets get iep, linde and esdoorn (Sketchfab CC BY, tools/city/straatbomen_prep.py), one species
+# per street tile, its variants mixed; the plane is dropped. Parks and the garden suburb keep the mix below.
+STREET = dict(iep=("straat_iep_1", "straat_iep_3"), linde=("linde_1",),
+              esdoorn=("straat_esdoorn_1", "straat_esdoorn_2", "straat_esdoorn_3"))
 PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_2", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
 MIXED = ("park", "tuinstad")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -40,13 +43,15 @@ def main():
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
     protos = {}
-    for s in sorted(set(STREET + PARK)):
+    for s in sorted(set(sum(STREET.values(), ()) + PARK)):
         sm = unreal.load_asset(f"{G}/Meshes/SM_tile_proto_{s}")
         f = PEXP / f"tile_proto_{s}.json"
         if sm:
             protos[s] = (sm, json.loads(f.read_text(encoding="utf-8")).get("sink", 0.45) if f.exists() else 0.45)
     assert protos, "no scanned tree protos in /Game/PolderTegels: import the polder first"
-    street = [s for s in STREET if s in protos] or list(protos)
+    street = {sp: [s for s in v if s in protos] for sp, v in STREET.items() if any(s in protos for s in v)}
+    assert street, "no street-tree protos imported (LAB_TILES=polder LAB_KEYS=proto_straat_... build_district.py)"
+    species = sorted(street)
     park = [s for s in PARK if s in protos] or list(protos)
     keys = os.environ.get("LAB_KEYS", "")
     pat = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom(\d+)$")
@@ -60,8 +65,9 @@ def main():
         k, i = m.group(1), int(m.group(2))
         if k not in district:
             f = SEXP / f"tile_{k}.json"
-            if not f.exists() and os.environ.get("LAB_SEXP"):   # a worktree holds only its own rebuilt tiles
-                f = pathlib.Path(os.environ["LAB_SEXP"]) / f"tile_{k}.json"
+            for alt in filter(None, os.environ.get("LAB_SEXP", "").split(";")):   # a worktree holds only its own tiles
+                if not f.exists():
+                    f = pathlib.Path(alt) / f"tile_{k}.json"
             tj[k] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
             district[k] = tj[k].get("district", "")
         trs = tj[k].get("trees", [])
@@ -80,7 +86,11 @@ def main():
             per["procedural"] = per.get("procedural", 0) + 1
             continue
         h = zlib.crc32(f"{k}:{i}".encode())
-        s = park[h % len(park)] if district[k] in MIXED else street[zlib.crc32(k.encode()) % len(street)]
+        if district[k] in MIXED:
+            s = park[h % len(park)]
+        else:   # one species per street tile, variants mixed (salt s0: the 3 test tiles with trees get all 3 species)
+            sp = street[species[zlib.crc32(f"s0:{k}".encode()) % len(species)]]
+            s = sp[h % len(sp)]
         sm, sink = protos[s]
         loc, rot = bl.ue(tr["pos"]), a.get_actor_rotation()
         eas.destroy_actor(a)
