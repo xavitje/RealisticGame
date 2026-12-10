@@ -405,6 +405,118 @@ def rug(rng, x0, y0, x1, y1):
     box("kleed", x0, y0, 0, x1, y1, 0.012, m, 0.005)
 
 
+# ------------------------------------------------------------------ v3 (Rafi 10-12: fuller, like the photos)
+
+def drape(x0, x1, rng, mat, net=False):
+    """A curtain hanging just inside the window (y ~ 0.12), floor to rail, folds across x."""
+    nx, nz = max(10, int((x1 - x0) * 90)), 2
+    folds = max(2, int((x1 - x0) * 9))
+    y0, z0, z1 = 0.12 if not net else 0.06, 0.02, H - 0.12
+    verts, faces = [], []
+    for j in range(nz + 1):
+        z = z0 + (z1 - z0) * j / nz
+        for i in range(nx + 1):
+            t = i / nx
+            verts.append((x0 + (x1 - x0) * t, y0 + 0.035 * math.sin(t * folds * 2 * math.pi), z))
+    for j in range(nz):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces.append((a, a + 1, a + nx + 2, a + nx + 1))
+    me = bpy.data.meshes.new("gordijn")
+    me.from_pydata(verts, [], faces)
+    o = bpy.data.objects.new("gordijn", me)
+    o.data.materials.append(mat)
+    bpy.context.scene.collection.objects.link(o)
+    o.modifiers.new("t", "SOLIDIFY").thickness = 0.004
+    return o
+
+
+def curtains(rng):
+    """Side drapes at both window edges (most Dutch windows), on a rail; sometimes a net curtain across the bottom."""
+    if rng.random() < 0.15:
+        return
+    col = rng.choice(((0.45, 0.12, 0.10), (0.20, 0.25, 0.32), (0.62, 0.55, 0.42), (0.30, 0.36, 0.28), (0.85, 0.82, 0.75),
+                      (0.55, 0.45, 0.35), (0.75, 0.68, 0.55)))
+    mat = pbr(f"gordijnstof{rng.random()}", rng.choice(("velour_velvet", "denim_fabric", "knitted_fleece")), 0.6, tint=col)
+    w = rng.uniform(0.16, 0.3)      # only the edge of the drape shows, as from the street
+    drape(-W / 2 + 0.02, -W / 2 + 0.02 + w, rng, mat)
+    drape(W / 2 - 0.02 - w, W / 2 - 0.02, rng, mat)
+    box("rail", -W / 2, 0.1, H - 0.12, W / 2, 0.14, H - 0.09, flat("rail", (0.2, 0.2, 0.2), 0.3, 0.7))
+
+
+def cable(x0, y0, x1, y1):
+    """A black cable lying on the floor in an L from (x0, y0) to (x1, y1)."""
+    m = flat("kabel", (0.02, 0.02, 0.02), 0.5)
+    box("kabel", min(x0, x1), y0 - 0.004, 0, max(x0, x1), y0 + 0.004, 0.008, m)
+    box("kabel", x1 - 0.004, min(y0, y1), 0, x1 + 0.004, max(y0, y1), 0.008, m)
+
+
+def wardrobe(x, y, rot_side, rng):
+    """A two- or three-door wardrobe against a side wall (rot_side = +1 right wall, -1 left wall) or the back (0)."""
+    col = rng.choice((flat("kast_w", (0.9, 0.89, 0.86), 0.4), pbr("kast_hout", "kitchen_wood", 1.0, rough=0.5),
+                      flat("kast_g", (0.35, 0.37, 0.36), 0.4)))
+    metal = flat("greep", (0.7, 0.7, 0.7), 0.25, 1.0)
+    w, d, h = rng.choice((1.0, 1.5)), 0.6, 2.0
+    if rot_side == 0:
+        box("kledingkast", x - w / 2, D - d, 0, x + w / 2, D, h, col, 0.005)
+        for k in range(1, int(w / 0.5)):
+            box("naad", x - w / 2 + k * 0.5 - 0.002, D - d - 0.003, 0.02, x - w / 2 + k * 0.5 + 0.002, D - d, h - 0.02, flat("naad", (0.05, 0.05, 0.05), 0.8))
+            box("kastgreep", x - w / 2 + k * 0.5 - 0.04, D - d - 0.03, 0.95, x - w / 2 + k * 0.5 - 0.02, D - d, 1.15, metal)
+    else:
+        xa, xb = sorted((rot_side * (W / 2 - d), rot_side * W / 2))
+        box("kledingkast", xa, y - w / 2, 0, xb, y + w / 2, h, col, 0.005)
+        xf = rot_side * (W / 2 - d)
+        for k in range(1, int(w / 0.5)):
+            box("naad", min(xf, xf - rot_side * 0.003), y - w / 2 + k * 0.5 - 0.002, 0.02, max(xf, xf - rot_side * 0.003),
+                y - w / 2 + k * 0.5 + 0.002, h - 0.02, flat("naad", (0.05, 0.05, 0.05), 0.8))
+            box("kastgreep", min(xf, xf - rot_side * 0.03), y - w / 2 + k * 0.5 - 0.04, 0.95, max(xf, xf - rot_side * 0.03),
+                y - w / 2 + k * 0.5 - 0.02, 1.15, metal)
+    put(rng.choice(("vintage_suitcase", "cardboard_box_01", "wicker_basket_01")), x if rot_side == 0 else rot_side * (W / 2 - 0.3),
+        D - 0.3 if rot_side == 0 else y, z=h)
+
+
+def clothes_on(x, y, z, rng):
+    """Clothes draped over a chair seat / back: a few soft slabs."""
+    for j in range(rng.randint(2, 4)):
+        c = box(f"kleding{j}", x - 0.2, y - 0.18, z + j * 0.03, x + 0.2, y + 0.18, z + j * 0.03 + 0.04,
+                flat(f"kleding{j}", rng.choice(PAINT + COATS), 0.95), 0.015)
+        c.rotation_euler.z = rng.uniform(-0.4, 0.4)
+        c.modifiers.new("s", "SUBSURF").levels = 1
+
+
+def monitor(x, y, z, night, rng, w=0.55):
+    """A monitor on a stand facing the window (-y), its screen lit; keyboard and mouse in front."""
+    blk = flat("scherm", (0.02, 0.02, 0.025), 0.2)
+    box("voet", x - 0.1, y - 0.08, z, x + 0.1, y + 0.08, z + 0.015, blk)
+    box("arm", x - 0.02, y + 0.02, z, x + 0.02, y + 0.05, z + 0.2, blk)
+    box("scherm", x - w / 2, y - 0.02, z + 0.12, x + w / 2, y + 0.01, z + 0.12 + w * 0.6, blk, 0.004)
+    glow = rng.choice(((0.75, 0.82, 0.95), (0.9, 0.92, 0.95), (0.35, 0.45, 0.6), (0.85, 0.8, 0.7)))
+    box("beeld", x - w / 2 + 0.01, y - 0.0215, z + 0.13, x + w / 2 - 0.01, y - 0.02, z + 0.11 + w * 0.6,
+        flat(f"beeld{glow}", glow, 0.2, emit=1.5 if night else 0.6))
+    box("toetsenbord", x - 0.22, y - 0.38, z, x + 0.22, y - 0.24, z + 0.02, flat("tb", (0.12, 0.12, 0.13), 0.5), 0.004)
+    box("muis", x + 0.3, y - 0.33, z, x + 0.36, y - 0.27, z + 0.025, flat("tb", (0.12, 0.12, 0.13), 0.5), 0.01)
+
+
+def papers(x, y, z, rng):
+    for j in range(rng.randint(1, 3)):
+        h = rng.uniform(0.01, 0.06)
+        p_ = box("papier", x - 0.105 + j * 0.02, y - 0.15, z, x + 0.105 + j * 0.02, y + 0.15, z + h, flat("papier", (0.93, 0.93, 0.9), 0.8))
+        p_.rotation_euler.z = rng.uniform(-0.3, 0.3)
+        z += h
+
+
+def binders(x0, x1, y, z, rng, along="x"):
+    p_ = x0
+    while p_ < x1 - 0.08:
+        col = flat(f"ordner{rng.randint(0, 5)}", rng.choice(((0.1, 0.2, 0.5), (0.6, 0.1, 0.1), (0.1, 0.1, 0.1), (0.2, 0.45, 0.2),
+                                                         (0.85, 0.75, 0.2), (0.5, 0.5, 0.5))), 0.5)
+        if along == "x":
+            box("ordner", p_, y - 0.28, z, p_ + 0.075, y, z + 0.32, col, 0.003)
+        else:
+            box("ordner", min(y, y - 0.28 * (1 if y > 0 else -1)), p_, z, max(y, y - 0.28 * (1 if y > 0 else -1)), p_ + 0.075, z + 0.32, col, 0.003)
+        p_ += 0.08
+
+
 # ------------------------------------------------------------------ one room
 
 def finishes(rng, style):
@@ -463,7 +575,13 @@ def room(name, v, night, rng):
     sx = 0.9 if where != "back" or a < 0 else -0.9
     box("contact", sx, D - 0.012, 0.25, sx + 0.08, D, 0.33, flat("schakelaar", (0.95, 0.95, 0.93), 0.3), 0.003)
     other = "right" if where == "left" else "left" if where == "right" else rng.choice(("left", "right"))
-    radiator(other, rng.uniform(0.6, 1.4), rng)
+    ry = rng.uniform(0.6, 1.4)
+    radiator(other, ry, rng)
+    if kind not in ("kantoor", "trap", "leeg"):
+        put(rng.choice(("potted_plant_04", "ceramic_vase_04", "brass_vase_01", "antique_ceramic_vase_01")),
+            (1 if other == "right" else -1) * (W / 2 - 0.08), ry + 0.3, z=0.76, s=0.7)
+    curtains(rng) if kind not in ("trap",) else None
+    cable(sx + 0.04, D - 0.02, rng.uniform(-1.2, 1.2), D - rng.uniform(0.3, 0.8))
 
     free_x = (b + 0.3, W / 2 - 0.2) if where == "back" and a < 0 else (-W / 2 + 0.2, a - 0.3) if where == "back" else (-W / 2 + 0.2, W / 2 - 0.2)
     side = 1 if other == "right" else -1
@@ -486,7 +604,7 @@ def room(name, v, night, rng):
             lamps.append(table_lamp(-side * (W / 2 - 0.35), 1.0, 0.55, rng, night))
             tab = rng.choice(("dining_table", "round_wooden_table_01", "gallinera_table", "round_wooden_table_02"))   # painted_wooden_table: textures missing (magenta)
             put(tab, 0.0, 3.6, s=0.75)
-            ch = rng.choice(("dining_chair_02", "painted_wooden_chair_01", "gallinera_chair", "WoodenChair_01"))
+            ch = rng.choice(("dining_chair_02", "painted_wooden_chair_01", "gallinera_chair", "gallinera_chair"))
             for cx, cy, r in ((-0.55, 3.6, 90), (0.55, 3.6, -90), (0.0, 4.15, 180), (0.0, 3.05, 0)):
                 put(ch, cx, cy, rot=r) if not (cx == 0 and cy > 4) or D - 4.15 > 0.3 else None
             put(rng.choice(("wooden_bowl_01", "ceramic_vase_03", "chess_set")), 0.0, 3.6, z=0.6)
@@ -536,10 +654,32 @@ def room(name, v, night, rng):
             xx = s * (W / 2 - 0.685)
             box(f"briefje{j}", min(xx, xx - s * 0.003), yy, zz, max(xx, xx - s * 0.003), yy + 0.1, zz + 0.14,
                 flat(f"briefje{j}", rng.choice(((1, 1, 0.9), (1, 0.9, 0.4), (0.8, 0.9, 1))), 0.8))
-        counter_things(s, 1.2, D - 0.8, rng)
-        put("vintage_electric_kettle", s * (W / 2 - 0.3), 1.0, z=0.92)
-        put("vintage_microwave", s * (W / 2 - 0.3), 2.6, rot=90 * s, z=0.92, s=0.5)
-        put("jug_01", s * (W / 2 - 0.3), 1.6, z=0.92)
+        xc = s * (W / 2 - 0.3)                # worktop centre line
+        steel = flat("rvs", (0.75, 0.75, 0.74), 0.25, 1.0)
+        # sink with tap at y 1.0, hob with an extractor hood at y 2.4, appliances and things in between
+        box("spoelbak", xc - 0.2, 0.8, 0.86, xc + 0.2, 1.3, 0.925, steel)
+        box("kraan", s * (W / 2 - 0.08) - 0.015, 1.04, 0.92, s * (W / 2 - 0.08) + 0.015, 1.06, 1.2, steel)
+        box("kraan2", min(s * (W / 2 - 0.08), s * (W / 2 - 0.25)), 1.04, 1.18, max(s * (W / 2 - 0.08), s * (W / 2 - 0.25)), 1.06, 1.2, steel)
+        box("kookplaat", xc - 0.27, 2.1, 0.92, xc + 0.27, 2.7, 0.93, flat("inductie", (0.02, 0.02, 0.02), 0.1))
+        put(rng.choice(("pot_enamel_01", "brass_pan_01", "brass_pot_01")), xc, 2.25, z=0.93, s=0.9)
+        xh0, xh1 = sorted((s * (W / 2 - 0.5), s * W / 2))
+        box("afzuigkap", xh0, 2.05, 1.6, xh1, 2.75, 1.7, steel, 0.005)
+        box("schoorsteen", *sorted((s * (W / 2 - 0.3), s * W / 2))[:1], 2.27, 1.7, *sorted((s * (W / 2 - 0.3), s * W / 2))[1:], 2.53, H, steel)
+        box("broodrooster", xc - 0.1, 1.45, 0.92, xc + 0.1, 1.72, 1.1, flat("toaster", rng.choice(((0.75, 0.1, 0.1), (0.85, 0.85, 0.83), (0.1, 0.1, 0.1))), 0.3), 0.02)
+        box("koffie", xc - 0.12, 1.8, 0.92, xc + 0.12, 2.0, 1.28, flat("koffiezet", (0.06, 0.06, 0.06), 0.3), 0.01)
+        box("koffiekan", xc - 0.07, 1.84, 0.95, xc + 0.07, 1.96, 1.1, flat("kan", (0.2, 0.15, 0.1), 0.1), 0.02)
+        box("messenblok", xc - 0.06, 2.85, 0.92, xc + 0.06, 2.97, 1.15, pbr("plankhout", "wood_cabinet_worn_long", 0.5, rough=0.6), 0.01)
+        for j in range(4):
+            box("mes", xc - 0.04 + j * 0.025, 2.88, 1.15, xc - 0.03 + j * 0.025, 2.94, 1.23, flat("mesgreep", (0.05, 0.05, 0.05), 0.4))
+        put("vintage_electric_kettle", xc, 3.15, z=0.92)
+        put(rng.choice(("wine_bottles_01", "jug_01")), xc, 3.45, z=0.92)
+        put("vintage_microwave", xc, D - 0.95, rot=-90 * s, z=0.92, s=0.5)
+        counter_things(s, 0.62, 0.8, rng)
+        box("theedoek", xc - 0.32 * s - 0.005, 2.3, 0.45, xc - 0.32 * s + 0.005, 2.55, 0.8,
+            wallpaper("doek", (0.9, 0.9, 0.88), (0.7, 0.2, 0.15), "ruit", 6))
+        # calendar on the wall by the table, a radio and a plant on the windowsill side
+        poster(-s * 1.3 if where != "back" else -s * 1.3, 1.5, 0.3, 0.45, rng, wall="back")
+        put("portable_cassette_player", xc, 0.7, rot=-90 * s, z=0.92, s=0.8) if rng.random() < 0.5 else None
         put(rng.choice(("dining_table", "round_wooden_table_01", "gallinera_table")), -s * 0.3, 2.0, s=0.7)
         chair = rng.choice(("dining_chair_02", "painted_wooden_chair_01", "gallinera_chair"))
         for cx, r in ((-0.55, 90), (0.55, -90)):
@@ -548,6 +688,10 @@ def room(name, v, night, rng):
         ia.ceiling_lamp(-s * 0.3, 2.0, ceiling)
         rug(rng, -s * 0.3 - 0.9, 1.3, -s * 0.3 + 0.9, 2.8) if rng.random() < 0.5 else None
         put("wooden_bowl_01", -s * 0.3, 2.0, z=0.62)
+        for j in range(rng.randint(3, 6)):          # fruit in the bowl
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.035, location=(-s * 0.3 + rng.uniform(-0.06, 0.06), 2.0 + rng.uniform(-0.06, 0.06), 0.68 + j * 0.01))
+            bpy.context.object.data.materials.append(flat(f"fruit{j % 3}", ((0.8, 0.1, 0.05), (0.95, 0.75, 0.1), (0.4, 0.6, 0.1))[j % 3], 0.4))
+        put(rng.choice(("office_notepads", "ceramic_vase_02", "wine_bottles_01")), -s * 0.3 + 0.35, 2.25, z=0.62, s=0.8)
         poster(-s * 0.9 if where != "back" else 0.0, 1.6, 0.4, 0.55, rng)
         put("wall_clock", 0.2 if where != "back" else -s * 0.6, D - 0.03, z=2.0)
         clutter(rng, (-1.2 * s, 0.8, -0.6 * s, 1.2), 1)
@@ -571,11 +715,23 @@ def room(name, v, night, rng):
         tx = bpy.data.textures.new("plooi", "CLOUDS")
         tx.noise_scale = 0.25
         dis.texture, dis.strength = tx, 0.05
-        p = box("kussen", x0 + 0.1, by0 + 1.5, 0.48, x1 - 0.1, by0 + 1.95, 0.62, flat("kussen", (0.95, 0.95, 0.93), 0.9), 0.06)
-        p.modifiers.new("s", "SUBSURF").levels = 2
+        pw = (x1 - x0 - 0.2) / (2 if bw > 1.2 else 1)
+        for k in range(2 if bw > 1.2 else 1):
+            p = box(f"kussen{k}", x0 + 0.1 + k * pw, by0 + 1.5, 0.48, x0 + 0.1 + (k + 1) * pw - 0.03, by0 + 1.95, 0.64,
+                    flat("kussen", (0.95, 0.95, 0.93), 0.9), 0.06)
+            p.modifiers.new("s", "SUBSURF").levels = 2
+        top = box("omslag", x0 + 0.01, by0 + 1.2, 0.58, x1 - 0.01, by0 + 1.45, 0.62, duvet, 0.03)       # duvet folded back
+        top.modifiers.new("s", "SUBSURF").levels = 1
+        rug(rng, *sorted((s * (W / 2 - bw - 0.08), s * (W / 2 - bw - 0.9))), by0 - 0.2, by0 + 1.6)
+        put("wicker_basket_02", -s * (W / 2 - 0.35), 3.2)
+        ch = rng.choice(("painted_wooden_chair_01", "gallinera_chair", "dining_chair_02"))   # WoodenChair_01 is 2.27 m tall, painted_wooden_chair_02 has loose exploded parts
+        put(ch, -s * 0.2, 0.9, rot=rng.uniform(-40, 40))
+        clothes_on(-s * 0.2, 0.9, 0.46, rng)
+        put("ornate_mirror_01", -s * (W / 2 - 0.03), 2.9, rot=90 * s, z=0.9) if rng.random() < 0.4 else None
         put(rng.choice(("painted_wooden_nightstand", "ClassicNightstand_01")), s * (W / 2 - bw - 0.35), by0 + 1.8)
         lamps.append(table_lamp(s * (W / 2 - bw - 0.35), by0 + 1.8, 0.55, rng, night))
-        put(rng.choice(("drawer_cabinet", "vintage_wooden_drawer_01", "painted_wooden_cabinet")), -s * (W / 2 - 0.3), 1.6, rot=90 * s)
+        put(rng.choice(("drawer_cabinet", "vintage_wooden_drawer_01", "painted_wooden_cabinet")), -s * (W / 2 - 0.3), 1.9, rot=90 * s)
+        wardrobe(0.0, 3.6, -s, rng) if kind != "student" else None
         if kind == "kinder":
             clutter(rng, (-0.8, 0.8, 0.6, 2.5), 4)
             for i in range(3):
@@ -592,24 +748,47 @@ def room(name, v, night, rng):
             clutter(rng, (-0.8, 0.8, 0.4, 1.5), 2)
         lamps.append(ia.ceiling_lamp(0.0, 2.2, ceiling))
     elif kind == "kantoor":
-        tl = flat("tl", (1.0, 1.0, 1.0), 0.5, emit=3.0 if night else 0.5)
-        for y in (1.3, 3.1):
-            box(f"tl{y}", -1.0, y - 0.1, H - 0.04, 1.0, y + 0.1, H, tl)
+        # system ceiling: 60 cm tiles (a grid of thin grey T-bars) with recessed light panels
+        bar = flat("tprofiel", (0.7, 0.7, 0.68), 0.4)
+        for k in range(-3, 4):
+            box("t_x", k * 0.6 - 0.01, -0.3, H - 0.012, k * 0.6 + 0.01, D, H, bar)
+        for k in range(0, int(D / 0.6) + 1):
+            box("t_y", -W / 2, k * 0.6 - 0.01, H - 0.012, W / 2, k * 0.6 + 0.01, H, bar)
+        tl = flat("tl", (1.0, 1.0, 1.0), 0.5, emit=3.0 if night else 0.8)
+        for y in (1.2, 3.0):
+            for x in (-0.9, 0.3):
+                box(f"paneel{y}{x}", x + 0.02, y + 0.02, H - 0.015, x + 0.58, y + 0.58, H - 0.005, tl)
+        desk = flat("bureaublad", rng.choice(((0.85, 0.84, 0.8), (0.6, 0.45, 0.3), (0.3, 0.3, 0.3))), 0.4)
+        leg = flat("poot", (0.15, 0.15, 0.15), 0.3, 0.7)
         for i, x in enumerate((-0.85, 0.85)):
             for yy in (1.6, 3.2):
-                put("metal_office_desk", x, yy, rot=180, s=0.8)
-                put(rng.choice(("SchoolChair_01", "GreenChair_01")), x, yy - 0.55)
-                put("classic_laptop", x, yy, rot=180, z=0.63, s=0.8)
-                if rng.random() < 0.6:
-                    box("scherm", x - 0.25, yy + 0.15, 0.68, x + 0.25, yy + 0.18, 1.0, flat("scherm", (0.02, 0.02, 0.025), 0.2), 0.005)
-                    box("beeld", x - 0.24, yy + 0.148, 0.69, x + 0.24, yy + 0.15, 0.99,
-                        flat("beeld", (0.6, 0.7, 0.85), 0.2, emit=1.2 if night else 0.3))
+                box("blad", x - 0.7, yy - 0.4, 0.72, x + 0.7, yy + 0.4, 0.75, desk, 0.004)
+                for lx in (x - 0.65, x + 0.62):
+                    box("poot", lx, yy - 0.35, 0, lx + 0.03, yy + 0.35, 0.72, leg)
+                monitor(x - 0.15, yy + 0.15, 0.75, night, rng)
+                if rng.random() < 0.5:
+                    monitor(x + 0.42, yy + 0.12, 0.75, night, rng, 0.45)
+                put(rng.choice(("SchoolChair_01", "GreenChair_01")), x, yy - 0.7, rot=rng.uniform(-25, 25))
+                papers(x - 0.5, yy - 0.1, 0.75, rng)
+                put(rng.choice(("office_notepads", "stationery_supplies", "clipboard", "vintage_stapler")), x + 0.5, yy - 0.2, z=0.75, s=0.9)
+                if rng.random() < 0.4:
+                    put("potted_plant_04", x - 0.55, yy + 0.25, z=0.75, s=0.5)
+                put("metal_trash_can", x + 0.55, yy + 0.25, s=0.8) if rng.random() < 0.4 else None
+        # whiteboard on the side wall opposite the door, binders on the shelves
+        xw = side * (W / 2 - 0.02)
+        box("whiteboard", min(xw, xw - side * 0.02), 1.4, 0.9, max(xw, xw - side * 0.02), 3.0, 2.0, flat("wb", (0.95, 0.95, 0.95), 0.15), 0.005)
+        for j in range(rng.randint(3, 6)):
+            yy, zz = rng.uniform(1.5, 2.8), rng.uniform(1.1, 1.9)
+            box("stift", min(xw, xw - side * 0.023), yy, zz, max(xw, xw - side * 0.023), yy + rng.uniform(0.1, 0.4), zz + 0.006,
+                flat(f"stift{j % 3}", ((0.1, 0.1, 0.6), (0.7, 0.1, 0.1), (0.1, 0.1, 0.1))[j % 3], 0.5))
         put("steel_frame_shelves_01", -W / 2 + 0.6, D - 0.3) if where != "back" or a > 0 else None
+        binders(-W / 2 + 0.2, -W / 2 + 1.0, D - 0.05, 0.75, rng) if where != "back" or a > 0 else None
+        put("potted_plant_02", -side * (W / 2 - 0.35), 0.7)
         wall_shelf(0.3, 1.5, 1.4, rng, 1) if where != "back" or a < 0 else None
         put("potted_plant_01", 0.0, D - 0.35)
         put("wall_clock", 0.0, D - 0.03, z=2.0)
         poster(-0.9, 1.6, 0.9, 0.6, rng)
-        lamps += [(0, 1.3, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5), (0, 3.1, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5)]
+        lamps += [(-0.3, 1.5, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5), (-0.3, 3.3, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5)]
     elif kind == "trap":
         step = pbr("trede", rng.choice(("dark_wooden_planks", "brown_planks_05")), 1.0, rough=0.5)
         s = side
@@ -653,6 +832,26 @@ ROOMS = [("woon", 4), ("keuken", 3), ("slaap", 2), ("kinder", 1), ("student", 1)
 CELLS = [f"{n}_{v + 1}" for n, k in ROOMS for v in range(k)]
 
 
+def sun_through_window(rng):
+    """Front wall with a window hole, invisible to the camera but casting shadows, and a low warm sun through it:
+    the sun patch on the floor and the bounce light that make the photos look warm instead of flat."""
+    wm = flat("voorgevel", (0.5, 0.5, 0.5), 0.9)
+    hx0, hx1, hz0, hz1 = -W / 2 + 0.35, W / 2 - 0.35, 0.8, H - 0.25
+    parts = [(-W / 2 - 0.5, hx0, 0, H + 0.1), (hx1, W / 2 + 0.5, 0, H + 0.1), (hx0, hx1, 0, hz0), (hx0, hx1, hz1, H + 0.1)]
+    for x0, x1, z0, z1 in parts:
+        o = box("voorgevel", x0, -0.3, z0, x1, -0.05, z1, wm)
+        o.visible_camera = False
+    sc = bpy.context.scene
+    L = bpy.data.lights.new("zon", "SUN")
+    L.energy, L.color, L.angle = rng.uniform(2.5, 4.0), (1.0, 0.88, 0.72), math.radians(1.5)
+    o = bpy.data.objects.new("zon", L)
+    o.rotation_euler = (math.radians(rng.uniform(52, 62)), 0, math.radians(rng.uniform(-35, 35)))
+    sc.collection.objects.link(o)
+    for ob in sc.objects:          # the overcast fill through the window gets weaker now the sun is there
+        if ob.name.startswith("venster"):
+            ob.data.energy = 450
+
+
 def render(cell, kind):
     name, v = cell.rsplit("_", 1)
     sc = ia.reset()
@@ -663,7 +862,9 @@ def render(cell, kind):
     lamps = room(name, int(v), night and not off, rng)
     ia.camera()
     ia.light(kind, rng, [] if off else lamps)
-    sc.view_settings.exposure = -1.2 if kind == "dag" else -0.4
+    if kind == "dag":
+        sun_through_window(rng)
+    sc.view_settings.exposure = -1.0 if kind == "dag" else -0.4
     out = OUT / "kamers" / f"{cell}_{kind}.jpg"
     out.parent.mkdir(parents=True, exist_ok=True)
     sc.render.filepath = str(out)
