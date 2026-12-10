@@ -15,4 +15,14 @@ public:
 	 *  Python: unreal.LabWorldTools.set_runtime_grid(world, 12800, 60000); then save the map. */
 	UFUNCTION(BlueprintCallable, Category = "Lab|World")
 	static int32 SetRuntimeGrid(UWorld* World, int32 CellSize, float LoadingRange);
+
+	/** Zee (10-12): a new Landscape from a height grid, so the Water plugin's CPU queries (buoyancy, swimming) find a
+	 *  sea floor; they read depth only from an ALandscape, else r.Water.OceanFallbackDepth. Editor only.
+	 *  Origin = world position of vertex (0,0); QuadSize in cm; components of 63x63 quads, so the grid is
+	 *  (ComponentsX*63+1) x (ComponentsY*63+1) heights in cm relative to Origin.Z, row by row (Y outer), within +-256 m.
+	 *  World Partition maps get streaming proxies of GridSizeInComponents. Returns the landscape or None.
+	 *  Python: unreal.LabWorldTools.create_landscape_from_heights(world, origin, 5000, 8, 2, heights, mat, 2) */
+	UFUNCTION(BlueprintCallable, Category = "Lab|World")
+	static class ALandscape* CreateLandscapeFromHeights(UWorld* World, FVector Origin, float QuadSize, int32 ComponentsX,
+		int32 ComponentsY, const TArray<float>& HeightsCm, class UMaterialInterface* Material, int32 GridSizeInComponents);
 };

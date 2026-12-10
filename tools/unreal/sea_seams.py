@@ -21,6 +21,12 @@ def sm_z(a):
 
 def groups(w):
     every = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor)
+    if ROUND == "5":     # round 5: every static mesh near sea level (not only "Plane"), e.g. a zee_water that still shows
+        near = [a for a in every if -130 < sm_z(a)[1] < -60]
+        if not S.get("logged"):
+            S["logged"] = True
+            unreal.log_warning(f"[seams] near sea level: {sorted({(sm_z(a)[0], a.get_name()[:40], a.is_hidden_ed() if hasattr(a, 'is_hidden_ed') else '', a.hidden if hasattr(a, 'hidden') else '') for a in near})[:30]}")
+        return [("ref", []), ("near", near)]
     if ROUND == "2":     # round 2: the water mesh's own render switches (cvar on, shot, cvar off)
         return [(on, (on, off)) for on, off in CVARS]
     return [("ref", []),
@@ -29,16 +35,19 @@ def groups(w):
             ("oceanmesh", list(unreal.GameplayStatics.get_all_actors_of_class(w, unreal.WaterBodyOcean)))]
 
 
+# LAB_SHOTCMD: e.g. "shot" (the plain viewport grab) instead of HighResShot, to tell a capture artefact from the game
+SHOT = __import__("os").environ.get("LAB_SHOTCMD", "HighResShot 1600x900")
 # round 1 (10-12): hiding the -1.07 planes, the bed or the ocean actor left the seams as they were
 ROUND = __import__("os").environ.get("LAB_SEAMS", "2")   # "2" = the cvar rounds
 # round 2: wireframe/LOD levels/TessFactorBias 2/LODScaleBias 2/no occlusion culling/rebuild per frame: no change.
 # round 3: the shading side (shadow pages, single-layer-water passes, Lumen), each (on, off)
-CVARS = [("", ""), ("r.Shadow.Virtual.Enable 0", "r.Shadow.Virtual.Enable 1"),
-         ("r.Water.SingleLayer.TiledComposite 0", "r.Water.SingleLayer.TiledComposite 1"),
-         ("r.Water.SingleLayer.RefractionDownsampleFactor 1", "r.Water.SingleLayer.RefractionDownsampleFactor 1"),
-         ("r.Water.SingleLayer.Reflection 0", "r.Water.SingleLayer.Reflection 1"),
-         ("r.Lumen.DiffuseIndirect.Allow 0", "r.Lumen.DiffuseIndirect.Allow 1"),
-         ("r.VolumetricFog 0", "r.VolumetricFog 1"), ("ShowFlag.Fog 0", "ShowFlag.Fog 1")]
+# round 3: shadow pages, SLW tiled composite/refraction/reflection, Lumen GI, fog: no change. A dark plane 1.5 m under
+# the sea (wereld_naadvuller.py) did not change them either: not see-through cracks. Round 4: what draws them at all
+CVARS = [("", ""), ("r.Water.WaterMesh.EnableRendering 0", "r.Water.WaterMesh.EnableRendering 1"),
+         ("r.Water.FreezeWaves 1", "r.Water.FreezeWaves 0"),
+         ("r.Water.WaterInfo.RenderMethod 1", "r.Water.WaterInfo.RenderMethod 2"),
+         ("r.Water.WaterInfo.ForceUpdateWaterInfoNextFrames 10", ""),
+         ("ShowFlag.Translucency 0", "ShowFlag.Translucency 1")]
 
 
 def tick(dt):
@@ -78,7 +87,7 @@ def tick(dt):
         S["hidden"], S["k"], S["pending"] = acts, k, (t + 2.0, name)
         unreal.log_warning(f"[seams] probe {k} {name!r}")
     if S["pending"] and t >= S["pending"][0]:
-        unreal.SystemLibrary.execute_console_command(w, "HighResShot 1600x900")
+        unreal.SystemLibrary.execute_console_command(w, SHOT)
         unreal.log_warning(f"[seams] shot {S['pending'][1]}")
         S["pending"] = None
     if t > 40 + 6 * len(G) + 1:
