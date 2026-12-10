@@ -21,10 +21,24 @@ def sm_z(a):
 
 def groups(w):
     every = unreal.GameplayStatics.get_all_actors_of_class(w, unreal.StaticMeshActor)
+    if ROUND == "2":     # round 2: the water mesh's own render switches (cvar on, shot, cvar off)
+        return [(on, (on, off)) for on, off in CVARS]
     return [("ref", []),
             ("planes107", [a for a in every if sm_z(a)[0] == "Plane" and -130 < sm_z(a)[1] < -80]),
             ("bed", [a for a in every if -4000 < sm_z(a)[1] < -200]),
             ("oceanmesh", list(unreal.GameplayStatics.get_all_actors_of_class(w, unreal.WaterBodyOcean)))]
+
+
+# round 1 (10-12): hiding the -1.07 planes, the bed or the ocean actor left the seams as they were
+ROUND = __import__("os").environ.get("LAB_SEAMS", "2")   # "2" = the cvar rounds
+# round 2: wireframe/LOD levels/TessFactorBias 2/LODScaleBias 2/no occlusion culling/rebuild per frame: no change.
+# round 3: the shading side (shadow pages, single-layer-water passes, Lumen), each (on, off)
+CVARS = [("", ""), ("r.Shadow.Virtual.Enable 0", "r.Shadow.Virtual.Enable 1"),
+         ("r.Water.SingleLayer.TiledComposite 0", "r.Water.SingleLayer.TiledComposite 1"),
+         ("r.Water.SingleLayer.RefractionDownsampleFactor 1", "r.Water.SingleLayer.RefractionDownsampleFactor 1"),
+         ("r.Water.SingleLayer.Reflection 0", "r.Water.SingleLayer.Reflection 1"),
+         ("r.Lumen.DiffuseIndirect.Allow 0", "r.Lumen.DiffuseIndirect.Allow 1"),
+         ("r.VolumetricFog 0", "r.VolumetricFog 1"), ("ShowFlag.Fog 0", "ShowFlag.Fog 1")]
 
 
 def tick(dt):
@@ -50,14 +64,19 @@ def tick(dt):
     G = groups(w)
     k = int((t - 40) // 6)
     if 0 <= k < len(G) and k > S["k"]:
-        for a in S["hidden"]:
-            a.set_actor_hidden_in_game(False)
         name, acts = G[k]
-        for a in acts:
-            a.set_actor_hidden_in_game(True)
+        if ROUND == "2":
+            if S["hidden"] and S["hidden"][1]:      # undo the previous probe
+                unreal.SystemLibrary.execute_console_command(w, S["hidden"][1])
+            if acts[0]:
+                unreal.SystemLibrary.execute_console_command(w, acts[0])
+        else:
+            for a in S["hidden"]:
+                a.set_actor_hidden_in_game(False)
+            for a in acts:
+                a.set_actor_hidden_in_game(True)
         S["hidden"], S["k"], S["pending"] = acts, k, (t + 2.0, name)
-        planes = [(round(sm_z(a)[1]), [round(v) for v in a.get_actor_scale3d().to_tuple()]) for a in acts[:6]]
-        unreal.log_warning(f"[seams] probe {k} {name}: {len(acts)} actors hidden, first {planes}")
+        unreal.log_warning(f"[seams] probe {k} {name!r}")
     if S["pending"] and t >= S["pending"][0]:
         unreal.SystemLibrary.execute_console_command(w, "HighResShot 1600x900")
         unreal.log_warning(f"[seams] shot {S['pending'][1]}")
