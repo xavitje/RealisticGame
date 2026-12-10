@@ -77,13 +77,16 @@ def light(cls, p, lm, radius, kelvin, label):
     return a
 
 
+SAVED = any("Nachtlicht" in [str(t) for t in a.tags] for a in eas.get_all_level_actors())   # wereld_straatlicht.py ran
+if SAVED:
+    unreal.log_warning("[straatlicht] the Wereld has saved street lights; nacht_setup switched them on, nothing spawned")
 tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
 scene = json.loads((ROOT / "assets" / "street" / "stad2" / "scene.json").read_text(encoding="utf-8"))
 mat = glow_material()
 cyl = unreal.load_asset("/Engine/BasicShapes/Cylinder")
 n_lamp = n_shop = 0
 seen = set()
-for k, t in tiles.items():
+for k, t in ({} if SAVED else tiles).items():
     for (x, y) in t["lamps"] + t["added_lamps"]:
         if not near(x, y) or (x, y) in seen:
             continue
@@ -120,7 +123,7 @@ for k, t in tiles.items():
                 nx, ny = -nx, -ny
             for j in range(max(1, int(L / 5))):             # one light per ~5 m of shop window
                 s = (j + 0.5) / max(1, int(L / 5))
-                px, py = ax + (bx - ax) * s + nx * 1.2, ay + (by - ay) * s + ny * 1.2
-                light(unreal.PointLight, (px, py, 2.2), SHOP_LM, 7, 3200, f"Winkellicht_{n_shop}")
+                px, py = ax + (bx - ax) * s + nx * 2.0, ay + (by - ay) * s + ny * 2.0     # deeper and lower: at 1.2 m / 2.2 m it lit the awnings
+                light(unreal.PointLight, (px, py, 1.5), SHOP_LM, 4.5, 3200, f"Winkellicht_{n_shop}")
                 n_shop += 1
 unreal.log_warning(f"[straatlicht] {n_lamp} lamp posts lit, {n_shop} shop window lights ({R:.0f} m around {len(eyes)} views; not saved)")

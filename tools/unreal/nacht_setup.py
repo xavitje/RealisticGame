@@ -14,4 +14,7 @@ for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_
             s.set_editor_property("override_" + k, True)     # without its override flag a value is ignored
             s.set_editor_property(k, 2 ** 2.0 / 8)
         a.set_editor_property("settings", s)
+    if "Nachtlicht" in [str(t) for t in a.tags]:              # saved street/shop lights (wereld_straatlicht.py), off by day
+        for c in a.get_components_by_class(unreal.PointLightComponent):
+            c.set_visibility(True)
 unreal.log_warning("[nacht] night set (not saved)")
