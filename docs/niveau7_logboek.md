@@ -393,8 +393,12 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 387 | Droog snelweg | 09-12 22:10:42 | 09-12 22:11:27 | 0:00:45 | waterplaat 8_-10 uit | ok |  |
 | 388 | Snelweg shots | 09-12 22:11:35 | 09-12 22:21:50 | 0:10:15 | na waterplaat uit | ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden'] |
 | 389 | Snelweg tegels | 09-12 22:25:41 | 09-12 22:28:06 | 0:02:25 | met grond | ok | Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 |
+| 390 | Wereld snelwegtegels | 10-12 08:12:57 | 10-12 08:22:22 | 0:09:25 | 8_-9 8_-10 | ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 51 v1 actors, placed 2 v2 tiles, 2 props meshes, 0 floating layers, 47 trees, moved []; missing []; saved |
+| 391 | Stadbomen | 10-12 08:22:23 | 10-12 08:24:13 | 0:01:50 | rode eik | ok |  |
+| 392 | Shots v2 | 10-12 08:24:26 | 10-12 08:38:36 | 0:14:10 | 4 views | ok | Warning: [ue] shot snelweg_8_-9_v2 at frame 13251, 53.2 fps / Warning: [ue] shot tegel_-9_0_a_v2 at frame 15894, 54.1 fps / Warning: [ue] wereld shots done: ['stadshart_1_5_v2', 'snelweg_rijden_v2', 'snelweg_8_-9_v2', 'tegel_-9_0_a_v2'] |
+| 393 | Shots EV13 | 10-12 08:38:37 | 10-12 08:52:58 | 0:14:20 | belichting test | ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13'] |
 
-Totaal gelogde activiteitstijd: 1 day, 11:06:08
+Totaal gelogde activiteitstijd: 1 day, 11:45:55
 
 ## Notities (vondsten, fouten, beslissingen)
 

@@ -798,3 +798,11 @@
 {"type": "end", "id": "unreal_test_snelweg", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:21:50.708031+01:00"}
 {"type": "start", "id": "snelweg_reimport", "title": "Snelweg tegels", "desc": "met grond", "time": "2026-12-09T22:25:41.218047+01:00"}
 {"type": "end", "id": "snelweg_reimport", "result": "ok | Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T22:28:06.419625+01:00"}
+{"type": "start", "id": "wereld_snelweg", "title": "Wereld snelwegtegels", "desc": "8_-9 8_-10", "time": "2026-12-10T08:12:57.634534+01:00"}
+{"type": "end", "id": "wereld_snelweg", "result": "ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 51 v1 actors, placed 2 v2 tiles, 2 props meshes, 0 floating layers, 47 trees, moved []; missing []; saved", "time": "2026-12-10T08:22:22.905276+01:00"}
+{"type": "start", "id": "stadbomen_eik", "title": "Stadbomen", "desc": "rode eik", "time": "2026-12-10T08:22:23.295304+01:00"}
+{"type": "end", "id": "stadbomen_eik", "result": "ok | ", "time": "2026-12-10T08:24:13.615278+01:00"}
+{"type": "start", "id": "shots_v2", "title": "Shots v2", "desc": "4 views", "time": "2026-12-10T08:24:26.202310+01:00"}
+{"type": "end", "id": "shots_v2", "result": "ok | Warning: [ue] shot snelweg_8_-9_v2 at frame 13251, 53.2 fps / Warning: [ue] shot tegel_-9_0_a_v2 at frame 15894, 54.1 fps / Warning: [ue] wereld shots done: ['stadshart_1_5_v2', 'snelweg_rijden_v2', 'snelweg_8_-9_v2', 'tegel_-9_0_a_v2']", "time": "2026-12-10T08:38:36.971670+01:00"}
+{"type": "start", "id": "shots_ev13", "title": "Shots EV13", "desc": "belichting test", "time": "2026-12-10T08:38:37.565543+01:00"}
+{"type": "end", "id": "shots_ev13", "result": "ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13']", "time": "2026-12-10T08:52:58.422636+01:00"}
