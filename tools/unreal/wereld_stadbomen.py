@@ -32,8 +32,8 @@ SEXP = ROOT / "unreal" / "export" / "stad2"
 # a skirt at eye level; the red oak scans hold up close, so streets get those until linde/kastanje are fixed
 # 10-12 (Rafi, card): streets get iep, linde and esdoorn (Sketchfab CC BY, tools/city/straatbomen_prep.py), one species
 # per street tile, its variants mixed; the plane is dropped. Parks and the garden suburb keep the mix below.
-STREET = dict(iep=("straat_iep_1", "straat_iep_3"), linde=("linde_1",),
-              esdoorn=("straat_esdoorn_1", "straat_esdoorn_2", "straat_esdoorn_3"))
+# 10-12 later (Rafi, card): the maple was too coarse up close (big dark leaf cards), streets use elm and lime only
+STREET = dict(iep=("straat_iep_1", "straat_iep_3"), linde=("linde_1",))
 PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_2", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
 MIXED = ("park", "tuinstad")
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -88,7 +88,7 @@ def main():
         h = zlib.crc32(f"{k}:{i}".encode())
         if district[k] in MIXED:
             s = park[h % len(park)]
-        else:   # one species per street tile, variants mixed (salt s0: the 3 test tiles with trees get all 3 species)
+        else:   # one species per street tile, variants mixed (salt s0: test tiles -9_0 linde, 1_5 and -2_-8 iep)
             sp = street[species[zlib.crc32(f"s0:{k}".encode()) % len(species)]]
             s = sp[h % len(sp)]
         sm, sink = protos[s]
