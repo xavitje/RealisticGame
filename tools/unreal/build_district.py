@@ -85,6 +85,8 @@ def stage_assets():
                    M_LeafBark=bl.master_leaf("M_LeafBark", foliage=False),
                    # shop windows (10-12); kept, not recreated: the museum's glass points at it too
                    M_GlassClear=unreal.load_asset(f"{bl.G}/Materials/M_GlassClear") or bl.master_glass_clear())
+    # 10-12: house windows (gevel.window_uv); shortcut: plain M_Glass until the interior-mapping master is built
+    masters["M_Interior"] = unreal.load_asset(f"{bl.G}/Materials/M_Interior") or masters["M_Glass"]
     for m in masters.values():     # recreated masters lose the Nanite usage flag: Map Check then blocks the screenshots
         if not m.get_editor_property("used_with_nanite"):
             m.set_editor_property("used_with_nanite", True)

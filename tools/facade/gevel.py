@@ -22,6 +22,7 @@ import math
 import pathlib
 import random
 import sys
+import zlib
 
 import bmesh
 import bpy
@@ -191,7 +192,8 @@ def materials():
                                                        ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
                                                        ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
                                                        ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"),
-                                                       ("shopglass", "Gevel_shopglass"))}
+                                                       ("shopglass", "Gevel_shopglass"),
+                                                       ("winglass", "Gevel_winglass"))}
     glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.3, wear=0.35))
     wavy_glass(glass)
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
@@ -208,6 +210,10 @@ def materials():
     # house windows stay on the opaque dark M_Glass, else the display behind the pane is never seen
     m["shopglass"] = glass.copy()
     m["shopglass"].name = "Gevel_shopglass"
+    # 10-12: house windows get their own copy too: in Unreal M_Interior (a fake room behind the pane, interior mapping);
+    # its UV is set per window opening by pane(win=...), see window_uv
+    m["winglass"] = glass.copy()
+    m["winglass"].name = "Gevel_winglass"
     return m
 
 
@@ -321,12 +327,25 @@ def frame_ring(name, ox, x0, z0, x1, z1, y0, y1, w, mat, coll, bevel=0.003):
             bs.slab(f"{name}_r", (ox + x1 - w, y0, z0 + w), (ox + x1, y1, z1 - w), mat, grain=2, bevel=bevel, coll=coll)]
 
 
-def pane(name, ox, x0, z0, x1, z1, y, mat, coll):
+def window_uv(x0, z0, x1, z1, name):
+    """Interior-mapping key of one window opening (for pane(win=...)): the room number (0..15, the U integer) and the
+    height/width ratio in quarters (0..15, the V integer); the fraction is the 0-1 position in the opening. Integers
+    stay below 16 so the fraction keeps ~8 mm on Unreal's 16-bit UVs. The room comes from a hash of the window's name,
+    not from the tile rng, so the rest of the facade stays as it was."""
+    return x0, z0, x1, z1, zlib.crc32(name.encode()) % 16, min(15, max(1, round(4 * (z1 - z0) / max(x1 - x0, 0.1))))
+
+
+def pane(name, ox, x0, z0, x1, z1, y, mat, coll, win=None):
     bm = bmesh.new()
     v = [bm.verts.new((ox + x, y, z)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
     f = bm.faces.new(v)
     uvl = bm.loops.layers.uv.new("UVMap")
-    for lp, uv in zip(f.loops, ((0, 0), (2, 0), (2, 2), (0, 2))):
+    if win:        # one 0-1 frame over the whole window opening, room and aspect in the integer parts (window_uv)
+        wx0, wz0, wx1, wz1, room, asp = win
+        uvs = [(room + (x - wx0) / (wx1 - wx0), asp + (z - wz0) / (wz1 - wz0)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+    else:
+        uvs = ((0, 0), (2, 0), (2, 2), (0, 2))
+    for lp, uv in zip(f.loops, uvs):
         lp[uvl].uv = uv
     return bs.mesh_obj(name, bm, mat, coll)
 
@@ -363,8 +382,9 @@ def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
     out += [bs.slab(f"{name}_sill", (ox + x0 - 0.06, -0.05, z0 - 0.09), (ox + x1 + 0.06, yf0 + 0.02, z0),
                     mats["blue"], bevel=0.004, coll=coll)]
     out += frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, yf0, yf1, 0.08, frame_m, coll)
+    win = window_uv(x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, name)
     if lod > 0:
-        out.append(pane(f"{name}_glass", ox, x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.14, mats["glass"], coll))
+        out.append(pane(f"{name}_glass", ox, x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.14, mats["winglass"], coll, win))
         return out
     cols, rows = BARS[s["bars"]]
     zm = (z0 + z1) / 2 + rng.uniform(-0.04, 0.04) * 0  # meeting rail
@@ -374,7 +394,7 @@ def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
         sx0, sx1 = x0 + 0.08, x1 - 0.08
         out += frame_ring(f"{name}_sash{k}", ox, sx0, a, sx1, b, y, y + 0.045, 0.055, frame_m, coll, bevel=0.002)
         gx0, gx1, gz0, gz1 = sx0 + 0.055, sx1 - 0.055, a + 0.055, b - 0.055
-        out.append(pane(f"{name}_glass{k}", ox, gx0, gz0, gx1, gz1, y + 0.022, mats["glass"], coll))
+        out.append(pane(f"{name}_glass{k}", ox, gx0, gz0, gx1, gz1, y + 0.022, mats["winglass"], coll, win))
         for c in range(1, cols):
             xc = gx0 + (gx1 - gx0) * c / cols
             out.append(bs.slab(f"{name}_barv{k}{c}", (ox + xc - 0.011, y + 0.008, gz0), (ox + xc + 0.011, y + 0.036, gz1),
@@ -1033,7 +1053,8 @@ def dormer(name, ox, xc, Hz, frame_m, roof_m, mats, coll, rng, lod):
     # window in the front: cut by putting the frame + glass + dark room on top of the front board (it is wood anyway)
     wx0, wx1, wz0, wz1 = xc - w / 2 + 0.15, xc + w / 2 - 0.15, zr + 0.15, zr + h - 0.15
     out += frame_ring(name + "_kozijn", ox, wx0, wz0, wx1, wz1, yd - 0.03, yd + 0.01, 0.07, frame_m, coll)
-    out.append(pane(name + "_glass", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.012, mats["glass"], coll))
+    out.append(pane(name + "_glass", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.012, mats["winglass"], coll,
+                    window_uv(wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, name)))
     out.append(pane(name + "_room", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.006, mats["room"], coll))
     return out
 

@@ -88,10 +88,12 @@ def window(nm, ox, x0, z0, x1, z1, frame_m, mats, coll, rng, cols=1, transom=Non
     if zt:
         out.append(bs.slab(nm + "_t", (ox + x0 + fw, setback, zt - 0.03), (ox + x1 - fw, setback + 0.08, zt + 0.03),
                            frame_m, coll=coll))
+    # 10-12: house windows get one interior-mapped room over the whole opening; shop plinths (no curtains) stay glass
+    win = gevel.window_uv(x0 + fw, z0 + fw, x1 - fw, z1 - fw, nm) if curtains else None
     for a, b in zip(xs, xs[1:]):
         for c, d in (((z0 + fw, zt - 0.03), (zt + 0.03, z1 - fw)) if zt else ((z0 + fw, z1 - fw),)):
             out.append(pane(nm + f"_g{a:.2f}{c:.2f}", ox, a + (0.03 if a > xs[0] else 0), c, b - (0.03 if b < xs[-1] else 0),
-                            d, setback + 0.04, mats["glass"], coll))
+                            d, setback + 0.04, mats["winglass"] if win else mats["glass"], coll, win))
     out.append(bs.slab(nm + "_sill", (ox + x0 - 0.04, -0.06, z0 - 0.05), (ox + x1 + 0.04, setback + 0.01, z0),
                        sill or frame_m, coll=coll))
     room = room_box(nm + "_room", ox, x0, z0, x1, z1, mats, coll, rng, 0)
