@@ -259,5 +259,49 @@
   "materials": 13,
   "alpha_leaves": true
  },
- "_note": "Downloaded glbs live in assets/models/sketchfab/<name>/<name>.glb on the PC (not in git). Heights as imported by Blender's glTF importer: the animals are not in metres (koe/paard_1/schaap_1 normalised to ~1 m long, schaap_2 and paard_2 ~7x too big) and must be scaled to a real height. schaap_1: 1.19M triangles in 11 meshes (Sketchfab lists 16k). kastanje = red horse chestnut (Aesculus x carnea), PlantCatalog has no common horse chestnut; no PlantCatalog linden on Sketchfab, linde_2 is a simple 8k-triangle model."
+ "_note": "Downloaded glbs live in assets/models/sketchfab/<name>/<name>.glb on the PC (not in git). Heights as imported by Blender's glTF importer: the animals are not in metres (koe/paard_1/schaap_1 normalised to ~1 m long, schaap_2 and paard_2 ~7x too big) and must be scaled to a real height. schaap_1: 1.19M triangles in 11 meshes (Sketchfab lists 16k). kastanje = red horse chestnut (Aesculus x carnea), PlantCatalog has no common horse chestnut; no PlantCatalog linden on Sketchfab, linde_2 is a simple 8k-triangle model.",
+ "straatboom_iep": {
+  "uid": "0fee36ee370244688c91ab430f87b039",
+  "title": "High Detail Elm Tree Collection",
+  "author": "Jagobo",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/high-detail-elm-tree-collection-0fee36ee370244688c91ab430f87b039",
+  "triangles": 342480,
+  "file": "straatboom_iep/straatboom_iep.glb",
+  "downloaded": "2026-12-10",
+  "status": "kandidaat, wacht op Rafi (line-up)"
+ },
+ "straatboom_linde": {
+  "uid": "c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+  "title": "Linden tree",
+  "author": "intice184",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+  "triangles": 46236,
+  "file": "straatboom_linde/straatboom_linde.glb",
+  "downloaded": "2026-12-10",
+  "status": "kandidaat, wacht op Rafi (line-up)"
+ },
+ "straatboom_esdoorn": {
+  "uid": "b5d2833c258f4054a01ee2b4ef85adf0",
+  "title": "Maple trees pack (lowpoly, game ready, LODs)",
+  "author": "lolipop_1707",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0",
+  "triangles": 152260,
+  "file": "straatboom_esdoorn/straatboom_esdoorn.glb",
+  "downloaded": "2026-12-10",
+  "status": "kandidaat, wacht op Rafi (line-up)"
+ },
+ "straatboom_plataan": {
+  "uid": "4b2e67ffce3c4b9cbd438a9c709eb635",
+  "title": "Platanus acerifolia",
+  "author": "javherre",
+  "license": "CC Attribution",
+  "url": "https://sketchfab.com/3d-models/platanus-acerifolia-4b2e67ffce3c4b9cbd438a9c709eb635",
+  "triangles": 1422920,
+  "file": "straatboom_plataan/straatboom_plataan.glb",
+  "downloaded": "2026-12-10",
+  "status": "kandidaat, wacht op Rafi (line-up)"
+ }
 }

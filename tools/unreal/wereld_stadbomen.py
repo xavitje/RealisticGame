@@ -7,6 +7,8 @@ garden suburb get a mix. Tiles keep their tree spots; only the mesh changes.
 
   LAB_KEYS=<k,k|all> python tools/unreal/run_ue.py stadbomen "Stadbomen" "trees" --cmd tools/unreal/wereld_stadbomen.py
 Test tiles first (Rafi 03-12): e.g. LAB_KEYS=-1_-8,1_5 (gordel, stadshart).
+LAB_REVERT=1 puts the procedural protos (SM_tree_<proto>) back on the LAB_KEYS tiles, at their tile-json spot.
+Idempotent (10-12): the height comes from the tile json, not from the current actor, so a rerun does not sink twice.
 """
 import json
 import os
@@ -48,7 +50,8 @@ def main():
     park = [s for s in PARK if s in protos] or list(protos)
     keys = os.environ.get("LAB_KEYS", "")
     pat = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom(\d+)$")
-    district = {}
+    district, tj = {}, {}
+    revert = os.environ.get("LAB_REVERT") == "1"
     n, per = 0, {}
     for a in eas.get_all_level_actors():
         m = pat.match(a.get_actor_label())
@@ -57,14 +60,31 @@ def main():
         k, i = m.group(1), int(m.group(2))
         if k not in district:
             f = SEXP / f"tile_{k}.json"
-            district[k] = json.loads(f.read_text(encoding="utf-8")).get("district", "") if f.exists() else ""
+            if not f.exists() and os.environ.get("LAB_SEXP"):   # a worktree holds only its own rebuilt tiles
+                f = pathlib.Path(os.environ["LAB_SEXP"]) / f"tile_{k}.json"
+            tj[k] = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+            district[k] = tj[k].get("district", "")
+        trs = tj[k].get("trees", [])
+        if i >= len(trs):
+            continue                             # no tile-json spot: leave it as it is
+        tr = trs[i]
+        tags, label = list(a.tags), a.get_actor_label()
+        if revert:
+            tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
+            eas.destroy_actor(a)
+            b = eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"]))
+            b.set_actor_label(label)
+            b.tags = tags
+            b.set_editor_property("is_spatially_loaded", True)
+            n += 1
+            per["procedural"] = per.get("procedural", 0) + 1
+            continue
         h = zlib.crc32(f"{k}:{i}".encode())
         s = park[h % len(park)] if district[k] in MIXED else street[zlib.crc32(k.encode()) % len(street)]
         sm, sink = protos[s]
-        loc, rot = a.get_actor_location(), a.get_actor_rotation()
-        tags, label = list(a.tags), a.get_actor_label()
+        loc, rot = bl.ue(tr["pos"]), a.get_actor_rotation()
         eas.destroy_actor(a)
-        loc.z -= sink * 100.0                    # the root flare in the soil (polder2.SINK, m -> cm)
+        loc.z -= sink * 100.0                    # the root flare in the soil (polder2.SINK, m -> cm), from the json spot
         b = eas.spawn_actor_from_object(sm, loc, rot)
         b.set_actor_label(label)                 # same label: wereld_stad2.py still finds and replaces it
         b.tags = tags
