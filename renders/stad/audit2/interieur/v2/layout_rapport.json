@@ -1,0 +1,79 @@
+{
+ "woon_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "woon_2": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "woon_3": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "woon_4": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 1
+ },
+ "slaap_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "slaap_2": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "kinder_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 2
+ },
+ "student_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "kantoor_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "kantoor_2": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 0
+ },
+ "leeg_1": {
+  "zwevend": [],
+  "overlap": [],
+  "deur": [],
+  "looppad": [],
+  "poging": 2
+ }
+}
