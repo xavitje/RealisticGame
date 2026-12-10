@@ -1,0 +1,28 @@
+{
+ "W": 3.4,
+ "H": 2.6,
+ "D": 4.5,
+ "C": 4.5,
+ "cells": [
+  "woon_1",
+  "woon_2",
+  "woon_3",
+  "woon_4",
+  "keuken_1",
+  "keuken_2",
+  "keuken_3",
+  "slaap_1",
+  "slaap_2",
+  "kinder_1",
+  "student_1",
+  "kantoor_1",
+  "kantoor_2",
+  "trap_1",
+  "trap_2",
+  "leeg_1"
+ ],
+ "grid": [
+  4,
+  4
+ ]
+}

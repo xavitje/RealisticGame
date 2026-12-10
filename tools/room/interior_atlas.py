@@ -62,6 +62,9 @@ def pbr(name, tex, tile=1.0, tint=None, rough=None, paint=False):
     m = bpy.data.materials.get(name)
     if m:
         return m
+    tex = alt(tex, TEXSWAP)
+    if tint and paint and ALT["rng"]:
+        tint = ALT["rng"].choice(PAINT2)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -153,6 +156,47 @@ def box(name, x0, y0, z0, x1, y1, z1, mat, bevel=0.0):
 # ------------------------------------------------------------------ Poly Haven models
 
 _lib = {}
+# page 2 of the atlas (Rafi 10-12: more variety): the same layouts with other furniture, floors and paint, picked per
+# room from these look-alikes (ALT holds the room's rng while a page-2 room is built)
+ALT = dict(rng=None)
+SWAP = dict(sofa_02=("painted_wooden_sofa", "vintage_day_bed", "sofa_03"), sofa_03=("sofa_02", "painted_wooden_sofa"),
+            modern_arm_chair_01=("Rockingchair_01", "ArmChair_01", "GreenChair_01"),
+            mid_century_lounge_chair=("Rockingchair_01", "modern_arm_chair_01"),
+            modern_coffee_table_01=("industrial_coffee_table", "gallinera_table", "small_wooden_table_01"),
+            CoffeeTable_01=("industrial_coffee_table", "modern_coffee_table_02"),
+            coffee_table_round_01=("round_wooden_table_02", "small_wooden_table_01"),
+            television_02=("Television_01", "boombox", "vintage_radio_transceiver"), Television_01=("television_02", "gaming_console"),
+            potted_plant_01=("potted_plant_02", "vintage_grandfather_clock_01"), potted_plant_02=("ceramic_vase_02", "brass_vase_01", "potted_plant_04"),
+            hanging_picture_frame_02=("fancy_picture_frame_02", "hanging_picture_frame_01"),
+            hanging_picture_frame_01=("hanging_picture_frame_03", "fancy_picture_frame_02"),
+            wooden_bookshelf_worn=("painted_wooden_shelves", "wooden_display_shelves_01"),
+            dining_chair_02=("gallinera_chair", "painted_wooden_chair_02", "WoodenChair_01"),
+            painted_wooden_chair_01=("painted_wooden_chair_02", "gallinera_chair"), bar_chair_round_01=("wooden_stool_01", "metal_stool_01"),
+            dining_table=("painted_wooden_table", "gallinera_table"), round_wooden_table_01=("round_wooden_table_02", "painted_wooden_table"),
+            vintage_electric_kettle=("cassette_player", "ceramic_vase_03"), jug_01=("ceramic_vase_04", "wicker_basket_02"),
+            wooden_bowl_01=("chess_set", "wicker_basket_01"),
+            ClassicNightstand_01=("painted_wooden_nightstand", "small_wooden_table_01"),
+            painted_wooden_nightstand=("ClassicNightstand_01", "side_table_tall_01"),
+            modern_ceiling_lamp_01=("caged_hanging_light", "hanging_industrial_lamp"),
+            SchoolChair_01=("GreenChair_01", "painted_wooden_chair_02"), GreenChair_01=("SchoolChair_01", "Ottoman_01"),
+            classic_laptop=("cassette_player", "decorative_book_set_01"))
+TEXSWAP = dict(laminate_floor_02=("herringbone_parquet", "wood_floor", "brown_planks_05"),
+               rectangular_parquet=("herringbone_parquet", "wood_floor"), diagonal_parquet=("wood_floor", "laminate_floor_02"),
+               plank_flooring_02=("brown_planks_05", "herringbone_parquet"), floor_tiles_06=("floor_tiles_02", "terracotta_floor_tiles"),
+               tiled_floor_001=("floor_tiles_08", "marble_01"), white_plaster_02=("beige_wall_002", "grey_plaster_03", "white_plaster_02"),
+               beige_wall_001=("beige_wall_002",), grey_plaster_02=("grey_plaster_03",), wood_cabinet_worn_long=("kitchen_wood",),
+               dark_wooden_planks=("brown_planks_05", "wood_floor"))
+PAINT2 = [(0.70, 0.78, 0.74), (0.93, 0.86, 0.72), (0.62, 0.68, 0.78), (0.86, 0.74, 0.70), (0.84, 0.84, 0.80), (0.55, 0.60, 0.52)]
+
+
+def alt(name, table):
+    r = ALT["rng"]
+    if r is None or name not in table:
+        return name
+    if name not in ALT.setdefault("pick", {}):        # one choice per name per room (size lookups and put agree)
+        pool = [n for n in table[name] if (MODELS / n).exists() or (TEX / n).exists()]
+        ALT["pick"][name] = r.choice(pool) if pool else name
+    return ALT["pick"][name]
 
 
 def asset(name):
@@ -180,7 +224,7 @@ def asset(name):
 
 def put(name, x, y, rot=0.0, z=0.0, s=1.0):
     """Instance a model with its bottom centre at (x, y, z); rot 0 = facing the window (-y), 90 = facing +x."""
-    coll, size = asset(name)
+    coll, size = asset(alt(name, SWAP))
     e = bpy.data.objects.new(f"I_{name}", None)
     e.instance_type = "COLLECTION"
     e.instance_collection = coll
@@ -266,7 +310,7 @@ PAINT = [(0.92, 0.90, 0.85), (0.80, 0.84, 0.80), (0.88, 0.82, 0.74), (0.78, 0.81
 
 
 def ceiling_lamp(x, y, model="modern_ceiling_lamp_01"):
-    size = asset(model)[1]
+    size = asset(alt(model, SWAP))[1]
     put(model, x, y, z=H - size.z)
     return (x, y, H - size.z * 0.8, 60, WARM, 0.1)
 
@@ -274,18 +318,18 @@ def ceiling_lamp(x, y, model="modern_ceiling_lamp_01"):
 def woon(v, rng):
     floor = pbr(f"vloer_w{v}", ("laminate_floor_02", "rectangular_parquet", "diagonal_parquet", "plank_flooring_02")[v % 4], 1.5)
     shell(floor, pbr(f"muur_w{v}", "white_plaster_02", 2.0, tint=PAINT[v % 5], paint=True))
-    sofa = ("sofa_02", "sofa_03", "sofa_02", "sofa_03")[v]
+    sofa = ("sofa_02", "sofa_03", "sofa_02", "sofa_03")[v % 4]
     if v % 2 == 0:      # sofa along the back wall, TV on a low cabinet at the left
-        sz = asset(sofa)[1]
+        sz = asset(alt(sofa, SWAP))[1]
         put(sofa, 0.2, D - sz.y / 2 - 0.05)
-        put(("modern_coffee_table_01", "CoffeeTable_01", "coffee_table_round_01", "modern_coffee_table_02")[v], 0.2, D - 1.5)
+        put(("modern_coffee_table_01", "CoffeeTable_01", "coffee_table_round_01", "modern_coffee_table_02")[v % 4], 0.2, D - 1.5)
         put("modern_wooden_cabinet", -W / 2 + 0.36, 1.9, rot=90, s=0.8)
         put(("television_02", "Television_01")[v // 2 % 2], -W / 2 + 0.36, 1.9, rot=90, z=0.55)
         put("potted_plant_01", W / 2 - 0.4, D - 0.4)
         put(("hanging_picture_frame_02", "fancy_picture_frame_01")[v // 2 % 2], 0.2, D - 0.03, z=1.45)
     else:               # bookshelf at the back, sofa at the left facing right, armchair
         put(("wooden_bookshelf_worn", "wooden_display_shelves_01")[v // 2 % 2], -0.4, D - 0.35)
-        sz = asset(sofa)[1]
+        sz = asset(alt(sofa, SWAP))[1]
         put(sofa, -W / 2 + sz.y / 2 + 0.05, 1.9, rot=90)
         put(("modern_arm_chair_01", "mid_century_lounge_chair")[v // 2 % 2], W / 2 - 0.6, 2.2, rot=-110)
         put("side_table_01", W / 2 - 0.4, D - 0.4)
@@ -293,7 +337,8 @@ def woon(v, rng):
         put("coffee_table_round_01", -0.1, 1.9, s=0.75)
         put("hanging_picture_frame_01", 1.0, D - 0.03, z=1.2)
     put("throw_pillows_01", -0.3 if v % 2 == 0 else -W / 2 + 0.5, D - 0.5 if v % 2 == 0 else 1.9, z=0.36)
-    rug = flat(f"kleed{v}", ((0.55, 0.5, 0.42), (0.3, 0.33, 0.4), (0.6, 0.35, 0.3), (0.45, 0.45, 0.43))[v], 0.98)
+    rug = flat(f"kleed{v}", ((0.55, 0.5, 0.42), (0.3, 0.33, 0.4), (0.6, 0.35, 0.3), (0.45, 0.45, 0.43))[v % 4] if not ALT["rng"] else
+               ALT["rng"].choice(((0.25, 0.3, 0.25), (0.65, 0.6, 0.5), (0.35, 0.2, 0.2), (0.2, 0.22, 0.3))), 0.98)
     box("kleed", -0.9, 1.0 if v % 2 else D - 2.3, 0.0, 1.1, 2.6 if v % 2 else D - 0.7, 0.012, rug, 0.005)
     return [ceiling_lamp(0.2, 2.0), (W / 2 - 0.4, D - 0.4, 1.1, 25, WARM, 0.15)]
 
@@ -420,18 +465,20 @@ def leeg(v, rng):
     return [(0, 1.8, H - 0.56, 50, (1.0, 0.85, 0.6), 0.02)]      # just under the bulb (inside it the light is shut in)
 
 
-# 16 rooms = the 16 room numbers of gevel.window_uv (atlas 4 x 4, cell = room number)
+# 16 rooms per page = the 16 room numbers of gevel.window_uv (atlas 4 x 4, cell = room number); page 2 has the same
+# room types with other furniture (Unreal picks the page per window from its world position): 32 rooms
 ROOMS = [("woon", woon, 4), ("keuken", keuken, 3), ("slaap", slaap, 3), ("kantoor", kantoor, 2), ("trap", trap, 2),
          ("leeg", leeg, 2)]
-CELLS = [f"{n}_{v + 1}" for n, _, k in ROOMS for v in range(k)]
+CELLS = [f"{n}_{v + 1 + page * k}" for page in (0, 1) for n, _, k in ROOMS for v in range(k)]
 
 
 def render(room, kind):
-    name, fn, _ = next(r for r in ROOMS if room.startswith(r[0] + "_"))
+    name, fn, k = next(r for r in ROOMS if room.startswith(r[0] + "_"))
     v = int(room.rsplit("_", 1)[1]) - 1
     sc = reset()
     rng = random.Random(f"{room}")
-    lamps = fn(v, rng)
+    ALT["rng"], ALT["pick"] = (random.Random(f"alt{room}") if v >= k else None), {}
+    lamps = fn(v % k, rng)
     camera()
     # night: about a third of the rooms have their lights off (only the sky glow and a neighbour's spill)
     off = kind == "nacht" and random.Random(room + "nacht").random() < 0.3
@@ -450,8 +497,9 @@ def main():
     for room in rooms:
         for kind in ("dag", "nacht"):
             render(room, kind)
-    (OUT / "atlas.json").write_text(json.dumps(dict(W=W, H=H, D=D, C=C, cells=CELLS, grid=[4, 4]), indent=1),
+    (OUT / "atlas.json").write_text(json.dumps(dict(W=W, H=H, D=D, C=C, cells=CELLS, grid=[4, 4], pages=2), indent=1),
                                     encoding="utf-8")
 
 
-main()
+if __name__ == "__main__":      # interior_v2.py imports the helpers
+    main()
