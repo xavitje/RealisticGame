@@ -40,6 +40,8 @@ def material_info(m):
     nodes = m.node_tree.nodes if m.node_tree else []
     knob = lambda k, d: (tuple(nodes[k].outputs[0].default_value[:3]) if nodes[k].type == "RGB" else  # noqa: E731
                          nodes[k].outputs[0].default_value) if k in nodes else d
+    if n.startswith("Gevel_shopglass"):      # shop windows: see-through, the display behind shows (10-12)
+        return dict(master="M_GlassClear")
     if m.get("glass") or n.startswith(("Gevel_glass", "Jar_glass", "Shed_glass")):
         return dict(master="M_Glass")
     if "tex" in m.keys():

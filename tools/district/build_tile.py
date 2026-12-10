@@ -453,7 +453,12 @@ def main():
     # stad v2: the street dressing and bikes in their own mesh (tile_<k>_props) with their own material budget
     props = [o for o in statics if o.get("prop") or o.name.startswith("Bike_")] if a.name != "grachtengordel_oost" else []
     statics = [o for o in statics if not (o.get("prop") or o.name.startswith("Bike_"))] if props else statics
+    # 10-12: shop windows on see-through M_GlassClear: translucent, so not in a Nanite mesh (Nanite draws no translucency)
+    etalage = [o for o in statics if o.type == "MESH" and any(m and m.name.startswith("Gevel_shopglass") for m in o.data.materials)]
+    statics = [o for o in statics if o not in etalage]
     groups = {f"tile_{a.tile}": statics, f"tile_{a.tile}_float": floating}
+    if etalage:
+        groups[f"tile_{a.tile}_etalage"] = etalage
     if props:
         groups[f"tile_{a.tile}_props"] = props
     if reeds:

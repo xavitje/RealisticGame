@@ -82,7 +82,9 @@ def stage_assets():
     masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
                    M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall(), M_Field=bl.master_field(),
-                   M_LeafBark=bl.master_leaf("M_LeafBark", foliage=False))
+                   M_LeafBark=bl.master_leaf("M_LeafBark", foliage=False),
+                   # shop windows (10-12); kept, not recreated: the museum's glass points at it too
+                   M_GlassClear=unreal.load_asset(f"{bl.G}/Materials/M_GlassClear") or bl.master_glass_clear())
     for m in masters.values():     # recreated masters lose the Nanite usage flag: Map Check then blocks the screenshots
         if not m.get_editor_property("used_with_nanite"):
             m.set_editor_property("used_with_nanite", True)
@@ -161,7 +163,7 @@ def stage_assets():
     empty = 0
     keys = set(filter(None, os.environ.get("LAB_KEYS", "").split(",")))     # only these tiles (and their layers)
     for f in sorted(EXP.glob("tile_*.fbx")):
-        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "").replace("_dun", "").replace("_winkel", "").replace("_waar", "") not in keys:
+        if keys and f.stem[5:].replace("_props", "").replace("_float", "").replace("_riet", "").replace("_dun", "").replace("_winkel", "").replace("_waar", "").replace("_etalage", "") not in keys:
             continue
         path = f"{G}/Meshes/SM_{f.stem}"
         ua = content / G[len("/Game/"):] / "Meshes" / f"SM_{f.stem}.uasset"
@@ -189,7 +191,7 @@ def stage_assets():
                                     if f.stem.endswith(("_float", "_riet")) or "_proto_" in f.stem
                                     else unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         # polder: the decimated scans (tile_proto_<scan>, thinned leaf cards) stay non-Nanite like the reeds
-        if not fresh and not f.stem.endswith(("_riet", "_dun")) and "_proto_" not in f.stem:   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
+        if not fresh and not f.stem.endswith(("_riet", "_dun", "_etalage")) and "_proto_" not in f.stem:   # reeds: no Nanite (it erased the 1 cm stalks); LODs in wereld_stad2
             bl.enable_nanite(sm)        # v3: one Nanite build per tile instead of three (import, fallback, slots)
         eal.save_loaded_asset(sm)
         bad = [str(x.material_slot_name) for x in sm.get_editor_property("static_materials")

@@ -51,6 +51,7 @@ def tick(dt):
         unreal.log_warning(f"[bootgame] player at {cam}, t {t:.1f}")
         return
     t -= S["t0"]
+    S["frames"] = S.get("frames", 0) + 1      # 10-12: fps over the 90 s (the slate tick runs once per frame)
     if not S["rows"] or t - S["rows"][-1]["t"] >= 1.0:
         boats = [a for a in unreal.GameplayStatics.get_all_actors_with_tag(w, "lab_zee_test")]
         S["rows"].append(dict(t=round(t, 1), b={a.get_actor_label() if hasattr(a, "get_actor_label") else a.get_name():
@@ -78,7 +79,7 @@ def tick(dt):
     if t > 90:
         S["done"] = True
         OUT.write_text(json.dumps(S["rows"]))
-        unreal.log_warning(f"[bootgame] {len(S['rows'])} rows; last {S['rows'][-1]}")
+        unreal.log_warning(f"[bootgame] {len(S['rows'])} rows; last {S['rows'][-1]}; {S['frames'] / t:.1f} fps")
         unreal.SystemLibrary.execute_console_command(w, "quit")
 
 

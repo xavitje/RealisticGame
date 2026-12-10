@@ -190,7 +190,8 @@ def materials():
                                                        ("glass", "Gevel_glass"), ("room", "Gevel_room"),
                                                        ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
                                                        ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
-                                                       ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"))}
+                                                       ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"),
+                                                       ("shopglass", "Gevel_shopglass"))}
     glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.3, wear=0.35))
     wavy_glass(glass)
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
@@ -203,6 +204,10 @@ def materials():
              iron=bs.simple("Gevel_iron", (0.03, 0.03, 0.03), 0.5, metallic=0.6),
              brass=bs.simple("Gevel_brass", (0.62, 0.46, 0.20), 0.3, metallic=1.0, noise=0.2, scale=40.0),
              far=window_far_material())
+    # 10-12: shop windows get their own copy: in Unreal they go to see-through M_GlassClear (export_ue.material_info),
+    # house windows stay on the opaque dark M_Glass, else the display behind the pane is never seen
+    m["shopglass"] = glass.copy()
+    m["shopglass"].name = "Gevel_shopglass"
     return m
 
 
@@ -1042,6 +1047,7 @@ def shopfront(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod
     if s.get("shop_type") and x1 - x0 > 2.2:
         dx = (x1 - 1.15, x1 - 0.1) if s.get("door_side", 0) == 0 else (x0 + 0.1, x0 + 1.15)
     spans = [(x0, x1)] if not dx else [(x0, dx[0]), (dx[1], x1)]
+    shop_glass = mats["shopglass"] if s.get("shop_type") else mats["glass"]
     spans = [(a, c) for a, c in spans if c - a > 0.05]
     for si, (a, c) in enumerate(spans):
         n = max(1, round((c - a) / 1.1))
@@ -1049,13 +1055,13 @@ def shopfront(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod
             xm = a + (c - a) * k / n
             out.append(bs.slab(f"{name}_mul{si}{k}", (ox + xm - 0.04, 0.08, z0 + 0.1), (ox + xm + 0.04, 0.2, zt), frame_m,
                                grain=2, bevel=0.003, coll=coll))
-        out.append(pane(f"{name}_glass{si}", ox, max(a, x0 + 0.1), z0 + 0.1, min(c, x1 - 0.1), zt, 0.14, mats["glass"], coll))
+        out.append(pane(f"{name}_glass{si}", ox, max(a, x0 + 0.1), z0 + 0.1, min(c, x1 - 0.1), zt, 0.14, shop_glass, coll))
     nu = max(2, round((x1 - x0) / 1.1))
     for k in range(1, nu):      # upper lights over the whole width
         xm = x0 + (x1 - x0) * k / nu
         out.append(bs.slab(f"{name}_umul{k}", (ox + xm - 0.03, 0.08, zt), (ox + xm + 0.03, 0.2, z1 - 0.1), frame_m,
                            grain=2, bevel=0.003, coll=coll))
-    out.append(pane(name + "_glassup", ox, x0 + 0.1, zt, x1 - 0.1, z1 - 0.1, 0.14, mats["glass"], coll))
+    out.append(pane(name + "_glassup", ox, x0 + 0.1, zt, x1 - 0.1, z1 - 0.1, 0.14, shop_glass, coll))
     out.append(bs.slab(name + "_transom", (ox + x0 + 0.1, 0.08, zt - 0.04), (ox + x1 - 0.1, 0.2, zt + 0.04), frame_m,
                        grain=0, bevel=0.003, coll=coll))
     # shop interior: lighter than a living room (white walls, shelves catch the light)
