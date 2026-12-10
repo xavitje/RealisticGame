@@ -128,6 +128,8 @@ def tick(dt):
         ues.set_level_viewport_camera_info(bl.ue(eye), rot)
         if os.environ.get("LAB_PCG_LOCAL"):
             local_pcg(bl.ue(eye))
+        if os.environ.get("LAB_PROFILE"):   # test: per-frame CPU/GPU times of this view to Saved/Profiling/CSV
+            unreal.SystemLibrary.execute_console_command(None, "csvprofile start")
         state["t0"] = time.time()
     elif f == SETTLE // 2 and PCG_LOCAL and not state.get("regen"):
         state["regen"] = True        # again once the tiles' collision exists: the first view's rays can miss
@@ -138,6 +140,9 @@ def tick(dt):
     elif f == SETTLE:
         unreal.AutomationLibrary.take_high_res_screenshot(1920, 1080, f"wereld_{name}.png", camera=cam)   # without a camera nothing is written
         unreal.log_warning(f"[ue] shot {name} at frame {n}, {(len(ts) - 1) / max(ts[-1] - ts[0], 1e-3):.1f} fps")
+        if os.environ.get("LAB_PROFILE"):
+            unreal.SystemLibrary.execute_console_command(None, "csvprofile stop")
+            unreal.SystemLibrary.execute_console_command(None, "profilegpu")      # one frame's GPU passes into the log
         for a in PCG_LOCAL:
             isms = a.get_components_by_class(unreal.InstancedStaticMeshComponent)
             unreal.log_warning(f"[ue] pcg local {a.get_component_by_class(unreal.PCGComponent).get_graph().get_name()}: "

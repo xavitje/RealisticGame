@@ -1,5 +1,5 @@
 """Night for test shots (LAB_SETUP_PY of shoot_wereld.py, nothing saved): run set_tijd.py with LAB_TIJD=1 first for M_Interior's night atlas; the sun down to
-moonlight, a dim sky and the exposure opened to a night street (fixed at EV100 2: auto exposure would brighten the street until the lit windows clip). The Wereld has no street lights yet."""
+moonlight, a dim sky and the exposure opened to a night street (fixed at EV100 2: auto exposure would brighten the street until the lit windows clip). Street lights and shop glow: straatlicht.py (runs this first)."""
 import unreal
 
 for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
