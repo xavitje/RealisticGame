@@ -8,8 +8,12 @@ Checks (each returns a list of readable problems):
 - overlap: two pieces of furniture standing in each other (chairs tucked under a table/desk are allowed)
 - door: nothing stands in the doorway or in the door's swing
 - path: a walking route of at least PATH m wide from the door to the front of the room (by the window)
+- seats (v4b): every chair stands at a table/desk (one in front of it) or with its back to a wall; none faces the window
+  unless a desk is in front of it (a desk under the window). Chairs come as (name, x, y, rot) with put()'s rot:
+  0 = the sitter faces the window (-y), 90 = faces +x (measured on the chair models)
 Run directly for the self-test: python tools/room/layout_check.py
 """
+import math
 from collections import deque
 
 PATH = 0.8          # clear walking width (m)
@@ -134,6 +138,27 @@ def walk(items, door, W, D, front=1.5):
     return [f"looppad: geen 80 cm brede route van de deur naar het raam ({len(seen)} cellen bereikbaar)"]
 
 
+def seat(name):
+    n = name.lower()
+    return any(k in n for k in ("chair", "stoel"))
+
+
+def seats(chairs, items, W, D, reach=0.9, wall=0.35):
+    out = []
+    tables = [it for it in items if 0.3 <= it[6] <= 1.1 and area(it) >= 0.1 and not seat(it[0])      # also a desk top on legs
+              and not any(k in it[0].lower() for k in ("bed", "sofa", "kledingkast", "kleed"))]
+    for name, x, y, rot in chairs:
+        fx, fy = math.sin(math.radians(rot)), -math.cos(math.radians(rot))
+        at = any(t[1] <= x + fx * d <= t[4] and t[2] <= y + fy * d <= t[5] for t in tables for d in (0.3, 0.45, 0.6, 0.75, reach))
+        bx, by = x - fx * wall, y - fy * wall
+        back = abs(bx) >= W / 2 or by <= 0 or by >= D
+        if fy < -0.7 and not at:
+            out.append(f"{name} kijkt naar het raam zonder bureau ervoor")
+        elif not at and not back:
+            out.append(f"{name} staat los in de kamer (geen tafel ervoor, rug niet tegen de muur)")
+    return out
+
+
 def check(items, door, W, D, H):
     items = [it for it in items if inside(it, W, D)]
     return dict(zwevend=floating(items, W, D, H), overlap=overlap(items), deur=door_free(items, door, W, D),
@@ -157,4 +182,9 @@ if __name__ == "__main__":      # self-test on hand-made rooms
     assert check([("kast", 1.0, 3.0, 0, 1.7, 4.4, 2.0)], ("right", 3.3, 4.2), W, D, H)["deur"]
     assert not check([("kast", -1.7, 3.0, 0, -1.0, 4.4, 2.0)], ("right", 3.3, 4.2), W, D, H)["looppad"]
     assert not check([("chair", -0.3, 1.0, 0, 0.3, 1.5, 0.9), ("dining_table", -0.6, 1.3, 0, 0.6, 2.2, 0.75)], ("left", 3.3, 4.2), W, D, H)["overlap"]
+    t = [("dining_table", -0.6, 1.3, 0, 0.6, 2.2, 0.75)]
+    assert not seats([("chair", 0.0, 1.0, 180)], t, W, D)                     # at the table, facing it (+y)
+    assert seats([("chair", 0.0, 1.0, 0)], t, W, D)                           # same spot, facing the window
+    assert not seats([("chair", 1.4, 0.5, -90)], [], W, D)                    # against the right wall, facing into the room
+    assert seats([("chair", -0.2, 0.9, 20)], [], W, D)                        # loose in the middle
     print("layout_check self-test ok")

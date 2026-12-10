@@ -328,12 +328,12 @@ def tv(x, y, rot, z, night):
              (0.6, 0.75, 1.0), 0.3)] if night else []
 
 
-def clutter(rng, zone, n):
+def clutter(rng, zone, n, kinds=("tas", "schoen", "doos", "mand", "speel", "kussen", "was")):
     """Small things on the floor: bags, shoes, laundry basket, toys, boxes. zone = (x0, y0, x1, y1)."""
     x0, y0, x1, y1 = zone
     for i in range(n):
         x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
-        k = rng.choice(("tas", "schoen", "doos", "mand", "speel", "kussen", "was"))
+        k = rng.choice(kinds)
         if k == "tas":
             b = box(f"tas{i}", x - 0.18, y - 0.08, 0, x + 0.18, y + 0.08, 0.3, flat(f"tas{i}", rng.choice(COATS), 0.7), 0.04)
             b.rotation_euler.z = rng.uniform(0, 3)
@@ -455,12 +455,14 @@ def cable(x0, y0, x1, y1):
     box("kabel", x1 - 0.004, min(y0, y1), 0, x1 + 0.004, max(y0, y1), 0.008, m)
 
 
-def wardrobe(x, y, rot_side, rng):
+def wardrobe(x, y, rot_side, rng, corner=0):
     """A two- or three-door wardrobe against a side wall (rot_side = +1 right wall, -1 left wall) or the back (0)."""
-    col = rng.choice((flat("kast_w", (0.9, 0.89, 0.86), 0.4), pbr("kast_hout", "kitchen_wood", 1.0, rough=0.5),
+    col = rng.choice((pbr("kast_hout2", "dark_wooden_planks", 1.0, rough=0.5), pbr("kast_hout", "kitchen_wood", 1.0, rough=0.5),
                       flat("kast_g", (0.35, 0.37, 0.36), 0.4)))
     metal = flat("greep", (0.7, 0.7, 0.7), 0.25, 1.0)
     w, d, h = rng.choice((1.0, 1.5)), 0.6, 2.0
+    if corner:
+        x = corner * (W / 2 - w / 2 - 0.03)
     if rot_side == 0:
         box("kledingkast", x - w / 2, D - d, 0, x + w / 2, D, h, col, 0.005)
         for k in range(1, int(w / 0.5)):
@@ -627,7 +629,7 @@ def room(name, v, night, rng):
             tx = side * 0.45
             tz = put(tab, tx, 3.6, s=0.75).z * 0.75
             ch = rng.choice(("dining_chair_02", "painted_wooden_chair_01", "gallinera_chair", "gallinera_chair"))
-            for cx, cy, r in ((-0.55, 3.6, 90), (0.55, 3.6, -90), (0.0, 4.15, 180), (0.0, 3.05, 0)):
+            for cx, cy, r in ((-0.55, 3.6, 90), (0.55, 3.6, -90), (0.0, 4.15, 0), (0.0, 3.05, 180)):      # each faces the table
                 if cx * side >= 0 and (cy < 4 or D - 4.15 > 0.3):     # no chair on the walkway side
                     put(ch, tx + cx, cy, rot=r)
             put(rng.choice(("wooden_bowl_01", "ceramic_vase_03", "chess_set")), tx, 3.6, z=tz)
@@ -723,40 +725,54 @@ def room(name, v, night, rng):
         bw = 1.6 if kind == "slaap" else 0.9
         wood = pbr(f"bedhout{v}", rng.choice(("rectangular_parquet", "dark_wooden_planks", "kitchen_wood")), 1.0, rough=0.5)
         s = side
-        by0 = D - 2.08                       # v4: headboard against the back wall
-        xi = s * (W / 2) - s * (bw + 0.08)
-        x0, x1 = sorted((xi, s * W / 2))
+        # v4b: the bed is built at the origin (head towards +y) under a pivot, then turned: a double bed with its head
+        # against the far side wall and a bedside table + lamp either side; single beds with the head against the back wall
+        before = set(bpy.context.scene.objects)
+        x0, x1, by0 = -(bw + 0.08) / 2, (bw + 0.08) / 2, -1.04
         box("bedframe", x0, by0, 0, x1, by0 + 2.05, 0.3, wood, 0.01)
-        box("hoofdbord", x0, by0 + 2.0, 0, x1, by0 + 2.08, 0.95, wood, 0.01) if by0 + 2.08 < D else None
+        box("hoofdbord", x0, by0 + 2.0, 0, x1, by0 + 2.08, 0.95, wood, 0.01)
         box("matras", x0 + 0.04, by0 + 0.03, 0.3, x1 - 0.04, by0 + 2.0, 0.48, flat("matras", (0.9, 0.9, 0.88), 0.9), 0.04)
         duvet = wallpaper(f"dekbed{v}", rng.choice(PAINT), rng.choice(((0.95, 0.95, 0.93), (0.3, 0.35, 0.5))),
                           rng.choice(("streep", "ruit", "bloem")), 3)
-        d = box("dekbed", x0 + 0.01, by0 - 0.02, 0.4, x1 - 0.01, by0 + 1.45, 0.58, duvet, 0.08)
-        d.modifiers.new("s", "SUBSURF").levels = 2
-        dis = d.modifiers.new("d", "DISPLACE")
+        dk = box("dekbed", x0 + 0.01, by0 - 0.02, 0.4, x1 - 0.01, by0 + 1.45, 0.58, duvet, 0.08)
+        dk.modifiers.new("s", "SUBSURF").levels = 2
+        dis = dk.modifiers.new("d", "DISPLACE")
         tx = bpy.data.textures.new("plooi", "CLOUDS")
         tx.noise_scale = 0.25
         dis.texture, dis.strength = tx, 0.05
         pw = (x1 - x0 - 0.2) / (2 if bw > 1.2 else 1)
         for k in range(2 if bw > 1.2 else 1):
-            p = box(f"kussen{k}", x0 + 0.1 + k * pw, by0 + 1.5, 0.48, x0 + 0.1 + (k + 1) * pw - 0.03, by0 + 1.95, 0.64,
-                    flat("kussen", (0.95, 0.95, 0.93), 0.9), 0.06)
-            p.modifiers.new("s", "SUBSURF").levels = 2
+            pl = box(f"kussen{k}", x0 + 0.1 + k * pw, by0 + 1.5, 0.48, x0 + 0.1 + (k + 1) * pw - 0.03, by0 + 1.95, 0.64,
+                     flat("kussen", (0.95, 0.95, 0.93), 0.9), 0.06)
+            pl.modifiers.new("s", "SUBSURF").levels = 2
         top = box("omslag", x0 + 0.01, by0 + 1.2, 0.58, x1 - 0.01, by0 + 1.45, 0.62, duvet, 0.03)       # duvet folded back
         top.modifiers.new("s", "SUBSURF").levels = 1
-        rug(rng, *sorted((s * (W / 2 - bw - 0.08), s * (W / 2 - bw - 0.9))), by0 - 0.2, by0 + 1.6)
-        put("wicker_basket_02", s * 1.2, by0 - 0.35)                   # at the foot of the bed
-        ch = rng.choice(("painted_wooden_chair_01", "gallinera_chair", "dining_chair_02"))   # WoodenChair_01 is 2.27 m tall, painted_wooden_chair_02 has loose exploded parts
-        if kind != "student":
-            put(ch, -s * 0.2, 0.9, rot=rng.uniform(-40, 40))
-            clothes_on(-s * 0.2, 0.9, 0.46, rng)
-        put("ornate_mirror_01", -s * (W / 2 - 0.03), 3.5, rot=90 * s, z=0.9) if rng.random() < 0.4 and where == "back" else None
+        bed = bpy.data.objects.new("bed", None)
+        bpy.context.scene.collection.objects.link(bed)
+        for o in set(bpy.context.scene.objects) - before - {bed}:
+            o.parent = bed
         ns = rng.choice(("painted_wooden_nightstand", "ClassicNightstand_01"))
-        nz = put(ns, s * (W / 2 - bw - 0.3), D - 0.3).z
-        lamps.append(table_lamp(s * (W / 2 - bw - 0.3), D - 0.3, nz, rng, night))
-        wardrobe(0.0, 2.1, -s, rng) if kind != "student" else None
+        if kind == "slaap":
+            yc = 2.4
+            bed.location, bed.rotation_euler.z = (s * (W / 2 - 1.04), yc, 0), math.radians(-90 * s)
+            for ny in (yc - bw / 2 - 0.33, yc + bw / 2 + 0.33):
+                nz = put(ns, s * (W / 2 - 0.27), ny, rot=-90 * s).z
+                lamps.append(table_lamp(s * (W / 2 - 0.27), ny, nz, rng, night))
+            rug(rng, *sorted((s * (W / 2 - 2.0), s * (W / 2 - 2.7))), yc - 1.0, yc + 1.0)
+            ch = rng.choice(("painted_wooden_chair_01", "gallinera_chair", "dining_chair_02"))   # WoodenChair_01 is 2.27 m tall, painted_wooden_chair_02 has loose exploded parts
+            put(ch, s * (W / 2 - 0.3), 0.45, rot=-90 * s)                 # against the wall by the window, facing into the room
+            wardrobe(s * (W / 2 - 0.8), D, 0, rng, corner=s)              # against the back wall in the far corner
+        else:
+            bed.location = (s * (W / 2 - (bw + 0.08) / 2), D - 1.04, 0)
+            rug(rng, *sorted((s * (W / 2 - bw - 0.08), s * (W / 2 - bw - 0.9))), D - 2.3, D - 0.5)
+            put("wicker_basket_02", s * (W / 2 - (bw + 0.08) / 2), D - 2.4)      # at the foot of the bed
+            nz = put(ns, s * (W / 2 - bw - 0.3), D - 0.3).z
+            lamps.append(table_lamp(s * (W / 2 - bw - 0.3), D - 0.3, nz, rng, night))
+            ch = rng.choice(("painted_wooden_chair_01", "gallinera_chair", "dining_chair_02"))
+        put("ornate_mirror_01", -s * (W / 2 - 0.03), 3.5, rot=90 * s, z=0.9) if rng.random() < 0.4 and where == "back" else None
+        wardrobe(0.0, 2.1, -s, rng) if kind == "kinder" else None
         if kind == "kinder":
-            clutter(rng, (min(0.0, s * 0.9), 1.4, max(0.0, s * 0.9), 2.0), 4)
+            clutter(rng, (min(0.0, s * 0.9), 1.4, max(0.0, s * 0.9), 2.0), 4, ("speel", "speel", "mand"))
             for i in range(3):
                 poster(s * (W / 2 - 0.5 - i * 0.45) if where != "back" else -0.6 + i * 0.45, 1.5 + (i % 2) * 0.2, 0.35, 0.45, rng)
         elif kind == "student":
@@ -768,10 +784,10 @@ def room(name, v, night, rng):
             lamps.append(table_lamp(xd, 1.0 + dz.x * 0.4 - 0.15, dz.z * 0.8, rng, night))
             poster(-s * 0.2, 1.6, 0.6, 0.85, rng)
             poster(-s * 0.9, 1.5, 0.45, 0.6, rng)
-            clutter(rng, (-1.0, 0.8, 1.0, 1.5), 3)
+            clutter(rng, (-1.0, 0.8, 1.0, 1.5), 3, ("tas", "schoen", "mand"))
         else:
             poster(s * (W / 2 - bw / 2 - 0.1) if where != "back" else 0.3, 1.45, 0.8, 0.5, rng)
-            clutter(rng, (-0.8, 0.8, 0.4, 1.5), 2)
+            clutter(rng, (-0.8, 0.8, 0.4, 1.5), 2, ("tas", "schoen", "mand"))
         lamps.append(ia.ceiling_lamp(0.0, 2.2, ceiling))
     elif kind == "kantoor":
         # system ceiling: 60 cm tiles (a grid of thin grey T-bars) with recessed light panels
@@ -795,8 +811,8 @@ def room(name, v, night, rng):
             monitor(x + side * 0.15, yy + 0.15, 0.75, night, rng, rot=-90 * side)
             if rng.random() < 0.5:
                 monitor(x + side * 0.12, yy - 0.42, 0.75, night, rng, 0.45, rot=-90 * side)
-            put(rng.choice(("SchoolChair_01", "GreenChair_01")), side * (W / 2 - 1.15), yy, rot=-90 * side + rng.uniform(-25, 25))
-            papers(x, yy + 0.5, 0.75, rng)
+            put(rng.choice(("SchoolChair_01", "GreenChair_01")), side * (W / 2 - 1.15), yy, rot=90 * side + rng.uniform(-25, 25))
+            papers(x, yy + 0.3, 0.75, rng)
             put(rng.choice(("office_notepads", "stationery_supplies", "clipboard", "vintage_stapler")), x - side * 0.2, yy - 0.5, z=0.75, s=0.9)
             if rng.random() < 0.4:
                 put("potted_plant_04", x + side * 0.25, yy + 0.55, z=0.75, s=0.5)
@@ -812,7 +828,7 @@ def room(name, v, night, rng):
         binders(*sorted((side * (W / 2 - 1.0), side * (W / 2 - 0.2))), D - 0.05, 0.75, rng)
         put("potted_plant_02", -side * (W / 2 - 0.35), 0.7)
         wall_shelf(0.3, 1.5, 1.4, rng, 1) if where != "back" or a < 0 else None
-        put("potted_plant_01", 0.0, D - 0.35)
+        put("potted_plant_01", side * 0.3, D - 0.35)      # by the shelves, out of a back door
         put("wall_clock", 0.0, D - 0.03, z=2.0)
         poster(-0.9, 1.6, 0.9, 0.6, rng)
         lamps += [(-0.3, 1.5, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5), (-0.3, 3.3, H - 0.3, 60, (0.95, 0.97, 1.0), 0.5)]
@@ -897,16 +913,16 @@ def footprints():
     for o in bpy.context.scene.objects:
         if o.parent or o.type not in ("MESH", "EMPTY"):
             continue
-        if o.type == "EMPTY":
-            if o.instance_collection not in sizes:
-                continue
+        if o.type == "EMPTY" and o.instance_collection in sizes:
             sz, sc = sizes[o.instance_collection], o.scale.x
             c, s_ = abs(math.cos(o.rotation_euler.z)), abs(math.sin(o.rotation_euler.z))
             hx, hy = (c * sz.x + s_ * sz.y) * sc / 2, (s_ * sz.x + c * sz.y) * sc / 2
             x, y, z = o.location
             out.append((o.name.split(".")[0][2:], x - hx, y - hy, z, x + hx, y + hy, z + sz.z * sc))
             continue
-        pts = [o.matrix_world @ Vector(c) for ob in [o, *o.children_recursive] if ob.type == "MESH" for c in ob.bound_box]
+        pts = [ob.matrix_world @ Vector(c) for ob in [o, *o.children_recursive] if ob.type == "MESH" for c in ob.bound_box]
+        if not pts:
+            continue
         out.append((o.name.split(".")[0], min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts),
                     max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
     return out
@@ -916,6 +932,9 @@ def report(cell):
     """Layout checks of the room just built (layout_check.py); prints them and returns the problem count."""
     items = footprints()
     res = layout_check.check(items, DOOR, W, D, H)
+    chairs = [(o.name.split(".")[0][2:], o.location.x, o.location.y, math.degrees(o.rotation_euler.z))
+              for o in bpy.context.scene.objects if o.name.startswith("I_") and layout_check.seat(o.name[2:]) and not o.parent]
+    res["stoelen"] = layout_check.seats(chairs, items, W, D)
     if ia.arg("dump", ""):
         (OUT / f"layout_{cell}.json").write_text(json.dumps(dict(door=DOOR, items=layout_check.furniture(items)), indent=0), encoding="utf-8")
     n = sum(len(v) for v in res.values())

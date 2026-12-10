@@ -4,13 +4,15 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
-  "poging": 0
+  "stoelen": [],
+  "poging": 3
  },
  "woon_2": {
   "zwevend": [],
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "woon_3": {
@@ -18,6 +20,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "woon_4": {
@@ -25,6 +28,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 1
  },
  "slaap_1": {
@@ -32,6 +36,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "slaap_2": {
@@ -39,6 +44,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "kinder_1": {
@@ -46,13 +52,15 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
-  "poging": 2
+  "stoelen": [],
+  "poging": 1
  },
  "student_1": {
   "zwevend": [],
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "kantoor_1": {
@@ -60,6 +68,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "kantoor_2": {
@@ -67,6 +76,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 0
  },
  "leeg_1": {
@@ -74,6 +84,7 @@
   "overlap": [],
   "deur": [],
   "looppad": [],
+  "stoelen": [],
   "poging": 2
  }
 }
