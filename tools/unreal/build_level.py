@@ -286,12 +286,17 @@ def master_simple(name="M_Simple", plant=False):
     return m
 
 
+GLASS_RGB, GLASS_ROUGH = (0.035, 0.038, 0.042), 0.12
+
+
 def master_glass():
     """Window glass seen from the street: a dark, smooth mirror (opaque: the room behind is dark anyway, and Lumen
     reflections on opaque surfaces are much cheaper than translucency)."""
     m = new_material("M_Glass")
-    c = expr(m, unreal.MaterialExpressionConstant3Vector, -300, -100, constant=unreal.LinearColor(0.012, 0.014, 0.016, 1))
-    r = expr(m, unreal.MaterialExpressionConstant, -300, 40, r=0.04)
+    # 10-12: 0.012 / 0.04 was a black mirror in shaded streets (it only showed the dark front opposite): a dim room
+    # tone and a little roughness, so the sky's light reads in it. Real fake interiors come later.
+    c = expr(m, unreal.MaterialExpressionConstant3Vector, -300, -100, constant=unreal.LinearColor(*GLASS_RGB, 1))
+    r = expr(m, unreal.MaterialExpressionConstant, -300, 40, r=GLASS_ROUGH)
     mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
     mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.recompile_material(m)

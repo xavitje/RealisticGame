@@ -806,3 +806,7 @@
 {"type": "end", "id": "shots_v2", "result": "ok | Warning: [ue] shot snelweg_8_-9_v2 at frame 13251, 53.2 fps / Warning: [ue] shot tegel_-9_0_a_v2 at frame 15894, 54.1 fps / Warning: [ue] wereld shots done: ['stadshart_1_5_v2', 'snelweg_rijden_v2', 'snelweg_8_-9_v2', 'tegel_-9_0_a_v2']", "time": "2026-12-10T08:38:36.971670+01:00"}
 {"type": "start", "id": "shots_ev13", "title": "Shots EV13", "desc": "belichting test", "time": "2026-12-10T08:38:37.565543+01:00"}
 {"type": "end", "id": "shots_ev13", "result": "ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13']", "time": "2026-12-10T08:52:58.422636+01:00"}
+{"type": "start", "id": "wereld_licht", "title": "Wereld licht", "desc": "EV13 + glas", "time": "2026-12-10T08:55:11.631246+01:00"}
+{"type": "end", "id": "wereld_licht", "result": "ok | Warning: [ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5", "time": "2026-12-10T09:01:01.752938+01:00"}
+{"type": "start", "id": "shots_v3", "title": "Shot v3", "desc": "glas+EV13", "time": "2026-12-10T09:01:13.097460+01:00"}
+{"type": "end", "id": "shots_v3", "result": "ok | [ue] shoot_polder: editor kept open for the screenshots / Warning: [ue] shot tegel_-9_0_a_v3 at frame 4205, 55.6 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v3']", "time": "2026-12-10T09:07:08.487477+01:00"}

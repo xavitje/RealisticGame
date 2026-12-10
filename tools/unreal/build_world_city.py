@@ -68,7 +68,7 @@ def swim(a):
 def light():
     """The Wijk's light (build_level.setup_light: sun, sky, fog, unbound post process) is made for 1 km; over the 2 km
     city its default fog (density 0.02 from 0 m) and the wide histogram (EV 12-17) washed everything out. Wereld:
-    thin fog from 150 m that never closes fully, exposure clamped to EV100 14.5-15.5 (full sun, the sunny-16 rule). The bound
+    thin fog from 150 m that never closes fully, exposure clamped to EV100 13-15.5 (full sun, the sunny-16 rule; 13 lets a shaded street open up). The bound
     interior volumes (basis, museum) keep their own exposure."""
     n_fog = n_pp = 0
     for a in eas.get_all_level_actors():
@@ -82,7 +82,7 @@ def light():
         elif isinstance(a, unreal.PostProcessVolume) and a.unbound:
             s = a.settings
             for k, v in (("auto_exposure_method", unreal.AutoExposureMethod.AEM_HISTOGRAM),
-                         ("auto_exposure_min_brightness", 2 ** 14.5 / 8),    # luminance for EV100 14.5
+                         ("auto_exposure_min_brightness", 2 ** 13.0 / 8),    # EV100 13 (10-12: 14.5 left shaded streets black)
                          ("auto_exposure_max_brightness", 2 ** 15.5 / 8),
                          ("auto_exposure_bias", -0.5)):     # ronde 4: -0.5 keeps the white canopy and roof tiles from clipping
                 s.set_editor_property("override_" + k, True)
@@ -90,7 +90,7 @@ def light():
             a.set_editor_property("settings", s)
             n_pp += 1
     assert n_fog == 1 and n_pp == 1, f"expected one fog and one unbound post process volume, found {n_fog}, {n_pp}"
-    unreal.log_warning("[ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 14.5-15.5, bias -0.5")
+    unreal.log_warning("[ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5")
 
 
 def main():

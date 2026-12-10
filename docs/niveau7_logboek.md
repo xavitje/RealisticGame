@@ -397,8 +397,10 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 391 | Stadbomen | 10-12 08:22:23 | 10-12 08:24:13 | 0:01:50 | rode eik | ok |  |
 | 392 | Shots v2 | 10-12 08:24:26 | 10-12 08:38:36 | 0:14:10 | 4 views | ok | Warning: [ue] shot snelweg_8_-9_v2 at frame 13251, 53.2 fps / Warning: [ue] shot tegel_-9_0_a_v2 at frame 15894, 54.1 fps / Warning: [ue] wereld shots done: ['stadshart_1_5_v2', 'snelweg_rijden_v2', 'snelweg_8_-9_v2', 'tegel_-9_0_a_v2'] |
 | 393 | Shots EV13 | 10-12 08:38:37 | 10-12 08:52:58 | 0:14:20 | belichting test | ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13'] |
+| 394 | Wereld licht | 10-12 08:55:11 | 10-12 09:01:01 | 0:05:50 | EV13 + glas | ok | Warning: [ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5 |
+| 395 | Shot v3 | 10-12 09:01:13 | 10-12 09:07:08 | 0:05:55 | glas+EV13 | ok | [ue] shoot_polder: editor kept open for the screenshots / Warning: [ue] shot tegel_-9_0_a_v3 at frame 4205, 55.6 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v3'] |
 
-Totaal gelogde activiteitstijd: 1 day, 11:45:55
+Totaal gelogde activiteitstijd: 1 day, 11:57:41
 
 ## Notities (vondsten, fouten, beslissingen)
 
