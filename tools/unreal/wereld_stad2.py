@@ -88,7 +88,7 @@ def main():
     exp = ROOT / "unreal" / "export" / "stad2"
     assert bwc.les.load_level(MAP), f"cannot load {MAP}"
     bwc.load_all()
-    own, real = ((), ()) if os.environ.get("LAB_KEYS") else MOVED[GROUP]
+    own, real = ((), ()) if os.environ.get("LAB_KEYS") else MOVED.get(GROUP, ((), ()))   # ring: no own buildings
     alt = "|".join(re.escape(k) for k in keys)
     pat = re.compile(r"^Stad_(" + alt + r")(_drijf|_boom\d+)?$|^Stad2_(" + alt + r")(_props|_float|_riet|_dun|_winkel|_waar|_etalage|_boom\d+)?$")
     boxes = [old_plot(n) for n in own + real]
