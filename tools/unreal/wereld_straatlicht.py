@@ -13,6 +13,7 @@ Idempotent: removes its own actors (tag lab_straatlicht) first. Run after the ti
 """
 import json
 import math
+import os
 import pathlib
 import sys
 
@@ -20,6 +21,7 @@ import unreal
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+os.environ["LAB_NO_AUTORUN"] = os.environ["LAB_WORLD_LIB"] = "1"     # import build_level/build_world_city as libraries only
 import build_level as bl  # noqa: E402
 import build_world_city as bwc  # noqa: E402
 
