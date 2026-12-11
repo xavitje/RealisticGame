@@ -91,7 +91,7 @@ def build(night=0.0, save=True):
         bl.mel.delete_all_material_expressions(m)
     else:
         m = bl.at.create_asset("M_Interior", f"{bl.G}/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    tex = dict(Day=bl.texture(IMG / "v2" / "atlas_v3_dag.jpg"), Night=bl.texture(IMG / "v2" / "atlas_v3_nacht.jpg"),
+    tex = dict(Day=bl.texture(IMG / "v2" / "atlas_v4c_dag.jpg"), Night=bl.texture(IMG / "v2" / "atlas_v4c_nacht.jpg"),
                Cur=bl.texture(IMG / "gordijnen.png"))
     for t in tex.values():      # sampled in a Custom node: the streamer sees no UV use and keeps only blurry low mips
         t.set_editor_property("never_stream", True)
