@@ -103,7 +103,7 @@ def main():
         if kill:
             eas.destroy_actor(a)
             gone += 1
-    n_t = n_p = n_f = n_tree = 0
+    n_t = n_p = n_f = n_tree = n_any = 0
     missing = []
     for k in keys:
         f = exp / f"tile_{k}.json"
@@ -111,6 +111,7 @@ def main():
             missing.append(k)
             continue
         t = json.loads(f.read_text(encoding="utf-8"))
+        got = False
         for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False), ("_dun", True), ("_winkel", True), ("_waar", True), ("_etalage", False)):
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{suf}")
             if sm and suf == "_riet":
@@ -120,6 +121,8 @@ def main():
                 n_t += suf == ""
                 n_p += suf == "_props"
                 n_f += suf == "_float"
+                got = True
+        n_any += got     # 11-12: water-only harbour tiles have only a _float layer, no main mesh
         for i, tr in enumerate(t["trees"]):
             tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
             if tm:
@@ -141,7 +144,7 @@ def main():
                 mark(eas.spawn_actor_from_object(tm, bl.ue(tr["pos"]), unreal.Rotator(0, 0, tr["yaw"])), f"{name}_boom{i}")
     for name in real:
         bgc.place_real(eas, name)
-    assert n_t >= 0.9 * len(keys), f"only {n_t} of {len(keys)} v2 tiles placed (missing {missing[:10]}): build/import first"
+    assert n_any >= 0.9 * len(keys), f"only {n_any} of {len(keys)} v2 tiles placed (missing {missing[:10]}): build/import first"
     # 09-12: the 100 m water planes over dry land in this district off (a teleport landed the player on them, swimming
     # until the tiles streamed in); tools/city/dry_water.py lists them
     dry_f = ROOT / "assets" / "street" / "stad2" / "dry_water.json"
