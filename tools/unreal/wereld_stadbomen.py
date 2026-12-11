@@ -57,7 +57,7 @@ def main():
     pat = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom(\d+)$")
     district, tj = {}, {}
     revert = os.environ.get("LAB_REVERT") == "1"
-    n, per = 0, {}
+    n, per, fails = 0, {}, []
     for a in eas.get_all_level_actors():
         m = pat.match(a.get_actor_label())
         if not m or (keys != "all" and m.group(1) not in keys.split(",")):
@@ -93,9 +93,12 @@ def main():
             s = sp[h % len(sp)]
         sm, sink = protos[s]
         loc, rot = bl.ue(tr["pos"]), a.get_actor_rotation()
-        eas.destroy_actor(a)
         loc.z -= sink * 100.0                    # the root flare in the soil (polder2.SINK, m -> cm), from the json spot
         b = eas.spawn_actor_from_object(sm, loc, rot)
+        if not b:                                # 11-12: a spawn can fail; keep the old tree then, never lose a spot
+            fails.append(label)
+            continue
+        eas.destroy_actor(a)
         b.set_actor_label(label)                 # same label: wereld_stad2.py still finds and replaces it
         b.tags = tags
         b.set_editor_property("is_spatially_loaded", True)
@@ -105,7 +108,7 @@ def main():
         per[s] = per.get(s, 0) + 1
     assert n, f"no Stad2_<k>_boom<i> actors for LAB_KEYS={keys!r}"
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    unreal.log_warning(f"[stadbomen] {n} trees -> scans {per}; districts {sorted(set(district.values()))}; saved")
+    unreal.log_warning(f"[stadbomen] {n} trees -> scans {per}; districts {sorted(set(district.values()))}; saved; spawn failed {len(fails)} {fails[:5]}")
 
 
 main()
