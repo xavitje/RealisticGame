@@ -943,6 +943,16 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("take down"), TEXT("uitschakelen"));
 		}
 	}
+	if (const ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !HS->bCamerasOff)
+	{
+		for (TActorIterator<ALabCameraRecorder> It(GetWorld()); It; ++It)
+		{
+			if (FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
+			{
+				return E(TEXT("switch cameras off"), TEXT("camera's uitzetten"));
+			}
+		}
+	}
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
 	{
 		const AMuseumDoor* D = *It;
@@ -1074,6 +1084,20 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		{
 			G->TakeDown(C);
 			return;
+		}
+	}
+	// step 2: the recorder in the security room: the cameras go blind
+	if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !HS->bCamerasOff)
+	{
+		for (TActorIterator<ALabCameraRecorder> It(GetWorld()); It; ++It)
+		{
+			if (FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
+			{
+				HS->bCamerasOff = true;
+				ClientNotice(FLabSettings::L(TEXT("Cameras switched off - the monitors go black"), TEXT("Camera's uit - de monitoren gaan op zwart")));
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s switched the cameras off"), *C->GetName());
+				return;
+			}
 		}
 	}
 	// museum doors (stad thread): a button, keypad or card reader within reach is used before anything is picked up.

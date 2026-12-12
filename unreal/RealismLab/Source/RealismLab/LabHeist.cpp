@@ -1,6 +1,7 @@
 #include "LabHeist.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -43,6 +44,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		{
 			S = FMath::Max(S, G->SuspicionOf(*It));
 		}
+		for (TActorIterator<ALabSecurityCamera> Cam(GetWorld()); Cam; ++Cam)
+		{
+			S = FMath::Max(S, Cam->SuspicionOf(*It));
+		}
 		L->SetSeen(S);
 	}
 }
@@ -54,6 +59,23 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ALabHeistState, bAlarm);
 	DOREPLIFETIME(ALabHeistState, AlarmAt);
 	DOREPLIFETIME(ALabHeistState, AlarmWhy);
+	DOREPLIFETIME(ALabHeistState, bCamerasOff);
+}
+
+bool ALabHeistState::CamerasWatched() const
+{
+	if (bCamerasOff)
+	{
+		return false;
+	}
+	for (TActorIterator<ALabGuardController> G(GetWorld()); G; ++G)
+	{
+		if (G->WatchesMonitors() && G->GetState() != ELabGuardState::Out)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 ALabHeistState* ALabHeistState::Get(const UWorld* World)
@@ -154,6 +176,10 @@ void ALabGuardPost::TrySpawn()
 	{
 		C->Setup(this);
 	}
+	else
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[heist] guard %s: no guard controller after spawn"), *GetName());
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] guard %s (%s) at %s, %d route points"), *GetName(), *Body, *At.ToString(), Route.Num());
 }
 
@@ -192,6 +218,7 @@ void ALabGuardController::Setup(const ALabGuardPost* Post)
 {
 	Route = Post->Route;
 	Wait = Post->Wait;
+	bMonitors = Post->bWatchesMonitors;
 	if (ULabPlayerComponent* L = GetPawn() ? GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr)
 	{
 		L->SetCardLevel(Post->PassLevel);      // his pass: replicated, so a player's E prompt knows it is still on him
@@ -536,6 +563,71 @@ void ALabGuardController::Tick(float DeltaSeconds)
 	case ELabGuardState::Out:
 		break;
 	}
+}
+
+// --------------------------------------------------------------------------------------------------------------- camera
+
+ALabSecurityCamera::ALabSecurityCamera()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Led = CreateDefaultSubobject<UPointLightComponent>(TEXT("Led"));
+	Led->SetupAttachment(RootComponent);
+	Led->SetIntensityUnits(ELightUnits::Lumens);
+	Led->SetIntensity(0.6f);              // a tiny recording LED, only reads in the dark
+	Led->SetAttenuationRadius(25.f);
+	Led->SetLightColor(FLinearColor(1.f, 0.05f, 0.02f));
+	Led->SetCastShadows(false);
+	Led->SetSourceRadius(0.3f);
+	bReplicates = false;                  // the same on every machine: the pan is a function of world time
+}
+
+float ALabSecurityCamera::SuspicionOf(const APawn* Player) const
+{
+	const float* S = Suspicion.Find(TObjectKey<APawn>(Player));
+	return S ? *S : 0.f;
+}
+
+void ALabSecurityCamera::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	const bool bOff = H && H->bCamerasOff;
+	const float Now = GetWorld()->GetTimeSeconds();
+	Led->SetVisibility(!bOff && FMath::Fmod(Now, 2.f) < 1.6f);     // blinks off 0.4 s every 2 s
+	if (!HasAuthority() || !H || bOff || Now < NextLook)
+	{
+		return;
+	}
+	const float Dt = 0.25f;
+	NextLook = Now + Dt;
+	const FVector Eye = GetActorLocation();
+	const FRotator Base = (Target - Eye).Rotation();
+	const FVector Fwd = FRotator(Base.Pitch, Base.Yaw + Pan * FMath::Sin(Now * 2.f * PI / PanPeriod), 0.f).Vector();
+	const bool bWatched = H->CamerasWatched();
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		const APawn* P = *It;
+		const ULabCombatComponent* PK = P->FindComponentByClass<ULabCombatComponent>();
+		if (!P->IsPlayerControlled() || !PK || PK->IsDown())
+		{
+			continue;
+		}
+		float& S = Suspicion.FindOrAdd(TObjectKey<APawn>(P));
+		// nobody at the monitors: the camera films, but no one reacts (the meter stays empty)
+		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
+		S = Rate > 0.f ? FMath::Min(1.f, S + Rate * Dt) : FMath::Max(0.f, S - 0.1f * Dt);
+		if (S >= 1.f)
+		{
+			H->RaiseAlarm(FLabSettings::L(TEXT("A camera filmed you"), TEXT("Een camera heeft je gefilmd")));
+		}
+	}
+}
+
+ALabCameraRecorder::ALabCameraRecorder()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 }
 
 // --------------------------------------------------------------------------------------------------------- console test

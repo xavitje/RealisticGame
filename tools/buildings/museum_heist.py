@@ -39,7 +39,10 @@ GUARDS = [
                                                      (23.5, 40.0, 4.0), (16.0, 40.0, 0.0)]),
     # first floor east wing: the masterpieces (Rafi's choice), corridor and doorways
     dict(name="meesterwerken", floor=U0, body="Sem", points=[(XC_E, 84.0, 3.0)] + wing_round(XC_E, 54.0)[1:]),
+    # step 2: the man at the monitors in the security room (SE corner), behind the two chairs, facing the screens
+    dict(name="monitoren", floor=G0, body="Youssef", monitors=True, points=[(60.6, 95.65, 45.0), (61.0, 95.65, 45.0)]),
 ]
+RECORDER = (62.8, 95.7, G0 + 0.8)       # the monitor desk (museum.py Sec_desk): E switches the camera feed off
 
 
 def to_city():
@@ -58,8 +61,14 @@ def routes():
     out = []
     for g in GUARDS:
         pts = [(*f(x, y), g["floor"]) for x, y, _ in g["points"]]
-        out.append(dict(name=g["name"], body=g["body"], points=pts, wait=[w for *_, w in g["points"]]))
+        out.append(dict(name=g["name"], body=g["body"], points=pts, wait=[w for *_, w in g["points"]],
+                        monitors=g.get("monitors", False)))
     return out
+
+
+def recorder():
+    f = to_city()
+    return (*f(RECORDER[0], RECORDER[1]), RECORDER[2])
 
 
 if __name__ == "__main__":

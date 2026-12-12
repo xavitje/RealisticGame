@@ -28,6 +28,10 @@ public:
 	/** Rafi 12-12 plan: night (museum closed) = everyone in it is trespassing. Day visiting comes in step 5. */
 	UPROPERTY(EditAnywhere, Replicated, Category = "Heist") bool bMuseumClosed = true;
 	UPROPERTY(EditAnywhere, Category = "Heist") float PoliceDelay = 150.f;     // ~2.5 min, as a city police car
+	/** Step 2: the recorder in the security room switched off: the cameras film nothing any more. */
+	UPROPERTY(Replicated) bool bCamerasOff = false;
+	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */
+	bool CamerasWatched() const;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -54,6 +58,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") FString Body = TEXT("Henk");
 	/** Pass level he carries (taken from him when he is out): 2 = depot / security doors. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") int32 PassLevel = 2;
+	/** The guard at the desk in the security room: while he is up, a camera that films you raises the alarm. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") bool bWatchesMonitors = false;
 
 protected:
 	virtual void BeginPlay() override;
@@ -86,6 +92,7 @@ public:
 
 	void Setup(const ALabGuardPost* Post);
 	ELabGuardState GetState() const { return State; }
+	bool WatchesMonitors() const { return bMonitors; }
 	/** 0..1 how sure he is about this player (the highest over all guards goes to that player's HUD). */
 	float SuspicionOf(const APawn* Player) const;
 	/** Player behind him and he has not seen him: E knocks him out. */
@@ -119,5 +126,43 @@ private:
 	float NextLook = 0.f;
 	TWeakObjectPtr<class AMuseumDoor> Opened;
 	FVector LastGround = FVector::ZeroVector;      // last spot with floor under him (the museum cell may unload)
-	bool bFrozen = false;      // a door he opened on his round, closed again behind him
+	bool bFrozen = false;
+	bool bMonitors = false;      // a door he opened on his round, closed again behind him
+};
+
+/** Step 2: a museum security camera (the dome / bullet camera props stand at the same spot): invisible logic that
+ *  pans its view slowly left and right round its target, with a small red LED. Films you -> the man at the monitors
+ *  sees it -> alarm, unless he is out or the recorder is off. Placed from museum.json "cctv" by wereld_heist.py. */
+UCLASS()
+class REALISMLAB_API ALabSecurityCamera : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALabSecurityCamera();
+	virtual void Tick(float DeltaSeconds) override;
+	float SuspicionOf(const APawn* Player) const;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") FVector Target = FVector::ZeroVector;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Pan = 35.f;         // degrees each side
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float PanPeriod = 14.f;   // seconds, there and back
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Range = 2600.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float HalfAngle = 28.f;
+
+private:
+	UPROPERTY() TObjectPtr<class UPointLightComponent> Led;
+	TMap<TObjectKey<APawn>, float> Suspicion;
+	float NextLook = 0.f;
+	float Phase = 0.f;
+};
+
+/** Step 2: the recorder / monitor desk in the security room: E switches the camera feed off. */
+UCLASS()
+class REALISMLAB_API ALabCameraRecorder : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALabCameraRecorder();
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Reach = 220.f;
 };

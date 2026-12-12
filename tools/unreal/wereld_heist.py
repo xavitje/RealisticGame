@@ -1,8 +1,11 @@
-"""Place the museum heist actors in /Game/Maps/Wereld (step 1: the night guards) from tools/buildings/museum_heist.py.
+"""Place the museum heist actors in /Game/Maps/Wereld from tools/buildings/museum_heist.py: step 1 the night guards,
+step 2 the security cameras (museum.json "cctv", LAB_MUSEUM_JSON or unreal/export/museum/museum.json of this
+checkout, else D:/RealisticGame's) and the recorder desk.
 Removes what a previous run placed (tag lab_heist) and saves. Never run while another thread saves the Wereld.
 
   python tools/unreal/run_ue.py wereld_heist "Wereld kraak" "bewakers" --timeout 1800 "--args=-ExecutePythonScript=<repo>/tools/unreal/wereld_heist.py"
 """
+import json
 import os
 import pathlib
 import sys
@@ -43,10 +46,28 @@ def main():
         a.set_editor_property("route", pts)
         a.set_editor_property("wait", [float(w) for w in r["wait"]])
         a.set_editor_property("body", r["body"])
+        a.set_editor_property("watches_monitors", bool(r["monitors"]))
         a.tags = list(a.tags) + [TAG]
         a.set_editor_property("is_spatially_loaded", False)    # always there: the guard must exist before you walk in
+    # step 2: cameras where museum.py hung them (the camera props stay; this is the logic + a red LED)
+    cams = []
+    for mj in (os.environ.get("LAB_MUSEUM_JSON", ""), ROOT / "unreal" / "export" / "museum" / "museum.json",
+               pathlib.Path("D:/RealisticGame/unreal/export/museum/museum.json")):
+        if mj and pathlib.Path(mj).exists():
+            cams = json.loads(pathlib.Path(mj).read_text(encoding="utf-8")).get("cctv", [])
+            break
+    for k, c in enumerate(cams):
+        a = eas.spawn_actor_from_class(unreal.LabSecurityCamera, ue(c["pos"]))
+        a.set_actor_label(f"Kraak_camera_{k}")
+        a.set_editor_property("target", ue(c["target"]))
+        a.tags = list(a.tags) + [TAG]
+        a.set_editor_property("is_spatially_loaded", False)
+    a = eas.spawn_actor_from_class(unreal.LabCameraRecorder, ue(museum_heist.recorder()))
+    a.set_actor_label("Kraak_recorder")
+    a.tags = list(a.tags) + [TAG]
+    a.set_editor_property("is_spatially_loaded", False)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    unreal.log_warning(f"[ue] Wereld heist: removed {gone}, placed {len(rs)} guard posts; saved")
+    unreal.log_warning(f"[ue] Wereld heist: removed {gone}, placed {len(rs)} guard posts, {len(cams)} cameras, 1 recorder; saved")
 
 
 main()
