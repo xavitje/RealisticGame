@@ -79,6 +79,11 @@ public:
 	/** The gun/lamp in the right hand (null: empty hands), and the MetaHuman body actor (for shot traces). */
 	UStaticMeshComponent* GetHandMesh() const { return Gear.IsValidIndex(InHand) ? Gear[InHand].Mesh.Get() : nullptr; }
 	AActor* GetBody() const { return Body; }
+	AActor* GetCarried() const { return Carried; }
+	/** Heist: 0..1 how close a guard or camera is to spotting him (server sets it, ALabHeistState). */
+	float GetSeen() const { return Seen; }
+	void SetSeen(float V) { Seen = V; }
+	void SetCardLevel(int32 V) { CardLevel = V; }
 	USkeletalMeshComponent* GetVisible() const { return Visible; }
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
@@ -171,6 +176,7 @@ private:
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	UPROPERTY(Replicated) int32 CardLevel = 0;
+	UPROPERTY(Replicated) float Seen = 0.f;
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
 	UPROPERTY(ReplicatedUsing = OnRep_Lamp) bool bLampOn = false;
 	UPROPERTY() TObjectPtr<class USpotLightComponent> Beam;

@@ -2,6 +2,7 @@
 
 #include "LabBodyAnimInstance.h"
 #include "LabCombatComponent.h"
+#include "LabHeist.h"
 #include "LabHUD.h"
 #include "LabSwimComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -81,6 +82,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, InHand);
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, CardLevel);
+	DOREPLIFETIME(ULabPlayerComponent, Seen);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -922,6 +924,25 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("help up"), TEXT("helpen"));
 		}
 	}
+	// heist: a guard right in front of you with his back turned, or out on the floor with his pass still on him
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_guard")))
+		{
+			continue;
+		}
+		const ULabCombatComponent* GK = It->FindComponentByClass<ULabCombatComponent>();
+		const ULabPlayerComponent* GL = It->FindComponentByClass<ULabPlayerComponent>();
+		if (GK && GK->IsDown() && GL && GL->CardLevel > 0 && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			return E(TEXT("take pass"), TEXT("pasje pakken"));
+		}
+		const FVector To = It->GetActorLocation() - C->GetActorLocation();
+		if (GK && !GK->IsDown() && To.Size2D() < 160.f && FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f)
+		{
+			return E(TEXT("take down"), TEXT("uitschakelen"));
+		}
+	}
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
 	{
 		const AMuseumDoor* D = *It;
@@ -1029,6 +1050,29 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		if (*It != C && It->IsPlayerControlled() && K && K->IsDown() && FVector::Dist(K->GetDownLocation(), C->GetActorLocation()) < Reach)
 		{
 			K->StartRevive(C);
+			return;
+		}
+	}
+	// heist: take a guard down from behind, or take the pass off one who is out (Rafi: pass opens pin doors too)
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (!It->Tags.Contains(FName("lab_guard")))
+		{
+			continue;
+		}
+		ULabCombatComponent* GK = It->FindComponentByClass<ULabCombatComponent>();
+		ULabPlayerComponent* GL = It->FindComponentByClass<ULabPlayerComponent>();
+		if (GK && GK->IsDown() && GL && GL->CardLevel > 0 && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			CardLevel = FMath::Max(CardLevel, GL->CardLevel);
+			ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::L(TEXT("Guard's pass taken, level"), TEXT("Pasje van de bewaker gepakt, niveau")), GL->CardLevel));
+			GL->CardLevel = 0;
+			return;
+		}
+		ALabGuardController* G = Cast<ALabGuardController>(It->GetController());
+		if (G && G->CanTakeDown(C))
+		{
+			G->TakeDown(C);
 			return;
 		}
 	}

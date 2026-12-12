@@ -7,6 +7,7 @@
 #include "LabKeypadWidget.h"
 #include "LabKeypadView.h"
 #include "MuseumDoor.h"
+#include "LabHeist.h"
 #include "ContentStreaming.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
@@ -157,6 +158,38 @@ void ALabHUD::DrawHUD()
 			const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.62f;
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), X - 12.f, Y - 6.f, W + 24.f, H + 12.f);
 			DrawText(Prompt, FLinearColor(1.f, 1.f, 1.f, 0.92f), X, Y, GEngine->GetMediumFont(), PS);
+		}
+	}
+	// heist: how close a guard is to spotting you (a thin bar that fills white -> amber -> red at the top), and once
+	// the alarm is on the countdown to the police
+	if (Hud != 2 && L)
+	{
+		const float TS = Canvas->ClipY / 1080.f;
+		const float S = L->GetSeen();
+		if (S > 0.02f)
+		{
+			const float W = 220.f * TS, Hh = 6.f * TS, X = (Canvas->ClipX - W) * 0.5f, Y = 64.f * TS;
+			const FLinearColor Col = S < 0.5f ? FMath::Lerp(FLinearColor(1.f, 1.f, 1.f, 0.8f), FLinearColor(1.f, 0.7f, 0.15f, 0.9f), S * 2.f)
+			                                  : FMath::Lerp(FLinearColor(1.f, 0.7f, 0.15f, 0.9f), FLinearColor(1.f, 0.1f, 0.05f, 1.f), (S - 0.5f) * 2.f);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.4f), X - 2.f, Y - 2.f, W + 4.f, Hh + 4.f);
+			DrawRect(Col, X + W * (1.f - S) * 0.5f, Y, W * S, Hh);         // grows from the middle out
+			const FString T = S < 0.6f ? FLabSettings::L(TEXT("someone noticed something"), TEXT("iemand merkt iets"))
+			                           : FLabSettings::L(TEXT("you are being seen"), TEXT("je wordt gezien"));
+			float TW, TH;
+			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.1f * TS);
+			DrawText(T, Col, (Canvas->ClipX - TW) * 0.5f, Y + Hh + 6.f * TS, GEngine->GetSmallFont(), 1.1f * TS);
+		}
+		const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+		if (HS && HS->IsAlarm())
+		{
+			const int32 Sec = FMath::CeilToInt(HS->PoliceIn());
+			const FString T = Sec > 0
+				? FString::Printf(TEXT("ALARM  -  %s %d:%02d"), *FLabSettings::L(TEXT("police in"), TEXT("politie over")), Sec / 60, Sec % 60)
+				: FLabSettings::L(TEXT("ALARM  -  the police are here"), TEXT("ALARM  -  de politie is er"));
+			const float Blink = 0.65f + 0.35f * FMath::Abs(FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.0));
+			float TW, TH;
+			GetTextSize(T, TW, TH, GEngine->GetMediumFont(), 1.2f * TS);
+			DrawText(T, FLinearColor(1.f, 0.12f, 0.08f, Blink), (Canvas->ClipX - TW) * 0.5f, 22.f * TS, GEngine->GetMediumFont(), 1.2f * TS);
 		}
 	}
 	if (bNotice)

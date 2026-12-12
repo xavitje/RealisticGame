@@ -1,0 +1,552 @@
+#include "LabHeist.h"
+
+#include "Components/CapsuleComponent.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/GameStateBase.h"
+#include "LabCombatComponent.h"
+#include "LabPlayerComponent.h"
+#include "LabSettings.h"
+#include "MuseumDoor.h"
+#include "Net/UnrealNetwork.h"
+
+// ---------------------------------------------------------------------------------------------------------------- state
+
+ALabHeistState::ALabHeistState()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetReplicatingMovement(false);
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.2f;
+}
+
+void ALabHeistState::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!HasAuthority())
+	{
+		return;
+	}
+	// every player's HUD meter: the most any guard is sure about him
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		ULabPlayerComponent* L = It->IsPlayerControlled() ? It->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		if (!L)
+		{
+			continue;
+		}
+		float S = 0.f;
+		for (TActorIterator<ALabGuardController> G(GetWorld()); G; ++G)
+		{
+			S = FMath::Max(S, G->SuspicionOf(*It));
+		}
+		L->SetSeen(S);
+	}
+}
+
+void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALabHeistState, bMuseumClosed);
+	DOREPLIFETIME(ALabHeistState, bAlarm);
+	DOREPLIFETIME(ALabHeistState, AlarmAt);
+	DOREPLIFETIME(ALabHeistState, AlarmWhy);
+}
+
+ALabHeistState* ALabHeistState::Get(const UWorld* World)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	TActorIterator<ALabHeistState> It(const_cast<UWorld*>(World));
+	if (It)
+	{
+		return *It;
+	}
+	// the server makes the one state actor on first use; clients get it replicated
+	if (World->GetNetMode() == NM_Client)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return const_cast<UWorld*>(World)->SpawnActor<ALabHeistState>(FVector::ZeroVector, FRotator::ZeroRotator, P);
+}
+
+void ALabHeistState::RaiseAlarm(const FString& Why)
+{
+	if (!HasAuthority() || bAlarm)
+	{
+		return;
+	}
+	bAlarm = true;
+	AlarmAt = GetWorld()->GetTimeSeconds();
+	AlarmWhy = Why;
+	UE_LOG(LogTemp, Warning, TEXT("[heist] ALARM: %s (police in %.0f s)"), *Why, PoliceDelay);
+}
+
+float ALabHeistState::PoliceIn() const
+{
+	if (!bAlarm)
+	{
+		return 0.f;
+	}
+	// AlarmAt is server time; GetServerWorldTimeSeconds keeps clients in step
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	const float Now = GS ? GS->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+	return FMath::Max(0.f, AlarmAt + PoliceDelay - Now);
+}
+
+// ----------------------------------------------------------------------------------------------------------------- post
+
+ALabGuardPost::ALabGuardPost()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void ALabGuardPost::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!HasAuthority() || Route.Num() < 2 || FParse::Param(FCommandLine::Get(), TEXT("LabNoGuards")))
+	{
+		return;
+	}
+	GetWorldTimerManager().SetTimer(Retry, this, &ALabGuardPost::TrySpawn, 1.f, true, 0.5f);
+}
+
+void ALabGuardPost::TrySpawn()
+{
+	FHitResult Hit;
+	FCollisionQueryParams Q(TEXT("LabGuardFloor"), true, this);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Route[0] + FVector(0.f, 0.f, 100.f), Route[0] - FVector(0.f, 0.f, 200.f), ECC_Visibility, Q))
+	{
+		return;     // no floor yet: try again in a second
+	}
+	GetWorldTimerManager().ClearTimer(Retry);
+	const AGameModeBase* GM = GetWorld()->GetAuthGameMode();
+	UClass* PawnClass = GM ? GM->DefaultPawnClass.Get() : nullptr;
+	if (!PawnClass)
+	{
+		return;
+	}
+	// stand on the first point (capsule centre ~90 cm above the floor), facing the second
+	const FVector At = Hit.ImpactPoint + FVector(0.f, 0.f, 92.f);
+	const FTransform T((Route[1] - Route[0]).GetSafeNormal2D().Rotation(), At);
+	APawn* G = GetWorld()->SpawnActorDeferred<APawn>(PawnClass, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (!G)
+	{
+		return;
+	}
+	if (ULabPlayerComponent* L = G->FindComponentByClass<ULabPlayerComponent>())
+	{
+		L->BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Body, *Body, *Body));
+	}
+	G->AIControllerClass = ALabGuardController::StaticClass();
+	G->AutoPossessAI = EAutoPossessAI::Spawned;
+	G->Tags.Add(FName("lab_guard"));
+	G->FinishSpawning(T);
+	if (ALabGuardController* C = Cast<ALabGuardController>(G->GetController()))
+	{
+		C->Setup(this);
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] guard %s (%s) at %s, %d route points"), *GetName(), *Body, *At.ToString(), Route.Num());
+}
+
+// ----------------------------------------------------------------------------------------------------------- controller
+
+namespace
+{
+	constexpr float GuardRange = 2200.f;     // 22 m: a lit museum room end to end
+	constexpr float GuardHalfAngle = 55.f;   // 110 degrees field of view
+	constexpr float Decay = 0.12f;           // per second when he sees nothing (8 s from full to nothing)
+	constexpr float PatrolSpeed = 0.33f;     // input scale: a slow night-round walk
+}
+
+ALabGuardController::ALabGuardController()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bWantsPlayerState = false;
+}
+
+void ALabGuardController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	if (ACharacter* C = Cast<ACharacter>(InPawn))
+	{
+		C->GetMesh()->bEnableUpdateRateOptimizations = true;
+	}
+	const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	if (ULabPlayerComponent* L = InPawn->FindComponentByClass<ULabPlayerComponent>(); L && H && H->bMuseumClosed)
+	{
+		L->ToggleGear(2);       // the torch in the hand at night, on
+		L->SetLamp(true);
+	}
+}
+
+void ALabGuardController::Setup(const ALabGuardPost* Post)
+{
+	Route = Post->Route;
+	Wait = Post->Wait;
+	if (ULabPlayerComponent* L = GetPawn() ? GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+	{
+		L->SetCardLevel(Post->PassLevel);      // his pass: replicated, so a player's E prompt knows it is still on him
+	}
+	Next = 1;
+	if (GetPawn())
+	{
+		LastPos = GetPawn()->GetActorLocation();
+	}
+}
+
+float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
+                                   const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch)
+{
+	const FVector Chest = Player->GetActorLocation() + FVector(0.f, 0.f, 25.f);
+	const FVector Head = Player->GetPawnViewLocation();
+	const FVector To = Chest - Eye;
+	const float D = To.Size();
+	if (D > Range || D < 1.f)
+	{
+		return 0.f;
+	}
+	const float Cos = FVector::DotProduct(Fwd, To / D);
+	if (Cos < FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg)))
+	{
+		return D < 150.f ? 0.6f : 0.f;      // right behind him: he hears / feels you, slowly
+	}
+	FCollisionQueryParams Q(TEXT("LabHeistSight"), false);
+	for (const AActor* A : Ignore)
+	{
+		Q.AddIgnoredActor(A);
+	}
+	Q.AddIgnoredActor(Player);
+	if (const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+		if (L->GetCarried())
+		{
+			Q.AddIgnoredActor(L->GetCarried());
+		}
+	}
+	if (World->LineTraceTestByChannel(Eye, Chest, ECC_Visibility, Q) && World->LineTraceTestByChannel(Eye, Head, ECC_Visibility, Q))
+	{
+		return 0.f;     // walls, cases, columns between: nothing seen
+	}
+	// near: full in ~0.8 s; at the edge of his range ~7 s
+	float Rate = FMath::GetMappedRangeValueClamped(FVector2D(300.f, Range), FVector2D(1.25f, 0.15f), D);
+	if (Cos < FMath::Cos(FMath::DegreesToRadians(20.f)))
+	{
+		Rate *= 0.55f;          // the corner of his eye
+	}
+	if (const ACharacter* C = Cast<ACharacter>(Player); C && C->bIsCrouched)
+	{
+		Rate *= 0.45f;
+	}
+	if (Player->GetVelocity().Size2D() > 350.f)
+	{
+		Rate *= 1.6f;           // running catches the eye
+	}
+	if (bTorch && Cos > FMath::Cos(FMath::DegreesToRadians(20.f)) && D < 2500.f)
+	{
+		Rate *= 2.f;            // in the beam of his torch
+	}
+	return Rate;
+}
+
+bool ALabGuardController::InTrespass(const APawn* Player) const
+{
+	const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	if (!H || H->bMuseumClosed)
+	{
+		return true;
+	}
+	// day (step 5): visitors are fine, but not with a gun out or a loot bag on the back
+	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
+	return L && (L->GetCarried() || L->GetGearInHand() == 0 || L->GetGearInHand() == 1);
+}
+
+float ALabGuardController::SuspicionOf(const APawn* Player) const
+{
+	if (State == ELabGuardState::Out)
+	{
+		return 0.f;
+	}
+	const float* S = Suspicion.Find(TObjectKey<APawn>(Player));
+	return S ? *S : 0.f;
+}
+
+bool ALabGuardController::CanTakeDown(const APawn* Player) const
+{
+	const APawn* Me = GetPawn();
+	if (!Me || State == ELabGuardState::Out || State == ELabGuardState::Alarm)
+	{
+		return false;
+	}
+	const FVector To = Me->GetActorLocation() - Player->GetActorLocation();
+	// from behind (within 70 degrees of his back) and close: an arm round the neck
+	return To.Size2D() < 160.f && FVector::DotProduct(Me->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f;
+}
+
+void ALabGuardController::TakeDown(APawn* By)
+{
+	APawn* Me = GetPawn();
+	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	if (!K || State == ELabGuardState::Out)
+	{
+		return;
+	}
+	K->ApplyHit(1000.f, false, (Me->GetActorLocation() - By->GetActorLocation()).GetSafeNormal2D(), By);
+	State = ELabGuardState::Out;
+	UE_LOG(LogTemp, Warning, TEXT("[heist] %s knocked out by %s"), *Me->GetName(), *By->GetName());
+}
+
+void ALabGuardController::Walk(const FVector& To, float Speed)
+{
+	APawn* Me = GetPawn();
+	const FVector D = (To - Me->GetActorLocation()) * FVector(1.f, 1.f, 0.f);
+	if (!D.IsNearlyZero())
+	{
+		Me->AddMovementInput(D.GetSafeNormal(), Speed);
+	}
+	SetFocalPoint(To + FVector(0.f, 0.f, 60.f));
+}
+
+void ALabGuardController::FaceTowards(const FVector& At, float DeltaSeconds)
+{
+	SetFocalPoint(At);
+}
+
+void ALabGuardController::HandleDoors()
+{
+	// he opens the doors on his round with his own pass / key and shuts them again behind him
+	const APawn* Me = GetPawn();
+	const FVector P = Me->GetActorLocation();
+	if (AMuseumDoor* D = Opened.Get(); D && FVector::Dist2D(D->GetActorLocation(), P) > 350.f)
+	{
+		D->ForceOpen(false);
+		Opened = nullptr;
+	}
+	const FVector Ahead = P + Me->GetVelocity().GetSafeNormal2D() * 120.f;
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsOpen() && FVector::Dist2D(It->GetActorLocation(), Ahead) < 160.f && FMath::Abs(It->GetActorLocation().Z - (P.Z - 92.f)) < 150.f)
+		{
+			It->ForceOpen(true);
+			Opened = *It;
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s opens %s"), *Me->GetName(), *It->GetName());
+		}
+	}
+}
+
+void ALabGuardController::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	ACharacter* Me = Cast<ACharacter>(GetPawn());
+	const ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+	ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	if (!K || !L || !H || Route.Num() < 2)
+	{
+		return;
+	}
+	if (K->IsDown())
+	{
+		if (State != ELabGuardState::Out)
+		{
+			State = ELabGuardState::Out;
+			L->SetLamp(false);
+			ClearFocus(EAIFocusPriority::Gameplay);
+		}
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now < 10.f)
+	{
+		return;         // the world is still streaming in
+	}
+	// World Partition can unload the museum when every player is far away: hold him in place until the floor is back
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Q(TEXT("LabGuardFloor"), false, Me);
+		const bool bGround = GetWorld()->LineTraceSingleByChannel(Hit, Me->GetActorLocation(), Me->GetActorLocation() - FVector(0.f, 0.f, 300.f), ECC_Visibility, Q);
+		UCharacterMovementComponent* M = Me->GetCharacterMovement();
+		if (!bGround && !bFrozen)
+		{
+			bFrozen = true;
+			M->DisableMovement();
+			if (!LastGround.IsZero())
+			{
+				Me->SetActorLocation(LastGround);
+			}
+			return;
+		}
+		if (bGround && bFrozen)
+		{
+			bFrozen = false;
+			M->SetMovementMode(MOVE_Walking);
+		}
+		if (bFrozen)
+		{
+			return;
+		}
+		LastGround = Me->GetActorLocation();
+	}
+
+	// ---- eyes, 5x a second
+	if (Now >= NextLook)
+	{
+		const float Dt = Now - (NextLook - 0.2f);
+		NextLook = Now + 0.2f;
+		const FVector Eye = Me->GetPawnViewLocation();
+		const FVector Fwd = Me->GetControlRotation().Vector();
+		TArray<const AActor*> Ignore = {Me, L->GetBody()};
+		const APawn* Best = nullptr;
+		float BestS = 0.f;
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			const APawn* P = *It;
+			const ULabCombatComponent* PK = P->FindComponentByClass<ULabCombatComponent>();
+			if (!P->IsPlayerControlled() || !PK || PK->IsDown())
+			{
+				continue;
+			}
+			float& S = Suspicion.FindOrAdd(TObjectKey<APawn>(P));
+			const float Rate = InTrespass(P) ? SeeRate(GetWorld(), Eye, Fwd, GuardHalfAngle, GuardRange, P, Ignore, L->IsLampOn()) : 0.f;
+			if (Rate > 0.f)
+			{
+				S = FMath::Min(1.f, S + Rate * Dt);
+				if (S > BestS || FocusPawn.Get() == P)
+				{
+					FocusAt = P->GetActorLocation();
+				}
+			}
+			else if (State != ELabGuardState::Alarm)
+			{
+				S = FMath::Max(0.f, S - Decay * Dt);
+			}
+			if (S > BestS)
+			{
+				Best = P;
+				BestS = S;
+			}
+		}
+		FocusPawn = Best;
+		if (BestS >= 1.f && State != ELabGuardState::Alarm)
+		{
+			State = ELabGuardState::Alarm;
+			H->RaiseAlarm(FLabSettings::L(TEXT("A guard saw you"), TEXT("Een bewaker heeft je gezien")));
+		}
+		else if (State == ELabGuardState::Patrol && BestS > 0.3f)
+		{
+			State = ELabGuardState::Suspicious;
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s: suspicious (%.2f)"), *Me->GetName(), BestS);
+		}
+		else if (State == ELabGuardState::Suspicious && BestS > 0.6f)
+		{
+			State = ELabGuardState::Search;
+			SearchUntil = Now + 30.f;
+		}
+		else if (State == ELabGuardState::Suspicious && BestS < 0.1f)
+		{
+			State = ELabGuardState::Patrol;
+		}
+	}
+
+	// ---- legs
+	const FVector P = Me->GetActorLocation();
+	switch (State)
+	{
+	case ELabGuardState::Patrol:
+	{
+		if (Now < WaitUntil)
+		{
+			// standing in a room: looks slowly left and right of the way on
+			const float Yaw = (Route[Next] - P).GetSafeNormal2D().Rotation().Yaw + FMath::Sin(Now * 0.5f) * 70.f;
+			SetFocalPoint(P + FRotator(0.f, Yaw, 0.f).Vector() * 500.f + FVector(0.f, 0.f, 60.f));
+			break;
+		}
+		const FVector To = Route[Next];
+		if (FVector::Dist2D(P, To) < 60.f)
+		{
+			WaitUntil = Now + (Wait.IsValidIndex(Next) ? Wait[Next] : 0.f);
+			Next = (Next + 1) % Route.Num();
+			StuckSince = -1.f;
+			break;
+		}
+		// after an alarm the round goes at a quick walk, torch up
+		Walk(To, H->IsAlarm() ? 0.6f : PatrolSpeed);
+		HandleDoors();
+		// stuck against something for 4 s (a bad route point, a prop): skip to the next point and say so in the log
+		if (FVector::Dist2D(P, LastPos) > 30.f)
+		{
+			LastPos = P;
+			StuckSince = Now;
+		}
+		else if (StuckSince > 0.f && Now - StuckSince > 4.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s stuck at %s going to point %d %s: skipped"), *Me->GetName(), *P.ToString(), Next, *To.ToString());
+			Next = (Next + 1) % Route.Num();
+			StuckSince = Now;
+		}
+		break;
+	}
+	case ELabGuardState::Suspicious:
+		SetFocalPoint(FocusAt + FVector(0.f, 0.f, 40.f));      // stops and stares
+		break;
+	case ELabGuardState::Search:
+		if (FVector::Dist2D(P, FocusAt) > 150.f && Now < SearchUntil)
+		{
+			Walk(FocusAt, 0.45f);
+			HandleDoors();
+		}
+		else
+		{
+			// nothing there: back to the nearest point of his round
+			float BestD = TNumericLimits<float>::Max();
+			for (int32 i = 0; i < Route.Num(); ++i)
+			{
+				if (FVector::Dist2D(P, Route[i]) < BestD)
+				{
+					BestD = FVector::Dist2D(P, Route[i]);
+					Next = i;
+				}
+			}
+			WaitUntil = Now + 4.f;     // looks round first
+			State = ELabGuardState::Patrol;
+		}
+		break;
+	case ELabGuardState::Alarm:
+		// unarmed museum guard: keeps the torch on you from a distance and follows, the police do the rest
+		if (const APawn* F = FocusPawn.Get())
+		{
+			SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
+			if (FVector::Dist2D(P, F->GetActorLocation()) > 800.f)
+			{
+				Walk(F->GetActorLocation(), 0.5f);
+				SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
+				HandleDoors();
+			}
+		}
+		break;
+	case ELabGuardState::Out:
+		break;
+	}
+}
+
+// --------------------------------------------------------------------------------------------------------- console test
+
+// heist.alarm: set the alarm off by hand (tests of the HUD and the police timer)
+static FAutoConsoleCommandWithWorldAndArgs GHeistAlarm(
+	TEXT("heist.alarm"), TEXT("Raise the museum alarm"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (ALabHeistState* H = ALabHeistState::Get(World))
+		{
+			H->RaiseAlarm(TEXT("test"));
+		}
+	}));
