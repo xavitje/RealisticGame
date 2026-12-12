@@ -35,7 +35,7 @@ SEXP = ROOT / "unreal" / "export" / "stad2"
 # 10-12 later (Rafi, card): the maple was too coarse up close (big dark leaf cards), streets use elm and lime only
 STREET = dict(iep=("straat_iep_1", "straat_iep_3"), linde=("linde_1",))
 PARK = ("rode_eik_1", "rode_eik_2", "rode_eik_3", "kastanje_2", "zwarte_populier_1")  # no linde_2: see polder2.SKIP
-MIXED = ("park", "tuinstad")
+MIXED = ("park",)   # 12-12: tuinstad trees are street trees (added_trees along the roads); park scans hung to eye level there
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
