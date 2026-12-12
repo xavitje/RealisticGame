@@ -450,10 +450,12 @@ def build(name):
         patch = g.ramp(g.noise(pos, 0.9, detail=3.0), 0.38, 0.62)  # where it is thick (metres across)
         fine = g.ramp(g.noise(pos, 25.0, detail=5.0, rough=0.75), 0.4, 0.62)
         amount = g.math("MULTIPLY", k_moss, g.math("ADD", 0.25, g.math("MULTIPLY", patch, 0.75)))
-        width = g.math("ADD", 0.0015, g.math("MULTIPLY", g.math("MULTIPLY", amount, fine), 0.022))
+        width = g.math("ADD", 0.0015, g.math("MULTIPLY", g.math("MULTIPLY", amount, fine), 0.011))   # stays in the joint
         joint = g.ramp(g.math("DIVIDE", d, width), 1.0, 0.55)       # ragged edge from the fine noise
         moss = g.math("MINIMUM", g.math("MULTIPLY", joint, g.math("MINIMUM", g.math("MULTIPLY", amount, 2.0), 1.0)), 1.0)
-        moss_col = g.mix(g.ramp(g.noise(pos, 4.0, detail=3.0), 0.4, 0.65), (0.018, 0.024, 0.008), (0.05, 0.075, 0.015))
+        moss_col = g.mix(g.ramp(g.noise(pos, 4.0, detail=3.0), 0.4, 0.65), (0.03, 0.06, 0.012), (0.08, 0.14, 0.025))   # dark to fresh green
+        grime = g.math("MULTIPLY", g.ramp(g.math("DIVIDE", d, 0.006), 1.0, 0.3), g.math("MULTIPLY", k_moss, 0.7))
+        base_col = g.mix(grime, base_col, (0.06, 0.055, 0.045))     # every joint is dark with dirt, moss or not
         base_col = g.mix(moss, base_col, moss_col)
         rval = g.mix(moss, rval, 0.92, "FLOAT")
         # a grey-green algae film creeps a few mm onto the tile edges where the moss is thick

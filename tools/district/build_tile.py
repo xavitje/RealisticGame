@@ -222,11 +222,10 @@ def pavement_weeds(rings, coll, rng, lamps, walls):
 
     # (asset, share, scale range, tufts per spot, spread along the joint)
     # (no grass_bermuda_01: its single upright strands read as straws stuck in the joints, render 12-12)
-    kinds = (("grass_medium_01", 0.50, (0.45, 1.3), (2, 10), 0.13),   # annual meadow grass: strung out along the joint
-             ("dandelion_01", 0.20, (0.55, 0.95), (1, 1), 0.0),
-             ("celandine_01", 0.12, (0.35, 0.6), (1, 1), 0.0),        # plantain-like flat rosette
-             ("weed_plant_02", 0.10, (0.45, 0.75), (1, 1), 0.0),
-             ("moss_01", 0.08, (1.4, 2.2), (15, 30), 0.12))           # moss cushions, thicker than the joint film
+    kinds = (("dandelion_01", 0.30, (0.4, 0.7), (1, 1), 0.0),        # flat rosettes lie on the tiles (no grass tufts)
+             ("celandine_01", 0.15, (0.3, 0.5), (1, 1), 0.0),         # plantain-like flat rosette
+             ("weed_plant_02", 0.10, (0.4, 0.6), (1, 1), 0.0),
+             ("moss_01", 0.45, (1.0, 1.6), (15, 30), 0.12))           # low moss cushions in the joint
     n = spots = 0
     for ring in rings:
         ss = segs(ring)
@@ -239,8 +238,9 @@ def pavement_weeds(rings, coll, rng, lamps, walls):
                 d_edge = min(dseg(x, y, p, q) for p, q in ss)
                 d_wall = min((dseg(x, y, p, q) for p, q in walls), default=9.0)
                 d_lamp = min((math.hypot(x - lx, y - ly) for lx, ly in lamps), default=9.0)
-                dens = (0.035 + 0.30 * math.exp(-d_edge / 0.3) + 0.30 * math.exp(-d_wall / 0.25)
-                        + 0.45 * math.exp(-d_lamp / 0.5)) * patchy(x, y)
+                # Rafi 12-12 round 3: "een beetje mos tussen de randjes", not plants sticking out everywhere
+                dens = (0.008 + 0.07 * math.exp(-d_edge / 0.3) + 0.07 * math.exp(-d_wall / 0.25)
+                        + 0.12 * math.exp(-d_lamp / 0.5)) * patchy(x, y)
                 if rng.random() > dens:
                     continue
                 spots += 1
@@ -258,6 +258,7 @@ def pavement_weeds(rings, coll, rng, lamps, walls):
                     px, py = x + ox + (a if along else rng.gauss(0, 0.004)), y + oy + (rng.gauss(0, 0.004) if along else a)
                     k_sc = sc[0] + (sc[1] - sc[0]) * rng.random() ** 1.6      # mostly small, now and then a big one
                     o = groen.one(kind, coll, (px, py, 0.12), rng.uniform(0, 2 * math.pi), rng, scale=k_sc)
+                    o.scale.z *= 0.6      # trodden flat: 2-4 cm high at most (Rafi round 3; 0.3 squashed the leaves)
                     o["prop"] = True
                     n += 1
     for k, *_ in kinds:            # the variant sources sit at the origin (the copies keep their mesh data)
