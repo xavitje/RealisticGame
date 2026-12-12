@@ -189,7 +189,7 @@ def kerb_strips(tile, coll, rng, tiles_m):
     for poly in tile["grass"]:
         (strips if width(segs(ring(poly[0]))) < 0.75 else keep).append(poly)
     if not strips:
-        return keep
+        return keep, []
     brs.poly_mesh("Strook", strips, 0.115, tiles_m, coll, depth=0.135)   # just under the pavement where they overlap
     print(f"[tile] kerb strips: {len(strips)} paved", flush=True)
     return keep, strips
@@ -228,6 +228,7 @@ def pavement_weeds(rings, coll, rng, lamps, walls):
              ("moss_01", 0.45, (1.0, 1.6), (15, 30), 0.12))           # low moss cushions in the joint
     n = spots = 0
     for ring in rings:
+        ring = ring[0] if isinstance(ring[0][0], (list, tuple)) else ring    # a polygon (outer + holes) or a bare ring
         ss = segs(ring)
         xs, ys = [p[0] for p, _ in ss], [p[1] for p, _ in ss]
         for i in range(math.floor(min(xs) / P), math.ceil(max(xs) / P) + 1):
@@ -484,14 +485,14 @@ def main():
     if tile.get("meadow"):                # v2 edge cells: the polder's grass up to the cell edge (rand.py --v2)
         brs.poly_mesh("Meadow", tile["meadow"], 0.0, bs.lib("weiland", "Rand_gras"), coll, depth=0.3)
     lawns = tile.get("grass")
-    if lawns and os.environ.get("LAB_KERB_WEEDS") and \
+    if os.environ.get("LAB_KERB_WEEDS") and \
             a.tile in json.loads((d / "districts.json").read_text(encoding="utf-8")).get("binnenstad", ()):   # 12-12 test, Rafi review first
-        lawns, strips = kerb_strips(tile, coll, rng, tiles_m)
+        lawns, strips = kerb_strips(tile, coll, rng, tiles_m) if lawns else (lawns, [])   # moss also on tiles without grass
         tiles_m.node_tree.nodes["knob_moss"].outputs[0].default_value = 1.0
         tiles_m.name = "Real_tiles_mos"       # own UE instance: the other tiles' MI_Real_tiles stays as it was
         walls = [((p[0], p[1]), (q[0], q[1])) for bi in tile["buildings"] for w in scene["buildings"][bi]["walls"]
                  for p, q in zip(w, w[1:] + w[:1]) if math.dist(p[:2], q[:2]) > 0.2]   # their foot, in plan
-        pavement_weeds([w[0] for w in tile["sidewalks"]] + [s[0] for s in strips], coll, rng,
+        pavement_weeds(list(tile["sidewalks"]) + list(strips), coll, rng,
                        tile["lamps"] + tile["added_lamps"], walls)
     if lawns:                             # stad: park lawns
         brs.poly_mesh("Grass", lawns, 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
