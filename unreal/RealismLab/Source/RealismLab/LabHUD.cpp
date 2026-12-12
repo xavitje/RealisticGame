@@ -179,6 +179,26 @@ void ALabHUD::DrawHUD()
 			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.1f * TS);
 			DrawText(T, Col, (Canvas->ClipX - TW) * 0.5f, Y + Hh + 6.f * TS, GEngine->GetSmallFont(), 1.1f * TS);
 		}
+		// taking loot: a bar where the E line stands
+		if (L->GetActionProgress() >= 0.f)
+		{
+			const float W = 260.f * TS, Hh = 8.f * TS, X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.62f;
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X - 3.f, Y - 3.f, W + 6.f, Hh + 6.f);
+			DrawRect(FLinearColor(0.95f, 0.92f, 0.85f, 0.95f), X, Y, W * L->GetActionProgress(), Hh);
+		}
+		// what the bag on your back is worth
+		if (L->GetBagValue() > 0)
+		{
+			FString Num = FString::FromInt(L->GetBagValue());
+			for (int32 i = Num.Len() - 3; i > 0; i -= 3)
+			{
+				Num.InsertAt(i, TEXT("."));
+			}
+			const FString T = FString::Printf(TEXT("%s  \u20AC %s"), *FLabSettings::L(TEXT("Loot"), TEXT("Buit")), *Num);
+			float TW, TH;
+			GetTextSize(T, TW, TH, GEngine->GetMediumFont(), 1.0f * TS);
+			DrawText(T, FLinearColor(0.95f, 0.85f, 0.55f, 0.95f), Canvas->ClipX - TW - 24.f * TS, Canvas->ClipY - TH - 110.f * TS, GEngine->GetMediumFont(), 1.0f * TS);
+		}
 		const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 		if (HS && HS->IsAlarm())
 		{

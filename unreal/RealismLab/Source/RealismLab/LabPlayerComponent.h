@@ -128,6 +128,9 @@ public:
 	UFUNCTION(Server, Reliable) void ServerEnterCode(class AMuseumDoor* Door, const FString& Typed);
 	/** The highest access card the player carries (0 = none); museum staff doors want a level. */
 	int32 GetCardLevel() const { return CardLevel; }
+	/** Heist step 3: 0..1 while taking loot (E held still), -1 otherwise; euros in the bag on his back. */
+	float GetActionProgress() const { return ActionProgress; }
+	int32 GetBagValue() const { return BagValue; }
 	/** Rafi 1-12 ("je moet E spammen tot de deur opengaat"): what E would do right now, for the line on screen
 	 *  ("E: deur openen", "E: code intypen", "E: pas scannen", ...); empty when nothing is within reach. */
 	FString GetInteractPrompt() const;
@@ -177,6 +180,11 @@ private:
 	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
 	UPROPERTY(Replicated) int32 CardLevel = 0;
 	UPROPERTY(Replicated) float Seen = 0.f;
+	UPROPERTY(Replicated) float ActionProgress = -1.f;
+	UPROPERTY(Replicated) int32 BagValue = 0;
+	TWeakObjectPtr<class ALabLoot> ActionLoot;
+	float ActionStart = 0.f;
+	void TickHeist();
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;
 	UPROPERTY(ReplicatedUsing = OnRep_Lamp) bool bLampOn = false;
 	UPROPERTY() TObjectPtr<class USpotLightComponent> Beam;

@@ -60,6 +60,7 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ALabHeistState, AlarmAt);
 	DOREPLIFETIME(ALabHeistState, AlarmWhy);
 	DOREPLIFETIME(ALabHeistState, bCamerasOff);
+	DOREPLIFETIME(ALabHeistState, bAlarmOff);
 }
 
 bool ALabHeistState::CamerasWatched() const
@@ -628,6 +629,47 @@ ALabCameraRecorder::ALabCameraRecorder()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+// ----------------------------------------------------------------------------------------------------------------- loot
+
+ALabLoot::ALabLoot()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	RootComponent = Mesh;
+	Mesh->SetCollisionProfileName(TEXT("BlockAll"));
+}
+
+void ALabLoot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ALabLoot, NameEn);
+	DOREPLIFETIME(ALabLoot, NameNl);
+	DOREPLIFETIME(ALabLoot, TakeTime);
+	DOREPLIFETIME(ALabLoot, bTaken);
+}
+
+void ALabLoot::OnRep_Taken()
+{
+	SetActorHiddenInGame(bTaken);
+	SetActorEnableCollision(!bTaken);
+}
+
+void ALabLoot::Take(APawn* By, AActor* Bag)
+{
+	if (!HasAuthority() || bTaken)
+	{
+		return;
+	}
+	bTaken = true;
+	OnRep_Taken();
+	if (ALabHeistState* H = ALabHeistState::Get(GetWorld()); H && Bag)
+	{
+		H->BagValue.FindOrAdd(TObjectKey<AActor>(Bag)) += Value;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] %s took %s (EUR %d)"), *By->GetName(), *NameEn, Value);
 }
 
 // --------------------------------------------------------------------------------------------------------- console test

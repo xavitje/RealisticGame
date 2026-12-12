@@ -30,6 +30,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Heist") float PoliceDelay = 150.f;     // ~2.5 min, as a city police car
 	/** Step 2: the recorder in the security room switched off: the cameras film nothing any more. */
 	UPROPERTY(Replicated) bool bCamerasOff = false;
+	/** Step 3: the alarm panel (same desk, needs a level 2 pass) switched off: cutting a case no longer rings. */
+	UPROPERTY(Replicated) bool bAlarmOff = false;
+	/** Server: what is in each loot bag (the bag actor travels between players, its contents with it). */
+	TMap<TObjectKey<AActor>, int32> BagValue;
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */
 	bool CamerasWatched() const;
 
@@ -165,4 +169,33 @@ class REALISMLAB_API ALabCameraRecorder : public AActor
 public:
 	ALabCameraRecorder();
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Reach = 220.f;
+};
+
+/** Step 3: something worth stealing (a jewellery case, the crown, a painting). Hold still E for TakeTime seconds
+ *  with a bag on your back; it goes into the bag. Placed by wereld_heist.py from museum_heist.py LOOT. */
+UCLASS()
+class REALISMLAB_API ALabLoot : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ALabLoot();
+	/** Server: the work is done, it vanishes into By's bag. */
+	void Take(APawn* By, AActor* Bag);
+	bool IsTaken() const { return bTaken; }
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Heist") TObjectPtr<UStaticMeshComponent> Mesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Heist") FString NameEn;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Heist") FString NameNl;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") int32 Value = 100000;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Heist") float TakeTime = 6.f;
+	/** Behind glass with a sensor: starting on it rings the alarm unless the panel is off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") bool bAlarmed = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Reach = 170.f;
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+private:
+	UPROPERTY(ReplicatedUsing = OnRep_Taken) bool bTaken = false;
+	UFUNCTION() void OnRep_Taken();
 };

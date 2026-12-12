@@ -83,6 +83,8 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, CardLevel);
 	DOREPLIFETIME(ULabPlayerComponent, Seen);
+	DOREPLIFETIME(ULabPlayerComponent, ActionProgress);
+	DOREPLIFETIME(ULabPlayerComponent, BagValue);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -344,6 +346,10 @@ void ULabPlayerComponent::PlaceGear()
 void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		TickHeist();
+	}
 	ACharacter* C = Owner();
 	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()))     // enemies aim via SetAimingAI
 	{
@@ -943,14 +949,31 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("take down"), TEXT("uitschakelen"));
 		}
 	}
-	if (const ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !HS->bCamerasOff)
+	if (ActionProgress >= 0.f)
+	{
+		return FString();       // busy: the progress bar shows instead
+	}
+	if (const ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !(HS->bCamerasOff && HS->bAlarmOff))
 	{
 		for (TActorIterator<ALabCameraRecorder> It(GetWorld()); It; ++It)
 		{
 			if (FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
 			{
-				return E(TEXT("switch cameras off"), TEXT("camera's uitzetten"));
+				if (!HS->bCamerasOff)
+				{
+					return E(TEXT("switch cameras off"), TEXT("camera's uitzetten"));
+				}
+				return CardLevel >= 2 ? E(TEXT("switch alarm off"), TEXT("alarm uitschakelen"))
+				                      : FLabSettings::L(TEXT("Alarm panel: keycard level 2 needed"), TEXT("Alarmpaneel: pasje niveau 2 nodig"));
 			}
+		}
+	}
+	for (TActorIterator<ALabLoot> It(GetWorld()); It; ++It)
+	{
+		if (!It->IsTaken() && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
+		{
+			return Carried ? E(*FString::Printf(TEXT("take %s"), *It->NameEn), *FString::Printf(TEXT("%s pakken"), *It->NameNl))
+			               : FLabSettings::L(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig"));
 		}
 	}
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
@@ -1086,19 +1109,59 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 	}
-	// step 2: the recorder in the security room: the cameras go blind
-	if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !HS->bCamerasOff)
+	if (ActionLoot.IsValid())
+	{
+		return;     // busy taking something
+	}
+	// step 2: the recorder in the security room: the cameras go blind; step 3: then the alarm panel (pass level 2)
+	if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !(HS->bCamerasOff && HS->bAlarmOff))
 	{
 		for (TActorIterator<ALabCameraRecorder> It(GetWorld()); It; ++It)
 		{
-			if (FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
+			if (FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) >= It->Reach)
+			{
+				continue;
+			}
+			if (!HS->bCamerasOff)
 			{
 				HS->bCamerasOff = true;
 				ClientNotice(FLabSettings::L(TEXT("Cameras switched off - the monitors go black"), TEXT("Camera's uit - de monitoren gaan op zwart")));
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s switched the cameras off"), *C->GetName());
-				return;
 			}
+			else if (CardLevel >= 2)
+			{
+				HS->bAlarmOff = true;
+				ClientNotice(FLabSettings::L(TEXT("Alarm switched off - the case sensors are dead"), TEXT("Alarm uit - de sensoren van de vitrines zijn dood")));
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s switched the alarm off"), *C->GetName());
+			}
+			else
+			{
+				ClientNotice(FLabSettings::L(TEXT("Alarm panel: keycard level 2 needed"), TEXT("Alarmpaneel: pasje niveau 2 nodig")));
+			}
+			return;
 		}
+	}
+	// step 3: loot within reach: hold still while you work on it, with a bag on your back
+	for (TActorIterator<ALabLoot> It(GetWorld()); It; ++It)
+	{
+		if (It->IsTaken() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) >= It->Reach)
+		{
+			continue;
+		}
+		if (!Carried)
+		{
+			ClientNotice(FLabSettings::L(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig")));
+			return;
+		}
+		ActionLoot = *It;
+		ActionStart = GetWorld()->GetTimeSeconds();
+		ActionProgress = 0.f;
+		ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+		if (HS && It->bAlarmed && HS->bMuseumClosed && !HS->bAlarmOff)
+		{
+			HS->RaiseAlarm(FLabSettings::L(TEXT("A case sensor went off"), TEXT("Het alarm van een vitrine gaat af")));
+		}
+		return;
 	}
 	// museum doors (stad thread): a button, keypad or card reader within reach is used before anything is picked up.
 	// Rafi 1-12: a keypad door opens the keypad on screen; a card door wants a card of its level
@@ -1658,5 +1721,36 @@ void ULabPlayerComponent::TestArgs()
 			UE_LOG(LogTemp, Warning, TEXT("[lab] screenshot %s"), *ShotFile);
 			return false;
 		}), ShotAfter);
+	}
+}
+
+void ULabPlayerComponent::TickHeist()
+{
+	// server: the loot being worked on, and what is in the bag on the back (for the HUD)
+	ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	const int32* V = HS && Carried ? HS->BagValue.Find(TObjectKey<AActor>(Carried)) : nullptr;
+	BagValue = V ? *V : 0;
+	ALabLoot* Loot = ActionLoot.Get();
+	if (!Loot)
+	{
+		ActionProgress = -1.f;
+		return;
+	}
+	const ACharacter* C = Owner();
+	const ULabCombatComponent* K = C ? C->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	if (!C || !Carried || Loot->IsTaken() || (K && K->IsDown()) || FVector::Dist(Loot->GetActorLocation(), C->GetActorLocation()) > Loot->Reach + 40.f
+		|| C->GetVelocity().Size2D() > 120.f)
+	{
+		ActionLoot = nullptr;       // walked off, shot, or someone else got it first: start again
+		ActionProgress = -1.f;
+		return;
+	}
+	ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / FMath::Max(0.5f, Loot->TakeTime), 0.f, 1.f);
+	if (ActionProgress >= 1.f)
+	{
+		Loot->Take(const_cast<ACharacter*>(C), Carried);
+		ClientNotice(FString::Printf(TEXT("%s: %s"), *FLabSettings::L(TEXT("In the bag"), TEXT("In de tas")), *FLabSettings::L(*Loot->NameEn, *Loot->NameNl)));
+		ActionLoot = nullptr;
+		ActionProgress = -1.f;
 	}
 }
