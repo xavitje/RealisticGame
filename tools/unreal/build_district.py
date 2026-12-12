@@ -79,7 +79,7 @@ def stage_assets():
     mats = {}
     for t in infos:
         mats.update(t["materials"])
-    masters = dict(M_Scan=bl.master_scan(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
+    masters = dict(M_Scan=bl.master_scan(), M_ScanMoss=bl.master_scan_moss(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
                    M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall(), M_Field=bl.master_field(),
                    M_LeafBark=bl.master_leaf("M_LeafBark", foliage=False),
@@ -129,6 +129,11 @@ def stage_assets():
                 Desat=DESAT if "Grass" in a else 0.3 if ("beton" in bname or "grind" in bname) else 0.0))
         elif m == "M_Scan" and bname.split(".")[0] == "Real_grass" and bl.eal.does_asset_exist(f"{bl.G}/Materials/Instances/MI_{safe}"):
             mi[bname] = unreal.load_asset(f"{bl.G}/Materials/Instances/MI_{safe}")   # 12-12: keep polder_rand_field's M_Field lawn; a re-import put it back on the glossy scan
+        elif m == "M_ScanMoss":    # 12-12: binnenstad stoeptegels with moss in the joints (Rafi round 3)
+            tx = bl.scan_textures(p["tex"])
+            mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],
+                                                            Tint=p.get("tint", (1, 1, 1)), ScaleU=p["size_u"],
+                                                            ScaleV=p["size_v"], Moss=p["moss"] * 1.6))   # finer under the UE sun: 1.6 matched the Blender look (shots mos2)
         elif m == "M_Scan":
             tx = bl.scan_textures(p["tex"])
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],

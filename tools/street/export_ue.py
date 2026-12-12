@@ -54,6 +54,9 @@ def material_info(m):
         su, sv = sc.get("scale", (1.0, 1.0))
         paint = knob("knob_paint", 0.0)
         p = dict(tex=tex, size_u=size * su, size_v=size * sv, tint=knob("knob_color", (1, 1, 1)), paint=paint)
+        moss = knob("knob_moss", 0.0)
+        if moss:                             # 12-12: moss in the joints of the stoeptegels (M_ScanMoss)
+            return dict(master="M_ScanMoss", params=dict(p, moss=moss))
         return dict(master="M_Paint" if paint and paint > 0.5 else "M_Scan", params=p)
     if n.startswith(("Prop_leaf", "Leaf_fallen", "NB_haagblad")):       # stad v2: hedge leaves are leaf cards too
         img = next((nd.image.name for nd in nodes if nd.type == "TEX_IMAGE"), None)

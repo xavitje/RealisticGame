@@ -488,6 +488,7 @@ def main():
             a.tile in json.loads((d / "districts.json").read_text(encoding="utf-8")).get("binnenstad", ()):   # 12-12 test, Rafi review first
         lawns, strips = kerb_strips(tile, coll, rng, tiles_m)
         tiles_m.node_tree.nodes["knob_moss"].outputs[0].default_value = 1.0
+        tiles_m.name = "Real_tiles_mos"       # own UE instance: the other tiles' MI_Real_tiles stays as it was
         walls = [((p[0], p[1]), (q[0], q[1])) for bi in tile["buildings"] for w in scene["buildings"][bi]["walls"]
                  for p, q in zip(w, w[1:] + w[:1]) if math.dist(p[:2], q[:2]) > 0.2]   # their foot, in plan
         pavement_weeds([w[0] for w in tile["sidewalks"]] + [s[0] for s in strips], coll, rng,

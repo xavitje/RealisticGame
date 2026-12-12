@@ -128,6 +128,66 @@ def master_scan():
     return m
 
 
+def master_scan_moss():
+    """M_Scan + moss and dirt in the joints of the 30 cm stoeptegels (Rafi 12-12 round 3, matlib knob_moss): the
+    same mask as the Blender material, from the joint grid in UV metres (MossOffV: where the v joints sit after the
+    FBX flips v), patches and ragged edges from world-space noise."""
+    m = new_material("M_ScanMoss")
+    uv = expr(m, unreal.MaterialExpressionTextureCoordinate, -1300, 0)
+    su = expr(m, unreal.MaterialExpressionScalarParameter, -1300, 120, parameter_name="ScaleU", default_value=1.8)
+    sv = expr(m, unreal.MaterialExpressionScalarParameter, -1300, 220, parameter_name="ScaleV", default_value=1.8)
+    app = expr(m, unreal.MaterialExpressionAppendVector, -1100, 160)
+    mel.connect_material_expressions(su, "", app, "A")
+    mel.connect_material_expressions(sv, "", app, "B")
+    div = expr(m, unreal.MaterialExpressionDivide, -900, 40)
+    mel.connect_material_expressions(uv, "", div, "A")
+    mel.connect_material_expressions(app, "", div, "B")
+    out = {}
+    for i, (pn, st) in enumerate((("Diff", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR),
+                                  ("Normal", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL),
+                                  ("Rough", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS))):
+        smp = expr(m, unreal.MaterialExpressionTextureSampleParameter2D, -700, i * 260, parameter_name=pn, sampler_type=st,
+                   texture=unreal.load_asset(DEFAULT_TEX[pn]))
+        mel.connect_material_expressions(div, "", smp, "UVs")
+        out[pn] = smp
+    tint = expr(m, unreal.MaterialExpressionVectorParameter, -700, -200, parameter_name="Tint",
+                default_value=unreal.LinearColor(1, 1, 1, 1))
+    mul = expr(m, unreal.MaterialExpressionMultiply, -450, -80)
+    mel.connect_material_expressions(out["Diff"], "RGB", mul, "A")
+    mel.connect_material_expressions(tint, "", mul, "B")
+    wp = expr(m, unreal.MaterialExpressionWorldPosition, -1300, 700)
+    noise = {}
+    for i, (k, sc) in enumerate((("Patch", 0.009), ("Fine", 0.36), ("Col", 0.04))):   # cm world units: ~1 m, 3 cm, 25 cm
+        nz = expr(m, unreal.MaterialExpressionNoise, -1000, 700 + i * 200, scale=sc, levels=4 if k != "Fine" else 5,
+                  output_min=0.0, output_max=1.0, turbulence=False)
+        mel.connect_material_expressions(wp, "", nz, "Position")
+        noise[k] = nz
+    amt = expr(m, unreal.MaterialExpressionScalarParameter, -700, 900, parameter_name="Moss", default_value=0.0)
+    off = expr(m, unreal.MaterialExpressionScalarParameter, -700, 1000, parameter_name="MossOffV", default_value=0.49)
+    code = ("float du = abs(frac(UV.x / 0.3 + 0.5) - 0.5) * 0.3;\n"
+            "float dv = abs(frac(UV.y / 0.3 + OffV) - 0.5) * 0.3;\n"
+            "float d = min(du, dv);\n"
+            "float amount = Amount * (0.25 + 0.75 * smoothstep(0.38, 0.62, Patch));\n"
+            "float width = 0.0015 + amount * smoothstep(0.4, 0.62, Fine) * 0.011;\n"
+            "float moss = saturate(saturate((1.0 - d / width) / 0.45) * saturate(amount * 2.0));\n"
+            "float grime = saturate((1.0 - d / 0.006) / 0.7) * Amount * 0.7;\n"
+            "float3 c = lerp(Base, float3(0.06, 0.055, 0.045), grime);\n"
+            "float3 mc = lerp(float3(0.022, 0.04, 0.009), float3(0.05, 0.085, 0.017), smoothstep(0.4, 0.65, Col));\n"
+            "c = lerp(c, mc, moss);\n"
+            "float film = saturate((2.2 - d / width) / 1.2) * amount * 0.3 * (1.0 - moss);\n"
+            "return lerp(c, float3(0.12, 0.13, 0.09), film);")
+    c = custom(m, -250, 300, code, ["UV", "Base", "Amount", "OffV", "Patch", "Fine", "Col"])
+    for a, b in ((uv, "UV"), (mul, "Base"), (amt, "Amount"), (off, "OffV"), (noise["Patch"], "Patch"),
+                 (noise["Fine"], "Fine"), (noise["Col"], "Col")):
+        mel.connect_material_expressions(a, "", c, b)
+    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mel.connect_material_property(out["Normal"], "RGB", unreal.MaterialProperty.MP_NORMAL)
+    mel.connect_material_property(out["Rough"], "R", unreal.MaterialProperty.MP_ROUGHNESS)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
 def master_paint():
     """Painted wood: flat paint colour, semi-gloss, the wood scan's normal underneath (grain shows through)."""
     m = new_material("M_Paint")
