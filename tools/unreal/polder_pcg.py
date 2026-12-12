@@ -38,7 +38,7 @@ KINDS = dict(
              coarse=33.0),        # 07-12 grass v2: weeds and tufts on top of the blade sward, a quarter of the old density
     # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
     # the ground near the camera; the ground material beyond the cull matches their colour
-    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=40.0, patch="gazon",
+    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=40.0, patch="gazon", margin=45.0,   # 12-12: patch radius ~33 cm + ~10 cm, see edge_margin
                city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass",
                                          "/Game/Stad/Materials/Instances/MI_Zee_Z_zode")),   # 08-12: the sea dike is mown
     zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID32",
@@ -119,8 +119,9 @@ def raycast(g):
     return n
 
 
-def keep_materials(g, prev, mats):
-    """Points whose ImpactRenderMaterial is one of mats: a chain of EQUAL filters, the hits merged."""
+def keep_materials(g, prev, mats, rest=None):
+    """Points whose ImpactRenderMaterial is one of mats: a chain of EQUAL filters, the hits merged.
+    rest (a list): gets the (node, pin) of the points that hit something else."""
     hits = []
     for m in mats:
         t = unreal.PCGMetadataTypesConstantStruct()
@@ -132,6 +133,8 @@ def keep_materials(g, prev, mats):
         out = pins(f, True)
         hits.append(f)
         prev = (f, out[1])               # the rest goes on to the next material
+    if rest is not None:
+        rest.append(prev)
     if len(hits) == 1:
         return hits[0], pins(hits[0], True)[0]
     mg, _ = node(g, unreal.PCGMergeSettings)
@@ -157,17 +160,38 @@ def build_graph(kind, mats):
     up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(-j, -j, 4000), offset_max=unreal.Vector(j, j, 4000))
     edge(g, grid, up)
     hit = edge(g, up, raycast(g))
-    kept = keep_materials(g, (hit, None), mats)
+    rest = []
+    kept = keep_materials(g, (hit, None), mats, rest)
     if N_CLUSTER <= 1:                   # one ray per blade: no cluster copy
         blades = kept
     else:
         blades = cluster(g, kept, mats)
+    if KINDS[kind].get("margin"):
+        blades = edge_margin(g, blades, rest[0], KINDS[kind]["margin"])
     dn, _ = node(g, unreal.PCGDensityNoiseSettings)
     edge(g, blades[0], dn, blades[1])
     families(g, kind, dn)
     radii(g, kind)
     unreal.EditorAssetLibrary.save_loaded_asset(g)
     return g
+
+
+def edge_margin(g, kept, rest, r):
+    """12-12: no patch whose centre is within ~r cm of a ray that hit another material (kerb strips: the
+    0.6 m lawn patches grew over the edge onto the road). The other hits become r-sized boxes subtracted from
+    the kept points, which are shrunk to a dot so only their centre counts."""
+    z = unreal.Vector
+    dot, _ = node(g, unreal.PCGBoundsModifierSettings, mode=unreal.PCGBoundsModifierMode.SET,
+                  bounds_min=z(-1, -1, -60), bounds_max=z(1, 1, 60))
+    edge(g, kept[0], dot, kept[1])
+    box, _ = node(g, unreal.PCGBoundsModifierSettings, mode=unreal.PCGBoundsModifierMode.SET,
+                  bounds_min=z(-r, -r, -60), bounds_max=z(r, r, 60))
+    edge(g, rest[0], box, rest[1])
+    df, _ = node(g, unreal.PCGDifferenceSettings, mode=unreal.PCGDifferenceMode.DISCRETE,
+                 density_function=unreal.PCGDifferenceDensityFunction.BINARY)
+    edge(g, dot, df, None, "Source")
+    edge(g, box, df, None, "Differences")
+    return df, None
 
 
 def cluster(g, kept, mats):
