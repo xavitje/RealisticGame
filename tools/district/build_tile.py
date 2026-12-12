@@ -191,68 +191,82 @@ def kerb_strips(tile, coll, rng, tiles_m):
     if not strips:
         return keep
     brs.poly_mesh("Strook", strips, 0.115, tiles_m, coll, depth=0.135)   # just under the pavement where they overlap
-    lamps = tile["lamps"] + tile["added_lamps"]
-    n = 0
+    print(f"[tile] kerb strips: {len(strips)} paved", flush=True)
+    return keep, strips
 
-    def edge_weeds(p, q, inward, keep_pt, phase):
-        nonlocal n
-        seg = math.dist(p, q)
-        if seg < 0.3:
-            return
-        ux, uy = (q[0] - p[0]) / seg, (q[1] - p[1]) / seg
-        nx, ny = inward
-        t = rng.uniform(0, 0.1)
-        while t < seg:
-            x, y = p[0] + ux * t, p[1] + uy * t
-            near = any(math.hypot(x - lx, y - ly) < 1.5 for lx, ly in lamps)
-            # patches: a slow wave along the joint decides where it is grown in (about a third of it)
-            wave = math.sin((t + phase) * 1.3) + 0.6 * math.sin((t + phase) * 3.1 + 1.0)
-            off = rng.uniform(0.02, 0.06)
-            lx_, ly_ = x + nx * off, y + ny * off
-            if wave > (0.2 if near else 0.75) and keep_pt(lx_, ly_):
-                r = rng.random()
-                # the bermuda grass and moss scans are single 2-9 cm strands: a tuft is a cluster stretched along the joint
-                kind, sc, k, spread = (("grass_bermuda_01", (1.0, 1.7), rng.randint(8, 16), 0.06) if r < 0.55 else
-                                       ("moss_01", (1.2, 2.0), rng.randint(14, 26), 0.07) if r < 0.88 else
-                                       ("dandelion_01", (0.5, 0.8), 1, 0.0) if r < 0.95 else
-                                       ("weed_plant_02", (0.4, 0.6), 1, 0.0))
-                for _ in range(k):
-                    a_, c_ = rng.uniform(-spread, spread), rng.gauss(0, 0.012)
-                    o = groen.one(kind, coll, (lx_ + ux * a_ + nx * c_, ly_ + uy * a_ + ny * c_, 0.12),
-                                  rng.uniform(0, 2 * math.pi), rng, scale=rng.uniform(*sc))
-                    o["prop"] = True
-                n += 1
-            t += rng.uniform(0.15, 0.35)
 
-    for poly in strips:
-        gs = segs(ring(poly[0]))
-        cx = sum(p[0] for p, _ in gs) / len(gs)
-        cy = sum(p[1] for p, _ in gs) / len(gs)
-        phase = rng.uniform(0, 100)
-        for p, q in gs:            # the strip's own edges (kerb side), where they show
-            seg = math.dist(p, q) or 1
-            nx, ny = -(q[1] - p[1]) / seg, (q[0] - p[0]) / seg
-            if not inside((p[0] + q[0]) / 2 + nx * 0.05, (p[1] + q[1]) / 2 + ny * 0.05, gs):
-                nx, ny = -nx, -ny
-            edge_weeds(p, q, (nx, ny), lambda x, y: not on_walk(x, y), phase)
-        for w in walks:            # the pavement's edge across the strip: the joint between strip and pavement
-            for p, q in w:
-                mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
-                if abs(mx - cx) > 60 or abs(my - cy) > 60:
+def pavement_weeds(rings, coll, rng, lamps, walls):
+    """Rafi 12-12: weeds and moss over the whole pavement, not only at the kerb. As on real old Dutch pavement
+    (reference photos in renders/stad/rebuild_1112/onkruid_ref): low flat plants coming out of the joints -
+    annual meadow grass tufts, dandelion and other rosettes - most along the facade and the kerb, round poles,
+    fewer in the walking line but some everywhere, and in patches. The moss itself is in the tile material
+    (knob_moss). The tiles are 30 cm, world-aligned: joints at x = k*0.3 and y = 0.288 + k*0.3 (height map)."""
+    import groen
+    P, OY = 0.3, 0.288
+
+    def segs(r):
+        r = r[:-1] if r[0] == r[-1] else r
+        return list(zip(r, r[1:] + r[:1]))
+
+    def inside(x, y, ss):
+        return sum((p[1] > y) != (q[1] > y) and x < p[0] + (y - p[1]) * (q[0] - p[0]) / (q[1] - p[1]) for p, q in ss) % 2
+
+    def dseg(x, y, p, q):
+        vx, vy = q[0] - p[0], q[1] - p[1]
+        t = max(0.0, min(1.0, ((x - p[0]) * vx + (y - p[1]) * vy) / (vx * vx + vy * vy or 1)))
+        return math.hypot(x - p[0] - t * vx, y - p[1] - t * vy)
+
+    def patchy(x, y):     # 0.25..1.75: weeds come in patches a few metres across
+        v = math.sin(x * 0.9 + 1.3) * math.cos(y * 0.7 - 0.4) + 0.5 * math.sin(x * 2.3 - y * 1.9 + 2.0)
+        return 1.0 + 0.5 * v
+
+    # (asset, share, scale range, tufts per spot, spread along the joint)
+    # (no grass_bermuda_01: its single upright strands read as straws stuck in the joints, render 12-12)
+    kinds = (("grass_medium_01", 0.50, (0.45, 1.3), (2, 10), 0.13),   # annual meadow grass: strung out along the joint
+             ("dandelion_01", 0.20, (0.55, 0.95), (1, 1), 0.0),
+             ("celandine_01", 0.12, (0.35, 0.6), (1, 1), 0.0),        # plantain-like flat rosette
+             ("weed_plant_02", 0.10, (0.45, 0.75), (1, 1), 0.0),
+             ("moss_01", 0.08, (1.4, 2.2), (15, 30), 0.12))           # moss cushions, thicker than the joint film
+    n = spots = 0
+    for ring in rings:
+        ss = segs(ring)
+        xs, ys = [p[0] for p, _ in ss], [p[1] for p, _ in ss]
+        for i in range(math.floor(min(xs) / P), math.ceil(max(xs) / P) + 1):
+            for j in range(math.floor((min(ys) - OY) / P), math.ceil((max(ys) - OY) / P) + 1):
+                x, y = i * P, OY + j * P            # a joint crossing
+                if not inside(x, y, ss):
                     continue
-                seg = math.dist(p, q) or 1
-                nx, ny = -(q[1] - p[1]) / seg, (q[0] - p[0]) / seg
-                if inside(mx + nx * 0.05, my + ny * 0.05, w):      # outward: away from the pavement, into the strip
-                    nx, ny = -nx, -ny
-                edge_weeds(p, q, (nx, ny), lambda x, y: inside(x, y, gs) and not on_walk(x, y), phase + 7)
-    for k in ("grass_bermuda_01", "moss_01", "dandelion_01", "weed_plant_02"):   # the variant sources sit at the origin
-        src = bpy.data.collections.get(f"G_{k}")                                 # (the copies keep their mesh data)
+                d_edge = min(dseg(x, y, p, q) for p, q in ss)
+                d_wall = min((dseg(x, y, p, q) for p, q in walls), default=9.0)
+                d_lamp = min((math.hypot(x - lx, y - ly) for lx, ly in lamps), default=9.0)
+                dens = (0.035 + 0.30 * math.exp(-d_edge / 0.3) + 0.30 * math.exp(-d_wall / 0.25)
+                        + 0.45 * math.exp(-d_lamp / 0.5)) * patchy(x, y)
+                if rng.random() > dens:
+                    continue
+                spots += 1
+                r, acc = rng.random(), 0.0
+                for kind, share, sc, cnt, spread in kinds:
+                    acc += share
+                    if r < acc:
+                        break
+                along = rng.random() < 0.5                  # which joint of the crossing it follows
+                ox, oy = (rng.uniform(0, P), 0.0) if along else (0.0, rng.uniform(0, P))
+                if cnt[1] == 1:                             # rosettes sit on the crossing or along a joint
+                    ox, oy = (ox, oy) if rng.random() < 0.6 else (0.0, 0.0)
+                for _ in range(rng.randint(*cnt)):
+                    a = rng.uniform(-spread, spread)
+                    px, py = x + ox + (a if along else rng.gauss(0, 0.004)), y + oy + (rng.gauss(0, 0.004) if along else a)
+                    k_sc = sc[0] + (sc[1] - sc[0]) * rng.random() ** 1.6      # mostly small, now and then a big one
+                    o = groen.one(kind, coll, (px, py, 0.12), rng.uniform(0, 2 * math.pi), rng, scale=k_sc)
+                    o["prop"] = True
+                    n += 1
+    for k, *_ in kinds:            # the variant sources sit at the origin (the copies keep their mesh data)
+        src = bpy.data.collections.get(f"G_{k}")
         for o in list(src.objects) if src else ():
             bpy.data.objects.remove(o)
         if src:
             bpy.data.collections.remove(src)
-    print(f"[tile] kerb strips: {len(strips)} paved, {n} weeds", flush=True)
-    return keep
+    print(f"[tile] pavement weeds: {spots} spots, {n} plants", flush=True)
 
 
 def main_road(x, y):
@@ -471,7 +485,12 @@ def main():
     lawns = tile.get("grass")
     if lawns and os.environ.get("LAB_KERB_WEEDS") and \
             a.tile in json.loads((d / "districts.json").read_text(encoding="utf-8")).get("binnenstad", ()):   # 12-12 test, Rafi review first
-        lawns = kerb_strips(tile, coll, rng, tiles_m)
+        lawns, strips = kerb_strips(tile, coll, rng, tiles_m)
+        tiles_m.node_tree.nodes["knob_moss"].outputs[0].default_value = 1.0
+        walls = [((p[0], p[1]), (q[0], q[1])) for bi in tile["buildings"] for w in scene["buildings"][bi]["walls"]
+                 for p, q in zip(w, w[1:] + w[:1]) if math.dist(p[:2], q[:2]) > 0.2]   # their foot, in plan
+        pavement_weeds([w[0] for w in tile["sidewalks"]] + [s[0] for s in strips], coll, rng,
+                       tile["lamps"] + tile["added_lamps"], walls)
     if lawns:                             # stad: park lawns
         brs.poly_mesh("Grass", lawns, 0.03, bs.lib("gras", "Real_grass", dirt=0.2), coll, depth=0.05)
     if tile.get("asphalt"):               # stad: main roads and new-town streets (the Wijk is all klinkers)

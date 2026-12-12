@@ -51,7 +51,7 @@ MATERIALS = {
                         tint=(0.92, 0.89, 0.83)),
     # square 30 x 30 tiles (300 mm period in both directions, measured)
     "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024),
-                        shuffle=(0.0, 1 / 6, 0.1602)),  # 6 x 6 tiles; no sideways shift: the hand-laid tiles
+                        shuffle=(0.0, 1 / 6, 0.1602), joint_moss=True),  # 6 x 6 tiles; no sideways shift: the hand-laid tiles
                         # in the scan are not on an exact grid, sideways shifts made joints jump 5-10 mm (v3)
     "klinkers":    dict(tex="brick_pavement_04",  disp=0.010, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020)),
     # asphalt_02 (Rafi prefers it over the smooth asphalt_04 of v3); its one crack repeated every 3 m as parallel lines,
@@ -435,6 +435,31 @@ def build(name):
     else:
         poro = spec["poro"]
 
+    if spec.get("joint_moss"):
+        # 12-12 (Rafi: "kijk hoe echt onkruid en mos eruit ziet"): old Dutch pavement has moss and algae in the joints,
+        # dark green to near black, thick in patches and thin elsewhere, and grit; knob_moss 0 leaves the tile as it was
+        k_moss = knob(g, "knob_moss", 0.0)
+        pos = g.n("NewGeometry").outputs["Position"]
+        # the scan's own joints are 3-5 mm and read as clean grout; moss swells out of them 0.5-2 cm. Distance to the
+        # joint grid in UV metres: 30 cm tiles, joints at u = 0 and v = 0.297 (mod 0.3), checked in a top-down render
+        uvs = g.n("SeparateXYZ", {0: uv})
+        def jdist(c, off):
+            f = g.math("FRACT", g.math("ADD", g.math("DIVIDE", c, 0.3), off))
+            return g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SUBTRACT", f, 0.5)), 0.3)
+        d = g.math("MINIMUM", jdist(uvs.outputs[0], 0.5), jdist(uvs.outputs[1], 0.5 - 0.297 / 0.3))
+        patch = g.ramp(g.noise(pos, 0.9, detail=3.0), 0.38, 0.62)  # where it is thick (metres across)
+        fine = g.ramp(g.noise(pos, 25.0, detail=5.0, rough=0.75), 0.4, 0.62)
+        amount = g.math("MULTIPLY", k_moss, g.math("ADD", 0.25, g.math("MULTIPLY", patch, 0.75)))
+        width = g.math("ADD", 0.0015, g.math("MULTIPLY", g.math("MULTIPLY", amount, fine), 0.022))
+        joint = g.ramp(g.math("DIVIDE", d, width), 1.0, 0.55)       # ragged edge from the fine noise
+        moss = g.math("MINIMUM", g.math("MULTIPLY", joint, g.math("MINIMUM", g.math("MULTIPLY", amount, 2.0), 1.0)), 1.0)
+        moss_col = g.mix(g.ramp(g.noise(pos, 4.0, detail=3.0), 0.4, 0.65), (0.018, 0.024, 0.008), (0.05, 0.075, 0.015))
+        base_col = g.mix(moss, base_col, moss_col)
+        rval = g.mix(moss, rval, 0.92, "FLOAT")
+        # a grey-green algae film creeps a few mm onto the tile edges where the moss is thick
+        film = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.math("DIVIDE", d, width), 2.2, 1.0), g.math("MULTIPLY", amount, 0.3)),
+                      g.math("SUBTRACT", 1.0, moss))
+        base_col = g.mix(film, base_col, (0.12, 0.13, 0.09))
     w = g.n("Group")
     w.node_tree = weather_group()
     for key, val in [("Color", base_col), ("Rough", rval), ("Height", hval), ("AO", ao), ("Tint", tint),
