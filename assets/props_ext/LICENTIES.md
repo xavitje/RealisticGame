@@ -25,3 +25,11 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | bootwrak | https://sketchfab.com/3d-models/wreck-of-a-white-motorboat-8126413e6a054a77b4625ce1e48f28bd | orphanrtg | CC BY 4.0 | 49,904 |
 | pomp_a | https://www.fab.com/listings/1c4c71b3-bcd5-4a3f-88a6-a5b285dc6aeb | Quixel Megascans | Fab Standard License | 6,454 |
 | compressor | https://www.fab.com/listings/d35c0151-6820-4092-9c8a-b2eb75a90bde | Quixel Megascans | Fab Standard License | 9,632 |
+| camera_a | https://polyhaven.com/a/security_camera_01 | Poly Haven | CC0 | - |
+| camera_b | https://polyhaven.com/a/security_camera_02 | Poly Haven | CC0 | - |
+| afvalbak | https://polyhaven.com/a/metal_trash_can (alleen de schone bak) | Poly Haven | CC0 | - |
+| blusser | https://polyhaven.com/a/korean_fire_extinguisher_01 | Poly Haven | CC0 | - |
+| automaat | https://sketchfab.com/3d-models/pay-station-kiosk-084a535f5fb542c99eb3564a28195e3e | djeustice | CC BY 4.0 | 2,580 |
+| hokje | https://sketchfab.com/3d-models/4f557163e6ad4a63ad12c9182ceba0be | AspectStudio | CC BY 4.0 | 1,998 |
+| slagboom | https://sketchfab.com/3d-models/0013365d67f84b8bb22d62e128f69fa2 | maihupronoob | CC BY 4.0 | 3,372 |
+| pion | https://sketchfab.com/3d-models/1cbffb4169684e5a84ba186882bd55d7 | kuuttisiitonen | CC BY 4.0 | 1,136 |

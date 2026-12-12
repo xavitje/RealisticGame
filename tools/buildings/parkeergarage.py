@@ -30,12 +30,19 @@ for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
+import ext_props  # noqa: E402
 import gevel  # noqa: E402
+import street_props  # noqa: E402
 from politie import B, F  # noqa: E402
+from autosloop import cyl  # noqa: E402
 
 L, DP = 45.0, 70.0
 LEVELS = [0.0, 3.0, 6.0, 9.0, 12.0]
 SLAB = 0.3
+# the city around the plot (Stad2 tiles, measured 07-12): pavement top +0.12, road ~0; the floor goes 0.15 above
+# city 0 so the pavement slab that reaches into the plot (the front is skewed -12°) stays under it
+FLOOR_Z = 0.15
+PAVE, ROAD = 0.12 - FLOOR_Z, -FLOOR_Z               # in the garage frame
 COLS_X = [7.5 * i for i in range(7)]            # 0 .. 45
 COLS_Y = [7.0 * i for i in range(11)]           # 0 .. 70
 LANES = [(1.0, 4.6), (4.6, 8.2)]
@@ -197,26 +204,27 @@ def facade(b, m, rng):
 
 
 def entrance(b, m):
-    """In and out at the front (west lanes): barriers, ticket column, height bar, canopy, signs."""
+    """In and out at the front (west lanes): islands, height bar, canopy, signs (barriers and ticket machine: props())."""
     for k, (x0, x1) in enumerate(((1.0, 4.6), (5.6, 9.2))):
         xc = (x0 + x1) / 2
         b.box("Island", (x1, 2.0, 0.0), (x1 + 1.0, 6.0, 0.15), m.concrete)
-        b.box("Ticket", (x1 + 0.2, 3.4, 0.15), (x1 + 0.7, 3.8, 1.4), m.steel)
-        b.box("Ticket_face", (x1 + 0.15, 3.45, 0.9), (x1 + 0.2, 3.75, 1.3), m.black)
-        b.box("Barrier_box", (x1 + 0.2, 4.5, 0.15), (x1 + 0.6, 4.9, 1.2), m.yellow)
-        b.box("Barrier_arm", (x0 + 0.2, 4.65, 1.0), (x1 + 0.2, 4.75, 1.1), m.white)
-        for j in range(int((x1 - x0) / 0.5)):
-            if j % 2 == 0:
-                b.box("Barrier_red", (x0 + 0.2 + j * 0.5, 4.64, 1.0), (x0 + 0.7 + j * 0.5, 4.76, 1.1), m.red)
-        b.box("Height_post", (x0 - 0.15, -2.0, 0.0), (x0, -1.85, 2.5), m.steel)
-        b.box("Height_post", (x1, -2.0, 0.0), (x1 + 0.15, -1.85, 2.5), m.steel)
-        b.box("Height_bar", (x0 - 0.15, -2.0, 2.1), (x1 + 0.15, -1.85, 2.3), m.yellow)
-        for j in range(int((x1 - x0) / 0.6)):
-            if j % 2:
-                b.box("Height_black", (x0 + j * 0.6, -2.02, 2.1), (x0 + 0.6 + j * 0.6, -1.83, 2.3), m.black)
+        # height bar hung from the canopy on two chains: a striped steel tube (no posts on the pavement)
+        top, h, n = 3.0 - SLAB - 0.2, 2.15, 6
+        for j in range(n):
+            xa = x0 + (x1 - x0) * j / n
+            xb = x0 + (x1 - x0) * (j + 1) / n
+            cyl(b, "Height_bar", (xa + xb) / 2, -2.0, h - (xb - xa) / 2, h + (xb - xa) / 2, 0.055,
+                m.yellow if j % 2 == 0 else m.black, axis="X")
+        for x in (x0 + 0.3, x1 - 0.3):
+            cyl(b, "Height_chain", x, -2.0, h + 0.05, top, 0.012, m.steel, segs=8)
         b.box("Sign_in" if k == 0 else "Sign_out", (xc - 0.6, -0.42, 2.4), (xc + 0.6, -0.32, 2.65),
               m.blue if k == 0 else m.red)
     b.box("Canopy", (0.5, -2.5, 3.0 - SLAB - 0.2), (12.0, 0.0, 3.0 - SLAB), m.concrete)
+    for x in (2.8, 7.4, 11.0):                     # tube fittings for the entrance lights (export: canopy spots)
+        b.box("Lamp", (x - 0.6, -1.28, 3.0 - SLAB - 0.28), (x + 0.6, -1.12, 3.0 - SLAB - 0.2), m.lamp)
+    # driveway: from the road (ROAD) up to the floor over the pavement in front of both lanes
+    b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, ROAD - 0.03), (0.0, ROAD - 0.03), (0.0, 0.0), (-3.5, ROAD)], 0.0, 9.7,
+            m.deck)
 
 
 def stair(b, m):
@@ -251,6 +259,49 @@ def stair(b, m):
         b.box("P_post", (x - 0.08, y0 - 0.15, top + 0.3), (x + 0.08, y0 + 0.01, top + 0.6), m.steel)
 
 
+def lamps():
+    """Spots of the ceiling tubes (Unreal point lights, every other tube: ~100 lights) and the roof lamp posts."""
+    out = []
+    for i in range(len(LEVELS) - 1):
+        zc = LEVELS[i + 1] - SLAB - 0.3
+        for a, lx in enumerate(np.arange(10.0, L, 7.5)):
+            for c, ly in enumerate(np.arange(3.5, DP, 7.0)):
+                if (a + c) % 2 == 0:
+                    out.append((float(lx), float(ly), zc))
+    return out
+
+
+ROOF_POSTS = [(x, y) for x in (12.0, 24.0, 36.0) for y in (8.0, 25.0, 45.0, 62.0)]
+
+
+def props(pr):
+    """Downloaded models (assets/props_ext): cameras, extinguishers, bins (Poly Haven CC0); barriers, ticket/pay
+    machines, booth, cones (Sketchfab CC BY)."""
+    top = len(LEVELS) - 1
+    for i, z in enumerate(LEVELS[:-1]):
+        zc = LEVELS[i + 1] - SLAB
+        # cameras on the column faces under the ceiling, looking along the aisles (arm points along -y at yaw 0)
+        for k, (cx, cy) in enumerate(((15.0, 14.0), (30.0, 42.0), (37.5, 63.0), (22.5, 28.0))):
+            yaw = 0.0 if k % 2 == 0 else 180.0
+            pr.put("camera_b", cx, cy - 0.25 if yaw == 0.0 else cy + 0.25, zc - 0.45, yaw)
+        pr.put("blusser", L - 0.45, 31.4, z, 90.0)            # beside the hose cabinets
+        pr.put("blusser", 0.45, 61.4, z, -90.0)
+        pr.put("afvalbak", ST[0] - 1.0, ST[3] + 0.6, z, 0.0)  # by the stair tower
+    for k, x in enumerate((2.8, 7.4)):                         # entrance and exit: a camera on the canopy edge
+        pr.put("camera_a", x, -2.3, 3.0 - SLAB - 0.25, 180.0)
+    pr.put("afvalbak", 11.0, -1.0, PAVE, 0.0)
+    # Sketchfab CC BY: barrier on each island, arm across the lane (the model's arm points along -y: yaw -90 -> -x;
+    # scaled to a 1.4 m cabinet the arm is 3.6 m and the cabinet sits 1.52 m from the bbox centre)
+    for x0, x1 in ((1.0, 4.6), (5.6, 9.2)):
+        pr.put("slagboom", x1 + 0.5 - 1.52, 4.7, 0.15, -90.0, height=1.4)
+    pr.put("automaat", 4.6 + 0.5, 3.3, 0.15, -90.0, height=1.5)   # ticket machine facing the entrance lane
+    pr.put("hokje", 12.2, 3.2, 0.0, -90.0)                     # attendant booth, windows to the lanes (camera off)
+    for x in (39.0, 40.4):                                    # pay machines against the stair tower
+        pr.put("automaat", x, ST[3] + 0.55, 0.0, 180.0, height=1.5)
+    for k, (x, y) in enumerate(((10.4, -1.6), (10.5, -0.9), (10.4, -0.2))):   # cones beside the exit
+        pr.put("pion", x, y, PAVE, 20.0 * k)
+
+
 def build(coll, mats, rng):
     m = M(mats)
     b = B(coll)
@@ -261,42 +312,58 @@ def build(coll, mats, rng):
     facade(b, m, rng)
     entrance(b, m)
     stair(b, m)
-    return b, m
+    pr = ext_props.Props(coll)
+    props(pr)
+    sp = street_props.materials()
+    for k, (x, y) in enumerate(ROOF_POSTS):           # the city's own lamp post (the streets have the same)
+        b.objs += street_props.lamp_post(f"Roof_lamp{k}", (x, y, LEVELS[-1]), sp, coll)
+    return b, m, pr
 
 
 def context(coll):
     asf = bs.lib("asfalt", "Ctx_asfalt", dirt=0.3, wear=0.3)
     tiles = bs.lib("stoeptegels", "Ctx_stoep", dirt=0.4, wear=0.3)
     grey = bs.simple("Ctx_grey", (0.30, 0.22, 0.18), 0.85)
-    out = [bs.slab("Ctx_road", (-200, -200, -0.45), (260, 250, -0.42), asf, coll=coll),
-           bs.slab("Ctx_pave", (-3.0, -3.5, -0.42), (L + 3.0, DP + 3.0, -SLAB), tiles, coll=coll)]
+    out = [bs.slab("Ctx_road", (-200, -200, ROAD - 0.03), (260, 250, ROAD), asf, coll=coll),
+           bs.slab("Ctx_pave", (-3.0, -3.5, ROAD), (L + 3.0, DP + 3.0, PAVE), tiles, coll=coll)]
     for lo, hi in (((-50, 5, 0), (-12, 65, 18)), ((L + 12, -5, 0), (L + 50, 65, 16)), ((-10, -70, 0), (60, -36, 17))):   # -36: camera "straat" stands at y -30
         out.append(bs.slab("Ctx_block", lo, hi, grey, coll=coll))
     return out
 
 
-def export(b):
+def export(b, pr):
     """One Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json -> unreal/export/parkeergarage/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
     plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(p["poly"] for p in plan["buildings"] if p["id"] == "parkeergarage")
-    fl, fr = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))
+    fl, fr = Vector((*poly[1], FLOOR_Z)), Vector((*poly[2], FLOOR_Z))
     theta = math.atan2(fr.y - fl.y, fr.x - fl.x)
     to_city = Matrix.Translation(fl) @ Matrix.Rotation(theta, 4, "Z")
     assert abs((fr - fl).length - L) < 0.1, "plan front differs from the model"
-    assert abs((Vector((*poly[0], 0.0)) - fl).length - DP) < 0.1, "plan depth differs from the model"
+    assert abs((Vector((*poly[0], FLOOR_Z)) - fl).length - DP) < 0.1, "plan depth differs from the model"
     objs = [o for o in b.objs if o.type == "MESH" and o.name in bpy.data.objects]
     out = ROOT / "unreal" / "export" / "parkeergarage"
     out.mkdir(parents=True, exist_ok=True)
     real = export_ue.realize_all({"parkeergarage": objs})
     real["parkeergarage"] = [(me, to_city @ mw) for me, mw in real["parkeergarage"]]
     used = sorted({mt.name for me, _ in real["parkeergarage"] for mt in me.materials if mt})
-    info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
+    city = lambda p: [round(v, 3) for v in (to_city @ Vector(p))[:3]]   # noqa: E731
+    # tubes: 6000 lm 5000 K each (with every other one placed), the roof posts at their head (4.5 m)
+    canopy = [(x, -1.2, 3.0 - SLAB - 0.35) for x in (2.8, 7.4, 11.0)]     # entrance lights under the canopy:
+    # the ground floor was black from the sunny street (-game 09-12); real garages light their entrance
+    spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS] + canopy
+    info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=5000.0,
+                lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
     info["triangles"]["parkeergarage"] = export_ue.export_group("parkeergarage", real["parkeergarage"], out,
                                                                 {n: n for n in used})
+    # inside it is lit by the tubes: a fixed exposure like a lamp-lit room (EV 9.5 as the museum's staff entrance);
+    # the open roof deck stays outside the zone and keeps the street's daylight exposure
+    zt = LEVELS[-1] - SLAB
+    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=7.5)]   # 7.5: at 9.5 the deck was near black in -game (07-12)
+    pr.for_unreal(out)
     (out / "parkeergarage.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[parkeergarage] export: {info['triangles']} triangles, {len(used)} materials", flush=True)
 
@@ -307,11 +374,16 @@ def main():
     out = pathlib.Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     mats = gevel.materials()
-    b, m = build(sc.collection, mats, random.Random(1974))
+    b, m, pr = build(sc.collection, mats, random.Random(1974))
     print(f"[parkeergarage] {len(b.objs)} parts", flush=True)
     if a.export:
-        export(b)
+        export(b, pr)
     context(sc.collection)
+    for p in lamps():                                   # the tubes for the Blender renders (Unreal: point lights)
+        bpy.ops.object.light_add(type="AREA", location=p)
+        li = bpy.context.object
+        li.data.shape, li.data.size, li.data.size_y = "RECTANGLE", 1.2, 0.16
+        li.data.energy, li.data.color = 60.0, (0.95, 0.97, 1.0)
     nrng = np.random.default_rng(7)
     resx, resy = (int(v) for v in a.res.split("x"))
     sc.render.resolution_x, sc.render.resolution_y = resx, resy
@@ -323,6 +395,10 @@ def main():
         "helling": ((6.4, 12.0, 1.5), (2.8, 40.0, 2.5), 20),
         "dak": ((40.0, 66.0, 13.7), (10.0, 10.0, 12.0), 20),
         "lucht": ((-50.0, -60.0, 60.0), (22.0, 35.0, 6.0), 35),
+        "camera": ((17.0, 11.0, 4.8), (15.0, 13.6, 5.2), 30),      # a camera and an extinguisher on deck 1
+        "oprit": ((-4.0, -9.0, 1.6), (6.0, 0.0, 0.6), 24),          # driveway, height bar, cones from the street side
+        "slagboom": ((2.0, -5.0, 1.6), (9.0, 4.5, 1.0), 24),        # barriers, ticket machine, booth
+        "betalen": ((34.0, 16.0, 1.6), (39.5, 8.5, 1.0), 24),       # pay machines at the stair tower
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:

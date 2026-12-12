@@ -572,9 +572,12 @@ def build(coll, mats, rng):
     lining(b, m)
     props = interior(b, m, rng) + exterior(b, m) + rprops
     for dr in idoors:
-        props.append(("keypad", dr["keypad_pos"][0], dr["keypad_pos"][1] - 0.05, dr["keypad_pos"][2] - 0.12, 180.0, 0.25))
+        props.append(("keypad", dr["keypad_pos"][0], dr["keypad_pos"][1] - 0.08, dr["keypad_pos"][2] - 0.12, 0.0, 0.25))     # keys (prop front, -y) face the corridor side
     kp = sdoor["keypad_pos"]
-    props.append(("keypad", kp[0], kp[1] + 0.05, kp[2] - 0.12, math.degrees(math.atan2(fb.d.y, fb.d.x)) + 180.0, 0.25))
+    props.append(("keypad", kp[0], kp[1] + 0.08, kp[2] - 0.12, math.degrees(math.atan2(fb.d.y, fb.d.x)), 0.25))   # keys face outward (M1 01-12: was backwards)
+    # a wall lamp over the staff entrance: the back of the museum was pitch dark at the keypad (5/255, 01-12)
+    props.append(("industrial_wall_lamp", kp[0], kp[1] + 0.02, kp[2] + 0.95, math.degrees(math.atan2(fb.d.y, fb.d.x)), 0.35))
+    LAMPS.append((kp[0], kp[1] + 0.6, kp[2] + 1.0))
     props.append(("pallets", 32.0, DP + 1.6, DOOR_Z0, 0.0, 0.6))      # on the platform between the doors
     return b, m, dict(doors=doors + idoors, props=props)
 
@@ -1500,13 +1503,26 @@ def staff(b, m, rng):
     lamp(b, m, 17.0, 95.0, ZC0, "panel")
     lamp(b, m, 22.6, 97.5, ZC0, "panel")
     # canteen in the SW corner hall (beside the staff stair)
-    for x, y in ((7.0, 90.0), (10.5, 90.0), (7.0, 94.0), (10.5, 94.0)):
-        table(b, m, x, y, z, 1.6, 0.9, top=m.white, chairs=4)
-    b.box("Kitchen", (5.0, DP - T - 0.65, z), (12.5, DP - T, z + 0.9), m.white)
-    b.box("Kitchen_top", (5.0, DP - T - 0.7, z + 0.9), (12.5, DP - T, z + 0.94), m.steel)
-    b.box("Fridge", (12.6, DP - T - 0.7, z), (13.4, DP - T, z + 1.9), m.steel)
-    b.box("Kitchen_cupboard", (5.0, DP - T - 0.35, z + 1.5), (12.5, DP - T, z + 2.2), m.white)
-    props.append(("koffiemachine", 8.5, DP - T - 0.35, z + 0.94, 180.0, 0.45))
+    # real tables and chairs (Rafi 01-12: the box chairs had odd legs); a plastered wall closes off the staff stair
+    b.box("Stair_partition", (3.9, 89.0, z), (4.1, DP - T, ZC0), m.wall)
+    for x, y in [(x, y) for x in (5.6, 8.4, 11.2) for y in (89.0, 92.2, 95.4)]:     # Rafi 01-12: more tables
+        props.append(("wooden_table_02", x, y, z, 0.0, 0.76))
+        for dx in (-0.27, 0.27):
+            props += [("dining_chair_02", x + dx, y + 0.55, z, 0.0, 0.92),
+                      ("dining_chair_02", x + dx, y - 0.55, z, 180.0, 0.92)]
+    props += [("mok", 5.8, 89.0, z + 0.76, 30.0, 0.1), ("mok", 8.2, 95.5, z + 0.76, -60.0, 0.1),
+              ("wall_clock", 4.13, 92.3, z + 2.2, 90.0, 0.32), ("metal_trash_can", 4.5, 96.6, z, 0.0, 0.7),
+              ("potted_plant_01", 13.0, 88.2, z, 0.0, 1.3)]
+    # kitchen run against the back wall (Sketchfab models: cabinets with sink and wall units, a fridge beside it)
+    props += [("keukenblok:2", 7.6, DP - T - 0.35, z, 0.0, None),
+              ("keukenapparatuur:5", 10.0, DP - T - 0.47, z, 0.0, None),
+              ("koffiemachine", 6.4, DP - T - 0.35, z + 0.9, 0.0, 0.45),
+              ("vintage_microwave", 8.6, DP - T - 0.3, z + 0.9, 0.0, 0.3),
+              ("sofa_02", 13.0, 97.0, z, -90.0, None), ("modern_coffee_table_01", 12.0, 97.0, z, 90.0, None)]
+    # wooden wainscot so the tall room is not all white plaster (Rafi 01-12: "veel te wit")
+    for lo, hi in (((4.1, 89.0, z), (4.13, DP - T, z + 1.2)), ((4.1, YI1 + IW / 2, z), (WI0, YI1 + IW / 2 + 0.03, z + 1.2)),
+                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, DP - T, z + 1.2))):
+        b.box("Wainscot", lo, hi, m.wood)
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
     # depot: pallet racking (two rows), crates and pallets on the floor
     for y0 in (93.2, 97.2):
@@ -2040,6 +2056,14 @@ def export(b, m, extra):
         c = to_city @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
         info["exposure_rooms"].append(dict(name=name, centre=[round(v, 3) for v in c], size=[x1 - x0, y1 - y0, z1 - z0],
                                            ev100=ev))
+    # the staff entrance at the back lies in the facade's shadow: 5/255 at the keypad with the city's daylight EV
+    # (01-12), so a local zone exposes it like a shaded doorway
+    for d in extra["doors"]:
+        k = d.get("keypad_pos")
+        if k and k[1] > DP - 0.5:
+            c = to_city @ Vector((k[0], k[1] + 2.0, k[2] + 0.8))
+            info["exposure_rooms"].append(dict(name="dienstingang", centre=[round(v, 3) for v in c], size=[6.0, 4.0, 4.5],
+                                               ev100=9.5))
     info["doors"] = []
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
@@ -2047,6 +2071,10 @@ def export(b, m, extra):
                                   pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"]),
                                   # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
                                   code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
+    # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
+    info["cards"] = [dict(pos=city((11.5, 92.3, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
+    # beside it a note with a code on it (game: tag lab_note, E shows the code of the nearest pin door; M1 01-12)
+    info["notes"] = [dict(pos=city((11.0, 92.1, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     import museum_props                                    # natural height of props placed at their own size
@@ -2167,6 +2195,7 @@ def main():
         "winkel3": ((40.6, 1.2, PL + 1.7), (58.0, 8.5, PL + 0.9), 16),
         "beveiliging2": ((62.0, 92.2, PL + 1.7), (57.0, 99.0, PL + 1.2), 16),
         "kantoor2": ((14.2, 89.8, F1 + 1.7), (19.0, 97.5, F1 + 0.9), 16),
+        "kantine": ((13.0, 87.2, PL + 1.7), (6.5, 97.0, PL + 0.9), 16),
     }
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     if want:

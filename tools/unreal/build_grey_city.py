@@ -219,16 +219,43 @@ def museum_extras(eas, info, tag=None, far=False):
             a.set_editor_property("needs_code", bool(d.get("code", True)))
         a.set_editor_property("card_required", d.get("card", 0) > 0)
         a.set_editor_property("card_level", int(d.get("card", 0)))
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")             # 1 m; a pass is a plain plastic card
+    for k, c in enumerate(info.get("cards", [])):
+        a = eas.spawn_actor_from_object(cube, bl.ue((c["pos"][0], c["pos"][1], c["pos"][2] + 0.001)),
+                                        unreal.Rotator(0, 0, -c["yaw"]))
+        a.set_actor_scale3d(unreal.Vector(0.0856, 0.054, 0.002))      # ISO ID-1 card, 85.6 x 54 mm
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        g0, bl.G = bl.G, "/Game/Stad"
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        a.static_mesh_component.set_material(0, bl.instance("Museum_pas", simple, dict(Color=(0.85, 0.87, 0.9),
+                                                                                        Roughness=0.35, Metallic=0.0)))
+        bl.G = g0
+        a.tags = [unreal.Name("lab_card"), unreal.Name(f"lab_card_level_{c['level']}")]
+        a.set_actor_label(f"Museum_pas_{k}_niveau{c['level']}")
+    for k, c in enumerate(info.get("notes", [])):      # a paper note with a pin code (A6), E shows the code
+        a = eas.spawn_actor_from_object(cube, bl.ue((c["pos"][0], c["pos"][1], c["pos"][2] + 0.0005)),
+                                        unreal.Rotator(0, 0, -c["yaw"]))
+        a.set_actor_scale3d(unreal.Vector(0.148, 0.105, 0.001))
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        g0, bl.G = bl.G, "/Game/Stad"
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        a.static_mesh_component.set_material(0, bl.instance("Museum_briefje", simple, dict(Color=(0.92, 0.9, 0.82),
+                                                                                           Roughness=0.8, Metallic=0.0)))
+        bl.G = g0
+        a.tags = [unreal.Name("lab_note")]
+        a.set_actor_label(f"Museum_briefje_{k}")
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
         lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
-        lc.set_editor_property("intensity", 6000.0)
+        lc.set_editor_property("intensity", float(info.get("lamp_lm", 6000.0)))    # parkeergarage: tubes, 4000 K
         lc.set_editor_property("use_temperature", True)
-        lc.set_editor_property("temperature", 3200.0)
+        lc.set_editor_property("temperature", float(info.get("lamp_k", 3200.0)))
         lc.set_editor_property("attenuation_radius", 1400.0)
         lc.set_editor_property("cast_shadows", False)
-        li.set_actor_label(f"Museum_Lamp_{k}")
+        li.set_actor_label(f"{info.get('lamp_label', 'Museum_Lamp')}_{k}")
+        if tag:
+            li.tags = list(li.tags) + [tag]
     unreal.log_warning(f"[ue] museum: {len(info.get('lamps', []))} lamps, {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
 
 
@@ -315,6 +342,7 @@ def place_city(eas):
             li.set_actor_label(f"Basis_Lamp_{k}")
         for k, r in enumerate(info.get("exposure_rooms", [])):
             room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
+        museum_extras(eas, dict(props=info.get("props", [])))   # only its free models (basis.py PROPS), not its lamps
         unreal.log("[ue] crew base placed")
     for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
         place_real(eas, bname)
@@ -382,6 +410,7 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
     unreal.log_warning(f"[ue] exposure {r['name']}: EV100 {r['ev100']}, extent {ext}")
+    return v
 
 
 def nanite_usage():
@@ -422,13 +451,14 @@ def nanite_usage():
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad, done = [], []
-    # Package.is_dirty() does not exist in Python (01-12): ask the editor which packages are dirty
-    dirty = {pk.get_name() for pk in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
+    for m in base.values():
+        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+    # Package has no is_dirty() in UE 5.8 python; ask the editor which packages are dirty instead
+    dirty = {x.get_name() for x in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
     for p, m in base.items():
         # our own (/Game/Stad) always; shared Wijk masters (M_Simple, M_Scan, ...) only when changed: re-saving them
         # every run cost the Wijk a shader rebuild at its next start (M1, 01-12). The flag cannot be read to decide:
         # the editor sets it in memory by itself (M_Politie_striping stayed unsaved that way, 01-12 v3)
-        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
         own = p.startswith("/Game/Stad/")
         if not own and m.get_outermost().get_name() not in dirty:
             continue

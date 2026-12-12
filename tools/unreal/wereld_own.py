@@ -1,0 +1,54 @@
+"""Re-place ONE own building in /Game/Maps/Wereld without touching its district (wereld_stad2.py re-places whole
+districts): its mesh, downloaded props, lamps (point lights) and exposure rooms from unreal/export/<name>/<name>.json.
+
+Before (PC): tools/buildings/<name>.py --export; LAB_BUILDING=<name> import_basis.py (mesh + props into /Game/Stad).
+Then:  set LAB_OWN=parkeergarage
+       python tools/unreal/run_ue.py wereld_own "Wereld eigen gebouw" "parkeergarage" --timeout 1800 "--args=-ExecutePythonScript=<repo>/tools/unreal/wereld_own.py"
+Removes the old actor (label <Name>) and everything a previous run of this script placed (tag lab_own_<name>). Saves.
+Never run while another thread saves the Wereld.
+"""
+import json
+import os
+import pathlib
+import sys
+
+import unreal
+
+os.environ["LAB_NO_AUTORUN"] = "1"
+os.environ["LAB_WORLD_LIB"] = "1"
+os.environ["LAB_CITY_LIB"] = "1"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+import build_grey_city as bgc  # noqa: E402
+import build_world_city as bwc  # noqa: E402
+
+NAME = os.environ.get("LAB_OWN", "parkeergarage")
+TAG = f"lab_own_{NAME}"
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+
+def main():
+    info = json.loads((ROOT / "unreal" / "export" / NAME / f"{NAME}.json").read_text(encoding="utf-8"))
+    sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}")
+    assert sm, f"/Game/Stad/Meshes/SM_{NAME} not imported (import_basis.py with LAB_BUILDING={NAME})"
+    assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
+    bwc.load_all()
+    gone = 0
+    for a in eas.get_all_level_actors():
+        if a.get_actor_label() == NAME.capitalize() or a.actor_has_tag(TAG):
+            eas.destroy_actor(a)
+            gone += 1
+    a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), NAME.capitalize())
+    a.tags = list(a.tags) + [TAG]
+    bgc.museum_extras(eas, info, tag=TAG, far=True)            # props + lamps
+    for k, r in enumerate(info.get("exposure_rooms", [])):
+        v = bgc.room_exposure(eas, NAME, info["yaw_deg"], r, priority=1.0 + k)
+        v.tags = list(v.tags) + [TAG]
+        v.set_editor_property("is_spatially_loaded", True)
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    unreal.log_warning(f"[ue] Wereld {NAME}: removed {gone}, placed mesh, {len(info.get('props', []))} props, "
+                       f"{len(info.get('lamps', []))} lamps, {len(info.get('exposure_rooms', []))} exposure rooms; saved")
+
+
+main()
+unreal.SystemLibrary.quit_editor()
