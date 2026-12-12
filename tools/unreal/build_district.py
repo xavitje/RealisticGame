@@ -127,6 +127,8 @@ def stage_assets():
                 DiffA=ta["diff"], NormA=ta["nor"], RoughA=ta["rough"], DiffB=tb["diff"], NormB=tb["nor"],
                 RoughB=tb["rough"], Size=size, Macro=macro, BLo=0.5 - 0.25 * w, BHi=0.75 - 0.25 * w, Tint=tint,
                 Desat=DESAT if "Grass" in a else 0.3 if ("beton" in bname or "grind" in bname) else 0.0))
+        elif m == "M_Scan" and bname.split(".")[0] == "Real_grass" and bl.eal.does_asset_exist(f"{bl.G}/Materials/Instances/MI_{safe}"):
+            mi[bname] = unreal.load_asset(f"{bl.G}/Materials/Instances/MI_{safe}")   # 12-12: keep polder_rand_field's M_Field lawn; a re-import put it back on the glossy scan
         elif m == "M_Scan":
             tx = bl.scan_textures(p["tex"])
             mi[bname] = bl.instance(safe, masters[m], dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"],

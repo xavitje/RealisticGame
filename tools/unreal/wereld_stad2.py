@@ -117,7 +117,9 @@ def main():
             if sm and suf == "_riet":
                 reed_lods(sm)
             if sm:
-                mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad2_{k}{suf}", collide)
+                a = mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"Stad2_{k}{suf}", collide)
+                if not suf:     # 12-12: polder_pcg.py grows the lawn blades only on lab_polder_grond actors
+                    a.tags = list(a.tags) + ["lab_polder_grond"]
                 n_t += suf == ""
                 n_p += suf == "_props"
                 n_f += suf == "_float"
