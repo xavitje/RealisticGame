@@ -1,6 +1,8 @@
 #include "LabHeist.h"
 
 #include "Components/CapsuleComponent.h"
+#include "Components/LightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -37,6 +39,24 @@ void ALabHeistState::BeginPlay()
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// the sun follows the clock on every machine (13-12 test: bright daylight at 23:40). Highest (60 deg) at 13:00,
+	// below the horizon from about 19:00 to 7:00
+	if (!bSunLooked)
+	{
+		bSunLooked = true;
+		TActorIterator<ADirectionalLight> L(GetWorld());
+		Sun = L ? *L : nullptr;
+		if (Sun.IsValid())
+		{
+			Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] sun follows the clock: %s"), Sun.IsValid() ? *Sun->GetName() : TEXT("no directional light"));
+	}
+	if (Sun.IsValid())
+	{
+		const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
+		Sun->SetActorRotation(FRotator(-Elev, 15.f * Hour - 105.f, 0.f));
+	}
 	if (!HasAuthority())
 	{
 		return;

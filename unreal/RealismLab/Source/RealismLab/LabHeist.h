@@ -49,6 +49,8 @@ public:
 
 private:
 	bool bHoursApplied = false;
+	bool bSunLooked = false;
+	TWeakObjectPtr<class ADirectionalLight> Sun;
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time
 	UPROPERTY(Replicated) FString AlarmWhy;
