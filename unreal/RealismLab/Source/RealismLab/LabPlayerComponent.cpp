@@ -65,6 +65,11 @@ namespace
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
+	// museum guards (coordinator 13-12, Rafi to confirm): a radio, no guns; true brings the rifle and pistol back on them
+	constexpr bool bGuardsArmed = false;
+	// their shirt hangs over the trousers: the belt a little wider and higher, so it sits over the hem
+	const FVector GuardBeltOffset(0.f, 0.f, -13.f);
+	constexpr float GuardBeltScale = 1.32f;
 }
 
 ULabPlayerComponent::ULabPlayerComponent()
@@ -307,8 +312,9 @@ void ULabPlayerComponent::BuildGear()
 	Belt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Belt->SetupAttachment(Visible, TEXT("pelvis"));
 	Belt->RegisterComponent();
-	Belt->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(BeltOffset), C->GetActorQuat());
-	Belt->SetWorldScale3D(FVector(BeltScale));
+	const bool bGuard = BodyClass && BodyClass->GetName().Contains(TEXT("Bewaker"));
+	Belt->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(bGuard ? GuardBeltOffset : BeltOffset), C->GetActorQuat());
+	Belt->SetWorldScale3D(FVector(bGuard ? GuardBeltScale : BeltScale));
 	Belt->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, TEXT("pelvis"));
 	for (int32 i = 0; i < Belt->GetNumMaterials(); ++i)
 	{
@@ -320,8 +326,15 @@ void ULabPlayerComponent::BuildGear()
 	// museum guards (Rafi 13-12: Jan's uniform): navy epaulettes with a silver trim on both shoulders, from the
 	// clavicle towards the upper arm as tools/people/guard_epaulettes.py placed them on Jan (mesh 13 cm long).
 	// By body name (<Name>_Bewaker), not the lab_guard tag: tags do not replicate, BodyClass does
-	if (BodyClass && BodyClass->GetName().Contains(TEXT("Bewaker")))
+	if (bGuard)
 	{
+		if (!bGuardsArmed)
+		{
+			for (int32 i = 0; i < 2 && i < Gear.Num(); ++i)   // rifle and pistol; the torch (2) stays
+			{
+				Gear[i].Mesh->SetStaticMesh(nullptr);
+			}
+		}
 		UStaticMesh* Ep = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Outfits/Guard/SM_Epaulette.SM_Epaulette"));
 		UStaticMesh* Trim = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Outfits/Guard/SM_EpauletteTrim.SM_EpauletteTrim"));
 		for (const TCHAR* Side : {TEXT("l"), TEXT("r")})
@@ -340,9 +353,28 @@ void ULabPlayerComponent::BuildGear()
 				E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 				E->RegisterComponent();
 				E->SetWorldLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromXZ(B - A, FVector::UpVector).Rotator());
-				E->SetWorldScale3D(FVector((B - A).Size() / 13.f, 1.f, 1.f));
+				E->SetWorldScale3D(FVector((B - A).Size() / 13.f, 1.5f, 2.f));   // 1.5x wider, thicker: readable at 3 m (13-12)
 				E->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, Clav);
 			}
+		}
+		// Rafi 13-12: unarmed, with a radio: the museum's own portofoon prop on the belt at the left hip, antenna up
+		if (UStaticMesh* Radio = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Stad/Props/portofoon/portofoon/StaticMeshes/portofoon.portofoon")))
+		{
+			UStaticMeshComponent* R = NewObject<UStaticMeshComponent>(C);
+			R->SetStaticMesh(Radio);
+			R->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			R->RegisterComponent();
+			// the prop came in at museum-model scale and lying down: stand its longest side up and make it 20 cm long
+			const FBox Bx = Radio->GetBoundingBox();
+			const FVector Sz = Bx.GetSize();
+			const FQuat Up = Sz.X >= Sz.Y && Sz.X >= Sz.Z ? FRotator(90.f, 0.f, 0.f).Quaternion()
+			               : (Sz.Y >= Sz.Z ? FRotator(0.f, 0.f, 90.f).Quaternion() : FQuat::Identity);
+			const float K = 20.f / FMath::Max(Sz.GetMax(), 1.f);
+			const FQuat Q = C->GetActorQuat() * FRotator(0.f, -90.f, 0.f).Quaternion() * Up;
+			R->SetWorldScale3D(FVector(K));
+			R->SetWorldLocationAndRotation(Visible->GetSocketLocation(TEXT("pelvis")) + C->GetActorQuat().RotateVector(FVector(3.f, -21.f, -12.f))
+			                               - Q.RotateVector(Bx.GetCenter() * K), Q);
+			R->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, TEXT("pelvis"));
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[heist] guard epaulettes: %s %s"), Ep ? TEXT("ok") : TEXT("missing"), Trim ? TEXT("ok") : TEXT("missing"));
 	}
@@ -892,7 +924,7 @@ void ULabPlayerComponent::OnRep_Lamp()
 void ULabPlayerComponent::ApplyLoadout()
 {
 	// the parts hang on the rifle at the identity: they were exported in the rifle's own frame (tools/props/attachments.py)
-	if (!Gear.IsValidIndex(0) || !Gear[0].Mesh)
+	if (!Gear.IsValidIndex(0) || !Gear[0].Mesh || !Gear[0].Mesh->GetStaticMesh())   // no rifle (unarmed guard): no parts
 	{
 		return;
 	}
