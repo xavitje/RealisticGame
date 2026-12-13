@@ -1147,11 +1147,11 @@ def entrance(b, m, rng):
 def wc_tiles(b, m, axis, c, lo, hi, z0, z1, side, gaps=(), w=0.6, h=0.3):
     """Glazed tiles (w x h, 6 mm joints) on grout over a wall: axis 'x' = wall along x at y = c, 'y' = along y at x = c;
     side = +1/-1 the room side; gaps = (a, b) door openings left bare."""
-    t, j = 0.008, 0.006
+    t, j, o = 0.008, 0.006, 0.017       # o: in front of the walls' wooden skirting (iwall, 15 mm proud; 13-12 render)
     if axis == "x":
-        b.box("WC_grout", (lo, c, z0), (hi, c + side * 0.004, z1), m.grout)
+        b.box("WC_grout", (lo, c, z0), (hi, c + side * o, z1), m.grout)
     else:
-        b.box("WC_grout", (c, lo, z0), (c + side * 0.004, hi, z1), m.grout)
+        b.box("WC_grout", (c, lo, z0), (c + side * o, hi, z1), m.grout)
     for r, z in enumerate(np.arange(z0, z1 - h / 2, h)):
         off = (r % 2) * w / 2                                           # running bond
         for u in np.arange(lo - off, hi, w):
@@ -1159,7 +1159,7 @@ def wc_tiles(b, m, axis, c, lo, hi, z0, z1, side, gaps=(), w=0.6, h=0.3):
             if ub - ua < 0.02 or any(ga - 0.01 < (ua + ub) / 2 < gb + 0.01 for ga, gb in gaps):
                 continue
             za, zb = z + j / 2, min(z + h - j / 2, z1)
-            d0, d1 = sorted((c + side * 0.004, c + side * (0.004 + t)))
+            d0, d1 = sorted((c + side * o, c + side * (o + t)))
             if axis == "x":
                 b.box("WC_tile", (ua, d0, za), (ub, d1, zb), m.wc_tile)
             else:
