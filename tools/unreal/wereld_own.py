@@ -4,7 +4,7 @@ districts): its mesh, downloaded props, lamps (point lights) and exposure rooms 
 Before (PC): tools/buildings/<name>.py --export; LAB_BUILDING=<name> import_basis.py (mesh + props into /Game/Stad).
 Then:  set LAB_OWN=parkeergarage
        python tools/unreal/run_ue.py wereld_own "Wereld eigen gebouw" "parkeergarage" --timeout 1800 "--args=-ExecutePythonScript=<repo>/tools/unreal/wereld_own.py"
-Removes the old actor (label <Name>) and everything a previous run of this script placed (tag lab_own_<name>). Saves.
+Removes the old actor (label <Name>), its <Name>_* / <name>_exposure_* actors and everything a previous run of this script placed (tag lab_own_<name>). Saves.
 Never run while another thread saves the Wereld.
 """
 import json
@@ -35,7 +35,11 @@ def main():
     bwc.load_all()
     gone = 0
     for a in eas.get_all_level_actors():
-        if a.get_actor_label() == NAME.capitalize() or a.actor_has_tag(TAG):
+        lab = a.get_actor_label()
+        # also the building's doors, lamps, props and exposure volumes from an earlier district build (tag lab_stad,
+        # labels <Name>_* / <name>_exposure_*; 13-12: 7 doors + 188 actors + 2 volumes of the museum)
+        if lab == NAME.capitalize() or lab.startswith(NAME.capitalize() + "_") or lab.startswith(NAME + "_exposure") \
+                or a.actor_has_tag(TAG):
             eas.destroy_actor(a)
             gone += 1
     a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), NAME.capitalize())
