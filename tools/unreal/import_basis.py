@@ -103,13 +103,8 @@ def main():
             sm.set_editor_property("static_materials", slots)
             ns = sm.get_editor_property("nanite_settings")
             ns.set_editor_property("enabled", False)
-            # the fallback mesh (Lumen, and Nanite's stand-in) at the default relative error 1.0 cut the 145k-tri Geberit
-            # basin to ~970 faceted tris (13-12 game shot); props are small, so keep them almost whole
-            ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
-            ns.set_editor_property("fallback_relative_error", 0.05)
             sm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(sm)
-            unreal.log_warning(f"[ue] {p}: LOD0 {sm.get_num_triangles(0)} tris")
             unreal.log_warning(f"[ue] {stem}: {len(slots)} glass slots")
             continue
         for s in slots:
@@ -167,10 +162,15 @@ def props(src):
             glassy = any(see_through(sl.material_interface) for sl in sm.get_editor_property("static_materials"))
             ns = sm.get_editor_property("nanite_settings")      # Nanite cannot draw glass: those stay normal meshes
             ns.set_editor_property("enabled", not glassy)
+            # the fallback mesh (Lumen, and Nanite's stand-in) at the default relative error 1.0 cut the 145k-tri Geberit
+            # basin to ~970 faceted tris (13-12 game shot); props are small, so keep them almost whole
+            ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+            ns.set_editor_property("fallback_relative_error", 0.05)
             if glassy:
                 unreal.log_warning(f"[ue] see-through, no Nanite: {p}")
             sm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(sm)
+            unreal.log_warning(f"[ue] {p}: LOD0 {sm.get_num_triangles(0)} tris")
         unreal.log_warning(f"[ue] prop {pathlib.Path(t.filename).stem}: {meshes}")
 
 
