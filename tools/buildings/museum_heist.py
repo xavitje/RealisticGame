@@ -27,9 +27,10 @@ def wing_round(xc, look):
 
 
 GUARDS = [
-    # ground floor west (Egypt): from the back corridor through the canteen, the staff door, the corridor
-    dict(name="west", floor=G0, body="Henk", points=[(30.0, 89.0, 4.0), (14.5, 88.5, 0.0), (XC_W, 88.0, 0.0)]
-         + wing_round(XC_W, 10.0) + [(XC_W, 88.0, 0.0), (14.5, 88.5, 0.0)]),
+    # ground floor west (Egypt): a coffee in the canteen, through the staff door, the corridor. The canteen is closed
+    # to the back corridor (13-12 test: he walked into its east wall), so his round starts and ends inside it, clear of
+    # the plant (13.0, 88.2), the tables and the swing of the door leaf (hinge 11.7, 86.45)
+    dict(name="west", floor=G0, body="Henk", points=[(XC_W, 88.2, 6.0)] + wing_round(XC_W, 10.0)),
     # ground floor east (Greeks / Romans): starts by the security room, a look at the depot door on the way back
     dict(name="oost", floor=G0, body="Bram", points=[(58.5, 89.0, 4.0), (XC_E, 88.3, 0.0)]
          + wing_round(XC_E, 54.0) + [(XC_E, 88.3, 0.0), (44.0, 89.0, 3.0), (XC_E, 88.3, 0.0)]),

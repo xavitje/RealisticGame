@@ -349,26 +349,31 @@ void ALabGuardController::FaceTowards(const FVector& At, float DeltaSeconds)
 	SetFocalPoint(At);
 }
 
-void ALabGuardController::HandleDoors()
+bool ALabGuardController::HandleDoors(const FVector& To)
 {
-	// he opens the doors on his round with his own pass / key and shuts them again behind him
+	// he opens the doors on his round with his own pass / key, waits until the leaf stands open (clear of its swing)
+	// and shuts them again behind him
 	const APawn* Me = GetPawn();
 	const FVector P = Me->GetActorLocation();
-	if (AMuseumDoor* D = Opened.Get(); D && FVector::Dist2D(D->GetActorLocation(), P) > 350.f)
+	AMuseumDoor* D = Opened.Get();
+	if (D && FVector::Dist2D(D->GetActorLocation(), P) > 350.f)
 	{
 		D->ForceOpen(false);
-		Opened = nullptr;
+		Opened = D = nullptr;
 	}
-	const FVector Ahead = P + Me->GetVelocity().GetSafeNormal2D() * 120.f;
-	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	const FVector Way = (To - P).GetSafeNormal2D();
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It && !D; ++It)
 	{
-		if (!It->IsOpen() && FVector::Dist2D(It->GetActorLocation(), Ahead) < 160.f && FMath::Abs(It->GetActorLocation().Z - (P.Z - 92.f)) < 150.f)
+		const FVector ToDoor = It->GetActorLocation() - P;
+		if (!It->IsOpen() && ToDoor.Size2D() < 250.f && FVector::DotProduct(ToDoor.GetSafeNormal2D(), Way) > 0.3f
+			&& FMath::Abs(It->GetActorLocation().Z - (P.Z - 92.f)) < 150.f)
 		{
 			It->ForceOpen(true);
-			Opened = *It;
+			Opened = D = *It;
 			UE_LOG(LogTemp, Warning, TEXT("[heist] %s opens %s"), *Me->GetName(), *It->GetName());
 		}
 	}
+	return D && !D->IsFullyOpen() && FVector::Dist2D(D->GetActorLocation(), P) < 250.f;
 }
 
 void ALabGuardController::Tick(float DeltaSeconds)
@@ -506,9 +511,15 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			StuckSince = -1.f;
 			break;
 		}
+		if (HandleDoors(To))
+		{
+			SetFocalPoint(To + FVector(0.f, 0.f, 60.f));
+			LastPos = P;
+			StuckSince = Now;
+			break;
+		}
 		// after an alarm the round goes at a quick walk, torch up
 		Walk(To, H->IsAlarm() ? 0.6f : PatrolSpeed);
-		HandleDoors();
 		// stuck against something for 4 s (a bad route point, a prop): skip to the next point and say so in the log
 		if (FVector::Dist2D(P, LastPos) > 30.f)
 		{
@@ -529,8 +540,10 @@ void ALabGuardController::Tick(float DeltaSeconds)
 	case ELabGuardState::Search:
 		if (FVector::Dist2D(P, FocusAt) > 150.f && Now < SearchUntil)
 		{
-			Walk(FocusAt, 0.45f);
-			HandleDoors();
+			if (!HandleDoors(FocusAt))
+			{
+				Walk(FocusAt, 0.45f);
+			}
 		}
 		else
 		{
@@ -555,9 +568,11 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
 			if (FVector::Dist2D(P, F->GetActorLocation()) > 800.f)
 			{
-				Walk(F->GetActorLocation(), 0.5f);
+				if (!HandleDoors(F->GetActorLocation()))
+				{
+					Walk(F->GetActorLocation(), 0.5f);
+				}
 				SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
-				HandleDoors();
 			}
 		}
 		break;

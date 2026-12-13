@@ -54,6 +54,9 @@ void AMuseumDoor::Tick(float DeltaSeconds)
 		return;
 	}
 	T = FMath::FInterpConstantTo(T, Target, DeltaSeconds, Speed);
+	// a swinging leaf must not shove a guard or the player into the wall and pin him there (13-12 test): it only
+	// blocks pawns while it stands still
+	Leaf->SetCollisionResponseToChannel(ECC_Pawn, T == Target ? ECR_Block : ECR_Ignore);
 	const float E = T * T * (3.f - 2.f * T);       // ease in and out
 	if (Kind == EMuseumDoorKind::Roller)
 	{

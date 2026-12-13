@@ -713,9 +713,11 @@ def interior(b, m, rng):
               ("amforen", 27.0, 38.0, PL + 0.9, 0.0, 0.45),
               ("leren_bank", 32.0, 33.8, PL, 0.0, 0.5),
               ("monstera", x0 + 1.0, y0 + 1.0, PL, 0.0, 1.4), ("monstera", x1 - 1.0, y0 + 1.0, PL, 0.0, 1.4)]
-    for y in np.arange(22.0, 66.0, 8.0):                 # cabinets under the side galleries
-        props += [("showcases_pack", CX0 + 1.6, float(y), PL, 90.0, 2.0),
-                  ("showcases_pack", CX1 - 1.6, float(y), PL, -90.0, 2.0)]
+    # cabinets under the side galleries, along the court wall: the pack is a row of six cases along its y (3.7 x 0.6 m
+    # at 2 m tall); at yaw +-90 the row stuck out across the arcade and 0.25 m into the wall (Rafi's shot 13-12)
+    for y in np.arange(22.0, 66.0, 8.0):
+        props += [("showcases_pack", CX0 + 0.45, float(y), PL, 0.0, 2.0),
+                  ("showcases_pack", CX1 - 0.45, float(y), PL, 180.0, 2.0)]
     # banners hanging from the side galleries
     for x, d in ((x0, 1), (x1, -1)):
         for y in (y0 + (y1 - y0) * (2 * k + 1) / 32 for k in (3, 7, 11)):     # between two columns
@@ -1418,7 +1420,7 @@ def egypt(b, m, rng):
         for x in (xm - 2.2, xm + 2.2):
             case(b, m, x, y, z, 1.4, 0.8, 7, rng)
     for y in (a3 + 4.0, b3 - 4.0):
-        props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
+        props.append(("showcases_pack", x1 - 0.45, y, z, 180.0, 2.0))
     for y, n, h, ph in zip(np.linspace(a3 + 3.0, b3 - 3.0, 4), ("kat_beeld", "kat_gayer_anderson", "stele", "thoth"),
                            (1.2, 0.45, 1.1, 0.5), (0.4, 1.1, 0.3, 1.1)):
         props.append((n, x0 + 1.0, y, plinth(b, m, x0 + 1.0, y, z, 0.7, ph, m.stone), 90.0, h))
@@ -1469,7 +1471,7 @@ def greek(b, m, rng):
     for y in np.linspace(a3 + 3.0, b3 - 3.0, 3):
         props += [("vitrine_glas", xm, y, z, 0.0, 1.6), ("amforen", xm, y, z + 0.9, 0.0, 0.4)]
     for y in (a3 + 4.5, b3 - 4.5):
-        props.append(("showcases_pack", x1 - 0.5, y, z, -90.0, 2.0))
+        props.append(("showcases_pack", x1 - 0.45, y, z, 180.0, 2.0))
     # room 4: Rome: busts on a long shelf, a marble relief, a sarcophagus
     busts = ("romeinse_buste:0", "jupiter", "buste_cc0", "romeinse_buste:0", "buste_lady", "alexander")
     for y, n in zip(np.linspace(a4 + 2.0, b4 - 2.0, 6), busts):

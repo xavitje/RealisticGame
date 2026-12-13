@@ -113,7 +113,7 @@ protected:
 private:
 	void Walk(const FVector& To, float Speed);
 	void FaceTowards(const FVector& At, float DeltaSeconds);
-	void HandleDoors();
+	bool HandleDoors(const FVector& To);     // true: wait, a door on the way is still swinging open
 	bool InTrespass(const APawn* Player) const;
 
 	TArray<FVector> Route;

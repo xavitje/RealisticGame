@@ -27,6 +27,7 @@ public:
 	/** Server: the code typed on the keypad; true and the door unlocks (and opens) when it matches. */
 	UFUNCTION(BlueprintCallable, Category = "Museum") bool EnterCode(const FString& Typed);
 	UFUNCTION(BlueprintPure, Category = "Museum") bool IsOpen() const { return bOpen; }
+	bool IsFullyOpen() const { return bOpen && T >= 0.98f; }
 	/** Server: a guard with his own key/pass opens or closes it without code (heist step 1). Closing locks it. */
 	void ForceOpen(bool bOn) { if (HasAuthority()) { bOpen = bOn; bUnlocked = bOn; } }
 	UFUNCTION(BlueprintPure, Category = "Museum") bool NeedsCode() const { return bNeedsCode; }
