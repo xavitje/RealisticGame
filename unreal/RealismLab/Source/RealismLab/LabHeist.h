@@ -56,6 +56,7 @@ private:
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Tijd;   // MPC_Tijd.Nacht: lit windows, lamp glass
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time
 	UPROPERTY(Replicated) FString AlarmWhy;
