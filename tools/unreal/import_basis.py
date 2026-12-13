@@ -124,7 +124,7 @@ def main():
         if bad:
             raise RuntimeError(f"{stem}: no material for {bad[:8]}")     # the watchdog stops on this
         unreal.log_warning(f"[ue] {stem}: {len(slots)} slots")
-    props(EXP / "props")
+    props(EXP / "props", masters["M_Simple"])
 
 
 def see_through(mat):
@@ -139,7 +139,7 @@ def see_through(mat):
     return bool(mat) and mat.get_editor_property("blend_mode") not in ok
 
 
-def props(src):
+def props(src, simple):
     """The free Sketchfab props (tools/buildings/museum_props.py --unreal: 1 m tall, bottom centre on the origin) as
     Nanite meshes with their own textures in /Game/Stad/Props/<name>; build_grey_city.py places and scales them."""
     files = sorted(src.glob("*.glb")) if src.exists() else []
@@ -153,12 +153,22 @@ def props(src):
         tasks.append(t)
     if tasks:
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
-    for t in tasks:
+    glaze = bl.instance(PRE + "wc_glaze", simple, dict(Color=(0.86, 0.86, 0.84), Roughness=0.3, Metallic=0.0))
+    for t, f in zip(tasks, files):
         meshes = [p for p in t.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
         if not meshes:
             raise RuntimeError(f"no mesh from {t.filename}")
         for p in meshes:
             sm = unreal.load_asset(p)
+            # 13-12: the glTF M_Default instance drew the white basin dark and blotchy whatever its values; the engine
+            # basic material drew it white and smooth. Glazed sanitary ware gets our own M_Simple white.
+            if f.stem.startswith("wc_"):
+                slots = list(sm.get_editor_property("static_materials"))
+                for sl in slots:
+                    if any(k in str(sl.material_slot_name).lower() for k in ("ceramic", "terracotta")):
+                        sl.set_editor_property("material_interface", glaze)
+                        unreal.log_warning(f"[ue] {f.stem}: slot {sl.material_slot_name} -> wc_glaze")
+                sm.set_editor_property("static_materials", slots)
             glassy = any(see_through(sl.material_interface) for sl in sm.get_editor_property("static_materials"))
             ns = sm.get_editor_property("nanite_settings")      # Nanite cannot draw glass: those stay normal meshes
             ns.set_editor_property("enabled", not glassy)
