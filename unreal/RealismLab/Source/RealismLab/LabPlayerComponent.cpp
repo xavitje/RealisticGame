@@ -309,6 +309,35 @@ void ULabPlayerComponent::BuildGear()
 			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.012f, 0.013f));
 		}
 	}
+	// museum guards (Rafi 13-12: Jan's uniform): navy epaulettes with a silver trim on both shoulders, from the
+	// clavicle towards the upper arm as tools/people/guard_epaulettes.py placed them on Jan (mesh 13 cm long).
+	// By body name (<Name>_Bewaker), not the lab_guard tag: tags do not replicate, BodyClass does
+	if (BodyClass && BodyClass->GetName().Contains(TEXT("Bewaker")))
+	{
+		UStaticMesh* Ep = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Outfits/Guard/SM_Epaulette.SM_Epaulette"));
+		UStaticMesh* Trim = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Outfits/Guard/SM_EpauletteTrim.SM_EpauletteTrim"));
+		for (const TCHAR* Side : {TEXT("l"), TEXT("r")})
+		{
+			const FName Clav(*FString::Printf(TEXT("clavicle_%s"), Side)), Arm(*FString::Printf(TEXT("upperarm_%s"), Side));
+			const FVector P0 = Visible->GetSocketLocation(Clav), P1 = Visible->GetSocketLocation(Arm);
+			const FVector A = FMath::Lerp(P0, P1, 0.12f) + FVector(0.f, 0.f, 7.f), B = FMath::Lerp(P0, P1, 0.98f) + FVector(0.f, 0.f, 10.f);
+			for (UStaticMesh* SM : {Ep, Trim})
+			{
+				if (!SM)
+				{
+					continue;
+				}
+				UStaticMeshComponent* E = NewObject<UStaticMeshComponent>(C);
+				E->SetStaticMesh(SM);
+				E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				E->RegisterComponent();
+				E->SetWorldLocationAndRotation((A + B) * 0.5f, FRotationMatrix::MakeFromXZ(B - A, FVector::UpVector).Rotator());
+				E->SetWorldScale3D(FVector((B - A).Size() / 13.f, 1.f, 1.f));
+				E->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, Clav);
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] guard epaulettes: %s %s"), Ep ? TEXT("ok") : TEXT("missing"), Trim ? TEXT("ok") : TEXT("missing"));
+	}
 }
 
 void ULabPlayerComponent::PlaceGear()
