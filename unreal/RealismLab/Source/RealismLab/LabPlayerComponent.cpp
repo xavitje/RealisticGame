@@ -111,6 +111,14 @@ void ULabPlayerComponent::BeginPlay()
 		Swim->RegisterComponent();
 		Swim->SetComponentTickEnabled(true);
 	}
+	for (const FName& Tag : C->Tags)   // guard posts name the body by tag (LabHeist: set before the components exist)
+	{
+		FString Name;
+		if (Tag.ToString().Split(TEXT("lab_body:"), nullptr, &Name))
+		{
+			BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
+		}
+	}
 	if (!BodyClass)
 	{
 		BodyClass = LoadClass<AActor>(nullptr, TEXT("/Game/MetaHumans/Pieter_Heist/BP_Pieter_Heist.BP_Pieter_Heist_C"));

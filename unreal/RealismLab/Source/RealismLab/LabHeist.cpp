@@ -286,6 +286,9 @@ void ALabGuardPost::TrySpawn()
 	G->AIControllerClass = ALabGuardController::StaticClass();
 	G->AutoPossessAI = EAutoPossessAI::Spawned;
 	G->Tags.Add(FName("lab_guard"));
+	// the pawn's Blueprint components only exist after FinishSpawning, so the L->BodyClass above never ran: the body name
+	// goes along as a tag and the player component loads it in BeginPlay (all guards were Pieter_Heist until 13-12)
+	G->Tags.Add(FName(*(TEXT("lab_body:") + Body)));
 	G->FinishSpawning(T);
 	if (ALabGuardController* C = Cast<ALabGuardController>(G->GetController()))
 	{
