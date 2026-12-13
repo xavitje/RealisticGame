@@ -13,7 +13,8 @@ import pathlib
 import unreal
 
 ROOT = pathlib.Path(r"D:/RealisticGame")
-GUARD = "/Game/MetaHumans/Bewaker_Jan"
+# env GUARD_NAMES="Henk_Bewaker,Bram_Bewaker" dresses those built MetaHumans (default: Jan of 29-11)
+GUARDS = [f"/Game/MetaHumans/{n.strip()}" for n in os.environ.get("GUARD_NAMES", "Bewaker_Jan").split(",") if n.strip()]
 SHIRT_TEX = pathlib.Path(os.environ.get("GUARD_SHIRT_TEX", ROOT / "assets/people/guard/T_GuardShirt_BaseColor.png"))
 NO_TINT = (1, 1, 1, 0)                # alpha = tint amount
 NAVY = (0.012, 0.018, 0.045, 1)
@@ -26,7 +27,7 @@ BOOTS = dict(diffuse_color_1=BLACK, B_diffuse_color_1=BLACK, diffuse_color_2=BLA
 
 mel = unreal.MaterialEditingLibrary
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
-reg.scan_paths_synchronous([GUARD], True)
+reg.scan_paths_synchronous(GUARDS, True)
 
 t = unreal.AssetImportTask()
 t.filename, t.destination_path, t.automated, t.save, t.replace_existing = str(SHIRT_TEX), "/Game/Outfits/Shirt_04/Guard", True, True, True
@@ -36,7 +37,7 @@ assert tex, SHIRT_TEX
 
 done = 0
 SHIRT_MI = unreal.EditorAssetLibrary.find_asset_data("/Game/Outfits/Shirt_04/Shirt_04/Materials/MI_Shirt_04")
-for a in reg.get_assets_by_path(GUARD, recursive=True) + [SHIRT_MI]:
+for a in [x for g in GUARDS for x in reg.get_assets_by_path(g, recursive=True)] + [SHIRT_MI]:
     mi = a.get_asset()
     if not isinstance(mi, unreal.MaterialInstanceConstant):
         continue
@@ -55,5 +56,5 @@ for a in reg.get_assets_by_path(GUARD, recursive=True) + [SHIRT_MI]:
     unreal.EditorAssetLibrary.save_loaded_asset(mi)
     done += 1
     unreal.log(f"GUARDDRESS {a.package_name}: {sorted(set(params) & have)}")
-assert done >= 3, f"expected shirt, pants and boots under {GUARD}, got {done}: build the guard first"
+assert done >= 3, f"expected shirt, pants and boots under {GUARDS}, got {done}: build the guard first"
 unreal.log(f"GUARDDRESS done, shirt texture {tex.get_path_name()}")

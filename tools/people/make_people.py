@@ -39,6 +39,11 @@ CROWD = [("Daan", "Lorenzo", 186.0, _CAS), ("Bram", "Mateo", 179.0, _SURV), ("He
          ("Lotte", "Ada", 165.0, _SURV), ("Fatima", "Sunita", 163.0, _TECH), ("Ineke", "Sook-ja", 166.0, _SURV),
          ("Mila", "Jelena", 175.0, _TECH)]
 PEOPLE += [dict(naam=n, preset=pr, height=h, outfit=o) for n, pr, h, o in CROWD]
+# Kraak: the museum guards in uniform (Bewaker_Jan's outfit of 29-11), as set characters <naam>_Bewaker copied from the
+# rigged crowd person, so the same five still walk the streets in their own clothes. Colours/patches: dress_guard.py.
+UNIFORM = ["/Game/Outfits/Shirt_04/WI_OA_Shirt_04", "/Game/Outfits/Cargopants/WI_OA_Cargopants", "/Game/Outfits/Boots/WI_OA_Boots"]
+GUARDS = ["Henk", "Bram", "Daan", "Sem", "Youssef"]
+PEOPLE += [dict(naam=f"{n}_Bewaker", base=f"/Game/Mensen/{n}", height=h, outfit=UNIFORM) for n, _, h, _ in CROWD if n in GUARDS]
 DARK, GREY, NAVY = (0.012, 0.012, 0.014, 1), (0.05, 0.05, 0.055, 1), (0.02, 0.03, 0.07, 1)
 # Colours set on the outfits' own material instances (the MetaHuman per-item colour parameters are not reachable from
 # Python in 5.8: get_instance_parameters returned nothing). Shared by everyone wearing that item, which is fine here.
