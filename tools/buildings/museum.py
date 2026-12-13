@@ -1530,7 +1530,8 @@ def staff(b, m, rng):
     dx0, dx1 = (XW + WI0) / 2 - 0.55, (XW + WI0) / 2 + 0.55
     for lo, hi in (((4.1, 89.0, z), (4.13, DP - T, z + 1.2)), ((4.1, YI1 + IW / 2, z), (dx0, YI1 + IW / 2 + 0.03, z + 1.2)),
                    ((dx1, YI1 + IW / 2, z), (WI0, YI1 + IW / 2 + 0.03, z + 1.2)),
-                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, DP - T, z + 1.2))):
+                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, YB + 2.5 - 0.55, z + 1.2)),     # gap: door to the lockers
+                   ((WI0 - IW / 2 - 0.03, YB + 2.5 + 0.55, z), (WI0 - IW / 2, DP - T, z + 1.2))):
         b.box("Wainscot", lo, hi, m.wood)
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
     # depot: pallet racking (two rows), crates and pallets on the floor
