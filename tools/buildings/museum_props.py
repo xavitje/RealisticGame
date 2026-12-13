@@ -28,6 +28,9 @@ _stripped = set()
 # as 1 (full metal), a 0.1 roughness ceramic mirrors the dark room, and the urinal's spec/gloss source exports IOR 1000.
 UE_MAT = {"wc_wastafel": {"Roughness": 0.35}, "wc_handdroger": {"Metallic": 0.0, "Roughness": 0.45},
           "wc_urinoir": {"Roughness": 0.3, "IOR": 1.5, "Metallic": 0.0}}
+# 13-12 game shots: the basin stayed dark and faceted at 9.7k fallback tris with metallic 0 / roughness 0.35, so its
+# imported normals point into the bowl; for Unreal they are recomputed outwards and shaded smooth
+UE_RENORMAL = {"wc_wastafel"}
 KEEP_LOOSE = {"slagboom"}      # long thin parts that belong (the barrier arm: few vertices, 7 m from the cabinet)
 
 
@@ -174,6 +177,17 @@ def for_unreal(name, out_dir):
         bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
+    if name in UE_RENORMAL:
+        import bmesh
+        if j.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bm = bmesh.new()
+        bm.from_mesh(j.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)     # the 65k-vertex split seams
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(j.data)
+        bm.free()
+        j.data.shade_smooth()
     for mat in {ms.material for ms in j.material_slots if ms.material and ms.material.use_nodes} if name in UE_MAT else ():
         for nd in [nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED"]:
             for k, v in UE_MAT[name].items():
