@@ -1193,7 +1193,7 @@ def wc_cubicles(b, m, props, xw, xf, y0, n, wid, z):
               m.green if k % 3 else m.red)
         yc = (ya + yb) / 2
         if have("wc_toilet"):
-            props.append(("wc_toilet", xw + sd * 0.3, yc, z + 0.0, 90.0 if sd > 0 else -90.0, 0.42))
+            props.append(("wc_toilet", xw + sd * 0.23, yc, z + 0.1, 90.0 if sd > 0 else -90.0, 0.33))   # hung: 10 cm free floor, seat at ~43 cm
         else:                                                           # the bowl drawn (model not on this machine)
             b.box("WC_bowl", (min(xw, xw + sd * 0.55), yc - 0.18, z + 0.25), (max(xw, xw + sd * 0.55), yc + 0.18, z + 0.42), m.white, bevel=0.05)
             b.box("WC_seat", (min(xw + sd * 0.1, xw + sd * 0.56), yc - 0.19, z + 0.42), (max(xw + sd * 0.1, xw + sd * 0.56), yc + 0.19, z + 0.44), m.white, bevel=0.01)
@@ -2362,6 +2362,8 @@ def main():
         "kantinedeur": ((7.0, 92.0, PL + 1.7), (12.25, 86.45, PL + 1.0), 16),     # staff door + lockers door (13-12)
         "wc_heren": ((14.8, 10.4, PL + 1.7), (14.6, 0.5, PL + 0.9), 16),             # toilets redone (13-12)
         "wc_dames": ((17.2, 10.4, PL + 1.7), (17.4, 0.5, PL + 0.9), 16),
+        "wc_hokje": ((15.2, 3.95, PL + 2.7), (13.8, 3.95, PL + 0.3), 16),           # over the door into a gents cubicle
+        "wc_urinoirs": ((14.2, 6.2, PL + 1.6), (15.85, 6.2, PL + 0.8), 16),
     }
     (_, sx), (sy0, sy1) = pav_box(False, True)       # the shop exit in the east side of the front-east pavilion
     cams["winkeldeur"] = ((sx + 5.0, (sy0 + sy1) / 2 - 2.0, 1.7), (sx, (sy0 + sy1) / 2, PL + 1.6), 24)

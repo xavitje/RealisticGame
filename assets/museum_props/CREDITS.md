@@ -95,3 +95,7 @@ wall_clock, potted_plant_01, industrial_wall_lamp (https://polyhaven.com/a/<name
 |---|---|---|---|
 | `keukenblok.glb` | [Kitchen Set 3D model 5](https://sketchfab.com/3d-models/50cc5fd2149540ec952adbd11b160acc) (island removed) | OscarLomas3D | CC Attribution |
 | `keukenapparatuur.glb` | [Kitchen Appliances](https://sketchfab.com/3d-models/0b01a398fe1649aaacd6ebdf85bf5d6c) | nkilstrup | CC Attribution |
+| `wc_toilet.glb` | [FSS-WHT-29951PP](https://sketchfab.com/3d-models/fss-wht-29951pp-871a37b0a8c84e15a2e8d464f017e73e) (wall-hung toilet) | kaushikpaul5 | CC Attribution |
+| `wc_urinoir.glb` | [A Urinal](https://sketchfab.com/3d-models/543f6c56a6c4459db2e68e90e5781156) | protorenaissance | CC Attribution |
+| `wc_wastafel.glb` | [Geberit VariForm round countertop washbasin](https://sketchfab.com/3d-models/f0188ece07b8485ba2a352936b4e429e) | blahoerik | CC Attribution |
+| `wc_handdroger.glb` | [Hand Dryer Clean](https://sketchfab.com/3d-models/9a1e606c238540798c48b0ed79d6325a) | LadyLionStudios | CC Attribution |
