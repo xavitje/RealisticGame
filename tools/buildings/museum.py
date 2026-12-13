@@ -910,7 +910,13 @@ def case(b, m, x, y, z0, w, d, n, rng, h=0.95):
     z = z0 + h
     b.box("Case_cloth", (x - w / 2 + 0.05, y - d / 2 + 0.05, z), (x + w / 2 - 0.05, y + d / 2 - 0.05, z + 0.02), m.velvet)
     b.box("Case_glass", (x - w / 2, y - d / 2, z), (x + w / 2, y + d / 2, z + 0.55), m.glass)
-    b.box("Case_lid", (x - w / 2 - 0.01, y - d / 2 - 0.01, z + 0.55), (x + w / 2 + 0.01, y + d / 2 + 0.01, z + 0.58), m.iron)
+    # a thin iron rim round the glass top (a full iron lid hid the contents from above, 13-12 game shot)
+    r = 0.025
+    for (ax, ay), (bx, by_) in (((x - w / 2 - 0.01, y - d / 2 - 0.01), (x + w / 2 + 0.01, y - d / 2 + r)),
+                                ((x - w / 2 - 0.01, y + d / 2 - r), (x + w / 2 + 0.01, y + d / 2 + 0.01)),
+                                ((x - w / 2 - 0.01, y - d / 2 - 0.01), (x - w / 2 + r, y + d / 2 + 0.01)),
+                                ((x + w / 2 - r, y - d / 2 - 0.01), (x + w / 2 + 0.01, y + d / 2 + 0.01))):
+        b.box("Case_lid", (ax, ay, z + 0.55), (bx, by_, z + 0.58), m.iron)
 
 
 def lamp(b, m, x, y, zc, kind="pendant"):
