@@ -27,7 +27,8 @@ _stripped = set()
 # Unreal-only material fixes (Rafi 13-12: dark, faceted sinks; black dryer): Unreal reads a missing glTF metallicFactor
 # as 1 (full metal), a 0.1 roughness ceramic mirrors the dark room, and the urinal's spec/gloss source exports IOR 1000.
 UE_MAT = {"wc_wastafel": {"Roughness": 0.35}, "wc_handdroger": {"Metallic": 0.0, "Roughness": 0.45},
-          "wc_urinoir": {"Roughness": 0.3, "IOR": 1.5, "Metallic": 0.0}}
+          "wc_urinoir": {"Roughness": 0.3, "IOR": 1.5, "Metallic": 0.0},
+          "buit_masker": {"Roughness": 0.45}}      # a polished gold scan mirrored the red velvet: blood red (13-12)
 # 13-12 game shots: the basin stayed dark and faceted at 9.7k fallback tris with metallic 0 / roughness 0.35, so its
 # imported normals point into the bowl; for Unreal they are recomputed outwards and shaded smooth
 UE_RENORMAL = {"wc_wastafel"}
