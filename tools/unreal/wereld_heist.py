@@ -45,7 +45,7 @@ def main():
         a.set_actor_label(f"Kraak_bewaker_{r['name']}")
         a.set_editor_property("route", pts)
         a.set_editor_property("wait", [float(w) for w in r["wait"]])
-        a.set_editor_property("body", r["body"])
+        a.set_editor_property("body", f"{r['body']}_Bewaker")      # the uniformed set copy (make_people.py UNIFORM, Rafi 13-12)
         a.set_editor_property("watches_monitors", bool(r["monitors"]))
         a.tags = list(a.tags) + [TAG]
         a.set_editor_property("is_spatially_loaded", False)    # always there: the guard must exist before you walk in
