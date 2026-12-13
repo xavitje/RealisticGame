@@ -210,7 +210,8 @@ def main():
     for bname in ("museum", "basis"):
         bj = ROOT / "unreal" / "export" / bname / f"{bname}.json"
         if bj.exists():
-            used[bname] = {p["file"] for p in json.loads(bj.read_text()).get("props", [])}
+            j = json.loads(bj.read_text())
+            used[bname] = {p["file"] for p in j.get("props", []) + j.get("loot", [])}     # loot: wereld_heist.py ALabLoot
     names += sorted({n for u in used.values() for n in u if ":" in n})   # the single parts of packs in use
     for n in names:
         meshes, lo, hi = load(n)

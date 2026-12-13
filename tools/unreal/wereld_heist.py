@@ -66,8 +66,25 @@ def main():
     a.set_actor_label("Kraak_recorder")
     a.tags = list(a.tags) + [TAG]
     a.set_editor_property("is_spatially_loaded", False)
+    # step 3: the loot (museum.json "loot", museum.py LOOT): ALabLoot with the prop mesh, 1 m model scaled to its height
+    loot = json.loads(pathlib.Path(mj).read_text(encoding="utf-8")).get("loot", []) if cams else []
+    for k, l in enumerate(loot):
+        sms = [unreal.load_asset(x) for x in unreal.EditorAssetLibrary.list_assets(f"/Game/Stad/Props/{l['file']}", recursive=True)]
+        sm = next((x for x in sms if isinstance(x, unreal.StaticMesh)), None)
+        assert sm, f"/Game/Stad/Props/{l['file']} not imported (museum_props.py --unreal, import_basis.py LAB_BUILDING=museum)"
+        a = eas.spawn_actor_from_class(unreal.LabLoot, ue(l["pos"]), unreal.Rotator(l.get("roll", 0.0), 0.0, -l["yaw"]))
+        a.set_actor_label(f"Kraak_buit_{l['file']}")
+        a.get_editor_property("mesh").set_static_mesh(sm)
+        a.set_actor_scale3d(unreal.Vector(l["height"], l["height"], l["height"]))
+        if l.get("roll"):            # lying down: museum.py gives the centre, the model's origin is its bottom
+            o, _ = a.get_actor_bounds(False)
+            a.set_actor_location(a.get_actor_location() + ue(l["pos"]) - o, False, False)
+        for prop, v in (("name_en", l["name_en"]), ("name_nl", l["name_nl"]), ("value", int(l["value"])), ("take_time", float(l["take"]))):
+            a.set_editor_property(prop, v)
+        a.tags = list(a.tags) + [TAG]
+        a.set_editor_property("is_spatially_loaded", False)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    unreal.log_warning(f"[ue] Wereld heist: removed {gone}, placed {len(rs)} guard posts, {len(cams)} cameras, 1 recorder; saved")
+    unreal.log_warning(f"[ue] Wereld heist: removed {gone}, placed {len(rs)} guard posts, {len(cams)} cameras, 1 recorder, {len(loot)} loot; saved")
 
 
 main()
