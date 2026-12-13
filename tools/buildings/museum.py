@@ -1959,7 +1959,7 @@ def treasury(b, m, rng):
         case(b, m, x, y, zd, 1.6, 0.8, 9, rng)
     zc = zd + 0.97                                          # on the case cloth
     # (file, x, y, z, yaw, height m, roll deg); the sceptre (1.08 m) lies along its case (roll 90 + yaw 90)
-    for it in (("buit_sieraden", 29.6, 26.6, zc, 0.0, 0.07, 0.0),
+    for it in (("buit_sieraden", 29.25, 26.6, zc, 0.0, 0.07, 0.0), ("buit_masker", 30.05, 26.6, zc, 0.0, 0.30, 0.0),
                ("buit_ring", 34.1, 26.6, zc, 0.0, 0.027, 0.0), ("buit_amulet", 34.7, 26.6, zc, 0.0, 0.17, 0.0),
                ("buit_faberge", 29.2, 29.5, zc, 0.0, 0.15, 0.0), ("buit_kelk", 30.0, 29.5, zc, 0.0, 0.22, 0.0),
                ("buit_scepter", 34.4, 29.5, zc + 0.065, 90.0, 1.08, 90.0),     # rolled: pos = its bounds centre
