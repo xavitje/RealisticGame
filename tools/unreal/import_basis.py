@@ -103,8 +103,13 @@ def main():
             sm.set_editor_property("static_materials", slots)
             ns = sm.get_editor_property("nanite_settings")
             ns.set_editor_property("enabled", False)
+            # the fallback mesh (Lumen, and Nanite's stand-in) at the default relative error 1.0 cut the 145k-tri Geberit
+            # basin to ~970 faceted tris (13-12 game shot); props are small, so keep them almost whole
+            ns.set_editor_property("fallback_target", unreal.NaniteFallbackTarget.RELATIVE_ERROR)
+            ns.set_editor_property("fallback_relative_error", 0.05)
             sm.set_editor_property("nanite_settings", ns)
             eal.save_loaded_asset(sm)
+            unreal.log_warning(f"[ue] {p}: LOD0 {sm.get_num_triangles(0)} tris")
             unreal.log_warning(f"[ue] {stem}: {len(slots)} glass slots")
             continue
         for s in slots:
