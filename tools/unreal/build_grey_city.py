@@ -403,9 +403,12 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     v.set_editor_property("blend_radius", 100.0)
     s = v.settings
     lum = 0.125 * 2.0 ** r["ev100"]
+    # ev100_min (Rafi 13-12: the museum too dark in the evening): the exposure may open that far when the room is
+    # darker (night: only its lamps), else fixed at ev100
+    lum_min = 0.125 * 2.0 ** r.get("ev100_min", r["ev100"])
     for k, val in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
                        auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=-1.5,
-                       auto_exposure_min_brightness=lum, auto_exposure_max_brightness=lum).items():
+                       auto_exposure_min_brightness=lum_min, auto_exposure_max_brightness=lum).items():
         s.set_editor_property(f"override_{k}", True)
         s.set_editor_property(k, val)
     v.set_editor_property("settings", s)

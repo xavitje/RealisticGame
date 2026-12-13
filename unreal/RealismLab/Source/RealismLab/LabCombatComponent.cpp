@@ -226,6 +226,7 @@ void ULabCombatComponent::MapKeys()
 	Context->MapKey(DodgeAction, FLabSettings::Key(TEXT("k_dodge")));
 	Context->MapKey(WhistleAction, FLabSettings::Key(TEXT("k_whistle")));
 	Context->MapKey(CarryAction, FLabSettings::Key(TEXT("k_carry")));
+	Context->MapKey(LampAction, FLabSettings::Key(TEXT("k_lamp")));
 	const APawn* P = Cast<APawn>(GetOwner());
 	const APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	if (UEnhancedInputLocalPlayerSubsystem* S = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr)
@@ -252,6 +253,7 @@ void ULabCombatComponent::BindInput()
 	DodgeAction = NewObject<UInputAction>(this, TEXT("IA_LabDodge"));
 	WhistleAction = NewObject<UInputAction>(this, TEXT("IA_LabWhistle"));
 	CarryAction = NewObject<UInputAction>(this, TEXT("IA_LabCarry"));
+	LampAction = NewObject<UInputAction>(this, TEXT("IA_LabLamp"));
 	MapKeys();
 	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
 	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
@@ -262,6 +264,7 @@ void ULabCombatComponent::BindInput()
 	In->BindAction(DodgeAction, ETriggerEvent::Started, this, &ULabCombatComponent::DodgeLocal);
 	In->BindAction(WhistleAction, ETriggerEvent::Started, this, &ULabCombatComponent::WhistleLocal);
 	In->BindAction(CarryAction, ETriggerEvent::Started, this, &ULabCombatComponent::CarryLocal);
+	In->BindAction(LampAction, ETriggerEvent::Started, this, &ULabCombatComponent::LampLocal);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 2);
@@ -385,17 +388,20 @@ void ULabCombatComponent::BindInput()
 	}
 }
 
-void ULabCombatComponent::TriggerDown()
+void ULabCombatComponent::LampLocal()
 {
-	// the torch in the hand: left mouse switches it
+	// the torch in the hand: its own key switches it (left mouse is the fist now)
 	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>(); L && L->GetGearInHand() == 2)
 	{
 		L->SetLamp(!L->IsLampOn());
-		return;
 	}
+}
+
+void ULabCombatComponent::TriggerDown()
+{
 	if (WeaponInHand() == INDEX_NONE)
 	{
-		Punch();         // Rafi 13-12: empty hands, a fist
+		Punch();         // Rafi 13-12: empty hands or the torch in the hand, a fist (the lamp has its own key, k_lamp)
 		return;
 	}
 	bTrigger = true;

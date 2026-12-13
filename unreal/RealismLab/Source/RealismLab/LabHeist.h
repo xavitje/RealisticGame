@@ -51,6 +51,11 @@ private:
 	bool bHoursApplied = false;
 	bool bSunLooked = false;
 	TWeakObjectPtr<class ADirectionalLight> Sun;
+	TWeakObjectPtr<class APostProcessVolume> Night;
+	TWeakObjectPtr<class ASkyLight> Sky;
+	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
+	FLinearColor SunColor = FLinearColor::White;
+	bool bNightLights = false;
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time
 	UPROPERTY(Replicated) FString AlarmWhy;

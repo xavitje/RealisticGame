@@ -322,7 +322,11 @@ void ULabPlayerComponent::PlaceGear()
 	const FQuat Q = C->GetActorQuat();
 	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(M->GetAnimInstance()))
 	{
-		A->SetHoldPoses(LowPoses.IsValidIndex(InHand) ? LowPoses[InHand].Get() : nullptr, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
+		// Rafi 13-12: with the torch he stood as if holding a pistol: the torch has no stance, the body walks as with
+		// empty hands and only the right hand reaches for the lamp (PlaceHands)
+		const bool bStance = InHand != 2;
+		A->SetHoldPoses(bStance && LowPoses.IsValidIndex(InHand) ? LowPoses[InHand].Get() : nullptr,
+		                bStance && HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
 		A->SetAiming(bAiming);
 	}
 	for (int32 i = 0; i < Gear.Num(); ++i)
@@ -612,7 +616,8 @@ void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)
 		return;
 	}
 	// third person too both hands on the gun (it no longer hangs from the right palm); none while down
-	A->SetHandTargets(K && K->IsDown() ? 0.f : 1.f, WristR, PoleR, bFree ? 0.f : AlphaL, WristL, PoleL);
+	const bool bClip = K && K->IsPlayingBodyClip();     // a punch with the torch in the hand: the clip's own arms
+	A->SetHandTargets(K && (K->IsDown() || bClip) ? 0.f : 1.f, WristR, PoleR, bFree || bClip ? 0.f : AlphaL, WristL, PoleL);
 }
 
 void ULabPlayerComponent::BuildFirstPersonArms()
@@ -745,7 +750,8 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G, const FTransform* Eye)
 		// third person: lower at rest than the first-person view (there it only has to stay out of the picture)
 		// (there the gun at the eye line read as aiming all the time): at rest the gun at the chest, muzzle further down
 		const float Rest = 1.f - FMath::Max(A, ReadyAlpha);
-		const FVector Low = FVector(-6.f, -3.f, -24.f) * Rest;
+		// the torch: low at the right side of the chest, the arm bent, beam ahead (not at the eye like a gun)
+		const FVector Low = InHand == 2 ? FVector(-8.f, 14.f, -30.f) : FVector(-6.f, -3.f, -24.f) * Rest;
 		const FQuat RT = FQuat::Slerp(FQuat::Identity, FRotator(-15.f, -5.f, 0.f).Quaternion(), Rest) * R;
 		G.Mesh->SetWorldLocationAndRotation(Eye->TransformPosition(At + Dip + Low - RT.RotateVector(Sight)), Eye->GetRotation() * RT);
 		G.Mesh->SetVisibility(true, true);

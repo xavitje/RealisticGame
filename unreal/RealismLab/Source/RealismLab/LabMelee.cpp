@@ -49,6 +49,12 @@ void ULabCombatComponent::LoadMelee()
 		// Interchange names an imported clip <file>_Anim; the retarget adds _Pieter (as /Game/Anim/Swim)
 		UAnimSequenceBase* A = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Melee/%s_Anim_Pieter.%s_Anim_Pieter"), N, N));
 		A = A ? A : LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Melee/%s_Pieter.%s_Pieter"), N, N));
+		// Rafi 13-12 test: the punch stepped forward (through the guard): every melee clip plays on the spot, the
+		// capsule moves the body (dodge: LaunchCharacter)
+		if (UAnimSequence* Seq = Cast<UAnimSequence>(A))
+		{
+			Seq->bForceRootLock = true;
+		}
 		BodyClips.Add(A);
 		if (!A)
 		{

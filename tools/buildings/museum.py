@@ -92,6 +92,11 @@ class M:
         self.accent = bs.simple("Mus_accent", (0.13, 0.25, 0.30), 0.8)                              # shop back panels
         self.ceiling = bs.simple("Mus_ceiling", (0.88, 0.87, 0.84), 0.9)
         self.tile = bs.simple("Mus_tile", (0.80, 0.84, 0.84), 0.2)
+        # toilets (Rafi 13-12 redesign): glazed wall tiles on grout, dark floor tiles, anthracite cubicle frames
+        self.wc_tile = bs.simple("Mus_wctile", (0.88, 0.88, 0.86), 0.12, noise=0.03, scale=4.0)
+        self.grout = bs.simple("Mus_grout", (0.52, 0.52, 0.50), 0.9)
+        self.wc_floor = bs.simple("Mus_wcfloor", (0.20, 0.20, 0.21), 0.35, noise=0.12, scale=6.0)
+        self.anthracite = bs.simple("Mus_anthracite", (0.06, 0.065, 0.07), 0.45)
         self.sand = bs.simple("Mus_sandwall", (0.62, 0.50, 0.34), 0.9)
         self.sand_stone = bs.simple("Mus_sandstone", (0.72, 0.60, 0.42), 0.85, noise=0.15, scale=6.0)
         self.red_wall = bs.simple("Mus_redwall", (0.40, 0.07, 0.06), 0.85)
@@ -1139,23 +1144,136 @@ def entrance(b, m, rng):
     return props
 
 
+def wc_tiles(b, m, axis, c, lo, hi, z0, z1, side, gaps=(), w=0.6, h=0.3):
+    """Glazed tiles (w x h, 6 mm joints) on grout over a wall: axis 'x' = wall along x at y = c, 'y' = along y at x = c;
+    side = +1/-1 the room side; gaps = (a, b) door openings left bare."""
+    t, j = 0.008, 0.006
+    if axis == "x":
+        b.box("WC_grout", (lo, c, z0), (hi, c + side * 0.004, z1), m.grout)
+    else:
+        b.box("WC_grout", (c, lo, z0), (c + side * 0.004, hi, z1), m.grout)
+    for r, z in enumerate(np.arange(z0, z1 - h / 2, h)):
+        off = (r % 2) * w / 2                                           # running bond
+        for u in np.arange(lo - off, hi, w):
+            ua, ub = max(u + j / 2, lo), min(u + w - j / 2, hi)
+            if ub - ua < 0.02 or any(ga - 0.01 < (ua + ub) / 2 < gb + 0.01 for ga, gb in gaps):
+                continue
+            za, zb = z + j / 2, min(z + h - j / 2, z1)
+            d0, d1 = sorted((c + side * 0.004, c + side * (0.004 + t)))
+            if axis == "x":
+                b.box("WC_tile", (ua, d0, za), (ub, d1, zb), m.wc_tile)
+            else:
+                b.box("WC_tile", (d0, ua, za), (d1, ub, zb), m.wc_tile)
+
+
+def wc_cubicles(b, m, props, xw, xf, y0, n, wid, z):
+    """n cubicles against the wall x = xw, fronts at x = xf (either side), y0 upwards, each wid wide: raised HPL
+    partitions on steel feet, anthracite pilasters, oak doors with a lock indicator, a top rail, a wall-hung toilet
+    (model 'wc_toilet'), flush plate, roll holder and bin."""
+    sd = 1.0 if xf > xw else -1.0                                       # towards the aisle
+    x0, x1 = sorted((xw, xf))
+    for k in range(n + 1):                                              # partitions (the first one is the end wall)
+        y = y0 + k * wid
+        if k > 0:
+            b.box("WC_partition", (x0, y - 0.015, z + 0.15), (x1, y + 0.015, z + 2.05), m.anthracite)
+            b.box("WC_foot", (xf - sd * 0.06 - 0.02, y - 0.02, z), (xf - sd * 0.06 + 0.02, y + 0.02, z + 0.15), m.steel)
+    for k in range(n):
+        ya, yb = y0 + k * wid, y0 + (k + 1) * wid
+        dw = min(0.7, wid - 0.2)
+        dy0 = (ya + yb) / 2 - dw / 2
+        f0, f1 = sorted((xf - sd * 0.015, xf + sd * 0.015))
+        b.box("WC_pilaster", (f0, ya + 0.015, z + 0.15), (f1, dy0 - 0.005, z + 2.05), m.anthracite)
+        b.box("WC_pilaster", (f0, dy0 + dw + 0.005, z + 0.15), (f1, yb - 0.015, z + 2.05), m.anthracite)
+        b.box("WC_door", (f0, dy0, z + 0.15), (f1, dy0 + dw, z + 2.0), m.oak, bevel=0.004)
+        for zh in (z + 0.4, z + 1.75):                                  # hinges
+            b.box("WC_hinge", (f0 - 0.006, dy0 + 0.01, zh), (f1 + 0.006, dy0 + 0.05, zh + 0.08), m.steel)
+        hx = xf + sd * 0.03
+        b.box("WC_handle", (min(hx, xf), dy0 + dw - 0.14, z + 0.98), (max(hx, xf), dy0 + dw - 0.04, z + 1.01), m.steel)
+        b.box("WC_indicator", (min(hx, xf), dy0 + dw - 0.11, z + 1.06), (max(hx, xf), dy0 + dw - 0.07, z + 1.1),
+              m.green if k % 3 else m.red)
+        yc = (ya + yb) / 2
+        if have("wc_toilet"):
+            props.append(("wc_toilet", xw + sd * 0.3, yc, z + 0.0, 90.0 if sd > 0 else -90.0, 0.42))
+        else:                                                           # the bowl drawn (model not on this machine)
+            b.box("WC_bowl", (min(xw, xw + sd * 0.55), yc - 0.18, z + 0.25), (max(xw, xw + sd * 0.55), yc + 0.18, z + 0.42), m.white, bevel=0.05)
+            b.box("WC_seat", (min(xw + sd * 0.1, xw + sd * 0.56), yc - 0.19, z + 0.42), (max(xw + sd * 0.1, xw + sd * 0.56), yc + 0.19, z + 0.44), m.white, bevel=0.01)
+        b.box("WC_flushplate", (min(xw, xw + sd * 0.012), yc - 0.11, z + 1.0), (max(xw, xw + sd * 0.012), yc + 0.11, z + 1.16), m.white, bevel=0.003)
+        b.box("WC_flushbutton", (min(xw, xw + sd * 0.018), yc - 0.08, z + 1.03), (max(xw, xw + sd * 0.018), yc + 0.08, z + 1.13), m.steel, bevel=0.003)
+        b.box("WC_roll", (xw + sd * 0.45 - 0.06, yb - 0.13, z + 0.7), (xw + sd * 0.45 + 0.06, yb - 0.03, z + 0.82), m.steel, bevel=0.01)
+        b.box("WC_bin", (xw + sd * 0.75 - 0.12, ya + 0.04, z), (xw + sd * 0.75 + 0.12, ya + 0.22, z + 0.35), m.steel, bevel=0.01)
+    b.box("WC_toprail", (min(xf, xf + sd * 0.04), y0, z + 2.05), (max(xf, xf + sd * 0.04), y0 + n * wid, z + 2.09), m.steel)
+
+
+def wc_vanity(b, m, props, xw, y0, y1, z, n, sd=1.0):
+    """Floating stone vanity against the wall x = xw with n basins, oak front, a mirror with a light strip, soap
+    dispensers and a paper towel box (beside it, towards y1)."""
+    xa, xb = sorted((xw, xw + sd * 0.55))         # sd: +1 the room is at +x of the wall
+    b.box("WC_vanity_top", (xa, y0, z + 0.82), (xb, y1, z + 0.86), m.marble, bevel=0.005)
+    b.box("WC_vanity_front", (min(xw + sd * 0.53, xw + sd * 0.55), y0, z + 0.6), (max(xw + sd * 0.53, xw + sd * 0.55), y1, z + 0.82), m.oak)
+    for yb in np.linspace(y0 + (y1 - y0) / (2 * n), y1 - (y1 - y0) / (2 * n), n):
+        if have("wc_wastafel"):
+            props.append(("wc_wastafel", xw + sd * 0.3, yb, z + 0.86, 90.0 if sd > 0 else -90.0, 0.16))
+        else:
+            b.box("WC_basin", (xw + sd * 0.3 - 0.2, yb - 0.25, z + 0.86), (xw + sd * 0.3 + 0.2, yb + 0.25, z + 0.98), m.white, bevel=0.04)
+        b.box("WC_tap", (min(xw + sd * 0.04, xw + sd * 0.09), yb - 0.025, z + 0.86), (max(xw + sd * 0.04, xw + sd * 0.09), yb + 0.025, z + 1.12), m.steel, bevel=0.01)
+        b.box("WC_spout", (min(xw + sd * 0.04, xw + sd * 0.2), yb - 0.015, z + 1.08), (max(xw + sd * 0.04, xw + sd * 0.2), yb + 0.015, z + 1.11), m.steel, bevel=0.005)
+        b.box("WC_soap", (min(xw, xw + sd * 0.08), yb + 0.3, z + 1.05), (max(xw, xw + sd * 0.08), yb + 0.38, z + 1.25), m.white, bevel=0.01)
+    b.box("WC_mirror", (min(xw, xw + sd * 0.012), y0 + 0.05, z + 1.15), (max(xw, xw + sd * 0.012), y1 - 0.05, z + 2.05), m.glass)
+    b.box("WC_mirror_frame", (min(xw, xw + sd * 0.01), y0 + 0.03, z + 1.13), (max(xw, xw + sd * 0.01), y1 - 0.03, z + 2.07), m.anthracite)
+    b.box("WC_lightstrip", (min(xw, xw + sd * 0.08), y0 + 0.1, z + 2.12), (max(xw, xw + sd * 0.08), y1 - 0.1, z + 2.16), m.white)
+    b.box("WC_towels", (min(xw, xw + sd * 0.13), y1 + 0.15, z + 1.1), (max(xw, xw + sd * 0.13), y1 + 0.45, z + 1.5), m.steel, bevel=0.01)
+    b.box("WC_towelbin", (xw + sd * 0.2 - 0.15, y1 + 0.12, z), (xw + sd * 0.2 + 0.15, y1 + 0.48, z + 0.6), m.steel, bevel=0.01)
+
+
 def toilets_cloak(b, m, rng):
-    """Toilets (gents, ladies) and the cloakroom with its counter, coat rails and lockers."""
+    """Toilets (gents, ladies) and the cloakroom with its counter, coat rails and lockers.
+    Toilets redone 13-12 (Rafi: "1 kale gang met 2 wc hokjes", the basin top ran across the door) after real museum /
+    station toilets: tiled walls, dark floor tiles, a row of raised-partition cubicles along one long wall, urinals
+    with modesty panels (gents), a floating stone vanity with mirror and light strip by the entrance, towel box and
+    bin, a hand dryer; the door from the corridor stays clear."""
     z = PL
     props = []
-    for x0, x1, txt in ((WI0 + IW / 2, 15.85, "HEREN"), (16.05, 18.28, "DAMES")):
-        b.box("Tile_floor", (x0, T, z), (x1, YF - IW / 2, z + 0.005), m.white)
-        for xa in (x0, (x0 + x1) / 2):                                  # two stalls against the front wall
-            b.box("Stall_wall", (xa + 1.1, T, z + 0.15), (xa + 1.13, T + 1.6, z + 2.1), m.tile)
-            b.box("Stall_door", (xa + 0.05, T + 1.6, z + 0.15), (xa + 1.1, T + 1.63, z + 2.1), m.tile)
-            b.box("Toilet", (xa + 0.35, T, z), (xa + 0.75, T + 0.65, z + 0.42), m.white, bevel=0.03)
-        b.box("Basin_top", (x0 + 0.1, YF - 0.75, z + 0.82), (x1 - 0.1, YF - IW / 2, z + 0.88), m.marble)
-        for xs in np.linspace(x0 + 0.5, x1 - 0.5, 2):
-            b.box("Basin", (xs - 0.22, YF - 0.6, z + 0.7), (xs + 0.22, YF - 0.25, z + 0.86), m.white, bevel=0.02)
-            b.box("Tap", (xs - 0.02, YF - 0.25, z + 0.88), (xs + 0.02, YF - 0.12, z + 1.1), m.steel)
-        b.box("Mirror", (x0 + 0.1, YF - IW / 2 - 0.02, z + 1.2), (x1 - 0.1, YF - IW / 2, z + 2.1), m.glass)
+    yt = YF - IW / 2
+    for x0, x1, txt, door in ((WI0 + IW / 2, 15.85, "HEREN", 14.8), (16.05, 18.28, "DAMES", 17.2)):
+        gents = txt == "HEREN"
+        # dark 60x60 floor tiles
+        b.box("WC_floor_grout", (x0, T, z), (x1, yt, z + 0.004), m.grout)
+        for xx in np.arange(x0, x1, 0.6):
+            for yy in np.arange(T, yt, 0.6):
+                b.box("WC_floor", (xx + 0.003, yy + 0.003, z + 0.004), (min(xx + 0.597, x1), min(yy + 0.597, yt), z + 0.012), m.wc_floor)
+        # tiles to 2.1 m on all four walls, the door left bare
+        wc_tiles(b, m, "y", x0, T, yt, z, z + 2.1, 1)
+        wc_tiles(b, m, "y", x1, T, yt, z, z + 2.1, -1)
+        wc_tiles(b, m, "x", T, x0, x1, z, z + 2.1, 1)
+        wc_tiles(b, m, "x", yt, x0, x1, z, z + 2.1, -1, gaps=[(door - 0.5, door + 0.5)])
+        if gents:
+            # cubicles along the west wall, urinals opposite further on, vanity by the door
+            wc_cubicles(b, m, props, x0 + 0.012, x0 + 1.35, T, 4, 1.0, z)
+            for k, y in enumerate((5.5, 6.2, 6.9)):
+                if have("wc_urinoir"):
+                    props.append(("wc_urinoir", x1 - 0.18, y, z + 0.45, -90.0, 0.65))
+                else:
+                    b.box("WC_urinal", (x1 - 0.36, y - 0.18, z + 0.45), (x1 - 0.01, y + 0.18, z + 1.05), m.white, bevel=0.06)
+                b.box("WC_urinal_flush", (x1 - 0.06, y - 0.05, z + 1.2), (x1 - 0.01, y + 0.05, z + 1.32), m.steel, bevel=0.005)
+            for y in (5.15, 5.85, 6.55, 7.25):
+                b.box("WC_modesty", (x1 - 0.48, y - 0.01, z + 0.55), (x1 - 0.012, y + 0.01, z + 1.65), m.anthracite, bevel=0.004)
+            wc_vanity(b, m, props, x0 + 0.012, 6.3, 8.5, z, 2)
+            dry_x, dry_y = x1 - 0.012, 8.8
+        else:
+            wc_cubicles(b, m, props, x1 - 0.012, x1 - 1.35, T, 5, 1.0, z)
+            wc_vanity(b, m, props, x0 + 0.012, 6.3, 8.9, z, 2)
+            # fold-down baby changing table on the east wall
+            b.box("WC_changing", (x1 - 0.55, 6.6, z + 0.85), (x1 - 0.012, 7.5, z + 0.95), m.oak, bevel=0.01)
+            b.box("WC_changing_back", (x1 - 0.05, 6.6, z + 0.95), (x1 - 0.012, 7.5, z + 1.3), m.anthracite)
+            dry_x, dry_y = x1 - 0.012, 8.4
+        if have("wc_handdroger"):
+            props.append(("wc_handdroger", dry_x - 0.12, dry_y, z + 1.1, -90.0, 0.3))
+        else:
+            b.box("WC_dryer", (dry_x - 0.2, dry_y - 0.15, z + 1.1), (dry_x, dry_y + 0.15, z + 1.45), m.steel, bevel=0.03)
+            b.box("WC_dryer_slot", (dry_x - 0.21, dry_y - 0.12, z + 1.12), (dry_x - 0.19, dry_y + 0.12, z + 1.15), m.anthracite)
         sign(b, m, (x0 + x1) / 2, YF + IW / 2, 0, 1, z + 2.6, txt, size=0.14, mat=m.white)
-        LAMPS.append(((x0 + x1) / 2, 5.0, ZC0 - 0.5))
+        for y in (2.5, 7.5):
+            LAMPS.append(((x0 + x1) / 2, y, ZC0 - 0.5))
     # cloakroom
     b.box("Cloak_counter", (18.6, 7.2, z), (24.2, 7.8, z + 1.05), m.wood)
     b.box("Cloak_top", (18.55, 7.15, z + 1.05), (24.25, 7.85, z + 1.1), m.marble)
@@ -2093,11 +2211,12 @@ def export(b, m, extra):
     # exposure per room for Unreal: the level is a manual EV100 13.3 (sunny street) and lamp-lit rooms were black in
     # -game (Rafi 01-12). The whole building like a daylit interior, the glass-roofed hall nearly like outside.
     info["exposure_rooms"] = []
-    for name, (x0, y0, z0), (x1, y1, z1), ev in (("binnen", (0.0, 0.0, -4.0), (L, DP, 30.0), 9.5),
-                                                  ("hal", (CX0, CY0, PL), (CX1, CY1, 30.0), 12.3)):
+    # ev100_min: at night (only the lamps) the exposure opens further (Rafi 13-12: "te donker in de avond")
+    for name, (x0, y0, z0), (x1, y1, z1), ev, ev_min in (("binnen", (0.0, 0.0, -4.0), (L, DP, 30.0), 9.5, 7.5),
+                                                          ("hal", (CX0, CY0, PL), (CX1, CY1, 30.0), 12.3, 8.0)):
         c = to_city @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
         info["exposure_rooms"].append(dict(name=name, centre=[round(v, 3) for v in c], size=[x1 - x0, y1 - y0, z1 - z0],
-                                           ev100=ev))
+                                           ev100=ev, ev100_min=ev_min))
     # the staff entrance at the back lies in the facade's shadow: 5/255 at the keypad with the city's daylight EV
     # (01-12), so a local zone exposes it like a shaded doorway
     for d in extra["doors"]:
@@ -2241,6 +2360,8 @@ def main():
         "kantoor2": ((14.2, 89.8, F1 + 1.7), (19.0, 97.5, F1 + 0.9), 16),
         "kantine": ((13.0, 87.2, PL + 1.7), (6.5, 97.0, PL + 0.9), 16),
         "kantinedeur": ((7.0, 92.0, PL + 1.7), (12.25, 86.45, PL + 1.0), 16),     # staff door + lockers door (13-12)
+        "wc_heren": ((14.8, 10.4, PL + 1.7), (14.6, 0.5, PL + 0.9), 16),             # toilets redone (13-12)
+        "wc_dames": ((17.2, 10.4, PL + 1.7), (17.4, 0.5, PL + 0.9), 16),
     }
     (_, sx), (sy0, sy1) = pav_box(False, True)       # the shop exit in the east side of the front-east pavilion
     cams["winkeldeur"] = ((sx + 5.0, (sy0 + sy1) / 2 - 2.0, 1.7), (sx, (sy0 + sy1) / 2, PL + 1.6), 24)

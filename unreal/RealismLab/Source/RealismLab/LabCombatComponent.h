@@ -73,7 +73,9 @@ public:
 	UFUNCTION(NetMulticast, Reliable) void MulticastBodyClip(uint8 Clip);
 	/** Server: this pawn takes Victim down from behind (both clips, he goes limp at the end). */
 	void StartTakedown(APawn* Victim);
-	bool IsBusy() const;       // in a takedown or a punch: no walking, no other action
+	bool IsBusy() const;
+	/** A whole-body clip (punch, dodge, takedown ...) plays on this machine: the hand IK lets go of the item. */
+	bool IsPlayingBodyClip() const { return GetWorld() && GetWorld()->GetTimeSeconds() < BodyClipUntil; }       // in a takedown or a punch: no walking, no other action
 	/** Server: start / stop hauling a knocked-out body: drag by the collar, or over the shoulder (bCarry). */
 	void StartHaul(APawn* Body, bool bCarry);
 	void StopHaul();
@@ -180,6 +182,7 @@ private:
 	void TickMelee(float DeltaTime);
 	void DodgeLocal();
 	void WhistleLocal() { Whistle(); }
+	void LampLocal();
 	void LandPunch();
 	UFUNCTION(Server, Reliable) void ServerPunch();
 	UFUNCTION(Server, Reliable) void ServerDodge(FVector_NetQuantizeNormal Dir);
@@ -189,6 +192,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
 	UPROPERTY() TObjectPtr<UInputAction> WhistleAction;
 	UPROPERTY() TObjectPtr<UInputAction> CarryAction;
+	UPROPERTY() TObjectPtr<UInputAction> LampAction;
 	void CarryLocal() { ServerCarry(); }
 	UFUNCTION(Server, Reliable) void ServerCarry();
 	UPROPERTY() TObjectPtr<class UPhysicsHandleComponent> Handle;
