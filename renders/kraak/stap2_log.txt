@@ -1,0 +1,77 @@
+Kraak stap 2 -game test, 2026-12-13 11:46, Wereld, -LabNoMenu -LabHour=22 -LabTeleport=-67270_-12780_246 (8 m beside hall guard Daan's first point), -LabShot=150, 300 s, branch 6b6613e. Pawns: C_1 Sem, C_2 Henk, C_3 Daan, C_4 Youssef, C_5 Bram (order of the guard lines)
+[2026.12.13-11.47.38:264][  0]LogLoad: Took 29.924490 seconds to LoadMap(/Game/Maps/Wereld)
+[heist] lines: 53 (stuck: 41)
+[2026.12.13-11.47.37:760][  0]LogTemp: Warning: [lab] screenshot in 150 s
+[2026.12.13-11.47.37:763][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/punch_l_Anim_Pieter.punch_l_Anim_Pieter'
+[2026.12.13-11.47.37:780][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/punch_r_Anim_Pieter.punch_r_Anim_Pieter'
+[2026.12.13-11.47.37:797][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/hit_face_Anim_Pieter.hit_face_Anim_Pieter'
+[2026.12.13-11.47.37:816][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/dodge_Anim_Pieter.dodge_Anim_Pieter'
+[2026.12.13-11.47.37:816][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/dodge_Pieter.dodge_Pieter'
+[2026.12.13-11.47.37:816][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/takedown_Anim_Pieter.takedown_Anim_Pieter'
+[2026.12.13-11.47.37:835][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/taken_down_Anim_Pieter.taken_down_Anim_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/whistle_Anim_Pieter.whistle_Anim_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/whistle_Pieter.whistle_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/carry_Anim_Pieter.carry_Anim_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/carry_Pieter.carry_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/drag_Anim_Pieter.drag_Anim_Pieter'
+[2026.12.13-11.47.37:853][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/drag_Pieter.drag_Pieter'
+[2026.12.13-11.47.37:855][  0]LogTemp: Warning: [melee] BP_LabPlayer_C_0 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.40:864][  1]LogTemp: Warning: [heist] 22:00 museum closed, doors locked (0 public doors)
+[2026.12.13-11.47.41:474][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_1 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.41:474][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803991466 (Sem) at X=-62847.425 Y=-19862.877 Z=852.000, 15 route points
+[2026.12.13-11.47.41:498][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_2 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.41:498][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803785463 (Henk) at X=-66710.336 Y=-20788.521 Z=252.000, 16 route points
+[2026.12.13-11.47.41:522][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_3 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.41:522][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803926465 (Daan) at X=-67269.110 Y=-13580.415 Z=252.000, 10 route points
+[2026.12.13-11.47.41:544][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_4 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.41:544][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1804043467 (Youssef) at X=-61819.641 Y=-20904.083 Z=252.000, 2 route points
+[2026.12.13-11.47.41:567][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_5 capsule Custom, pawn response was 0; clips missing: dodge whistle carry drag 
+[2026.12.13-11.47.41:567][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803859464 (Bram) at X=-62113.607 Y=-20271.699 Z=252.000, 20 route points
+[2026.12.13-11.48.04:956][ 26]LogTemp: Warning: [heist] BP_LabPlayer_C_2 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213052842
+[2026.12.13-11.48.15:090][ 38]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213057843
+[2026.12.13-11.48.32:268][ 58]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.338 Y=-20657.715 Z=248.150 going to point 1 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-11.48.40:147][ 94]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.338 Y=-20657.715 Z=248.150 going to point 2 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.48.52:442][134]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.739 Y=-20660.930 Z=248.150 going to point 3 X=-67064.935 Y=-19806.033 Z=160.000: skipped
+[2026.12.13-11.48.57:396][265]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66747.340 Y=-20660.228 Z=248.150 going to point 4 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.49.01:412][470]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66745.663 Y=-20660.010 Z=248.150 going to point 5 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.49.05:423][677]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.737 Y=-20660.929 Z=248.150 going to point 6 X=-67300.175 Y=-17996.257 Z=160.000: skipped
+[2026.12.13-11.49.09:433][880]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.901 Y=-20660.691 Z=248.150 going to point 7 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.49.13:434][ 79]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66749.813 Y=-20660.549 Z=248.150 going to point 8 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.49.17:434][280]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.738 Y=-20660.929 Z=248.150 going to point 9 X=-67551.526 Y=-16062.524 Z=160.000: skipped
+[2026.12.13-11.49.21:437][459]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.662 Y=-20660.789 Z=248.150 going to point 10 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.49.25:446][617]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.861 Y=-20660.685 Z=248.150 going to point 11 X=-67563.643 Y=-14223.747 Z=160.000: skipped
+[2026.12.13-11.49.29:460][786]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.739 Y=-20660.930 Z=248.150 going to point 12 X=-67786.766 Y=-14252.749 Z=160.000: skipped
+[2026.12.13-11.49.33:467][954]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.846 Y=-20660.813 Z=248.150 going to point 13 X=-67563.643 Y=-14223.747 Z=160.000: skipped
+[2026.12.13-11.49.37:489][131]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.125 Y=-20660.720 Z=248.150 going to point 14 X=-67653.872 Y=-13529.586 Z=160.000: skipped
+[2026.12.13-11.49.41:497][306]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66734.343 Y=-20658.538 Z=248.150 going to point 15 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-11.49.53:094][813]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.809 Y=-20657.773 Z=248.150 going to point 1 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-11.49.57:104][989]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.690 Y=-20657.757 Z=248.150 going to point 2 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.50.01:110][164]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.725 Y=-20660.954 Z=248.150 going to point 3 X=-67064.935 Y=-19806.033 Z=160.000: skipped
+[2026.12.13-11.50.05:120][339]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66747.415 Y=-20660.264 Z=248.150 going to point 4 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.50.08:812][499]LogTemp: Warning: [lab] screenshot D:\RG_k\renders\kraak\stap2_ingame_150s.jpg
+[2026.12.13-11.50.09:282][501]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66745.841 Y=-20660.060 Z=248.150 going to point 5 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.50.13:283][677]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.740 Y=-20660.922 Z=248.150 going to point 6 X=-67300.175 Y=-17996.257 Z=160.000: skipped
+[2026.12.13-11.50.17:300][853]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.814 Y=-20660.672 Z=248.150 going to point 7 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.50.21:310][ 29]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66749.727 Y=-20660.531 Z=248.150 going to point 8 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.50.25:335][204]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.740 Y=-20660.922 Z=248.150 going to point 9 X=-67551.526 Y=-16062.524 Z=160.000: skipped
+[2026.12.13-11.50.29:344][345]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.559 Y=-20660.769 Z=248.150 going to point 10 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.50.31:773][439]LogTemp: Warning: [heist] BP_LabPlayer_C_1 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213069845
+[2026.12.13-11.50.33:363][493]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.760 Y=-20660.665 Z=248.150 going to point 11 X=-67563.643 Y=-14223.747 Z=160.000: skipped
+[2026.12.13-11.50.37:382][645]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.739 Y=-20660.922 Z=248.150 going to point 12 X=-67786.766 Y=-14252.749 Z=160.000: skipped
+[2026.12.13-11.50.41:401][791]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.959 Y=-20660.821 Z=248.150 going to point 13 X=-67563.643 Y=-14223.747 Z=160.000: skipped
+[2026.12.13-11.50.42:442][825]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213057843
+[2026.12.13-11.50.56:736][493]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.237 Y=-20660.727 Z=248.150 going to point 14 X=-67653.872 Y=-13529.586 Z=160.000: skipped
+[2026.12.13-11.51.00:749][690]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66734.362 Y=-20658.533 Z=248.150 going to point 15 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-11.51.11:297][211]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213057843
+[2026.12.13-11.51.12:149][253]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.848 Y=-20657.687 Z=248.150 going to point 1 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-11.51.16:158][451]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66727.722 Y=-20657.671 Z=248.150 going to point 2 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.51.20:828][682]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.726 Y=-20660.921 Z=248.150 going to point 3 X=-67064.935 Y=-19806.033 Z=160.000: skipped
+[2026.12.13-11.51.24:842][878]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66747.411 Y=-20660.230 Z=248.150 going to point 4 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-11.51.27:990][ 33]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213057843
+[2026.12.13-11.51.28:849][ 75]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66745.734 Y=-20660.012 Z=248.150 going to point 5 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.51.32:866][273]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.740 Y=-20660.923 Z=248.150 going to point 6 X=-67300.175 Y=-17996.257 Z=160.000: skipped
+[2026.12.13-11.51.36:879][470]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.828 Y=-20660.675 Z=248.150 going to point 7 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-11.51.40:895][668]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66749.740 Y=-20660.533 Z=248.150 going to point 8 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.51.44:904][866]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66752.739 Y=-20660.923 Z=248.150 going to point 9 X=-67551.526 Y=-16062.524 Z=160.000: skipped
+[2026.12.13-11.51.48:911][ 64]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66751.661 Y=-20660.783 Z=248.150 going to point 10 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-11.51.52:911][262]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-66750.861 Y=-20660.679 Z=248.150 going to point 11 X=-67563.643 Y=-14223.747 Z=160.000: skipped
