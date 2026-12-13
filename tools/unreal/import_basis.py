@@ -126,6 +126,7 @@ def main():
             raise RuntimeError(f"{stem}: no material for {bad[:8]}")     # the watchdog stops on this
         unreal.log_warning(f"[ue] {stem}: {len(slots)} slots")
     props(EXP / "props", masters["M_Simple"])
+    import fix_ism_usage  # noqa: F401,E402  (runs on import) the glTF/glass materials made above come back without the ISM flag
 
 
 def see_through(mat):
