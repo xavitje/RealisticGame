@@ -5,6 +5,8 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
@@ -60,6 +62,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			SunColor = Sun->GetLightComponent()->GetLightColor();
 		}
 		SkyIntensity = Sky.IsValid() ? Sky->GetLightComponent()->Intensity : 1.f;
+		Tijd = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Lab/Materials/MPC_Tijd.MPC_Tijd"));
 		FActorSpawnParameters P;
 		P.ObjectFlags |= RF_Transient;
 		Night = GetWorld()->SpawnActor<APostProcessVolume>(P);
@@ -74,8 +77,8 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			S.AutoExposureApplyPhysicalCameraExposure = false;
 			S.AutoExposureBias = 0.f;
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[heist] sun follows the clock: %s, sky %s"), Sun.IsValid() ? *Sun->GetName() : TEXT("no directional light"),
-			Sky.IsValid() ? *Sky->GetName() : TEXT("none"));
+		UE_LOG(LogTemp, Warning, TEXT("[heist] sun follows the clock: %s, sky %s, MPC_Tijd %s"), Sun.IsValid() ? *Sun->GetName() : TEXT("no directional light"),
+			Sky.IsValid() ? *Sky->GetName() : TEXT("none"), Tijd ? TEXT("found") : TEXT("missing"));
 	}
 	const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
 	const float Dark = 1.f - FMath::SmoothStep(-4.f, 2.f, Elev);             // 0 day .. 1 night
@@ -86,6 +89,11 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		Sun->SetActorRotation(Elev > -1.f ? FRotator(-Elev, 15.f * Hour - 105.f, 0.f) : FRotator(-40.f, 200.f, 0.f));
 		C->SetIntensity(FMath::Lerp(SunLux, 0.08f, Dark));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
+	}
+	if (Tijd)
+	{
+		// the fake rooms (M_Interior) and lamp glass blend day/night here: left at day they glow x600 in the night exposure
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Tijd, TEXT("Nacht"), Dark);
 	}
 	if (Sky.IsValid())
 	{
