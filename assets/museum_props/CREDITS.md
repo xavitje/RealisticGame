@@ -99,3 +99,16 @@ wall_clock, potted_plant_01, industrial_wall_lamp (https://polyhaven.com/a/<name
 | `wc_urinoir.glb` | [A Urinal](https://sketchfab.com/3d-models/543f6c56a6c4459db2e68e90e5781156) | protorenaissance | CC Attribution |
 | `wc_wastafel.glb` | [Geberit VariForm round countertop washbasin](https://sketchfab.com/3d-models/f0188ece07b8485ba2a352936b4e429e) | blahoerik | CC Attribution |
 | `wc_handdroger.glb` | [Hand Dryer Clean](https://sketchfab.com/3d-models/9a1e606c238540798c48b0ed79d6325a) | LadyLionStudios | CC Attribution |
+
+# Kraak buit (Sketchfab)
+
+| file | model | author | license |
+|---|---|---|---|
+| `buit_kroon.glb` | [A royal crown – a prop](https://sketchfab.com/3d-models/fcd365eacab747d58b8a54ccd178bcb4) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_scepter.glb` | [Rector's scepter](https://sketchfab.com/3d-models/c155f1ba6389419e95c2b8e58829b308) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_ring.glb` | [Ring with rubies and pearls](https://sketchfab.com/3d-models/5871ec8ba9974cc585b4e0e56c949d9f) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_faberge.glb` | [Imperial Red Cross Easter Egg](https://sketchfab.com/3d-models/5581861292264aaab2220a9706351149) | clevelandart | CC Attribution |
+| `buit_kelk.glb` | [Chalice made of gold](https://sketchfab.com/3d-models/10ab0817519343ecb21748b0a8e3542e) | SebastianSosnowski | CC Attribution |
+| `buit_sieraden.glb` | [Victorian family heirloom jewellery](https://sketchfab.com/3d-models/5bc482245d3040c2be42e7e2dbc4b83e) | tijerin_art | CC Attribution |
+| `buit_masker.glb` | [The Mask of Agamemnon](https://sketchfab.com/3d-models/553289b777ee4c26910b09a1e78dafc1) | ingiringi | CC Attribution |
+| `buit_amulet.glb` | [Ruby amulet](https://sketchfab.com/3d-models/fdd25ac66b1749ac9ff132cbc0ef3f5a) | kingtem | CC Attribution |

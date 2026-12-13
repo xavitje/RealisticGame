@@ -1,0 +1,100 @@
+{
+ "kroon": {
+  "faces_src": 149995,
+  "faces": 149995,
+  "decimated": null,
+  "removed": [],
+  "parts": 5,
+  "size_cm": [
+   28.5,
+   29.8,
+   22.1
+  ]
+ },
+ "scepter": {
+  "faces_src": 243449,
+  "faces": 243449,
+  "decimated": null,
+  "removed": [],
+  "parts": 3,
+  "size_cm": [
+   12.7,
+   12.5,
+   107.9
+  ]
+ },
+ "ring": {
+  "faces_src": 147798,
+  "faces": 147798,
+  "decimated": null,
+  "removed": [],
+  "parts": 5,
+  "size_cm": [
+   3.8,
+   3.6,
+   2.7
+  ]
+ },
+ "faberge": {
+  "faces_src": 64484,
+  "faces": 64484,
+  "decimated": null,
+  "removed": [
+   "Icosphere"
+  ],
+  "parts": 4,
+  "size_cm": [
+   10.9,
+   11.0,
+   15.1
+  ]
+ },
+ "kelk": {
+  "faces_src": 18310,
+  "faces": 18310,
+  "decimated": null,
+  "removed": [],
+  "parts": 1,
+  "size_cm": [
+   13.1,
+   13.1,
+   22.0
+  ]
+ },
+ "sieraden": {
+  "faces_src": 47019,
+  "faces": 47019,
+  "decimated": null,
+  "removed": [],
+  "parts": 6,
+  "size_cm": [
+   44.6,
+   22.0,
+   7.4
+  ]
+ },
+ "masker": {
+  "faces_src": 250000,
+  "faces": 250000,
+  "decimated": null,
+  "removed": [],
+  "parts": 3,
+  "size_cm": [
+   29.1,
+   10.3,
+   30.0
+  ]
+ },
+ "amulet": {
+  "faces_src": 149994,
+  "faces": 149994,
+  "decimated": null,
+  "removed": [],
+  "parts": 6,
+  "size_cm": [
+   6.6,
+   1.0,
+   16.8
+  ]
+ }
+}
