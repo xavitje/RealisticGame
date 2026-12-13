@@ -1148,22 +1148,30 @@ def wc_tiles(b, m, axis, c, lo, hi, z0, z1, side, gaps=(), w=0.6, h=0.3):
     """Glazed tiles (w x h, 6 mm joints) on grout over a wall: axis 'x' = wall along x at y = c, 'y' = along y at x = c;
     side = +1/-1 the room side; gaps = (a, b) door openings left bare."""
     t, j, o = 0.008, 0.006, 0.017       # o: in front of the walls' wooden skirting (iwall, 15 mm proud; 13-12 render)
-    if axis == "x":
-        b.box("WC_grout", (lo, c, z0), (hi, c + side * o, z1), m.grout)
-    else:
-        b.box("WC_grout", (c, lo, z0), (c + side * o, hi, z1), m.grout)
+
+    def cut(a, b_):
+        """[a, b_] minus the door openings (13-12 game shot: tiles and grout stuck into / covered the doorway)."""
+        parts = [(a, b_)]
+        for ga, gb in gaps:
+            parts = [q for pa, pb in parts for q in ((pa, min(pb, ga)), (max(pa, gb), pb)) if q[1] - q[0] > 0.02]
+        return parts
+
+    def slab(ua, ub, za, zb, d0, d1, name, mat):
+        if axis == "x":
+            b.box(name, (ua, d0, za), (ub, d1, zb), mat)
+        else:
+            b.box(name, (d0, ua, za), (d1, ub, zb), mat)
+
+    g0, g1 = sorted((c, c + side * o))
+    for ua, ub in cut(lo, hi):
+        slab(ua, ub, z0, z1, g0, g1, "WC_grout", m.grout)
+    d0, d1 = sorted((c + side * o, c + side * (o + t)))
     for r, z in enumerate(np.arange(z0, z1 - h / 2, h)):
         off = (r % 2) * w / 2                                           # running bond
+        za, zb = z + j / 2, min(z + h - j / 2, z1)
         for u in np.arange(lo - off, hi, w):
-            ua, ub = max(u + j / 2, lo), min(u + w - j / 2, hi)
-            if ub - ua < 0.02 or any(ga - 0.01 < (ua + ub) / 2 < gb + 0.01 for ga, gb in gaps):
-                continue
-            za, zb = z + j / 2, min(z + h - j / 2, z1)
-            d0, d1 = sorted((c + side * o, c + side * (o + t)))
-            if axis == "x":
-                b.box("WC_tile", (ua, d0, za), (ub, d1, zb), m.wc_tile)
-            else:
-                b.box("WC_tile", (d0, ua, za), (d1, ub, zb), m.wc_tile)
+            for ua, ub in cut(max(u + j / 2, lo), min(u + w - j / 2, hi)):
+                slab(ua, ub, za, zb, d0, d1, "WC_tile", m.wc_tile)
 
 
 def wc_cubicles(b, m, props, xw, xf, y0, n, wid, z):
