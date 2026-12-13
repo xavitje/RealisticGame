@@ -85,8 +85,8 @@ if datas:
 # and a Pieter hit react. Retargeted with the existing RTG_*_to_Pieter, then renamed to <clip>_Pieter.
 OWN = {"punch_l": ("Manny", "/Game/Characters/Mannequins/Anims/Unarmed/Attack", "MM_Attack_01"),
        "punch_r": ("Manny", "/Game/Characters/Mannequins/Anims/Unarmed/Attack", "MM_Attack_02"),
-       "takedown": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_A"),
-       "taken_down": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_V")}
+       "takedown": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_A_"),
+       "taken_down": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_V_")}
 for clip, (src, folder, name) in OWN.items():
     if clip in CLIPS:
         continue  # a Mixamo file wins
