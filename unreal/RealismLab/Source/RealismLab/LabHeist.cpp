@@ -78,25 +78,25 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			Sky.IsValid() ? *Sky->GetName() : TEXT("none"));
 	}
 	const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
-	const float N = FMath::SmoothStep(2.f, -4.f, Elev);              // 0 day .. 1 night
+	const float Dark = FMath::SmoothStep(2.f, -4.f, Elev);              // 0 day .. 1 night
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
 		// under the horizon the same light is the moon: high in the south-west, faint and blue
 		Sun->SetActorRotation(Elev > -1.f ? FRotator(-Elev, 15.f * Hour - 105.f, 0.f) : FRotator(-40.f, 200.f, 0.f));
-		C->SetIntensity(FMath::Lerp(SunLux, 0.08f, N));
-		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), N));
+		C->SetIntensity(FMath::Lerp(SunLux, 0.08f, Dark));
+		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}
 	if (Sky.IsValid())
 	{
-		Sky->GetLightComponent()->SetIntensity(FMath::Lerp(SkyIntensity, 0.05f, N));
+		Sky->GetLightComponent()->SetIntensity(FMath::Lerp(SkyIntensity, 0.05f, Dark));
 	}
 	if (Night.IsValid())
 	{
-		Night->Settings.AutoExposureMinBrightness = Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, N));
-		Night->BlendWeight = N > 0.f ? 1.f : 0.f;                         // by day the level's own exposure, untouched
+		Night->Settings.AutoExposureMinBrightness = Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
+		Night->BlendWeight = Dark > 0.f ? 1.f : 0.f;                         // by day the level's own exposure, untouched
 	}
-	const bool bNight = N > 0.5f;
+	const bool bNight = Dark > 0.5f;
 	if (bNight != bNightLights || GetWorld()->GetTimeSeconds() > NextLightScan)
 	{
 		bNightLights = bNight;
