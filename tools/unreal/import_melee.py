@@ -11,7 +11,6 @@ SRC = ROOT / "assets" / "anim_src" / "mixamo_melee"
 RAW, OUT = "/Game/Anim/Melee/Mixamo", "/Game/Anim/Melee"
 CLIPS = [c for c in ["punch_l", "punch_r", "hit_face", "dodge", "takedown", "taken_down", "whistle", "carry", "drag"]
          if (SRC / f"{c}.fbx").exists()]
-assert CLIPS, f"no clips in {SRC}"
 eal = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
@@ -26,7 +25,7 @@ def imported(name):
 
 mesh = None
 anims = []
-for clip in CLIPS:
+for clip in CLIPS:  # may be empty: the in-project clips below still run
     t = unreal.AssetImportTask()
     t.filename, t.destination_path = str(SRC / f"{clip}.fbx"), f"{RAW}/{clip}"
     t.automated, t.replace_existing, t.save = True, True, True
@@ -56,14 +55,14 @@ def ik_rig(name, skm):
     return rig
 
 
-src_rig = ik_rig("IK_Mixamo", mesh)
+src_rig = ik_rig("IK_Mixamo", mesh) if mesh else None
 pieter = unreal.load_asset("/Game/Anim/RTG_Manny_to_Pieter")
 tgt_rig = unreal.IKRetargeterController.get_controller(pieter).get_ik_rig(unreal.RetargetSourceOrTarget.TARGET)
 tgt_mesh = unreal.load_asset("/Game/MetaHumans/Pieter_Heist/Body/SKM_Pieter_Heist_BodyMesh")
 assert tgt_rig and tgt_mesh
 rtg_path = "/Game/Anim/RTG_Mixamo_to_Pieter"
 rtg = unreal.load_asset(rtg_path) if eal.does_asset_exist(rtg_path) else None
-if rtg is None:
+if rtg is None and CLIPS:
     rtg = tools.create_asset("RTG_Mixamo_to_Pieter", "/Game/Anim", unreal.IKRetargeter, unreal.IKRetargetFactory())
     c = unreal.IKRetargeterController.get_controller(rtg)
     c.set_ik_rig(unreal.RetargetSourceOrTarget.SOURCE, src_rig)
@@ -78,8 +77,36 @@ for clip in CLIPS:
     if eal.does_asset_exist(p):
         eal.delete_asset(p)
 datas = [reg.get_asset_by_object_path(a.get_path_name()) for a in anims]
-unreal.IKRetargetBatchOperation.duplicate_and_retarget(datas, mesh, tgt_mesh, rtg, search="", replace="", prefix="",
-                                                       suffix="_Pieter", target_path=OUT, include_referenced_assets=False)
+if datas:
+    unreal.IKRetargetBatchOperation.duplicate_and_retarget(datas, mesh, tgt_mesh, rtg, search="", replace="", prefix="",
+                                                           suffix="_Pieter", target_path=OUT, include_referenced_assets=False)
+
+# Clips the project already has (found 13-12): UE5 mannequin punches, the UEFN takedown pair (attacker _A, victim _V)
+# and a Pieter hit react. Retargeted with the existing RTG_*_to_Pieter, then renamed to <clip>_Pieter.
+OWN = {"punch_l": ("Manny", "/Game/Characters/Mannequins/Anims/Unarmed/Attack", "MM_Attack_01"),
+       "punch_r": ("Manny", "/Game/Characters/Mannequins/Anims/Unarmed/Attack", "MM_Attack_02"),
+       "takedown": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_A"),
+       "taken_down": ("UEFN", "/Game/Characters/UEFN_Mannequin/Animations/Interactions/Takedowns", "M_relaxed_takedown_stand_B_V")}
+for clip, (src, folder, name) in OWN.items():
+    if clip in CLIPS:
+        continue  # a Mixamo file wins
+    hits = [a for a in reg.get_assets_by_path(folder, recursive=True)
+            if str(a.asset_name) == name and str(a.asset_class_path.asset_name) == "AnimSequence"]
+    if not hits:
+        unreal.log_warning(f"[melee] {clip}: {folder}/{name} not found")
+        continue
+    r = unreal.load_asset(f"/Game/Anim/RTG_{src}_to_Pieter")
+    smesh = unreal.IKRigController.get_controller(
+        unreal.IKRetargeterController.get_controller(r).get_ik_rig(unreal.RetargetSourceOrTarget.SOURCE)).get_skeletal_mesh()
+    for old in (f"{OUT}/{clip}_Pieter", f"{OUT}/{name}_Pieter"):
+        if eal.does_asset_exist(old):
+            eal.delete_asset(old)
+    unreal.IKRetargetBatchOperation.duplicate_and_retarget(hits, smesh, tgt_mesh, r, search="", replace="", prefix="",
+                                                           suffix="_Pieter", target_path=OUT, include_referenced_assets=False)
+    assert eal.rename_asset(f"{OUT}/{name}_Pieter", f"{OUT}/{clip}_Pieter"), clip
+hit = f"{OUT}/hit_face_Pieter"
+if "hit_face" not in CLIPS and not eal.does_asset_exist(hit):
+    eal.duplicate_asset("/Game/Anim/Pieter/Action/MM_HitReact_Front_Med_01_Pieter", hit)
 eal.save_directory(OUT, only_if_is_dirty=False, recursive=False)
 reg.scan_paths_synchronous([OUT], True)
 for a in reg.get_assets_by_path(OUT, recursive=False):
