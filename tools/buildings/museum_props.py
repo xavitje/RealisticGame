@@ -24,6 +24,10 @@ _packs = {}
 _stripped = set()
 
 
+# Unreal-only material fixes (Rafi 13-12: dark, faceted sinks; black dryer): Unreal reads a missing glTF metallicFactor
+# as 1 (full metal), a 0.1 roughness ceramic mirrors the dark room, and the urinal's spec/gloss source exports IOR 1000.
+UE_MAT = {"wc_wastafel": {"Roughness": 0.35}, "wc_handdroger": {"Metallic": 0.0, "Roughness": 0.45},
+          "wc_urinoir": {"Roughness": 0.3, "IOR": 1.5, "Metallic": 0.0}}
 KEEP_LOOSE = {"slagboom"}      # long thin parts that belong (the barrier arm: few vertices, 7 m from the cabinet)
 
 
@@ -170,6 +174,10 @@ def for_unreal(name, out_dir):
         bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
+    for mat in {ms.material for ms in j.material_slots if ms.material and ms.material.use_nodes} if name in UE_MAT else ():
+        for nd in [nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED"]:
+            for k, v in UE_MAT[name].items():
+                nd.inputs[k].default_value = v
     if j.data.shape_keys:
         j.shape_key_clear()          # a shape key (Poly Haven rims) makes Unreal's glTF import a skeletal mesh
     bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{safe(name)}.glb"), use_selection=True, export_format="GLB",
