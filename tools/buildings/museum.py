@@ -575,6 +575,7 @@ def build(coll, mats, rng):
     b.box("Hall_floor", (CX0, CY0, PL - 0.3), (CX1, CY1, PL), m.floor)
     roofs(b, m)
     LAMPS.clear()
+    LOOT.clear()
     rprops, idoors, h0, h1 = wings(b, m, rng)
     slabs(b, m, h0, h1)
     lining(b, m)
@@ -749,6 +750,16 @@ YB, YB1 = YI1 + 5.0, YI1 + CW     # back corridor wall: ground floor (wide, for 
 LINES = []                        # (f, u0, u1, holes) of every facade: plaster lining inside
 LAMPS = []                        # room lamps (local), Unreal point lights
 CCTV = []                         # security cameras: dict(pos, tgt, screen = the monitor face object name)
+LOOT = []                         # heist step 3 (Rafi approved the models 13-12): game ALabLoot actors, not static props
+# file: (English, Dutch, value EUR, seconds to take). The models are assets/museum_props/buit_*.glb (CREDITS.md).
+LOOT_INFO = {"buit_kroon": ("The royal crown", "De koningskroon", 12_000_000, 10.0),
+             "buit_scepter": ("The sceptre", "De scepter", 4_000_000, 7.0),
+             "buit_faberge": ("Faberge egg", "Fabergé-ei", 8_000_000, 6.0),
+             "buit_masker": ("Gold mask of Agamemnon", "Gouden masker van Agamemnon", 6_000_000, 6.0),
+             "buit_sieraden": ("Victorian jewellery", "Victoriaanse sieraden", 1_500_000, 6.0),
+             "buit_kelk": ("Gold chalice", "Gouden kelk", 900_000, 5.0),
+             "buit_amulet": ("Ruby amulet", "Robijnen amulet", 600_000, 4.0),
+             "buit_ring": ("Ruby and pearl ring", "Ring met robijnen en parels", 400_000, 4.0)}
 PUBLIC_DOORS = []                 # Rafi 13-12: visitors' doors as moving leaves (open by day, locked after closing)
 YS = (30.5, 50.0, 69.5)           # partitions in the side wings (on window piers)
 
@@ -893,17 +904,13 @@ def sign(b, m, x, y, nx, ny, z, text, size=0.22, mat=None, plate=None):
 
 
 def case(b, m, x, y, z0, w, d, n, rng, h=0.95):
-    """Display case: wooden plinth, glass hood, n items (gold, red, green, white bits) on a dark cloth."""
+    """Display case: wooden plinth, glass hood over a dark cloth (z0 + h + 0.02). The contents are real models placed
+    by the caller (n is unused: the old gold/red/green blocks are gone, Rafi wants no procedural goods)."""
     b.box("Case_base", (x - w / 2, y - d / 2, z0), (x + w / 2, y + d / 2, z0 + h), m.wood, bevel=0.01)
     z = z0 + h
     b.box("Case_cloth", (x - w / 2 + 0.05, y - d / 2 + 0.05, z), (x + w / 2 - 0.05, y + d / 2 - 0.05, z + 0.02), m.velvet)
     b.box("Case_glass", (x - w / 2, y - d / 2, z), (x + w / 2, y + d / 2, z + 0.55), m.glass)
     b.box("Case_lid", (x - w / 2 - 0.01, y - d / 2 - 0.01, z + 0.55), (x + w / 2 + 0.01, y + d / 2 + 0.01, z + 0.58), m.iron)
-    for _ in range(n):
-        px, py = rng.uniform(x - w / 2 + 0.15, x + w / 2 - 0.15), rng.uniform(y - d / 2 + 0.12, y + d / 2 - 0.12)
-        s = rng.uniform(0.03, 0.08)
-        mt = rng.choice((m.gold, m.gold, m.gold, m.red, m.green, m.white))
-        b.box("Jewel", (px - s, py - s, z + 0.02), (px + s, py + s, z + 0.02 + rng.uniform(0.02, 0.12)), mt)
 
 
 def lamp(b, m, x, y, zc, kind="pendant"):
@@ -1548,9 +1555,13 @@ def egypt(b, m, rng):
     props.append(("ramses", xm - 1.5, ym - 5.0, plinth(b, m, xm - 1.5, ym - 5.0, z, 1.6, 0.6, m.stone), 90.0, 2.4))
     props.append(("sekhmet", xm - 1.5, ym + 5.0, plinth(b, m, xm - 1.5, ym + 5.0, z, 0.9, 0.5, m.stone), 90.0, 1.6))
     # room 3: glass cases with small finds, cabinets on the corridor wall
+    finds = iter([n for n in ("kat_beeld", "thoth", "kat_gayer_anderson", "stele", "griekse_kruik", "anubis:0") if have(n.partition(":")[0])] * 2)
     for y in np.linspace(a3 + 3.5, b3 - 3.5, 3):
         for x in (xm - 2.2, xm + 2.2):
             case(b, m, x, y, z, 1.4, 0.8, 7, rng)
+            n = next(finds, None)
+            if n:
+                props.append((n, x, y, z + 0.97, 90.0, 0.3))
     for y in (a3 + 4.0, b3 - 4.0):
         props.append(("showcases_pack", x1 - 0.45, y, z, 180.0, 2.0))
     for y, n, h, ph in zip(np.linspace(a3 + 3.0, b3 - 3.0, 4), ("kat_beeld", "kat_gayer_anderson", "stele", "thoth"),
@@ -1946,16 +1957,17 @@ def treasury(b, m, rng):
                 depth=0.03)
     for x, y in ((29.6, 26.6), (34.4, 26.6), (29.6, 29.5), (34.4, 29.5)):
         case(b, m, x, y, zd, 1.6, 0.8, 9, rng)
-    # the crown in the middle: a pillar, a glass cube, a gold ring of points with red and green stones
+    zc = zd + 0.97                                          # on the case cloth
+    # (file, x, y, z, yaw, height m, roll deg); the sceptre (1.08 m) lies along its case (roll 90 + yaw 90)
+    for it in (("buit_sieraden", 29.6, 26.6, zc, 0.0, 0.07, 0.0),
+               ("buit_ring", 34.1, 26.6, zc, 0.0, 0.027, 0.0), ("buit_amulet", 34.7, 26.6, zc, 0.0, 0.17, 0.0),
+               ("buit_faberge", 29.2, 29.5, zc, 0.0, 0.15, 0.0), ("buit_kelk", 30.0, 29.5, zc, 0.0, 0.22, 0.0),
+               ("buit_scepter", 34.4, 29.5, zc + 0.065, 90.0, 1.08, 90.0),     # rolled: pos = its bounds centre
+               ("buit_kroon", 32.0, 28.0, zd + 1.22, 0.0, 0.22, 0.0)):  # the crown on its cushion under the glass cube
+        LOOT.append(it)
+    # the crown in the middle: a pillar, a glass cube
     b.box("Crown_pillar", (31.6, 27.6, zd), (32.4, 28.4, zd + 1.15), m.marble, bevel=0.02)
     b.box("Crown_cushion", (31.75, 27.75, zd + 1.15), (32.25, 28.25, zd + 1.22), m.velvet, bevel=0.02)
-    for k in range(12):
-        a = 2 * math.pi * k / 12
-        px, py = 32.0 + 0.16 * math.cos(a), 28.0 + 0.16 * math.sin(a)
-        b.box("Crown", (px - 0.035, py - 0.035, zd + 1.22), (px + 0.035, py + 0.035, zd + (1.42 if k % 2 else 1.34)), m.gold)
-        if k % 3 == 0:
-            b.box("Crown_stone", (px - 0.02, py - 0.02, zd + 1.28), (px + 0.02, py + 0.02, zd + 1.32),
-                  m.red if k % 2 == 0 else m.green)
     b.box("Crown_glass", (31.65, 27.65, zd + 1.15), (32.35, 28.35, zd + 1.75), m.glass)
     LAMPS.extend([(30.0, 28.0, zt + 1.5), (34.0, 28.0, zt + 1.5)])
     return [("keypad", door[1] + 0.25, y0 - 0.06, zd + 1.33, 180.0, 0.25), ("cctv", x0 + 0.1, y0 + 0.1, zt - 0.3, 225.0, 0.3),
@@ -2248,6 +2260,9 @@ def export(b, m, extra):
     info["notes"] = [dict(pos=city((11.0, 92.1, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
+    info["loot"] = [dict(file=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta), height=h, roll=roll,
+                         name_en=LOOT_INFO[n][0], name_nl=LOOT_INFO[n][1], value=LOOT_INFO[n][2], take=LOOT_INFO[n][3])
+                    for n, x, y, z, yaw, h, roll in LOOT if have(n)]
     import museum_props                                    # natural height of props placed at their own size
     nat = {n: museum_props.load(n)[2].z - museum_props.load(n)[1].z for n, *_, h in extra["props"] if not h}
     info["props"] = [dict(name=n.replace(":", "_").replace(",", "_"), file=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta),
