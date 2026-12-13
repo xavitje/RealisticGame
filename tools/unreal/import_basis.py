@@ -58,6 +58,7 @@ def main():
                    M_Glass=bl.master_glass(), M_PaintMetal=bl.master_paint_metal())
     for m in masters.values():     # recreated masters lose the flag: Map Check then hides the viewport (no screenshots)
         m.set_editor_property("used_with_nanite", True)
+        m.set_editor_property("used_with_instanced_static_meshes", True)     # the Wereld draws props as ISM (13-12)
         eal.save_loaded_asset(m)
     wood = bl.scan_textures("weathered_planks")
     mi = {}

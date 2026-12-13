@@ -458,6 +458,7 @@ def nanite_usage():
     bad, done = [], []
     for m in base.values():
         unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
     # Package has no is_dirty() in UE 5.8 python; ask the editor which packages are dirty instead
     dirty = {x.get_name() for x in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
     for p, m in base.items():
