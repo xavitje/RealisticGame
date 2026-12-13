@@ -78,7 +78,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			Sky.IsValid() ? *Sky->GetName() : TEXT("none"));
 	}
 	const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
-	const float Dark = FMath::SmoothStep(2.f, -4.f, Elev);              // 0 day .. 1 night
+	const float Dark = 1.f - FMath::SmoothStep(-4.f, 2.f, Elev);             // 0 day .. 1 night
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
