@@ -31,6 +31,12 @@ public:
 	/** Server: a guard with his own key/pass opens or closes it without code (heist step 1). Closing locks it. */
 	void ForceOpen(bool bOn) { if (HasAuthority()) { bOpen = bOn; bUnlocked = bOn; } }
 	UFUNCTION(BlueprintPure, Category = "Museum") bool NeedsCode() const { return bNeedsCode; }
+	/** Rafi 13-12: a public door (main entrance, shop exit) after closing time: shut and locked, only a lockpick opens it. */
+	bool NeedsLockpick() const { return bPublic && !bUnlocked && !bOpen; }
+	/** Server: the lock is picked (or the morning staff unlock it). */
+	void Unlock();
+	/** Server, ALabHeistState: opening hours start (open, unlocked) or end (shut, locked). */
+	void SetOpenHours(bool bOpenHours) { if (HasAuthority() && bPublic) { bOpen = bOpenHours; bUnlocked = bOpenHours; } }
 	/** 0 = no card needed. */
 	UFUNCTION(BlueprintPure, Category = "Museum") int32 GetCardLevel() const { return bCardRequired ? CardLevel : 0; }
 
@@ -50,6 +56,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Museum") bool bCardRequired = false;
 	/** The pass level needed, 0 = no pass (1 staff, 2 depot / security, 3 vault). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Museum") int32 CardLevel = 0;
+	/** Visitors' door: open in opening hours, locked after closing (museum.json "public"). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Museum") bool bPublic = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Museum") float LockpickTime = 9.f;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -58,6 +67,8 @@ protected:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	/** The other leaf of a double public door (within 4 m): opened, closed and unlocked together. */
+	void ForPartners(TFunctionRef<void(AMuseumDoor*)> Do);
 	UPROPERTY(Replicated) bool bOpen = false;
 	UPROPERTY(Replicated) bool bUnlocked = false;
 	float T = 0.f;              // 0 closed .. 1 open (each machine animates it locally)

@@ -27,6 +27,7 @@ void AMuseumDoor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(AMuseumDoor, bUnlocked);
 	DOREPLIFETIME(AMuseumDoor, bCardRequired);
 	DOREPLIFETIME(AMuseumDoor, CardLevel);
+	DOREPLIFETIME(AMuseumDoor, bPublic);
 }
 
 void AMuseumDoor::BeginPlay()
@@ -79,13 +80,43 @@ bool AMuseumDoor::TryUse(APawn* User)
 		UE_LOG(LogTemp, Warning, TEXT("[museum] %s is locked: code needed (museum.code 1234)"), *GetName());
 		return true;      // handled: the player stood at the keypad
 	}
-	bOpen = !bOpen;
-	if (!bOpen)
+	if (NeedsLockpick())
 	{
-		bUnlocked = false;    // closing locks it again
+		return true;          // locked for the night (ULabPlayerComponent starts the lockpicking)
 	}
+	bOpen = !bOpen;
+	if (!bOpen && !bPublic)
+	{
+		bUnlocked = false;    // closing locks it again (a public door stays as the clock left it)
+	}
+	const bool bNow = bOpen;
+	ForPartners([bNow](AMuseumDoor* D) { D->bOpen = bNow; });
 	UE_LOG(LogTemp, Warning, TEXT("[museum] %s %s"), *GetName(), bOpen ? TEXT("opens") : TEXT("closes"));
 	return true;
+}
+
+void AMuseumDoor::Unlock()
+{
+	if (HasAuthority())
+	{
+		bUnlocked = true;
+		ForPartners([](AMuseumDoor* D) { D->bUnlocked = true; });
+	}
+}
+
+void AMuseumDoor::ForPartners(TFunctionRef<void(AMuseumDoor*)> Do)
+{
+	if (!bPublic)
+	{
+		return;
+	}
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && It->bPublic && FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 400.f)
+		{
+			Do(*It);
+		}
+	}
 }
 
 bool AMuseumDoor::EnterCode(const FString& Typed)

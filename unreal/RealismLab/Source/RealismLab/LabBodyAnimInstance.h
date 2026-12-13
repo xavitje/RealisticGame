@@ -47,6 +47,7 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	FAnimNode_SequencePlayer_Standalone Swim;
 	FAnimNode_TwoWayBlend SwimBlend;
 	UAnimSequenceBase* WantSwim = nullptr;
+	bool bRestartSwim = false;     // PlayBody: the same clip again from the start (a second punch)
 	float SwimW = 0.f, TargetSwim = 0.f;
 	FAnimNode_SequencePlayer_Standalone Low;     // layer 0: weapon held forward at the hip (frozen frame)
 	FAnimNode_SequencePlayer_Standalone Aim;     // layer 1: raised to the eye (right mouse)
@@ -56,6 +57,7 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	FAnimNode_LayeredBoneBlend ActBlend;
 	UAnimSequenceBase* WantAct = nullptr;
 	bool bRestartAct = false;
+	bool bActLoop = false;         // SetUpperLoop: a held upper-body clip (carrying a body) instead of a one-shot
 	float ActTime = 0.f, ActLen = 0.f, ActPeak = 0.f;
 	// additive clips (fire kick, hit reactions: differences to a pose) go on top of everything with ApplyAdditive;
 	// played as a pose they collapsed the upper body (Rafi 30-11: "bij schieten verdwijnt het bovenlijf")
@@ -104,6 +106,11 @@ public:
 	void SetSwim(UAnimSequenceBase* Clip, bool bLoop = true);
 	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */
 	void PlayAction(UAnimSequenceBase* Clip, float Weight = 1.f);
+	/** Melee / takedown / dodge (13-12): a whole-body clip over the driver's pose (the swim channel), from the start.
+	 *  Null blends back to the driver over 0.3 s. */
+	void PlayBody(UAnimSequenceBase* Clip, bool bLoop = false);
+	/** An upper-body clip held in a loop over the walk (carrying, dragging); null ends it. */
+	void SetUpperLoop(UAnimSequenceBase* Clip);
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override { return new FLabBodyProxy(this); }

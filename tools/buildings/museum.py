@@ -325,13 +325,8 @@ def centre(b, m, rng):
     b.prism("Archivolt", f, arc(w / 2, dz, 2.15, 0.0, math.pi) + arc(w / 2, dz, 1.8, math.pi, 0.0), -0.1, 0.02,
             m.stone)
     b.prism("Fanlight", f, arc(w / 2, dz, 1.75, 0.0, math.pi), 0.3, 0.31, m.glass)
-    for s in (0, 1):
-        a = door[0] + s * 1.8
-        b.fbox("Door_leaf", f, a + 0.03, a + 1.77, 0.32, 0.4, PL, dz, m.door)
-        b.fbox("Door_panel", f, a + 0.25, a + 1.55, 0.3, 0.32, PL + 0.4, PL + 2.0, m.door)
-        b.fbox("Door_panel", f, a + 0.25, a + 1.55, 0.3, 0.32, PL + 2.4, dz - 0.3, m.door)
-        b.fbox("Door_knob", f, a + (1.6 if s == 0 else 0.1), a + (1.7 if s == 0 else 0.2), 0.22, 0.3, PL + 1.0,
-               PL + 1.2, m.gold)
+    # the two oak leaves move (museum_voordeur, door_leaves()): open in opening hours, locked after closing (Rafi 13-12)
+    public_pair(f, door[0] + 0.03, door[1] - 0.03, 0.36, PL, dz - PL, "museum_voordeur")
     b.fbox("Door_transom", f, door[0], door[1], 0.25, 0.42, dz - 0.05, dz + 0.1, m.stone)
     # the stair: 8 steps from the quay up to the bel-etage, as wide as the centre front
     n = 8
@@ -413,16 +408,23 @@ def pavilion(b, m, rng, west, front):
         plain(b, m, f, i0, i1, E - 0.7, EP)
 
 
+def public_pair(f, ua, ub, w, z, h, mesh):
+    """Two leaves hinged at ua and ub (facade u) meeting in the middle, w deep in the wall, opening inwards. Each leaf
+    lies along +dir from its hinge: the left one along the facade, the right one against it (it opens the other way)."""
+    use = f.p((ua + ub) / 2, -0.9, z)
+    for u, sgn in ((ua, 1.0), (ub, -1.0)):
+        PUBLIC_DOORS.append(dict(kind="hinged", mesh=mesh, pos=list(f.p(u, w, z)), dir=list(f.d * sgn), width=(ub - ua) / 2,
+                                 height=h, use_pos=list(use), public=True, code=False, card=0,
+                                 open_angle=-95.0 if sgn > 0 else 95.0))
+
+
 def shop_door(b, m, f, a, d, z0, z1):
     """Glass double door of the shop to the side street, a stone surround and steps down to the street."""
     for u in (a - 0.25, d):
         b.fbox("Door_surround", f, u, u + 0.25, -0.12, T, z0, z1 + 0.25, m.stone)
     b.fbox("Door_surround", f, a - 0.25, d + 0.25, -0.15, T, z1, z1 + 0.35, m.stone)
     b.fbox("Shop_door_frame", f, a, d, 0.15, 0.25, z1 - 0.08, z1, m.iron)
-    for s in (0, 1):
-        u = a + s * (d - a) / 2
-        b.fbox("Shop_door", f, u + 0.02, u + (d - a) / 2 - 0.02, 0.17, 0.23, z0, z1 - 0.08, m.iron)
-        b.fbox("Shop_door_glass", f, u + 0.1, u + (d - a) / 2 - 0.1, 0.165, 0.235, z0 + 0.12, z1 - 0.2, m.glass)
+    public_pair(f, a + 0.02, d - 0.02, 0.2, z0, z1 - 0.08 - z0, "museum_winkeldeur")      # glass leaves, door_leaves()
     n = 6
     for k in range(n):                                     # steps down to the street
         b.fbox("Shop_step", f, a - 0.4, d + 0.4, -(n - k) * 0.3, 0.0, 0.0, z0 * (k + 1) / n, m.blue)
@@ -538,6 +540,7 @@ def build(coll, mats, rng):
     facade(b, m, F(L, PAV, 0, 1), 0.0, DP - 2 * PAV, rng, ext=(False, False))
     facade(b, m, F(0, DP - PAV, 0, -1), 0.0, DP - 2 * PAV, rng, ext=(False, False))
     # back with the loading dock (the back facade runs from x = L - PAV to PAV)
+    PUBLIC_DOORS.clear()
     fb = F(L - PAV, DP, -1, 0)
     u0, u1 = L - PAV - DOCK[1], L - PAV - DOCK[0]
     dh, dopen, doors = dock(b, m, fb, u0, u1)
@@ -579,7 +582,7 @@ def build(coll, mats, rng):
     props.append(("industrial_wall_lamp", kp[0], kp[1] + 0.02, kp[2] + 0.95, math.degrees(math.atan2(fb.d.y, fb.d.x)), 0.35))
     LAMPS.append((kp[0], kp[1] + 0.6, kp[2] + 1.0))
     props.append(("pallets", 32.0, DP + 1.6, DOOR_Z0, 0.0, 0.6))      # on the platform between the doors
-    return b, m, dict(doors=doors + idoors, props=props)
+    return b, m, dict(doors=doors + idoors + PUBLIC_DOORS, props=props)
 
 
 def f_len(f):
@@ -741,6 +744,7 @@ YB, YB1 = YI1 + 5.0, YI1 + CW     # back corridor wall: ground floor (wide, for 
 LINES = []                        # (f, u0, u1, holes) of every facade: plaster lining inside
 LAMPS = []                        # room lamps (local), Unreal point lights
 CCTV = []                         # security cameras: dict(pos, tgt, screen = the monitor face object name)
+PUBLIC_DOORS = []                 # Rafi 13-12: visitors' doors as moving leaves (open by day, locked after closing)
 YS = (30.5, 50.0, 69.5)           # partitions in the side wings (on window piers)
 
 
@@ -1965,6 +1969,10 @@ def context(coll):
     return out
 
 
+def leaf_mesh(d):
+    return d.get("mesh") or ("museum_rolluik" if d["kind"] == "roller" else "museum_deur")
+
+
 def door_leaves(m, doors):
     """The moving door leaves, each in its own frame (origin = bottom of the leaf at its hinge or middle, x along
     the wall): museum_rolluik (slatted steel, 3.6 x 3.8 m, origin bottom middle) and museum_deur (steel staff door,
@@ -1988,7 +1996,32 @@ def door_leaves(m, doors):
     b2.fbox("Staff_handle", f, w - 0.2, w - 0.08, -0.08, -0.025, 1.0, 1.04, m.iron)
     b2.fbox("Staff_kick", f, 0.05, w - 0.05, -0.03, -0.025, 0.05, 0.35, m.iron)
     b2.fbox("Staff_window", f, 0.3, w - 0.3, -0.03, -0.024, 1.5, 2.0, m.glass)
-    return {"museum_rolluik": rolluik, "museum_deur": b2.objs}
+    out = {"museum_rolluik": rolluik, "museum_deur": b2.objs}
+    # Rafi 13-12: the visitors' doors. Main entrance: tall oak leaf, two raised panels and a brass knob on both faces
+    # (the right leaf is the same mesh turned round); shop exit: a steel-framed glass leaf with a push bar
+    v = next((d for d in doors if d.get("mesh") == "museum_voordeur"), None)
+    if v:
+        b3 = B(coll)
+        w, h = v["width"], v["height"]
+        b3.fbox("Front_leaf", f, 0.0, w, -0.04, 0.04, 0.0, h, m.door)
+        for side in (-1, 1):
+            w0, w1 = (-0.06, -0.04) if side < 0 else (0.04, 0.06)
+            b3.fbox("Front_panel", f, 0.22, w - 0.22, w0, w1, 0.4, 2.0, m.door)
+            b3.fbox("Front_panel", f, 0.22, w - 0.22, w0, w1, 2.4, h - 0.3, m.door)
+            b3.fbox("Front_knob", f, w - 0.17, w - 0.07, w0 * 3 if side < 0 else w1, w0 if side < 0 else w1 * 3, 1.0, 1.2,
+                    m.gold)
+        out["museum_voordeur"] = b3.objs
+    g = next((d for d in doors if d.get("mesh") == "museum_winkeldeur"), None)
+    if g:
+        b4 = B(coll)
+        w, h = g["width"], g["height"]
+        for u0, u1, z0, z1 in ((0.0, 0.08, 0.0, h), (w - 0.08, w, 0.0, h), (0.0, w, 0.0, 0.12), (0.0, w, h - 0.08, h)):
+            b4.fbox("Shop_leaf_frame", f, u0, u1, -0.03, 0.03, z0, z1, m.iron)
+        b4.fbox("Shop_leaf_glass", f, 0.08, w - 0.08, -0.005, 0.005, 0.12, h - 0.08, m.glass)
+        b4.fbox("Shop_leaf_bar", f, 0.12, w - 0.12, -0.08, -0.05, 1.0, 1.05, m.steel)
+        b4.fbox("Shop_leaf_bar", f, 0.12, w - 0.12, 0.05, 0.08, 1.0, 1.05, m.steel)
+        out["museum_winkeldeur"] = b4.objs
+    return out
 
 
 def export(b, m, extra):
@@ -2069,10 +2102,12 @@ def export(b, m, extra):
     info["doors"] = []
     for d in extra["doors"]:
         yaw = math.degrees(math.atan2(d["dir"][1], d["dir"][0]) + theta)
-        info["doors"].append(dict(kind=d["kind"], mesh="museum_rolluik" if d["kind"] == "roller" else "museum_deur",
+        info["doors"].append(dict(kind=d["kind"], mesh=leaf_mesh(d),
                                   pos=city(d["pos"]), yaw=yaw, height=d["height"], use=city(d["use_pos"]),
                                   # access: the staff entrance outside a pin code, the staff doors inside a pass (Rafi 01-12)
-                                  code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0)))
+                                  code=d.get("code", d["kind"] == "keypad"), card=d.get("card", 0),
+                                  # the visitors' doors (Rafi 13-12): open by day, after closing only a lockpick
+                                  public=d.get("public", False), open_angle=d.get("open_angle", -95.0)))
     # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
     info["cards"] = [dict(pos=city((11.5, 92.3, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
     # beside it a note with a code on it (game: tag lab_note, E shows the code of the nearest pin door; M1 01-12)
@@ -2154,7 +2189,7 @@ def main():
     leaves = door_leaves(m, extra["doors"])
     for d in extra["doors"]:
         mw = Matrix.Translation(d["pos"]) @ Matrix.Rotation(math.atan2(d["dir"][1], d["dir"][0]), 4, "Z")
-        for o in leaves["museum_rolluik" if d["kind"] == "roller" else "museum_deur"]:
+        for o in leaves[leaf_mesh(d)]:
             c = o.copy()
             c.matrix_world = mw @ o.matrix_world
             sc.collection.objects.link(c)

@@ -10,6 +10,11 @@ class USoundAttenuation;
 class UMaterialInterface;
 class UStaticMesh;
 class UAnimSequenceBase;
+class APawn;
+
+/** Whole-body clips of the heist melee (LabMelee.cpp loads /Game/Anim/Melee/<name>_Pieter). */
+enum class ELabBodyClip : uint8 { PunchL, PunchR, HitFace, Dodge, Takedown, TakenDown, Whistle, Carry, Drag, Count };
+enum class ELabMeleeSound : uint8 { Punch1, Punch2, Swish, BodyFall, Whistle, Lockpick, Count };
 
 /**
  * Game M2 "Vuurgevechten": health and shooting for a player (and later the enemies). Left mouse fires the gun in the
@@ -54,6 +59,28 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsBeingRevived() const { return bReviving; }
 	/** Where the downed body lies (the ragdoll's pelvis). */
 	FVector GetDownLocation() const;
+
+	// ---- heist (Rafi 13-12): fists, dodge, the takedown from behind, carrying / dragging a body, whistling (LabMelee.cpp)
+	/** Left mouse with empty hands: a punch (server: who is hit in front of him). Guards use it too. */
+	void Punch();
+	/** Dodge key (DodgeLocal): a quick step sideways / back (the move keys pick the side); a punch misses meanwhile. */
+	bool IsDodging() const;
+	/** Whistle key: a short whistle; guards that hear it come and look where it came from. */
+	void Whistle();
+	/** Server: a melee / stealth sound (ELabMeleeSound) at At on every machine. */
+	UFUNCTION(NetMulticast, Unreliable) void MulticastSound(uint8 Sound, FVector_NetQuantize At);
+	/** Server: play a whole-body melee clip on every machine (punch, dodge, takedown, being taken down). */
+	UFUNCTION(NetMulticast, Reliable) void MulticastBodyClip(uint8 Clip);
+	/** Server: this pawn takes Victim down from behind (both clips, he goes limp at the end). */
+	void StartTakedown(APawn* Victim);
+	bool IsBusy() const;       // in a takedown or a punch: no walking, no other action
+	/** Server: start / stop hauling a knocked-out body: drag by the collar, or over the shoulder (bCarry). */
+	void StartHaul(APawn* Body, bool bCarry);
+	void StopHaul();
+	APawn* GetHauled() const { return Hauled; }
+	bool IsCarrying() const { return Hauled && bHaulCarry; }
+	/** A body being hauled by someone (so nobody else grabs it, and its pass prompt still works). */
+	bool IsHauledBySomeone() const;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -146,4 +173,34 @@ private:
 	FName MeshProfile;
 	void FinishRevive();
 	void GoDown();
+
+	// ---- melee (LabMelee.cpp)
+	void LoadMelee();
+	void PlayBodyClipLocal(uint8 Clip);
+	void TickMelee(float DeltaTime);
+	void DodgeLocal();
+	void WhistleLocal() { Whistle(); }
+	void LandPunch();
+	UFUNCTION(Server, Reliable) void ServerPunch();
+	UFUNCTION(Server, Reliable) void ServerDodge(FVector_NetQuantizeNormal Dir);
+	UFUNCTION(Server, Reliable) void ServerWhistle();
+	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> BodyClips;      // ELabBodyClip order
+	UPROPERTY() TArray<TObjectPtr<USoundBase>> MeleeSounds;           // ELabMeleeSound order
+	UPROPERTY() TObjectPtr<UInputAction> DodgeAction;
+	UPROPERTY() TObjectPtr<UInputAction> WhistleAction;
+	UPROPERTY() TObjectPtr<UInputAction> CarryAction;
+	void CarryLocal() { ServerCarry(); }
+	UFUNCTION(Server, Reliable) void ServerCarry();
+	UPROPERTY() TObjectPtr<class UPhysicsHandleComponent> Handle;
+	UPROPERTY(Replicated) TObjectPtr<APawn> Hauled;
+	UPROPERTY(Replicated) bool bHaulCarry = false;
+	UPROPERTY(Replicated) float DodgeUntil = 0.f;      // server world time
+	UPROPERTY(Replicated) float BusyUntil = 0.f;
+	float NextPunch = 0.f;
+	float BodyClipUntil = 0.f;      // this machine: when the whole-body clip blends back to the walk
+	bool bFrozeBusy = false;        // this machine stopped his movement for a takedown
+	int32 PunchSide = 0;
+	TWeakObjectPtr<APawn> TakedownVictim;
+	TWeakObjectPtr<APawn> HandleBody;          // the body the local physics handle holds (each machine its own ragdoll)
+	friend class ALabGuardController;
 };

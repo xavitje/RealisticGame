@@ -70,6 +70,10 @@ void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabCombatComponent, Health);
 	DOREPLIFETIME(ULabCombatComponent, bDown);
 	DOREPLIFETIME(ULabCombatComponent, DownPush);
+	DOREPLIFETIME(ULabCombatComponent, Hauled);
+	DOREPLIFETIME(ULabCombatComponent, bHaulCarry);
+	DOREPLIFETIME(ULabCombatComponent, DodgeUntil);
+	DOREPLIFETIME(ULabCombatComponent, BusyUntil);
 	DOREPLIFETIME(ULabCombatComponent, bReloading);
 	DOREPLIFETIME(ULabCombatComponent, bReviving);
 	DOREPLIFETIME(ULabCombatComponent, Mag);
@@ -89,6 +93,7 @@ void ULabCombatComponent::BeginPlay()
 	ShotSounds = {LoadFx<USoundBase>(TEXT("S_RifleShot")), LoadFx<USoundBase>(TEXT("S_PistolShot"))};
 	ReloadSounds = {LoadFx<USoundBase>(TEXT("S_RifleReload")), LoadFx<USoundBase>(TEXT("S_PistolReload"))};
 	DrySound = LoadFx<USoundBase>(TEXT("S_DryFire"));
+	LoadMelee();
 	auto Wav = [](const FString& Path) -> USoundBase*
 	{
 		const FString Name = FPaths::GetBaseFilename(Path);
@@ -189,6 +194,7 @@ void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	Hurt = FMath::Max(0.f, Hurt - DeltaTime * 0.8f);
+	TickMelee(DeltaTime);
 	const APawn* P = Cast<APawn>(GetOwner());
 	if (bInCover && P && (P->IsLocallyControlled() || P->HasAuthority()))
 	{
@@ -217,6 +223,9 @@ void ULabCombatComponent::MapKeys()
 	Context->MapKey(ReloadAction, FLabSettings::Key(TEXT("k_reload")));
 	Context->MapKey(CoverAction, FLabSettings::Key(TEXT("k_cover")));
 	Context->MapKey(RespawnAction, EKeys::Enter);
+	Context->MapKey(DodgeAction, FLabSettings::Key(TEXT("k_dodge")));
+	Context->MapKey(WhistleAction, FLabSettings::Key(TEXT("k_whistle")));
+	Context->MapKey(CarryAction, FLabSettings::Key(TEXT("k_carry")));
 	const APawn* P = Cast<APawn>(GetOwner());
 	const APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	if (UEnhancedInputLocalPlayerSubsystem* S = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr)
@@ -240,6 +249,9 @@ void ULabCombatComponent::BindInput()
 	ReloadAction = NewObject<UInputAction>(this, TEXT("IA_LabReload"));
 	CoverAction = NewObject<UInputAction>(this, TEXT("IA_LabCover"));
 	RespawnAction = NewObject<UInputAction>(this, TEXT("IA_LabRespawn"));
+	DodgeAction = NewObject<UInputAction>(this, TEXT("IA_LabDodge"));
+	WhistleAction = NewObject<UInputAction>(this, TEXT("IA_LabWhistle"));
+	CarryAction = NewObject<UInputAction>(this, TEXT("IA_LabCarry"));
 	MapKeys();
 	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
 	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
@@ -247,6 +259,9 @@ void ULabCombatComponent::BindInput()
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
 	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
 	In->BindAction(ReloadAction, ETriggerEvent::Started, this, &ULabCombatComponent::Reload);
+	In->BindAction(DodgeAction, ETriggerEvent::Started, this, &ULabCombatComponent::DodgeLocal);
+	In->BindAction(WhistleAction, ETriggerEvent::Started, this, &ULabCombatComponent::WhistleLocal);
+	In->BindAction(CarryAction, ETriggerEvent::Started, this, &ULabCombatComponent::CarryLocal);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 2);
@@ -376,6 +391,11 @@ void ULabCombatComponent::TriggerDown()
 	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>(); L && L->GetGearInHand() == 2)
 	{
 		L->SetLamp(!L->IsLampOn());
+		return;
+	}
+	if (WeaponInHand() == INDEX_NONE)
+	{
+		Punch();         // Rafi 13-12: empty hands, a fist
 		return;
 	}
 	bTrigger = true;

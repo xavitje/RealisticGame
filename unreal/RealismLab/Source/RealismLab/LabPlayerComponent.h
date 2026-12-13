@@ -183,6 +183,7 @@ private:
 	UPROPERTY(Replicated) float ActionProgress = -1.f;
 	UPROPERTY(Replicated) int32 BagValue = 0;
 	TWeakObjectPtr<class ALabLoot> ActionLoot;
+	TWeakObjectPtr<class AMuseumDoor> ActionDoor;      // the lock he is picking (Rafi 13-12)
 	float ActionStart = 0.f;
 	void TickHeist();
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;

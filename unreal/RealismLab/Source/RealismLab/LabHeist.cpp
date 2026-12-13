@@ -24,12 +24,41 @@ ALabHeistState::ALabHeistState()
 	PrimaryActorTick.TickInterval = 0.2f;
 }
 
+void ALabHeistState::BeginPlay()
+{
+	Super::BeginPlay();
+	float H = 0.f;
+	if (HasAuthority() && FParse::Value(FCommandLine::Get(), TEXT("LabHour="), H))
+	{
+		Hour = FMath::Fmod(H, 24.f);
+	}
+}
+
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (!HasAuthority())
 	{
 		return;
+	}
+	// the clock and the opening hours (Rafi 13-12: by day the public doors open, after closing all locked)
+	Hour = FMath::Fmod(Hour + DeltaSeconds * MinutesPerSecond / 60.f, 24.f);
+	const bool bClosed = !(Hour >= OpenAt && Hour < CloseAt);
+	if (bClosed != bMuseumClosed || !bHoursApplied)
+	{
+		bMuseumClosed = bClosed;
+		bHoursApplied = true;
+		int32 N = 0;
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		{
+			if (D->bPublic)
+			{
+				D->SetOpenHours(!bClosed);
+				++N;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] %02d:%02d museum %s (%d public doors)"), (int32)Hour, (int32)(FMath::Frac(Hour) * 60.f),
+			bClosed ? TEXT("closed, doors locked") : TEXT("open"), N);
 	}
 	// every player's HUD meter: the most any guard is sure about him
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
@@ -56,6 +85,7 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabHeistState, bMuseumClosed);
+	DOREPLIFETIME(ALabHeistState, Hour);
 	DOREPLIFETIME(ALabHeistState, bAlarm);
 	DOREPLIFETIME(ALabHeistState, AlarmAt);
 	DOREPLIFETIME(ALabHeistState, AlarmWhy);
@@ -323,14 +353,50 @@ bool ALabGuardController::CanTakeDown(const APawn* Player) const
 void ALabGuardController::TakeDown(APawn* By)
 {
 	APawn* Me = GetPawn();
-	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
-	if (!K || State == ELabGuardState::Out)
+	ULabCombatComponent* BK = By ? By->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	if (!Me || !BK || State == ELabGuardState::Out)
 	{
 		return;
 	}
-	K->ApplyHit(1000.f, false, (Me->GetActorLocation() - By->GetActorLocation()).GetSafeNormal2D(), By);
+	// Rafi 13-12: the choke hold from behind with its animation; he goes limp at the end (ULabCombatComponent)
 	State = ELabGuardState::Out;
-	UE_LOG(LogTemp, Warning, TEXT("[heist] %s knocked out by %s"), *Me->GetName(), *By->GetName());
+	StopMovement();
+	ClearFocus(EAIFocusPriority::Gameplay);
+	BK->StartTakedown(Me);
+	UE_LOG(LogTemp, Warning, TEXT("[heist] %s taken down by %s"), *Me->GetName(), *By->GetName());
+}
+
+void ALabGuardController::Attacked(APawn* By)
+{
+	if (State == ELabGuardState::Out || !By || !By->IsPlayerControlled())
+	{
+		return;
+	}
+	Suspicion.FindOrAdd(TObjectKey<APawn>(By)) = 1.f;
+	FocusPawn = By;
+	if (State != ELabGuardState::Alarm)
+	{
+		State = ELabGuardState::Alarm;
+		if (ALabHeistState* H = ALabHeistState::Get(GetWorld()))
+		{
+			H->RaiseAlarm(FLabSettings::L(TEXT("A guard was attacked"), TEXT("Een bewaker is aangevallen")));
+		}
+	}
+}
+
+bool ALabGuardController::HearNoise(const FVector& At)
+{
+	if (State == ELabGuardState::Out || State == ELabGuardState::Alarm || !GetPawn())
+	{
+		return false;
+	}
+	// Rafi 13-12 (whistling): he goes to have a look where the sound came from, then back to his round
+	State = ELabGuardState::Search;
+	FocusAt = At;
+	SearchUntil = GetWorld()->GetTimeSeconds() + 25.f;
+	SetFocalPoint(At + FVector(0.f, 0.f, 60.f));
+	UE_LOG(LogTemp, Warning, TEXT("[heist] %s heard something at %s"), *GetPawn()->GetName(), *At.ToString());
+	return true;
 }
 
 void ALabGuardController::Walk(const FVector& To, float Speed)
@@ -380,7 +446,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ACharacter* Me = Cast<ACharacter>(GetPawn());
-	const ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
 	ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr;
 	ALabHeistState* H = ALabHeistState::Get(GetWorld());
 	if (!K || !L || !H || Route.Num() < 2)
@@ -396,6 +462,10 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			ClearFocus(EAIFocusPriority::Gameplay);
 		}
 		return;
+	}
+	if (State == ELabGuardState::Out)
+	{
+		return;         // in a takedown: the arm is already round his neck
 	}
 	const float Now = GetWorld()->GetTimeSeconds();
 	if (Now < 10.f)
@@ -469,6 +539,30 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			}
 		}
 		FocusPawn = Best;
+		// a colleague out cold on the floor in sight: the alarm (Rafi 13-12: hide the bodies)
+		for (TActorIterator<APawn> It(GetWorld()); It && State != ELabGuardState::Alarm; ++It)
+		{
+			const ULabCombatComponent* OK = *It != Me && It->Tags.Contains(FName("lab_guard")) ? It->FindComponentByClass<ULabCombatComponent>() : nullptr;
+			const FVector At = OK && OK->IsDown() ? OK->GetDownLocation() : FVector::ZeroVector;
+			if (!OK || !OK->IsDown() || FVector::Dist(At, Eye) > 1500.f || FVector::DotProduct(Fwd, (At - Eye).GetSafeNormal()) < FMath::Cos(FMath::DegreesToRadians(GuardHalfAngle)))
+			{
+				continue;
+			}
+			FCollisionQueryParams BQ(TEXT("LabHeistBody"), false, Me);
+			BQ.AddIgnoredActor(*It);
+			BQ.AddIgnoredActor(L->GetBody());
+			if (const ULabPlayerComponent* OL = It->FindComponentByClass<ULabPlayerComponent>())
+			{
+				BQ.AddIgnoredActor(OL->GetBody());
+			}
+			if (!GetWorld()->LineTraceTestByChannel(Eye, At + FVector(0.f, 0.f, 15.f), ECC_Visibility, BQ))
+			{
+				State = ELabGuardState::Alarm;
+				FocusAt = At;
+				H->RaiseAlarm(FLabSettings::L(TEXT("A guard found a colleague knocked out"), TEXT("Een bewaker vond een bewusteloze collega")));
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s found %s on the floor"), *Me->GetName(), *It->GetName());
+			}
+		}
 		if (BestS >= 1.f && State != ELabGuardState::Alarm)
 		{
 			State = ELabGuardState::Alarm;
@@ -562,17 +656,24 @@ void ALabGuardController::Tick(float DeltaSeconds)
 		}
 		break;
 	case ELabGuardState::Alarm:
-		// unarmed museum guard: keeps the torch on you from a distance and follows, the police do the rest
+		// Rafi 13-12: unarmed, he comes at you with his fists (you can punch back and dodge); the police do the rest
 		if (const APawn* F = FocusPawn.Get())
 		{
+			const ULabCombatComponent* FK = F->FindComponentByClass<ULabCombatComponent>();
+			const float D = FVector::Dist2D(P, F->GetActorLocation());
 			SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
-			if (FVector::Dist2D(P, F->GetActorLocation()) > 800.f)
+			if (FK && FK->IsDown())
 			{
-				if (!HandleDoors(F->GetActorLocation()))
-				{
-					Walk(F->GetActorLocation(), 0.5f);
-				}
+				FocusPawn = nullptr;            // you are down: he stands over you, the police come
+			}
+			else if (D > 110.f && !HandleDoors(F->GetActorLocation()))
+			{
+				Walk(F->GetActorLocation(), D > 600.f ? 0.75f : 0.5f);
 				SetFocalPoint(F->GetActorLocation() + FVector(0.f, 0.f, 40.f));
+			}
+			else if (D <= 140.f && FMath::Abs(F->GetActorLocation().Z - P.Z) < 100.f)
+			{
+				K->Punch();
 			}
 		}
 		break;
@@ -688,6 +789,17 @@ void ALabLoot::Take(APawn* By, AActor* Bag)
 }
 
 // --------------------------------------------------------------------------------------------------------- console test
+
+// heist.hour 14: set the game clock (opening hours 10-17: the public doors open or lock at the next tick)
+static FAutoConsoleCommandWithWorldAndArgs GHeistHour(
+	TEXT("heist.hour"), TEXT("Set the game clock (hours, e.g. 14 or 22.5)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (ALabHeistState* H = ALabHeistState::Get(World); H && Args.Num() > 0)
+		{
+			H->Hour = FMath::Fmod(FCString::Atof(*Args[0]), 24.f);
+		}
+	}));
 
 // heist.alarm: set the alarm off by hand (tests of the HUD and the police timer)
 static FAutoConsoleCommandWithWorldAndArgs GHeistAlarm(

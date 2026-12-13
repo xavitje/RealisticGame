@@ -86,8 +86,9 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	{
 		Aim.SetSequence(WantAim);
 	}
-	if (WantSwim && WantSwim != Swim.GetSequence())
+	if (WantSwim && (WantSwim != Swim.GetSequence() || bRestartSwim))
 	{
+		bRestartSwim = false;
 		Swim.SetSequence(WantSwim);
 		Swim.SetAccumulatedTime(0.f);
 	}
@@ -101,13 +102,14 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	{
 		bRestartAct = false;
 		Act.SetSequence(WantAct);
+		Act.SetLoopAnimation(bActLoop);
 		Act.SetAccumulatedTime(0.f);
 		ActTime = 0.f;
 		ActLen = WantAct->GetPlayLength();
 	}
 	ActTime += DeltaSeconds;
 	// in over 0.05 s, out over the last 0.2 s of the clip
-	const float In = FMath::Clamp(ActTime / 0.05f, 0.f, 1.f), Out = FMath::Clamp((ActLen - ActTime) / 0.2f, 0.f, 1.f);
+	const float In = FMath::Clamp(ActTime / (bActLoop ? 0.3f : 0.05f), 0.f, 1.f), Out = bActLoop ? 1.f : FMath::Clamp((ActLen - ActTime) / 0.2f, 0.f, 1.f);
 	ActBlend.BlendWeights[0] = Act.GetSequence() ? ActPeak * In * Out : 0.f;
 	if (bRestartAdd && WantAdd)
 	{
@@ -190,6 +192,31 @@ void ULabBodyAnimInstance::PlayAction(UAnimSequenceBase* Clip, float Weight)
 		Proxy().WantAct = Clip;
 		Proxy().bRestartAct = true;
 		Proxy().ActPeak = Weight;
+		Proxy().bActLoop = false;
+	}
+}
+
+void ULabBodyAnimInstance::PlayBody(UAnimSequenceBase* Clip, bool bLoop)
+{
+	SetSwim(Clip, bLoop);
+	Proxy().bRestartSwim = Clip != nullptr;
+}
+
+void ULabBodyAnimInstance::SetUpperLoop(UAnimSequenceBase* Clip)
+{
+	FLabBodyProxy& P = Proxy();
+	if (Clip)
+	{
+		P.bActLoop = true;
+		P.WantAct = Clip;
+		P.bRestartAct = Clip != P.Act.GetSequence();
+		P.ActPeak = 1.f;
+	}
+	else if (P.bActLoop)
+	{
+		P.bActLoop = false;
+		P.ActTime = 0.05f;                 // In ramp full, Out ramp 1 -> 0 over the next 0.2 s
+		P.ActLen = 0.25f;
 	}
 }
 

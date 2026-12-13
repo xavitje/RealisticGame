@@ -215,8 +215,10 @@ def museum_extras(eas, info, tag=None, far=False):
             a.set_editor_property("open_height", d["height"] * 100.0)
         else:
             a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
-            a.set_editor_property("open_angle", -95.0)        # inwards
+            a.set_editor_property("open_angle", float(d.get("open_angle", -95.0)))     # inwards
             a.set_editor_property("needs_code", bool(d.get("code", True)))
+            if d.get("public"):          # Rafi 13-12: visitors' door, the game clock opens / locks it (ALabHeistState)
+                a.set_editor_property("public", True)
         a.set_editor_property("card_required", d.get("card", 0) > 0)
         a.set_editor_property("card_level", int(d.get("card", 0)))
     cube = unreal.load_asset("/Engine/BasicShapes/Cube")             # 1 m; a pass is a plain plastic card

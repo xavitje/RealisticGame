@@ -930,6 +930,12 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("help up"), TEXT("helpen"));
 		}
 	}
+	if (Mine && Mine->GetHauled())
+	{
+		return E(TEXT("let go"), TEXT("loslaten"));
+	}
+	const auto F = [](const TCHAR* En, const TCHAR* Nl) { return TEXT("    ") + FLabSettings::KeyText(FLabSettings::Key(TEXT("k_carry"))) + TEXT(": ") + FLabSettings::L(En, Nl); };
+	const ALabHeistState* HSa = ALabHeistState::Get(GetWorld());
 	// heist: a guard right in front of you with his back turned, or out on the floor with his pass still on him
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
@@ -939,12 +945,13 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		const ULabCombatComponent* GK = It->FindComponentByClass<ULabCombatComponent>();
 		const ULabPlayerComponent* GL = It->FindComponentByClass<ULabPlayerComponent>();
-		if (GK && GK->IsDown() && GL && GL->CardLevel > 0 && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
+		if (GK && GK->IsDown() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach && !GK->IsHauledBySomeone())
 		{
-			return E(TEXT("take pass"), TEXT("pasje pakken"));
+			return (GL && GL->CardLevel > 0 ? E(TEXT("take pass"), TEXT("pasje pakken")) : E(TEXT("drag"), TEXT("slepen"))) + F(TEXT("carry"), TEXT("optillen"));
 		}
 		const FVector To = It->GetActorLocation() - C->GetActorLocation();
-		if (GK && !GK->IsDown() && To.Size2D() < 160.f && FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f)
+		// (not once the alarm is on: then he is fighting you, not walking his round)
+		if (GK && !GK->IsDown() && !(HSa && HSa->IsAlarm()) && To.Size2D() < 160.f && FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f)
 		{
 			return E(TEXT("take down"), TEXT("uitschakelen"));
 		}
@@ -982,6 +989,10 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
 		{
 			continue;
+		}
+		if (!D->IsOpen() && D->NeedsLockpick())
+		{
+			return E(TEXT("pick the lock"), TEXT("slot openbreken"));
 		}
 		if (D->IsOpen())
 		{
@@ -1076,6 +1087,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		return;
 	}
+	// Rafi 13-12: dragging a body: E lets go of it
+	if (Mine && Mine->GetHauled())
+	{
+		Mine->StopHaul();
+		return;
+	}
 	// M2: a team mate who is down nearby comes first: help him up (takes a few seconds, ULabCombatComponent)
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
@@ -1102,6 +1119,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			GL->CardLevel = 0;
 			return;
 		}
+		// pass gone: E drags him off by the collar (F carries him, ULabCombatComponent::ServerCarry)
+		if (GK && GK->IsDown() && Mine && !GK->IsHauledBySomeone() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
+		{
+			Mine->StartHaul(*It, false);
+			return;
+		}
 		ALabGuardController* G = Cast<ALabGuardController>(It->GetController());
 		if (G && G->CanTakeDown(C))
 		{
@@ -1109,9 +1132,9 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 	}
-	if (ActionLoot.IsValid())
+	if (ActionLoot.IsValid() || ActionDoor.IsValid())
 	{
-		return;     // busy taking something
+		return;     // busy taking something / picking a lock
 	}
 	// step 2: the recorder in the security room: the cameras go blind; step 3: then the alarm panel (pass level 2)
 	if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()); HS && !(HS->bCamerasOff && HS->bAlarmOff))
@@ -1171,6 +1194,21 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		if (FVector::Dist(C->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach)
 		{
 			continue;
+		}
+		if (!D->IsOpen() && D->NeedsLockpick())
+		{
+			// Rafi 13-12: after closing time the public doors only open with a lockpick set (kneel at the lock, hold still)
+			if (!ActionDoor.IsValid())
+			{
+				ActionDoor = D;
+				ActionStart = GetWorld()->GetTimeSeconds();
+				ActionProgress = 0.f;
+				if (ULabCombatComponent* K = C->FindComponentByClass<ULabCombatComponent>())
+				{
+					K->MulticastSound((uint8)ELabMeleeSound::Lockpick, D->UsePoint->GetComponentLocation());
+				}
+			}
+			return;
 		}
 		if (!D->IsOpen() && D->GetCardLevel() > CardLevel)
 		{
@@ -1730,6 +1768,29 @@ void ULabPlayerComponent::TickHeist()
 	ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 	const int32* V = HS && Carried ? HS->BagValue.Find(TObjectKey<AActor>(Carried)) : nullptr;
 	BagValue = V ? *V : 0;
+	if (AMuseumDoor* D = ActionDoor.Get())
+	{
+		const ACharacter* PC = Owner();
+		const ULabCombatComponent* PK = PC ? PC->FindComponentByClass<ULabCombatComponent>() : nullptr;
+		if (!PC || D->IsOpen() || !D->NeedsLockpick() || (PK && PK->IsDown()) || PC->GetVelocity().Size2D() > 60.f
+			|| FVector::Dist(PC->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach + 40.f)
+		{
+			ActionDoor = nullptr;       // walked off: the pins drop, start again
+			ActionProgress = -1.f;
+			return;
+		}
+		ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / D->LockpickTime, 0.f, 1.f);
+		if (ActionProgress >= 1.f)
+		{
+			D->Unlock();
+			D->TryUse(const_cast<ACharacter*>(PC));
+			ClientNotice(FLabSettings::L(TEXT("Lock picked"), TEXT("Slot opengemaakt")));
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s picked the lock of %s"), *PC->GetName(), *D->GetName());
+			ActionDoor = nullptr;
+			ActionProgress = -1.f;
+		}
+		return;
+	}
 	ALabLoot* Loot = ActionLoot.Get();
 	if (!Loot)
 	{

@@ -200,6 +200,15 @@ void ALabHUD::DrawHUD()
 			DrawText(T, FLinearColor(0.95f, 0.85f, 0.55f, 0.95f), Canvas->ClipX - TW - 24.f * TS, Canvas->ClipY - TH - 110.f * TS, GEngine->GetMediumFont(), 1.0f * TS);
 		}
 		const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+		if (HS)
+		{
+			// the game clock, top right (Rafi 13-12: open by day, locked after closing time)
+			const FString T = FString::Printf(TEXT("%02d:%02d   %s"), (int32)HS->Hour, (int32)(FMath::Frac(HS->Hour) * 60.f),
+				HS->bMuseumClosed ? *FLabSettings::L(TEXT("museum closed"), TEXT("museum dicht")) : *FLabSettings::L(TEXT("museum open"), TEXT("museum open")));
+			float TW, TH;
+			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.2f * TS);
+			DrawText(T, FLinearColor(1.f, 1.f, 1.f, 0.8f), Canvas->ClipX - TW - 20.f * TS, 44.f * TS, GEngine->GetSmallFont(), 1.2f * TS);   // under the fps line
+		}
 		if (HS && HS->IsAlarm())
 		{
 			const int32 Sec = FMath::CeilToInt(HS->PoliceIn());

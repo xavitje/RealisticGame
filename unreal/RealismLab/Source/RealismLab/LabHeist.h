@@ -27,6 +27,12 @@ public:
 
 	/** Rafi 12-12 plan: night (museum closed) = everyone in it is trespassing. Day visiting comes in step 5. */
 	UPROPERTY(EditAnywhere, Replicated, Category = "Heist") bool bMuseumClosed = true;
+	/** Rafi 13-12: the game clock (hours 0..24) and the opening hours: the public doors open at OpenAt and lock at
+	 *  CloseAt. Starts at -LabHour=, else 22:00; console heist.hour 14. */
+	UPROPERTY(EditAnywhere, Replicated, Category = "Heist") float Hour = 22.f;
+	UPROPERTY(EditAnywhere, Category = "Heist") float MinutesPerSecond = 1.f;       // one game hour = one real minute
+	UPROPERTY(EditAnywhere, Category = "Heist") float OpenAt = 10.f;
+	UPROPERTY(EditAnywhere, Category = "Heist") float CloseAt = 17.f;
 	UPROPERTY(EditAnywhere, Category = "Heist") float PoliceDelay = 150.f;     // ~2.5 min, as a city police car
 	/** Step 2: the recorder in the security room switched off: the cameras film nothing any more. */
 	UPROPERTY(Replicated) bool bCamerasOff = false;
@@ -39,8 +45,10 @@ public:
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void BeginPlay() override;
 
 private:
+	bool bHoursApplied = false;
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time
 	UPROPERTY(Replicated) FString AlarmWhy;
@@ -102,6 +110,10 @@ public:
 	/** Player behind him and he has not seen him: E knocks him out. */
 	bool CanTakeDown(const APawn* Player) const;
 	void TakeDown(APawn* By);
+	/** A player hit him: he fights back (alarm). */
+	void Attacked(APawn* By);
+	/** A whistle (or another noise) at At: he comes to look, unless he is already after someone. True: he heard it. */
+	bool HearNoise(const FVector& At);
 
 	/** How fast one viewer fills its meter on this player (per second, 0 = not seen). Shared with the cameras. */
 	static float SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
