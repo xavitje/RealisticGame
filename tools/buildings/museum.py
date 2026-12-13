@@ -956,6 +956,8 @@ def wings(b, m, rng):
     iwall(b, m, (WI0, YB), (25.9, YB), G0, G1, doors=[(19.5 - WI0, 1.1, 2.4)])
     iwall(b, m, (38.1, YB), (WI1, YB), G0, G1, doors=[(44.0 - 38.1, 2.6, 3.2)])
     iwall(b, m, (WI0, YB), (WI0, DP - T), G0, G1, doors=[(2.5, 1.1, 2.4)])         # canteen | lockers
+    # canteen | back corridor (13-12 render: it was open here above a free-standing wainscot), an open doorway
+    iwall(b, m, (WI0, YI1), (WI0, YB), G0, G1, doors=[((YB - YI1) / 2, 1.2, 2.4)])
     iwall(b, m, (WI1, YB), (WI1, DP - T), G0, G1)                                   # depot | security
     iwall(b, m, (56.0, YB), (56.0, DP - T), G0, G1, doors=[(1.2, 1.0, 2.4)])        # security room walls
     iwall(b, m, (56.0, YB), (L - T, YB), G0, G1)
@@ -1530,7 +1532,8 @@ def staff(b, m, rng):
     dx0, dx1 = (XW + WI0) / 2 - 0.55, (XW + WI0) / 2 + 0.55
     for lo, hi in (((4.1, 89.0, z), (4.13, DP - T, z + 1.2)), ((4.1, YI1 + IW / 2, z), (dx0, YI1 + IW / 2 + 0.03, z + 1.2)),
                    ((dx1, YI1 + IW / 2, z), (WI0, YI1 + IW / 2 + 0.03, z + 1.2)),
-                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, YB + 2.5 - 0.55, z + 1.2)),     # gap: door to the lockers
+                   ((WI0 - IW / 2 - 0.03, YI1, z), (WI0 - IW / 2, (YI1 + YB) / 2 - 0.6, z + 1.2)),  # gaps: the two doors
+                   ((WI0 - IW / 2 - 0.03, (YI1 + YB) / 2 + 0.6, z), (WI0 - IW / 2, YB + 2.5 - 0.55, z + 1.2)),
                    ((WI0 - IW / 2 - 0.03, YB + 2.5 + 0.55, z), (WI0 - IW / 2, DP - T, z + 1.2))):
         b.box("Wainscot", lo, hi, m.wood)
     sign(b, m, 8.0, YI1 + IW / 2, 0, 1, z + 2.7, "KANTINE", size=0.14, mat=m.white)
@@ -2240,7 +2243,7 @@ def main():
         "kantinedeur": ((7.0, 92.0, PL + 1.7), (12.25, 86.45, PL + 1.0), 16),     # staff door + lockers door (13-12)
     }
     (_, sx), (sy0, sy1) = pav_box(False, True)       # the shop exit in the east side of the front-east pavilion
-    cams["winkeldeur"] = ((sx + 9.0, (sy0 + sy1) / 2 - 2.0, 1.7), (sx, (sy0 + sy1) / 2, PL + 1.6), 24)
+    cams["winkeldeur"] = ((sx + 5.0, (sy0 + sy1) / 2 - 2.0, 1.7), (sx, (sy0 + sy1) / 2, PL + 1.6), 24)
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     if want:
         cctv_pictures(sc, out, nrng, a.look, meta)
