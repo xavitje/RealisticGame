@@ -19,9 +19,9 @@
 
 namespace
 {
-	// /Game/Anim/Melee/<name>_Pieter, in ELabBodyClip order
-	const TCHAR* ClipNames[] = {TEXT("Punch_L"), TEXT("Punch_R"), TEXT("Hit_Face"), TEXT("Dodge"), TEXT("Takedown"),
-	                            TEXT("Taken_Down"), TEXT("Whistle"), TEXT("Carry"), TEXT("Drag")};
+	// /Game/Anim/Melee/<file>_Anim_Pieter (tools/unreal/import_melee.py), in ELabBodyClip order
+	const TCHAR* ClipNames[] = {TEXT("punch_l"), TEXT("punch_r"), TEXT("hit_face"), TEXT("dodge"), TEXT("takedown"),
+	                            TEXT("taken_down"), TEXT("whistle"), TEXT("carry"), TEXT("drag")};
 	const TCHAR* SoundNames[] = {TEXT("S_Punch1"), TEXT("S_Punch2"), TEXT("S_Swish"), TEXT("S_BodyFall"), TEXT("S_Whistle"), TEXT("S_Lockpick")};
 	static_assert(UE_ARRAY_COUNT(ClipNames) == (int32)ELabBodyClip::Count, "clip names");
 	static_assert(UE_ARRAY_COUNT(SoundNames) == (int32)ELabMeleeSound::Count, "sound names");
@@ -46,7 +46,9 @@ void ULabCombatComponent::LoadMelee()
 	FString Missing;
 	for (const TCHAR* N : ClipNames)
 	{
-		UAnimSequenceBase* A = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Melee/%s_Pieter.%s_Pieter"), N, N));
+		// Interchange names an imported clip <file>_Anim; the retarget adds _Pieter (as /Game/Anim/Swim)
+		UAnimSequenceBase* A = LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Melee/%s_Anim_Pieter.%s_Anim_Pieter"), N, N));
+		A = A ? A : LoadObject<UAnimSequenceBase>(nullptr, *FString::Printf(TEXT("/Game/Anim/Melee/%s_Pieter.%s_Pieter"), N, N));
 		BodyClips.Add(A);
 		if (!A)
 		{
