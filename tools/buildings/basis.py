@@ -25,7 +25,7 @@ import sys
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("facade", "room", "lookdev", "materials", "aging"):
@@ -198,22 +198,55 @@ def gang_bg(ox, house, m, mats, coll):
     # gang wall with the woonkamer door, the cross-hall wall, and the wall closing the cross hall to the right
     for x in wall_x("Gang_hall", ox + GX, ox + 4.7 + t / 2, YH, g, LEVEL[2] - SLAB, m.plaster, coll):
         o.append(x)
-    b("Gang_wall_a", (GX - t, Y0, g), (GX, 1.9, LEVEL[2] - SLAB), m.plaster)
-    b("Gang_wall_b", (GX - t, 2.8, g), (GX, YH + t / 2, LEVEL[2] - SLAB), m.plaster)
-    b("Gang_wall_lintel", (GX - t, 1.9, g + 2.1), (GX, 2.8, LEVEL[2] - SLAB), m.plaster)
-    b("Gang_door_woon", (GX - t + 0.03, 1.92, g), (GX - t + 0.07, 2.78, g + 2.08), mats["door_back"], 0.005)
+    # the woonkamer door: a 1.0 m opening (game check stap 21: the player capsule is ~0.84 m across), its leaf open
+    # into the room against the wall
+    b("Gang_wall_a", (GX - t, Y0, g), (GX, 1.85, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_wall_b", (GX - t, 2.85, g), (GX, YH + t / 2, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_wall_lintel", (GX - t, 1.85, g + 2.1), (GX, 2.85, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_door_woon", (GX + 0.02, 2.79, g), (GX + 0.97, 2.83, g + 2.08), mats["door_back"], 0.005)
     b("Hall_wall_r", (4.7, YH, g), (4.7 + t, 5.5, LEVEL[2] - SLAB), m.plaster)
     # floor tiles over gang and cross hall
     b("Gang_floor", (IN0, Y0, g), (GX - t, YH, g + 0.012), tiles)
     b("Hall_floor", (IN0, YH, g), (4.7, 5.55, g + 0.012), tiles)
-    # meterkast: a cupboard behind the front wall beside the door, a door of its own
-    b("Meterkast", (IN0, Y0, g), (IN0 + 0.45, Y0 + 0.65, g + 2.25), m.white, 0.01)          # left of the door
-    b("Meterkast_knob", (IN0 + 0.45, Y0 + 0.52, g + 1.05), (IN0 + 0.48, Y0 + 0.56, g + 1.09), m.steel)
-    # kapstok (coat rack) with a few coats, a doormat
-    b("Kapstok", (IN0, 1.6, g + 1.75), (IN0 + 0.03, 2.8, g + 1.85), m.wood)
-    for k, y in enumerate((1.75, 2.1, 2.5)):
-        b(f"Jas{k}", (IN0 + 0.03, y - 0.14, g + 0.85), (IN0 + 0.16, y + 0.14, g + 1.78), m.fabric if k != 1 else m.rug, 0.03)
-    b("Deurmat", (dx1 - 0.85, Y0 + 0.1, g + 0.012), (dx1 + 0.02, Y0 + 0.75, g + 0.025), m.cork)
+    # meterkast (stap 21, real models): a built-in cupboard left of the front door with a panelled door standing ajar
+    # and the groepenkast (Poly Haven power_box_01, CC0) on its back wall
+    mx0, mx1, my0, my1, mz = IN0, IN0 + 0.45, Y0, Y0 + 0.68, g + 2.25
+    b("Meterkast_side", (mx0, my1 - 0.03, g), (mx1 + 0.03, my1, mz), m.white, 0.004)
+    b("Meterkast_top", (mx0, my0, mz - 0.03), (mx1 + 0.03, my1, mz), m.white, 0.004)
+    b("Meterkast_lintel", (mx1, my0, g + 2.1), (mx1 + 0.03, my1, mz), m.white, 0.004)
+    b("Meterkast_jamb", (mx1, my0, g), (mx1 + 0.03, my0 + 0.03, g + 2.1), m.white, 0.004)
+    b("Meterkast_floor", (mx0, my0, g), (mx1, my1, g + 0.02), m.wood)
+    b("Meterkast_plank", (mx0, my0, g + 1.9), (mx1, my1 - 0.03, g + 1.92), m.wood)
+    hinge = Vector((ox + mx1 + 0.03, my0 + 0.03, 0.0))
+    leaf = []
+    dw, dh, dt = (my1 - 0.03) - (my0 + 0.03) - 0.004, 2.08, 0.035
+    y0d, z0d = my0 + 0.032, g + 0.012
+
+    def dpart(nm, ya, yb, za, zb, w0, w1):
+        leaf.append(box(nm, (hinge.x + w0, y0d + ya, z0d + za), (hinge.x + w1, y0d + yb, z0d + zb), m.white, coll, 0.003))
+    for ya, yb in ((0.0, 0.1), (dw - 0.1, dw)):                       # stiles
+        dpart("Meterkast_deur_stijl", ya, yb, 0.0, dh, 0.0, dt)
+    for za, zb in ((0.0, 0.2), (0.95, 1.07), (dh - 0.12, dh)):        # rails
+        dpart("Meterkast_deur_regel", 0.1, dw - 0.1, za, zb, 0.0, dt)
+    for za, zb in ((0.2, 0.95), (1.07, dh - 0.12)):                   # sunk panels with a raised field
+        dpart("Meterkast_deur_paneel", 0.1, dw - 0.1, za, zb, 0.01, dt - 0.01)
+        dpart("Meterkast_deur_veld", 0.16, dw - 0.16, za + 0.06, zb - 0.06, 0.004, dt - 0.004)
+    dpart("Meterkast_deur_knop", dw - 0.075, dw - 0.045, 1.0, 1.03, dt, dt + 0.05)
+    leaf[-1].data.materials[0] = m.steel
+    rot = Matrix.Translation(hinge) @ Matrix.Rotation(math.radians(-28), 4, "Z") @ Matrix.Translation(-hinge)
+    for q in leaf:                                                     # ajar: swung 28 degrees into the gang
+        q.matrix_world = rot @ q.matrix_world
+    o.extend(leaf)
+    PROPS.append(("power_box_01", ox + mx0 + 0.2, (my0 + my1) / 2 - 0.06, g + 1.18, 90.0, None))
+    # kapstok with a row of real coats (scan "jackets 8k" by Kv3D, CC-BY; its wall cut off: jassen_scan_clean.py)
+    sys.path.insert(0, str(ROOT / "tools" / "buildings"))
+    import museum_props
+    _, lo, hi = museum_props.load("jassen")
+    hj = 1.32
+    PROPS.append(("jassen", ox + IN0 + 0.04 + (hi.y - lo.y) / 2 * hj / (hi.z - lo.z), 2.25, g + 0.52, 90.0, hj))
+    b("Kapstok", (IN0, 1.62, g + 1.76), (IN0 + 0.03, 2.88, g + 1.86), m.wood)
+    # deurmat: a scanned coir mat (Tijerin Art Studio, CC-BY) in front of the door, long side along the door
+    PROPS.append(("deurmat_scan", ox + dx1 - 0.45, Y0 + 0.4, g + 0.012, 90.0, 0.42 * 0.72 / 32.3))
     # toilet off the cross hall: a door in the partition at y 5.5 (left of the core)
     b("WC_door", (0.75, 5.47, g), (1.55, 5.51, g + 2.08), m.white, 0.005)
     # kelderdeur in front of column B (the kelder stair goes down under the house stair), a little ajar
@@ -261,7 +294,7 @@ def gang_bg(ox, house, m, mats, coll):
     sconce("L_gang_w2", GX - t, 3.9, g + 1.9, -1)
     pendant("L_hal", 3.0, 4.95, 60.0, 0.3)
     sconce("L_hal_w", 0.40, 5.45, g + 1.9, 1)
-    sconce("L_trap_w", CB[1], SY1 - 0.35, g + 2.0, -1)              # on the stair's right wall
+    sconce("L_trap_w", 4.7, 5.0, g + 1.95, -1)              # on the hall wall by the stair foot (was in the climbers' heads)
     lamp("L_trap_top", ox + (CB[0] + CB[1]) / 2, SY0 + 0.3, LEVEL[3] - SLAB - 0.3, coll, 60.0)   # over the landing
     lamp("L_kelder_trap", ox + (CB[0] + CB[1]) / 2, SY0 + 0.4, LEVEL[0] + 2.0, coll, 40.0)     # bare bulb at the foot
     return o
@@ -640,7 +673,8 @@ def main():
         "zolder": ((ox + 3.5, 9.8, LEVEL[5] + 1.7), (ox + 3.3, 0.0, LEVEL[5] + 1.3), 18),
         "tuin": ((ox + 6.2, D + GARDEN - 0.6, 1.7), (ox + 2.5, D - 0.5, 4.5), 20),
         # --gang: in at the front door, the cross hall with kelderdeur, the house stair with its handrail
-        "gang": ((ox + 0.7, Y0 + 0.35, LEVEL[1] + 1.65), (ox + 0.9, 5.4, LEVEL[1] + 1.2), 18),
+        "gang": ((ox + 1.35, Y0 + 0.25, LEVEL[1] + 1.65), (ox + 0.9, 5.4, LEVEL[1] + 1.2), 18),
+        "entree": ((ox + 1.45, 3.9, LEVEL[1] + 1.6), (ox + 0.75, Y0 + 0.4, LEVEL[1] + 0.95), 16),     # meterkast, coats, mat
         "hal": ((ox + 0.35, 4.95, LEVEL[1] + 1.6), (ox + 4.6, 5.2, LEVEL[1] + 1.1), 16),
         "trap_op": ((ox + 3.0, 9.0, LEVEL[1] + 1.6), (ox + 4.1, 6.0, LEVEL[1] + 2.4), 18),
         "kelder_trap": ((ox + 4.05, 5.75, LEVEL[1] + 1.5), (ox + 4.05, 8.0, LEVEL[0] + 0.3), 16),

@@ -33,3 +33,7 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | hokje | https://sketchfab.com/3d-models/4f557163e6ad4a63ad12c9182ceba0be | AspectStudio | CC BY 4.0 | 1,998 |
 | slagboom | https://sketchfab.com/3d-models/0013365d67f84b8bb22d62e128f69fa2 | maihupronoob | CC BY 4.0 | 3,372 |
 | pion | https://sketchfab.com/3d-models/1cbffb4169684e5a84ba186882bd55d7 | kuuttisiitonen | CC BY 4.0 | 1,136 |
+| power_box_01 | https://polyhaven.com/a/power_box_01 | Poly Haven | CC0 | 21,272 |
+| jassen_scan | https://sketchfab.com/3d-models/jackets-8k-05b4af2706c743399a6b60989273768a | Kv3D (Kv3Design) | CC BY 4.0 | 343,486 |
+| jassen | jassen_scan zonder de gescande muur (tools/buildings/jassen_scan_clean.py) | Kv3D (Kv3Design) | CC BY 4.0 | 279,637 |
+| deurmat_scan | https://sketchfab.com/3d-models/doormat-with-beautiful-design-scanned-free-3991f8d62f8c41ceb717966bdd00e852 | Tijerín Art Studio | CC BY 4.0 | 1,332 |

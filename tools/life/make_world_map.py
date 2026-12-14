@@ -175,8 +175,8 @@ def centroid(poly):
 
 
 # area names, big enough to read on the whole-map view
-area = font("arialbd.ttf", 60)    # faint and small: on the minimap they must not cover the street names (14-12)
-water_name = font("arialbi.ttf", 40)
+area = font("arialbd.ttf", 22)    # really small (14-12, 2nd round: at 60 they still covered half the minimap)
+water_name = font("arialbi.ttf", 22)
 for w in PLAN["water"]:
     if w["name"] in ("Voorhaven", "Westerhaven", "Oosterhaven", "Jachthaven", "Amstel", "Parkvijver"):
         label(w["name"].upper(), centroid(w["poly"]), 0, water_name, (90, 160, 190), (10, 24, 32), 0, alpha=130, reserve=False)
