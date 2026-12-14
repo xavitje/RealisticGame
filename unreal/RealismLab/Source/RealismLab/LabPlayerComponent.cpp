@@ -618,13 +618,20 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			FTextureMemoryStats M;
 			RHIGetTextureMemoryStats(M);
 			extern ENGINE_API float GAverageFPS;
-			UE_LOG(LogTemp, Warning, TEXT("[perf] t %.0f fps %.0f game %.1f render %.1f gpu %.1f ms, worst %.0f ms, hitches %d/%d, vram %lld MB dedicated, streaming %lld MB, other tex %lld MB, pool %lld MB, wanting %d, at %s"),
+			UE_LOG(LogTemp, Warning, TEXT("[perf] t %.0f fps %.0f game %.1f render %.1f gpu %.1f ms, worst %.0f ms, hitches %d/%d, vram %lld MB dedicated, demoted %llu MB, streaming %lld MB, other tex %lld MB, pool %lld MB, wanting %d, at %s"),
 			       GetWorld()->GetTimeSeconds(), GAverageFPS, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
 			       FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), Worst * 1000.f, Hitches, Frames,
-			       M.DedicatedVideoMemory >> 20, M.StreamingMemorySize >> 20, M.NonStreamingMemorySize >> 20, M.TexturePoolSize >> 20,
+			       M.DedicatedVideoMemory >> 20, GDemotedLocalMemorySize >> 20, M.StreamingMemorySize >> 20, M.NonStreamingMemorySize >> 20, M.TexturePoolSize >> 20,
 			       IStreamingManager::Get().GetNumWantingResources(), *C->GetActorLocation().ToString());
 			Hitches = Frames = 0;
 			Worst = 0.f;
+			static bool bDumped = false;
+			if (!bDumped && GetWorld()->GetTimeSeconds() > 150.f)
+			{
+				bDumped = true;     // once, mid-walk: who holds the video memory
+				GEngine->Exec(GetWorld(), TEXT("rhi.DumpMemory"), *GLog);
+				GEngine->Exec(GetWorld(), TEXT("rhi.DumpResourceMemory 40"), *GLog);
+			}
 		}
 	}
 	// -LabRoute=x_y_x_y...: the performance walk (stap 18, tools/unreal/walk_route.py): once the start cover is gone, walk
