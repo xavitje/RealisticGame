@@ -249,6 +249,11 @@ def gang_bg(ox, house, m, mats, coll):
         _, lo, hi = museum_props.load("jas_leer")
         for k, (yy, yw, dx) in enumerate(((1.88, 86.0, 0.0), (2.27, 93.0, 0.05), (2.64, 89.0, 0.01))):
             PROPS.append(("jas_leer", ox + IN0 + 0.03 + dx + (hi.y - lo.y) / 2, yy, g + 1.81 - (hi.z - lo.z), yw, None))
+    elif os.environ.get("LAB_JASSEN") == "hangend":  # only coats scanned hanging (arms down): wool coat + suede jacket
+        for name, yy, yw, h in (("jas_wol", 1.95, 90.0, 1.02), ("jas_suede", 2.50, 270.0, 0.68)):
+            _, lo2, hi2 = museum_props.load(name)
+            f = h / (hi2.z - lo2.z)
+            PROPS.append((name, ox + IN0 + 0.03 + (hi2.y - lo2.y) / 2 * f, yy, g + 1.84 - h, yw, h))
     elif os.environ.get("LAB_JASSEN") == "mix":  # Rafi 14-12 "Betere jassen zoeken": 3 everyday coats, CC-BY (LICENTIES.md)
         for name, yy, yw, h in (("jas_wol", 1.92, 90.0, 1.02), ("jas_rood", 2.32, 270.0, 0.70), ("jas_puffer", 2.68, 92.0, 0.72)):
             _, lo2, hi2 = museum_props.load(name)

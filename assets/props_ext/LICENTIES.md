@@ -43,3 +43,4 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | jas_rood | https://sketchfab.com/3d-models/kway-jacket-photogrammetry-bbf2b3b58f224a7c96a559e640d0aaff | StudioKirmack (agrcreative) | CC BY 4.0 | 41,432 |
 | jas_puffer | https://sketchfab.com/3d-models/puffer-scan-medpoly-77d793c0c9a340f79947cfb291b9bd03 | sixonetwo (evan4129) | CC BY 4.0 | 7,570 |
 | jas_lang | https://sketchfab.com/3d-models/down-jacket-ccbc43e6f4b24b5e94866f6acabb296d (zonder textuur, niet gebruikt) | Wedyk | CC BY 4.0 | 37,039 |
+| jas_suede | https://sketchfab.com/3d-models/karen-millen-jacket-agisoftclotheschallenge-689530f9cd484d3683b6b2fe917c1ad1 | Sircher | CC BY 4.0 | 49,942 |
