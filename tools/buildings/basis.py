@@ -183,6 +183,7 @@ def gang_bg(ox, house, m, mats, coll):
     YH = 4.4                                    # the gang meets the cross hall
     print(f"[basis] gang: door leaf to x {dx1:.2f}, gang wall at x {GX:.2f}", flush=True)
     tiles = bpy.data.materials.new("Gang_tegels")         # black and white marble tiles, set diagonally (gang)
+    tiles["tex"] = "gang_tegels"                          # Unreal: the same tiles as images (gang_tegels_tex.py), M_Scan
     tiles.use_nodes = True
     nt = tiles.node_tree
     bsdf = nt.nodes["Principled BSDF"]
@@ -248,6 +249,11 @@ def gang_bg(ox, house, m, mats, coll):
         _, lo, hi = museum_props.load("jas_leer")
         for k, (yy, yw, dx) in enumerate(((1.88, 86.0, 0.0), (2.27, 93.0, 0.05), (2.64, 89.0, 0.01))):
             PROPS.append(("jas_leer", ox + IN0 + 0.03 + dx + (hi.y - lo.y) / 2, yy, g + 1.81 - (hi.z - lo.z), yw, None))
+    elif os.environ.get("LAB_JASSEN") == "mix":  # Rafi 14-12 "Betere jassen zoeken": 3 everyday coats, CC-BY (LICENTIES.md)
+        for name, yy, yw, h in (("jas_wol", 1.92, 90.0, 1.02), ("jas_rood", 2.32, 270.0, 0.70), ("jas_puffer", 2.68, 92.0, 0.72)):
+            _, lo2, hi2 = museum_props.load(name)
+            f = h / (hi2.z - lo2.z)
+            PROPS.append((name, ox + IN0 + 0.03 + (hi2.y - lo2.y) / 2 * f, yy, g + 1.84 - h, yw, h))
     else:
         PROPS.append(("jassen", ox + IN0 + 0.04 + (hi.y - lo.y) / 2 * hj / (hi.z - lo.z), 2.25, g + 0.52, 90.0, hj))
     b("Kapstok", (IN0, 1.62, g + 1.76), (IN0 + 0.03, 2.88, g + 1.86), m.wood)

@@ -1,0 +1,11 @@
+{
+  "id": "gang_tegels",
+  "name": "gang_tegels",
+  "authors": [
+    "eigen (gang_tegels_tex.py)"
+  ],
+  "real_size_cm": [
+    84.8528137423857
+  ],
+  "license": "eigen"
+}

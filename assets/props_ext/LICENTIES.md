@@ -39,3 +39,7 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | deurmat_scan | https://sketchfab.com/3d-models/doormat-with-beautiful-design-scanned-free-3991f8d62f8c41ceb717966bdd00e852 | Tijerín Art Studio | CC BY 4.0 | 1,332 |
 | jas_leer | https://sketchfab.com/3d-models/clothes-54646263f96a47be9b3d2befe8d0555e (alleen de leren jas, tools/buildings/jas_leer.py) | Naira (naira001) | CC BY 4.0 | 15,552 |
 | kleren | https://sketchfab.com/3d-models/clothes-54646263f96a47be9b3d2befe8d0555e | Naira (naira001) | CC BY 4.0 | 93,089 |
+| jas_wol | https://sketchfab.com/3d-models/wool-coat-216b5f7332b5475099c930c29acf9f37 | 3DECraft | CC BY 4.0 | 25,000 |
+| jas_rood | https://sketchfab.com/3d-models/kway-jacket-photogrammetry-bbf2b3b58f224a7c96a559e640d0aaff | StudioKirmack (agrcreative) | CC BY 4.0 | 41,432 |
+| jas_puffer | https://sketchfab.com/3d-models/puffer-scan-medpoly-77d793c0c9a340f79947cfb291b9bd03 | sixonetwo (evan4129) | CC BY 4.0 | 7,570 |
+| jas_lang | https://sketchfab.com/3d-models/down-jacket-ccbc43e6f4b24b5e94866f6acabb296d (zonder textuur, niet gebruikt) | Wedyk | CC BY 4.0 | 37,039 |
