@@ -484,10 +484,7 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 	}
 	// Rafi 14-12 ("schieten op een muur doet niets"): in the Wereld a PCG volume round the streets caught every bullet
 	// (invisible, at 0 m when you stand in it); no volume (PCG, post-process, blocking) stops a bullet
-	for (TActorIterator<AVolume> It(GetWorld()); It; ++It)
-	{
-		Q.AddIgnoredActor(*It);
-	}
+	// (no walk over every volume per shot: a trace that lands on one ignores it and goes on)
 	// what the view points at, then the bullet's real path from the muzzle to that point
 	// by object type: the visibility channel passed straight through the players' capsules (30-11)
 	FCollisionObjectQueryParams Obj;
@@ -496,15 +493,31 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 	Obj.AddObjectTypesToQuery(ECC_Pawn);
 	Obj.AddObjectTypesToQuery(ECC_PhysicsBody);
 	Obj.AddObjectTypesToQuery(ECC_Vehicle);
+	auto Trace = [this, &Obj, &Q](FHitResult& Out, const FVector& A, const FVector& B)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (!GetWorld()->LineTraceSingleByObjectType(Out, A, B, Obj, Q))
+			{
+				return false;
+			}
+			if (!Cast<AVolume>(Out.GetActor()))
+			{
+				return true;
+			}
+			Q.AddIgnoredActor(Out.GetActor());
+		}
+		return false;
+	};
 	FHitResult H;
 	FVector Target = Start + Dir * Range;
-	if (GetWorld()->LineTraceSingleByObjectType(H, Start, Target, Obj, Q))
+	if (Trace(H, Start, Target))
 	{
 		Target = H.ImpactPoint;
 	}
 	const FVector From = Muzzle(Weapon);
 	const FVector Path = (Target - From).GetSafeNormal();
-	const bool bHit = GetWorld()->LineTraceSingleByObjectType(H, From, Target + Path * 10.f, Obj, Q);
+	const bool bHit = Trace(H, From, Target + Path * 10.f);
 	uint8 Surface = 0;
 	static int32 Logged = 0;
 	if (Logged++ < 12)
@@ -585,23 +598,33 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 		}
 		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
 		AActor* O = GetOwner();
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(O);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetIntensity(bCan ? 60.f : Weapon == 0 ? 800.f : 500.f);
-		Light->SetAttenuationRadius(700.f);
-		Light->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
-		Light->SetCastShadows(false);
-		Light->RegisterComponent();
-		Light->SetWorldLocation(From);
-		UStaticMeshComponent* Star = nullptr;
+		if (!FlashLight)
+		{
+			FlashLight = NewObject<UPointLightComponent>(O);
+			FlashLight->SetIntensityUnits(ELightUnits::Candelas);
+			FlashLight->SetAttenuationRadius(700.f);
+			FlashLight->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
+			FlashLight->SetCastShadows(false);
+			FlashLight->SetUsingAbsoluteLocation(true);
+			FlashLight->RegisterComponent();
+		}
+		FlashLight->SetIntensity(bCan ? 60.f : Weapon == 0 ? 800.f : 500.f);
+		FlashLight->SetWorldLocation(From);
+		FlashLight->SetVisibility(true);
 		if (FlashMesh && FlashMaterial && !bCan)
 		{
-			Star = NewObject<UStaticMeshComponent>(O);
-			Star->SetStaticMesh(FlashMesh);
-			Star->SetMaterial(0, FlashMaterial);
-			Star->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Star->SetCastShadow(false);
-			Star->RegisterComponent();
+			if (!FlashStar)
+			{
+				FlashStar = NewObject<UStaticMeshComponent>(O);
+				FlashStar->SetStaticMesh(FlashMesh);
+				FlashStar->SetMaterial(0, FlashMaterial);
+				FlashStar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				FlashStar->SetCastShadow(false);
+				FlashStar->SetUsingAbsoluteLocation(true);
+				FlashStar->SetUsingAbsoluteRotation(true);
+				FlashStar->SetUsingAbsoluteScale(true);
+				FlashStar->RegisterComponent();
+			}
 			FVector Cam = From + FVector(0, 0, 100.f);
 			if (APlayerController* PC = W->GetFirstPlayerController())
 			{
@@ -609,16 +632,16 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 				PC->GetPlayerViewPoint(Cam, R);
 			}
 			const FMatrix M = FRotationMatrix::MakeFromZ((Cam - From).GetSafeNormal());
-			Star->SetWorldTransform(FTransform(FQuat(M.Rotator()) * FQuat(FVector::UpVector, FMath::FRandRange(0.f, PI)), From,
+			FlashStar->SetWorldTransform(FTransform(FQuat(M.Rotator()) * FQuat(FVector::UpVector, FMath::FRandRange(0.f, PI)), From,
 				FVector(Weapon == 0 ? 0.32f : 0.22f)));
+			FlashStar->SetVisibility(true);
 		}
-		TWeakObjectPtr<UPointLightComponent> WL(Light);
-		TWeakObjectPtr<UStaticMeshComponent> WS(Star);
-		FTimerHandle T;
-		W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateLambda([WL, WS]()
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		W->GetTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateLambda([Self]()
 		{
-			if (WL.IsValid()) WL->DestroyComponent();
-			if (WS.IsValid()) WS->DestroyComponent();
+			if (!Self.IsValid()) return;
+			if (Self->FlashLight) Self->FlashLight->SetVisibility(false);
+			if (Self->FlashStar) Self->FlashStar->SetVisibility(false);
 		}), 0.05f, false);
 	}
 	if (Surface == 1 || Surface >= 3)
@@ -743,40 +766,67 @@ void ULabCombatComponent::SpawnDust(const FVector& At, const FVector& Normal, co
 		FVector Vel;
 		float Size, Life;
 	};
-	TArray<FPuff> Puffs;
+	struct FPuffUse
+	{
+		FPuff P;
+		int32 Slot;
+		uint32 Use;
+	};
+	static constexpr int32 PoolSize = 16;   // 4 puffs a hit, a puff lives <= 1.8 s: 4 hits in flight, older ones are taken over
+	static uint32 Uses = 0;
+	TArray<FPuffUse> Puffs;
 	for (int32 i = 0; i < 4; ++i)
 	{
-		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(O);
-		C->SetStaticMesh(FlashMesh);
-		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DustMaterial, C);
+		if (DustPuffs.Num() < PoolSize)
+		{
+			UStaticMeshComponent* NC = NewObject<UStaticMeshComponent>(O);
+			NC->SetStaticMesh(FlashMesh);
+			UMaterialInstanceDynamic* NM = UMaterialInstanceDynamic::Create(DustMaterial, NC);
+			NC->SetMaterial(0, NM);
+			NC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			NC->SetCastShadow(false);
+			NC->SetUsingAbsoluteLocation(true);
+			NC->SetUsingAbsoluteRotation(true);
+			NC->SetUsingAbsoluteScale(true);
+			NC->RegisterComponent();
+			DustPuffs.Add(NC);
+			DustMids.Add(NM);
+			DustUse.Add(0);
+		}
+		const int32 Slot = DustNext;
+		DustNext = (DustNext + 1) % PoolSize;
+		UStaticMeshComponent* C = DustPuffs[Slot];
+		UMaterialInstanceDynamic* M = DustMids[Slot];
+		if (!C || !M)
+		{
+			continue;
+		}
 		M->SetVectorParameterValue(TEXT("Color"), Color * FMath::FRandRange(0.85f, 1.1f));
-		C->SetMaterial(0, M);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(false);
-		C->SetUsingAbsoluteLocation(true);
-		C->SetUsingAbsoluteRotation(true);
-		C->SetUsingAbsoluteScale(true);
-		C->RegisterComponent();
+		M->SetScalarParameterValue(TEXT("Opacity"), 0.f);
+		C->SetVisibility(true);
+		DustUse[Slot] = ++Uses;
 		const FVector V = (Normal + FMath::VRand() * 0.45f).GetSafeNormal() * FMath::FRandRange(40.f, 130.f);
-		Puffs.Add({C, M, V, FMath::FRandRange(0.35f, 0.6f), FMath::FRandRange(1.0f, 1.8f)});
+		Puffs.Add({{C, M, V, FMath::FRandRange(0.35f, 0.6f), FMath::FRandRange(1.0f, 1.8f)}, Slot, DustUse[Slot]});
 	}
+	TWeakObjectPtr<ULabCombatComponent> Self(this);
 	const FVector Face = (Cam - At).GetSafeNormal();
 	auto Age = MakeShared<float>(0.f);
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Puffs, At, Face, Age](float Dt)
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Puffs, At, Face, Age](float Dt)
 	{
 		*Age += Dt;
 		bool bAny = false;
-		for (const FPuff& P : Puffs)
+		for (const FPuffUse& U : Puffs)
 		{
+			const FPuff& P = U.P;
 			UStaticMeshComponent* C = P.C.Get();
-			if (!C)
+			if (!C || !Self.IsValid() || !Self->DustUse.IsValidIndex(U.Slot) || Self->DustUse[U.Slot] != U.Use)
 			{
-				continue;
+				continue;          // gone, or a newer hit took this puff over
 			}
 			const float T = *Age / P.Life;
 			if (T >= 1.f)
 			{
-				C->DestroyComponent();
+				C->SetVisibility(false);
 				continue;
 			}
 			bAny = true;

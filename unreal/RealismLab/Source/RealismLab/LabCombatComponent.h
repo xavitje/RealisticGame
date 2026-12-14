@@ -9,6 +9,9 @@ class USoundBase;
 class USoundAttenuation;
 class UMaterialInterface;
 class UStaticMesh;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class UPointLightComponent;
 class UAnimSequenceBase;
 class APawn;
 
@@ -159,6 +162,14 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInterface> HoleMaterial;
 	UPROPERTY() TObjectPtr<UMaterialInterface> FlashMaterial;
 	UPROPERTY() TObjectPtr<UStaticMesh> FlashMesh;
+	// one muzzle light and star and a ring of dust puffs, reused shot after shot (no new components per shot at 11 shots/s)
+	UPROPERTY() TObjectPtr<UPointLightComponent> FlashLight;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> FlashStar;
+	FTimerHandle FlashTimer;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> DustPuffs;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> DustMids;
+	TArray<uint32> DustUse;          // per puff: which spawn owns it now (an older ticker lets go of a reused puff)
+	int32 DustNext = 0;
 	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> FireClips;      // per weapon
 	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> ReloadClips;
 	UPROPERTY() TArray<TObjectPtr<UAnimSequenceBase>> FrontHits;
