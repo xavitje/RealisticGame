@@ -81,13 +81,17 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			Sky.IsValid() ? *Sky->GetName() : TEXT("none"), Tijd ? TEXT("found") : TEXT("missing"));
 	}
 	const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
-	const float Dark = 1.f - FMath::SmoothStep(-4.f, 2.f, Elev);             // 0 day .. 1 night
+	// Rafi 14-12: round sunset a white picture, then quickly black. Twilight from a low sun (12 deg, ~18:15) to 8 deg under (~19:30) (was 2 to -4 deg), and the
+	// lights dimmed in log space like the exposure (a linear dim halfway left half the sun under an exposure opened
+	// ~6 EV: white): now the picture goes from the day look to the night look without overshooting
+	const float Dark = 1.f - FMath::SmoothStep(-8.f, 12.f, Elev);            // 0 day .. 1 night (from a low sun on: its light fades already)
+	auto LogLerp = [Dark](float Day, float NightValue) { return Day > 0.f ? Day * FMath::Pow(NightValue / Day, Dark) : NightValue; };
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
 		// under the horizon the same light is the moon: high in the south-west, faint and blue
 		Sun->SetActorRotation(Elev > -1.f ? FRotator(-Elev, 15.f * Hour - 105.f, 0.f) : FRotator(-40.f, 200.f, 0.f));
-		C->SetIntensity(FMath::Lerp(SunLux, 0.08f, Dark));
+		C->SetIntensity(LogLerp(SunLux, 0.08f));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}
 	if (Tijd)
@@ -97,11 +101,18 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	}
 	if (Sky.IsValid())
 	{
-		Sky->GetLightComponent()->SetIntensity(FMath::Lerp(SkyIntensity, 0.05f, Dark));
+		Sky->GetLightComponent()->SetIntensity(LogLerp(SkyIntensity, 0.05f));
 	}
 	if (Night.IsValid())
 	{
-		Night->Settings.AutoExposureMinBrightness = Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
+		// twilight: the camera adapts (between the night street, EV 2, and a closing upper limit) so the fading light never
+		// leaves a black picture (14-12: a fixed exposure halfway went black before the street lights came on); full
+		// night fixed at EV 2 (auto exposure would brighten the street until the lit windows clip)
+		Night->Settings.AutoExposureMinBrightness = 0.125f * FMath::Pow(2.f, 2.f);
+		Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
+		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
+		// back to none at night
+		Night->Settings.AutoExposureBias = FMath::Lerp(-2.8f, 0.f, Dark);    // 0 at night: the night look as tuned
 		Night->BlendWeight = Dark > 0.f ? 1.f : 0.f;                         // by day the level's own exposure, untouched
 	}
 	const bool bNight = Dark > 0.5f;
