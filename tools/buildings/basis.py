@@ -308,7 +308,6 @@ def gang_bg(ox, house, m, mats, coll):
     pendant("L_gang1", gx, 1.2)
     pendant("L_gang2", gx, 3.2)
     sconce("L_gang_w1", IN0 + 0.16, 2.3, g + 1.9, 1)          # over the coat rack
-    sconce("L_gang_w2", GX - t, 3.9, g + 1.9, -1)
     pendant("L_hal", 3.0, 4.95, 60.0, 0.3)
     sconce("L_hal_w", 0.40, 5.45, g + 1.9, 1)
     sconce("L_trap_w", 4.7, 5.0, g + 1.95, -1)              # on the hall wall by the stair foot (was in the climbers' heads)
@@ -576,6 +575,9 @@ def export(a, house, inside, ox):
     # EV100 13.3 made it black (Rafi 01-12), and EV 9.5 (the museum's) still gave mean 2.4/255
     z0, z1 = LEVEL[0] - 0.3, sum(FLOORS) + 6.0
     c = to_city @ Vector((ox + W / 2, D / 2 + 0.15, (z0 + z1) / 2))
+    # a home, not a museum hall: museum_extras gave every lamp 6000 lm over 14 m (gang bleached at night, stap 22);
+    # a 40-60 W bulb is ~450-800 lm, warm 2700 K, and a short reach so it stays in its own room (no shadows, for fps)
+    info.update(lamp_lm=500.0, lamp_k=2700.0, lamp_radius_cm=500.0, lamp_label="Basis_Lamp")
     info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W + 1.0, D + 1.0, z1 - z0],   # 0.5 m past the walls: a 3rd-person camera in the front wall left the box at night (stap21b/22 gang 20u white)
                                    ev100=9.0, ev100_min=6.0)]   # day: up to EV 9 by the front door (stap 21 burnt out at 6)
     import museum_props                       # the free models: placed in Unreal like the museum's (build_grey_city)

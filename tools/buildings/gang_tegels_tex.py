@@ -41,7 +41,7 @@ def main():
     nor[joint] = (128, 128, 230)
     Image.fromarray(nor).save(OUT / "gang_tegels_nor_gl_2k.jpg", quality=92)
     (OUT / "gang_tegels.json").write_text(json.dumps(dict(id="gang_tegels", name="gang_tegels", authors=["eigen (gang_tegels_tex.py)"],
-                                                         real_size_cm=[L * 100], license="eigen"), indent=2), encoding="utf-8")
+                                                         real_size_cm=[L * 1000], license="eigen"), indent=2), encoding="utf-8")  # real_size_cm holds mm (Poly Haven convention, matlib.py)
     assert black.mean() > 0.45 and black.mean() < 0.55, black.mean()
     print("[gang_tegels] period", round(L, 4), "m, black share", round(float(black.mean()), 3))
 

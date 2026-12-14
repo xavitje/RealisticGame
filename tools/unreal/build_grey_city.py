@@ -253,7 +253,7 @@ def museum_extras(eas, info, tag=None, far=False):
         lc.set_editor_property("intensity", float(info.get("lamp_lm", 6000.0)))    # parkeergarage: tubes, 4000 K
         lc.set_editor_property("use_temperature", True)
         lc.set_editor_property("temperature", float(info.get("lamp_k", 3200.0)))
-        lc.set_editor_property("attenuation_radius", 1400.0)
+        lc.set_editor_property("attenuation_radius", float(info.get("lamp_radius_cm", 1400.0)))
         lc.set_editor_property("cast_shadows", False)
         li.set_actor_label(f"{info.get('lamp_label', 'Museum_Lamp')}_{k}")
         if tag:
