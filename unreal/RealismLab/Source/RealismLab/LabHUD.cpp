@@ -18,6 +18,8 @@
 #include "Engine/Texture2D.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "WorldPartition/WorldPartitionSubsystem.h"
+#include "EngineUtils.h"
 
 void ALabHUD::BeginPlay()
 {
@@ -55,12 +57,92 @@ void ALabHUD::TogglePause()
 	{
 		return;
 	}
-	if (bMapOpen)
-	{
-		bMapOpen = false;     // Esc over the map only closes the map (14-12 test: it opened the pause menu at once too)
-		return;
-	}
+	bMapOpen = false;     // Rafi 13-12 (and 14-12 again): Esc over the map closes the map and opens the menu; Continue leaves it closed
 	PauseMenu->IsOpen() ? PauseMenu->Close() : PauseMenu->Open();
+}
+
+bool ALabHUD::WorldReady(const UWorld* World)
+{
+	if (!World)
+	{
+		return false;
+	}
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* PC = It->Get();
+		if (PC && PC->IsLocalController())
+		{
+			if (const ALabHUD* H = Cast<ALabHUD>(PC->GetHUD()))
+			{
+				return H->bWorldReady;
+			}
+		}
+	}
+	const UWorldPartitionSubsystem* WP = World->GetSubsystem<UWorldPartitionSubsystem>();
+	return !WP || WP->IsStreamingCompleted();
+}
+
+void ALabHUD::DrawLoading(int32 Wanting, bool bStreamed, double Now)
+{
+	// Rafi 14-12, after GTA V / RDR2: a picture from the game over the whole screen, the title, a thin progress bar and
+	// changing tips about the controls. Shortcut: the bar is an estimate (time, then what is still wanted), not a byte count
+	if (!LoadTex)
+	{
+		LoadTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/UI/T_Laadscherm.T_Laadscherm"));
+	}
+	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, SW, SH);
+	if (LoadTex)
+	{
+		// cover the screen, keep the picture's aspect (crop what sticks out)
+		const float TA = float(LoadTex->GetSizeX()) / FMath::Max(1, LoadTex->GetSizeY()), SA = SW / FMath::Max(1.f, SH);
+		float U0 = 0.f, V0 = 0.f, UL = 1.f, VL = 1.f;
+		if (SA > TA) { VL = TA / SA; V0 = (1.f - VL) * 0.5f; } else { UL = SA / TA; U0 = (1.f - UL) * 0.5f; }
+		DrawTexture(LoadTex, 0, 0, SW, SH, U0, V0, UL, VL, FLinearColor(1.f, 1.f, 1.f, 1.f), BLEND_Opaque);
+	}
+	// a dark band at the bottom for the text (a few steps of rising alpha)
+	for (int32 i = 0; i < 32; ++i)
+	{
+		const float Y0 = SH * (0.58f + 0.0125f * i);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.028f), 0, Y0, SW, SH - Y0);
+	}
+	const float S = SH / 1080.f;
+	const float X = 90.f * S;
+	// the menus' own fonts (LabStyle), sharp at any size, instead of the engine's scaled bitmap font
+	auto Text = [&](const FString& T, LabStyle::EWeight Wt, float Size, const FLinearColor& Col, float Y)
+	{
+		FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(T), LabStyle::Font(Wt, Size * S), Col);
+		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.6f));
+		Canvas->DrawItem(Item);
+	};
+	Text(TEXT("THE LONG WAY OUT"), LabStyle::Condensed, 64.f, LabStyle::Text, SH - 265.f * S);
+	Text(FLabSettings::L(TEXT("Loading the district"), TEXT("De wijk laden")) + (bStreamed ? TEXT("") : TEXT(" ...")),
+	     LabStyle::Medium, 22.f, LabStyle::Dim, SH - 170.f * S);
+	static const TCHAR* const TipsEn[] = {
+		TEXT("V switches between first and third person."),
+		TEXT("M opens the map; Esc closes it and pauses."),
+		TEXT("By day a drawn weapon gets you a warning first. Put it away within 8 seconds."),
+		TEXT("1 rifle, 2 pistol, 3 torch, X puts it away. T turns the torch on or off."),
+		TEXT("Right mouse aims. With the torch it points the beam ahead."),
+		TEXT("Guards notice you faster in the light. Stay in the shadows at night."),
+		TEXT("Come up behind a guard unseen to take him down."),
+		TEXT("F lifts a body. Hide them: a guard who finds a colleague raises the alarm."), TEXT("Q takes cover, G whistles to lure a guard.")};
+	static const TCHAR* const TipsNl[] = {
+		TEXT("V wisselt tussen first en third person."),
+		TEXT("M opent de kaart; Esc sluit hem en pauzeert."),
+		TEXT("Overdag krijg je met een getrokken wapen eerst een waarschuwing. Stop het binnen 8 seconden weg."),
+		TEXT("1 geweer, 2 pistool, 3 zaklamp, X stopt het weg. T zet de zaklamp aan of uit."),
+		TEXT("Rechtermuis richt. Met de zaklamp schijn je dan recht vooruit."),
+		TEXT("Bewakers zien je sneller in het licht. Blijf 's nachts in de schaduw."),
+		TEXT("Kom ongezien achter een bewaker om hem uit te schakelen."),
+		TEXT("F tilt een lichaam op. Verstop ze: een bewaker die een collega vindt, slaat alarm."), TEXT("Q zoekt dekking, G fluit om een bewaker te lokken.")};
+	const int32 Tip = int32(Now / 7.0) % UE_ARRAY_COUNT(TipsEn);
+	Text(FLabSettings::L(TipsEn[Tip], TipsNl[Tip]), LabStyle::Regular, 24.f, LabStyle::Text, SH - 125.f * S);
+	// the bar: half by time (a slow approach), the rest once streaming is quiet; never full before the world is
+	const float P = FMath::Min(0.9f, 0.85f * float(1.0 - FMath::Exp(-Now / 30.0)) + (bStreamed && Wanting == 0 ? 0.05f : 0.f));
+	const float BW = SW - 2.f * X, BY = SH - 70.f * S, BH = FMath::Max(2.f, 4.f * S);
+	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.18f), X, BY, BW, BH);
+	DrawRect(LabStyle::Accent, X, BY, BW * P, BH);
 }
 
 void ALabHUD::DrawHUD()
@@ -70,18 +152,19 @@ void ALabHUD::DrawHUD()
 	{
 		// Rafi 30-11: "ik heb het idee dat soms niet alles goed inlaadt": a dark cover until the meshes and textures of
 		// what the camera sees have streamed in (nothing wanted for 2 s), at most 45 s
+		// Rafi 14-12: the cover also waits for World Partition round the player (he sank through a street that was not
+		// there yet), and for a -LabTeleport (20 s) to have happened; at most 120 s
 		const double Now = GetWorld()->GetRealTimeSeconds();
 		const int32 Wanting = IStreamingManager::Get().GetNumWantingResources();
-		if (Wanting > 0)
+		const UWorldPartitionSubsystem* WP = GetWorld()->GetSubsystem<UWorldPartitionSubsystem>();
+		const bool bStreamed = !WP || WP->IsStreamingCompleted();
+		if (Wanting > 0 || !bStreamed)
 		{
 			QuietSince = Now;
 		}
-		bWorldReady = (Now - QuietSince > 2.0 && Now > 6.0) || Now > 45.0;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.94f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		const FString T = FString::Printf(TEXT("THE LONG WAY OUT\n\n%s  (%d)"), *FLabSettings::L(TEXT("loading the district..."), TEXT("de wijk laden...")), Wanting);
-		float W, H;
-		GetTextSize(T, W, H, GEngine->GetLargeFont(), 1.6f);
-		DrawText(T, FLinearColor(0.8f, 0.78f, 0.74f), (Canvas->ClipX - W) * 0.5f, (Canvas->ClipY - H) * 0.5f, GEngine->GetLargeFont(), 1.6f);
+		const double MinTime = FParse::Param(FCommandLine::Get(), TEXT("LabTeleport")) || FCString::Strifind(FCommandLine::Get(), TEXT("LabTeleport=")) ? 24.0 : 6.0;
+		bWorldReady = (Now - QuietSince > 2.0 && Now > MinTime) || Now > 120.0;
+		DrawLoading(Wanting, bStreamed, Now);
 		return;
 	}
 	if ((StartMenu && StartMenu->IsOpen()) || (PauseMenu && PauseMenu->IsOpen()))

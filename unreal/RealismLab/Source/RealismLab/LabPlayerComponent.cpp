@@ -4,6 +4,8 @@
 #include "LabCombatComponent.h"
 #include "LabHeist.h"
 #include "LabHUD.h"
+#include "ContentStreaming.h"
+#include "RHI.h"
 #include "LabSwimComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -428,7 +430,7 @@ void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
 	}
 	NextFloorCheck = Now + 0.2;
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
-	if (!M)
+	if (!M || M->MovementMode == MOVE_Flying)     // flying (the -LabRoute walk) needs no floor
 	{
 		return;
 	}
@@ -598,6 +600,78 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
 	{
 		C->AddMovementInput(C->GetControlRotation().Vector());     // tests: keep running forward (screenshots in motion)
+	}
+	// -LabPerf: every 5 s a line with frame times and video memory (stap 18: "Video memory over budget", stalls after a
+	// minute); hitches = frames over 60 ms since the last line
+	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && FParse::Param(FCommandLine::Get(), TEXT("LabPerf")))
+	{
+		static double NextPerf = 0.0;
+		static int32 Hitches = 0, Frames = 0;
+		static float Worst = 0.f;
+		++Frames;
+		Worst = FMath::Max(Worst, DeltaTime);
+		Hitches += DeltaTime > 0.06f ? 1 : 0;
+		const double T = FPlatformTime::Seconds();
+		if (T > NextPerf)
+		{
+			NextPerf = T + 5.0;
+			FTextureMemoryStats M;
+			RHIGetTextureMemoryStats(M);
+			extern ENGINE_API float GAverageFPS;
+			UE_LOG(LogTemp, Warning, TEXT("[perf] t %.0f fps %.0f game %.1f render %.1f gpu %.1f ms, worst %.0f ms, hitches %d/%d, vram %lld MB dedicated, streaming %lld MB, other tex %lld MB, pool %lld MB, wanting %d, at %s"),
+			       GetWorld()->GetTimeSeconds(), GAverageFPS, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime),
+			       FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0)), Worst * 1000.f, Hitches, Frames,
+			       M.DedicatedVideoMemory >> 20, M.StreamingMemorySize >> 20, M.NonStreamingMemorySize >> 20, M.TexturePoolSize >> 20,
+			       IStreamingManager::Get().GetNumWantingResources(), *C->GetActorLocation().ToString());
+			Hitches = Frames = 0;
+			Worst = 0.f;
+		}
+	}
+	// -LabRoute=x_y_x_y...: the performance walk (stap 18, tools/unreal/walk_route.py): once the start cover is gone, walk
+	// the points in turn (the view turned towards the next one), and log where and when each is reached
+	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && ALabHUD::WorldReady(GetWorld()))
+	{
+		static TArray<FVector> Route;
+		static int32 RouteAt = -1;
+		if (RouteAt < 0)
+		{
+			RouteAt = 0;
+			FString R;
+			if (FParse::Value(FCommandLine::Get(), TEXT("LabRoute="), R, false))
+			{
+				TArray<FString> P;
+				R.ParseIntoArray(P, TEXT("_"));
+				for (int32 i = 0; i + 1 < P.Num(); i += 2)
+				{
+					Route.Add(FVector(FCString::Atof(*P[i]), FCString::Atof(*P[i + 1]), 0.f));
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[route] %d points"), Route.Num());
+				if (Route.Num() > 0)
+				{
+					// shortcut: the road lines cut through corners and house fronts, so the walk flies through walls at
+					// head height and walking pace; for streaming and frame times the same as walking the street
+					C->SetActorEnableCollision(false);
+					C->GetCharacterMovement()->SetMovementMode(MOVE_Flying);
+					C->GetCharacterMovement()->MaxFlySpeed = 450.f;
+				}
+			}
+		}
+		if (Route.IsValidIndex(RouteAt))
+		{
+			FVector To = Route[RouteAt] + FVector(0.f, 0.f, 350.f) - C->GetActorLocation();
+			if (To.Size2D() < 250.f)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[route] point %d of %d at %.0f s"), RouteAt + 1, Route.Num(), GetWorld()->GetTimeSeconds());
+				++RouteAt;
+			}
+			else if (AController* K = C->GetController())
+			{
+				FRotator CR = K->GetControlRotation();
+				CR.Yaw = FMath::FixedTurn(CR.Yaw, To.GetSafeNormal2D().Rotation().Yaw, 180.f * DeltaTime);
+				K->SetControlRotation(CR);
+				C->AddMovementInput(To.GetSafeNormal());
+			}
+		}
 	}
 	if (FPArms && FParse::Param(FCommandLine::Get(), TEXT("LabDebugArms")))
 	{

@@ -29,6 +29,9 @@ public:
 	/** Rafi 1-12: the keypad of a museum door on screen, and the server's answer to the code. */
 	void OpenKeypad(class AMuseumDoor* Door);
 	void KeypadResult(bool bOk);
+	/** The start cover is gone on this machine (textures and World Partition streamed in round the player); on a machine
+	 *  without a local HUD (a server) World Partition alone. The guards see nobody before it (no alarm while loading). */
+	static bool WorldReady(const UWorld* World);
 
 protected:
 	virtual void BeginPlay() override;
@@ -47,4 +50,6 @@ private:
 	bool bMapOpen = false;
 	bool bWorldReady = false;       // the start cover is gone once streaming has settled
 	double QuietSince = 0.0;
+	void DrawLoading(int32 Wanting, bool bStreamed, double Now);
+	UPROPERTY() TObjectPtr<class UTexture2D> LoadTex;
 };

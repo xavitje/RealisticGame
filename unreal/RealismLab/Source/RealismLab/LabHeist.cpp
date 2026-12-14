@@ -1,4 +1,5 @@
 #include "LabHeist.h"
+#include "LabHUD.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/LightComponent.h"
@@ -566,7 +567,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 		return;         // in a takedown: the arm is already round his neck
 	}
 	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now < 10.f)
+	if (Now < 10.f || !ALabHUD::WorldReady(GetWorld()))     // Rafi 14-12: no alarm while the start cover is up
 	{
 		return;         // the world is still streaming in
 	}
