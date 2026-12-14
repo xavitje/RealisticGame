@@ -172,6 +172,28 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 			}
 		}
 	}
+	// test (-LabDebugPark=S): after S seconds, once, the state of everyone within 25 m of the camera
+	static float DebugAt = -1.f;
+	if (DebugAt < 0.f && !FParse::Value(FCommandLine::Get(), TEXT("LabDebugPark="), DebugAt))
+	{
+		DebugAt = 1e9f;
+	}
+	if (GetWorld()->GetTimeSeconds() > DebugAt)
+	{
+		DebugAt = 1e9f;
+		for (const FPerson& P : People)
+		{
+			const AActor* A = P.Actor.Get();
+			const USkeletalMeshComponent* B = P.Body.Get();
+			if (A && FVector::Dist(A->GetActorLocation(), Eye) < 2500.f)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("[park] %s at %.0f m: parked %d hidden %d body %s (visible %d, tick %d, rendered %d) actor %s"),
+					*A->GetName(), FVector::Dist(A->GetActorLocation(), Eye) / 100.f, P.bParked, A->IsHidden(),
+					B ? *B->GetComponentLocation().ToString() : TEXT("-"), B ? B->IsVisible() : -1, B ? B->IsComponentTickEnabled() : -1,
+					B ? B->WasRecentlyRendered(0.2f) : -1, *A->GetActorLocation().ToString());
+			}
+		}
+	}
 	Accum += DeltaTime;
 	if (Accum < 0.25f)
 	{
@@ -239,6 +261,10 @@ void UPasserbySubsystem::Park(FPerson& P, bool bPark)
 	AActor* A = P.Actor.Get();
 	USkeletalMeshComponent* B = P.Body.Get();
 	P.bParked = bPark;
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabDebugPeople")))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[park] %s %s at %s"), *A->GetName(), bPark ? TEXT("parked") : TEXT("woken"), *A->GetActorLocation().ToString());
+	}
 	A->SetActorHiddenInGame(bPark);
 	// the body (and the face and clothes on it) stops following the root the sequence moves; back in place when it wakes
 	const FTransform World = B->GetComponentTransform();
