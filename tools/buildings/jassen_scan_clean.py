@@ -105,6 +105,17 @@ def main():
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().y > back + 0.02], context="FACES")
         bm.to_mesh(o.data)
         bm.free()
+    # the scan comes unlit (KHR_materials_unlit): in Unreal that drew the coats as black silhouettes (stap 21). Rebuild
+    # each material as a plain rough Principled BSDF on the same image
+    for mat in {s.material for o in meshes for s in o.material_slots if s.material}:
+        img = next(n.image for n in mat.node_tree.nodes if n.type == "TEX_IMAGE")
+        nt = mat.node_tree
+        nt.nodes.clear()
+        tex, bsdf, out = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeBsdfPrincipled"), nt.nodes.new("ShaderNodeOutputMaterial")
+        tex.image = img
+        bsdf.inputs["Roughness"].default_value = 0.85
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in meshes:

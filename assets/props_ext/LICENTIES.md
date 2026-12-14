@@ -37,3 +37,5 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | jassen_scan | https://sketchfab.com/3d-models/jackets-8k-05b4af2706c743399a6b60989273768a | Kv3D (Kv3Design) | CC BY 4.0 | 343,486 |
 | jassen | jassen_scan zonder de gescande muur (tools/buildings/jassen_scan_clean.py) | Kv3D (Kv3Design) | CC BY 4.0 | 279,637 |
 | deurmat_scan | https://sketchfab.com/3d-models/doormat-with-beautiful-design-scanned-free-3991f8d62f8c41ceb717966bdd00e852 | Tijerín Art Studio | CC BY 4.0 | 1,332 |
+| jas_leer | https://sketchfab.com/3d-models/clothes-54646263f96a47be9b3d2befe8d0555e (alleen de leren jas, tools/buildings/jas_leer.py) | Naira (naira001) | CC BY 4.0 | 15,552 |
+| kleren | https://sketchfab.com/3d-models/clothes-54646263f96a47be9b3d2befe8d0555e | Naira (naira001) | CC BY 4.0 | 93,089 |

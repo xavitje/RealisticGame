@@ -19,6 +19,7 @@ One stair core in the middle (scissor stairs, 1.05 m wide flights, ~0.19 m riser
 """
 import argparse
 import math
+import os
 import pathlib
 import random
 import sys
@@ -243,7 +244,12 @@ def gang_bg(ox, house, m, mats, coll):
     import museum_props
     _, lo, hi = museum_props.load("jassen")
     hj = 1.32
-    PROPS.append(("jassen", ox + IN0 + 0.04 + (hi.y - lo.y) / 2 * hj / (hi.z - lo.z), 2.25, g + 0.52, 90.0, hj))
+    if os.environ.get("LAB_JASSEN") == "leer":   # alternative (stap 21, not chosen yet): 3 leather jackets, "Clothes" by Naira, CC-BY
+        _, lo, hi = museum_props.load("jas_leer")
+        for k, (yy, yw, dx) in enumerate(((1.88, 86.0, 0.0), (2.27, 93.0, 0.05), (2.64, 89.0, 0.01))):
+            PROPS.append(("jas_leer", ox + IN0 + 0.03 + dx + (hi.y - lo.y) / 2, yy, g + 1.81 - (hi.z - lo.z), yw, None))
+    else:
+        PROPS.append(("jassen", ox + IN0 + 0.04 + (hi.y - lo.y) / 2 * hj / (hi.z - lo.z), 2.25, g + 0.52, 90.0, hj))
     b("Kapstok", (IN0, 1.62, g + 1.76), (IN0 + 0.03, 2.88, g + 1.86), m.wood)
     # deurmat: a scanned coir mat (Tijerin Art Studio, CC-BY) in front of the door, long side along the door
     PROPS.append(("deurmat_scan", ox + dx1 - 0.45, Y0 + 0.4, g + 0.012, 90.0, 0.42 * 0.72 / 32.3))
@@ -560,7 +566,7 @@ def export(a, house, inside, ox):
     z0, z1 = LEVEL[0] - 0.3, sum(FLOORS) + 6.0
     c = to_city @ Vector((ox + W / 2, D / 2 + 0.15, (z0 + z1) / 2))
     info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W - 0.3, D - 0.3, z1 - z0],
-                                   ev100=6.0)]
+                                   ev100=9.0, ev100_min=6.0)]   # day: up to EV 9 by the front door (stap 21 burnt out at 6)
     import museum_props                       # the free models: placed in Unreal like the museum's (build_grey_city)
     info["props"] = [dict(name=museum_props.safe(n), file=n, pos=list(to_city @ Vector((x, y, zz))),
                           yaw=yaw + math.degrees(theta),
