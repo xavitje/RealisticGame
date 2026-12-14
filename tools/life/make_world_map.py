@@ -148,11 +148,11 @@ def along(line):
 TAKEN = []                                    # boxes of the labels so far: later ones that would overlap are skipped
 
 
-def label(text, at, ang, f, fill, stroke, sw, nudge=False):
+def label(text, at, ang, f, fill, stroke, sw, nudge=False, alpha=255, reserve=True):
     tw = int(ImageDraw.Draw(img).textlength(text, font=f)) + 2 * sw + 6
     th = f.size + 2 * sw + 8
     lab = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
-    ImageDraw.Draw(lab).text((sw + 3, sw + 2), text, font=f, fill=fill + (255,), stroke_width=sw, stroke_fill=stroke + (255,))
+    ImageDraw.Draw(lab).text((sw + 3, sw + 2), text, font=f, fill=fill + (alpha,), stroke_width=sw, stroke_fill=stroke + (alpha,))
     if ang:
         lab = lab.rotate(ang, expand=True, resample=Image.BICUBIC)
     x, y = px(at)
@@ -164,7 +164,8 @@ def label(text, at, ang, f, fill, stroke, sw, nudge=False):
     else:
         if not nudge:
             return
-    TAKEN.append(box)
+    if reserve:
+        TAKEN.append(box)
     img.paste(lab, (int(x - lab.width / 2), int(y - lab.height / 2)), lab)
 
 
@@ -174,22 +175,22 @@ def centroid(poly):
 
 
 # area names, big enough to read on the whole-map view
-area = font("arialbd.ttf", 120)
-water_name = font("arialbi.ttf", 70)
+area = font("arialbd.ttf", 60)    # faint and small: on the minimap they must not cover the street names (14-12)
+water_name = font("arialbi.ttf", 40)
 for w in PLAN["water"]:
     if w["name"] in ("Voorhaven", "Westerhaven", "Oosterhaven", "Jachthaven", "Amstel", "Parkvijver"):
-        label(w["name"].upper(), centroid(w["poly"]), 0, water_name, (90, 160, 190), (10, 24, 32), 4)
+        label(w["name"].upper(), centroid(w["poly"]), 0, water_name, (90, 160, 190), (10, 24, 32), 0, alpha=130, reserve=False)
 for p in PLAN["parks"]:
     if p["name"] in ("Stadspark",):
-        label(p["name"].upper(), centroid(p["poly"]), 0, water_name, (110, 150, 115), (12, 20, 14), 4)
+        label(p["name"].upper(), centroid(p["poly"]), 0, water_name, (110, 150, 115), (12, 20, 14), 0, alpha=130, reserve=False)
 NAMES = dict(park="", gordel="GRACHTENGORDEL", bedrijven="BEDRIJVEN", tuinstad="TUINSTAD", grachten_west="GRACHTEN WEST",
              oude_stad="OUDE STAD", stadshart="STADSHART", haven="HAVEN", nieuwbouw="NIEUWBOUW")
 for dist in PLAN["districts"]:
     n = NAMES.get(dist["id"], dist["id"].upper())
     if n:
-        label(n, centroid(dist["poly"]), 0, area, (120, 132, 144), (14, 16, 20), 6, nudge=True)
-label("ZEE", (400.0, 1900.0), 0, area, (70, 130, 160), (10, 24, 32), 6)
-label("POLDER", (-1600.0, -1700.0), 0, area, (110, 140, 115), (12, 20, 14), 6)
+        label(n, centroid(dist["poly"]), 0, area, (120, 132, 144), (14, 16, 20), 0, nudge=True, alpha=90, reserve=False)
+label("ZEE", (400.0, 1900.0), 0, area, (70, 130, 160), (10, 24, 32), 0, alpha=110, reserve=False)
+label("POLDER", (-1600.0, -1700.0), 0, area, (110, 140, 115), (12, 20, 14), 0, alpha=110, reserve=False)
 for b in PLAN["buildings"]:                    # key buildings (museum, police, ...) small, for orientation
     if b.get("kind") in ("museum", "politie", "basis", "station", "kerk"):
         label(b["name"].split(" (")[0].upper(), centroid(b["poly"]), 0, font("arialbd.ttf", 30), (230, 190, 90), (14, 12, 8), 3)

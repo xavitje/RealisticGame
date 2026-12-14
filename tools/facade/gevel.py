@@ -343,6 +343,10 @@ def pane(name, ox, x0, z0, x1, z1, y, mat, coll, win=None):
     if win:        # one 0-1 frame over the whole window opening, room and aspect in the integer parts (window_uv)
         wx0, wz0, wx1, wz1, room, asp = win
         uvs = [(room + (x - wx0) / (wx1 - wx0), asp + (z - wz0) / (wz1 - wz0)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+        # stap 20 (Rafi: wide panes showed a giant room): the opening's real size in metres, for M_Interior (UV 1)
+        szl = bm.loops.layers.uv.new("Size")
+        for lp in f.loops:
+            lp[szl].uv = (wx1 - wx0, wz1 - wz0)
     else:
         uvs = ((0, 0), (2, 0), (2, 2), (0, 2))
     for lp, uv in zip(f.loops, uvs):

@@ -219,6 +219,14 @@ def main():
     grass = grass.union(yards).union(unary_union([q for q in polys(verge) if q.area > 30])).intersection(land)
     grass = grass.difference(unary_union(gardens))            # the rows bring their own front gardens
     grass = grass.union(unary_union(lawns).difference(roads).intersection(land))
+    # stap 20 (Rafi: a whole street by the museum was a lawn): a few Wijk streets run on past the Wijk's own ground into
+    # these tiles; the plan does not hold them (its roads are only the new ones), so they fell into the verge -> grass
+    wroads = unary_union([LineString(r["line"]).buffer(r.get("width", 6.0) / 2 + 1.5, cap_style="flat")
+                          for r in json.loads((ROOT / "assets" / "street" / "grachtengordel_oost" / "scene.json").read_text(encoding="utf-8"))["roads"]
+                          if len(r["line"]) > 1]).difference(wijk)
+    # only where the street fell into the verge: not through a park or a block's courtyard
+    wroads = wroads.difference(unary_union([multi(pk["poly"]) for pk in c["parks"]])).difference(blocks_all)
+    grass = grass.difference(wroads)
 
     roads_out = []
     for r, g in road_geo:

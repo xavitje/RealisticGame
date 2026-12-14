@@ -106,7 +106,8 @@ def export_group(name, items, out, rename=None):
     # bmesh.from_mesh still 65 s)
     t0 = time.time()
     mats, slot = [], {}
-    co, lv, ls, lt, mi, sm, uv = [], [], [], [], [], [], []
+    co, lv, ls, lt, mi, sm, uv, uv2 = [], [], [], [], [], [], [], []
+    any_size = False
     nv = nl = 0
     for me, mw in items:
         me.transform(mw)
@@ -133,8 +134,12 @@ def export_group(name, items, out, rename=None):
         u = np.zeros(len(me.loops) * 2, np.float32)
         if me.uv_layers:
             (me.uv_layers.get("UVMap") or me.uv_layers[0]).data.foreach_get("uv", u)
+        u2 = np.zeros(len(me.loops) * 2, np.float32)      # UV 1: window size in metres (gevel.pane), else 0
+        if me.uv_layers.get("Size"):
+            me.uv_layers["Size"].data.foreach_get("uv", u2)
+            any_size = True
         co.append(v); lv.append(lvi + nv); ls.append(st + nl); lt.append(tt); mi.append(remap[np.minimum(mm, len(remap) - 1)])
-        sm.append(ss); uv.append(u)
+        sm.append(ss); uv.append(u); uv2.append(u2)
         nv += len(me.vertices)
         nl += len(me.loops)
     t_read = time.time() - t0
@@ -150,6 +155,8 @@ def export_group(name, items, out, rename=None):
     jm.polygons.foreach_set("material_index", np.concatenate(mi).astype(np.int32))
     jm.polygons.foreach_set("use_smooth", np.concatenate(sm))
     jm.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(uv))
+    if any_size:
+        jm.uv_layers.new(name="Size").data.foreach_set("uv", np.concatenate(uv2))
     jm.update(calc_edges=True)
     for m in mats or [None]:
         jm.materials.append(m)

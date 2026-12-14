@@ -34,19 +34,28 @@ float fu = frac(UV.x);
 float vb = 1.0 - UV.y;                // the FBX import flips V; vb is Blender's V (aspect + 0-1 from the bottom)
 float asp = max(floor(vb), 1.0) * 0.25;
 float fv = 1.0 - frac(vb);            // 0 at the top of the opening, like the image rows
-// the window is a real-size hole (~1.1 m wide, sill 0.75 m) in the front of a real-size room, not the whole room
-// shrunk into the window: from the street you then look deep in (and up at the ceiling from below, as in life)
-float cw = 1.1, ch = min(1.1 * asp, H - 0.6);
-cw = ch / asp;
-float X = (W - cw) * 0.5 + fu * cw;
-float Y = max(H - 0.75 - ch, 0.1) + fv * ch;
+// the window is a real-size hole (sill 0.75 m) in the front of a real-size room, not the whole room shrunk into the
+// window: from the street you then look deep in (and up at the ceiling from below, as in life)
+float cw, ch;
+// stap 20: UV 1 holds the opening's real size in metres (gevel.pane, V flipped by the import like UV 0); a tile built
+// before that has no UV 1 and Unreal hands UV 0 again: then the old guess, a ~1.1 m wide hole of the quantised ratio
+bool sized = abs(Size.x - UV.x) + abs(Size.y - UV.y) > 1e-3 && Size.x > 0.05;   // (or zeros)
+if (sized) { cw = max(Size.x, 0.2); ch = max(1.0 - Size.y, 0.2); }
+else { ch = min(1.1 * asp, H - 0.6); cw = ch / asp; }
+// wide panes (shop and office fronts, Rafi: "a giant kitchen"): an office or an empty room, not a home
+if (cw > 1.9) { float q = frac(room * 0.618034); room = q < 0.4 ? 11.0 : (q < 0.8 ? 12.0 : 15.0); }
+// the room keeps its height and depth in metres; only a pane wider or taller than the room widens it
+// shortcut: a pane over ~2.8 m stretches the room picture sideways; tile or widen the room renders if that shows
+float Wr = max(W, cw + 0.6), Hr = max(H, ch + 0.2);
+float X = (Wr - cw) * 0.5 + fu * cw;
+float Y = max(Hr - 0.75 - ch, 0.1) + fv * ch;
 float3 r = float3(Rt.x, Rt.y, max(-Rt.z, 1e-3));
-float tx = r.x > 0 ? (W - X) / r.x : (r.x < 0 ? -X / r.x : 1e9);
-float ty = r.y > 0 ? (H - Y) / r.y : (r.y < 0 ? -Y / r.y : 1e9);
+float tx = r.x > 0 ? (Wr - X) / r.x : (r.x < 0 ? -X / r.x : 1e9);
+float ty = r.y > 0 ? (Hr - Y) / r.y : (r.y < 0 ? -Y / r.y : 1e9);
 float t = min(min(tx, ty), D / r.z);
 float hx = X + r.x * t, hy = Y + r.y * t, hd = r.z * t;
 float s = CC / (CC + hd);
-float2 iuv = clamp(float2(0.5 + (hx / W - 0.5) * s, 0.5 + (hy / H - 0.5) * s), 0.004, 0.996);
+float2 iuv = clamp(float2(0.5 + (hx / Wr - 0.5) * s, 0.5 + (hy / Hr - 0.5) * s), 0.004, 0.996);
 float2 cell = float2(fmod(room, 4.0), floor(room / 4.0));
 float2 auv = (cell + iuv) * 0.25;
 // shortcut: mip from the distance only (no screen derivatives in Nanite compute shading), tuned on ~1 m windows
@@ -96,8 +105,9 @@ def build(night=0.0, save=True):
     for t in tex.values():      # sampled in a Custom node: the streamer sees no UV use and keeps only blurry low mips
         t.set_editor_property("never_stream", True)
         bl.eal.save_loaded_asset(t)
-    c = bl.custom(m, -300, 0, HLSL, ["UV", "Rt", "Dist", "Day", "Night", "Cur", "Nacht", "DayGain", "NightGain"])
+    c = bl.custom(m, -300, 0, HLSL, ["UV", "Size", "Rt", "Dist", "Day", "Night", "Cur", "Nacht", "DayGain", "NightGain"])
     uv = bl.expr(m, unreal.MaterialExpressionTextureCoordinate, -900, -300)
+    size = bl.expr(m, unreal.MaterialExpressionTextureCoordinate, -900, -360, coordinate_index=1)
     cam = bl.expr(m, unreal.MaterialExpressionCameraVectorWS, -1100, -200)
     rt = bl.expr(m, unreal.MaterialExpressionTransform, -900, -200,
                  transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
@@ -106,7 +116,7 @@ def build(night=0.0, save=True):
     bl.mel.connect_material_expressions(cam, "", neg, "A")
     bl.mel.connect_material_expressions(neg, "", rt, "")
     dist = bl.expr(m, unreal.MaterialExpressionPixelDepth, -900, -100)
-    links = dict(UV=uv, Rt=rt, Dist=dist)
+    links = dict(UV=uv, Size=size, Rt=rt, Dist=dist)
     y = 0
     for k, t in tex.items():
         links[k] = bl.expr(m, unreal.MaterialExpressionTextureObject, -900, y, texture=t)
