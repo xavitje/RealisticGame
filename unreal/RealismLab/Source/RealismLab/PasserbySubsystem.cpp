@@ -150,7 +150,7 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 	}
 	const FVector Eye = Cam->GetCameraLocation();
 	// every frame (a dot product per person): park who is far or out of view, so turning round never shows a gap
-	if (!FParse::Param(FCommandLine::Get(), TEXT("LabNoPark")))
+	if (FParse::Param(FCommandLine::Get(), TEXT("LabPark")))     // off until the vanishing stander (stap 23) is understood
 	{
 		const FVector Look = Cam->GetCameraRotation().Vector();
 		// half the horizontal view plus a margin, as a cosine against the direction to the person
