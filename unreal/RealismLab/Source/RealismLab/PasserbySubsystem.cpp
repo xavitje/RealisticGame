@@ -163,7 +163,8 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 			{
 				continue;
 			}
-			const FVector To = A->GetActorLocation() - Eye;
+			// where the body stands when it follows the root (some bodies sit far from their actor's origin)
+			const FVector To = A->GetActorTransform().TransformPosition(P.BodyRel.GetLocation()) - Eye;
 			const float M = To.Size() / 100.f;
 			const bool bLive = B->IsSimulatingPhysics() || (M < LiveM && (M < NearM || FVector::DotProduct(To.GetSafeNormal(), Look) > Cos));
 			if (bLive == P.bParked)
