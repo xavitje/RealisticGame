@@ -144,6 +144,7 @@ private:
 	FVector LastPos = FVector::ZeroVector;
 	ELabGuardState State = ELabGuardState::Patrol;
 	TMap<TObjectKey<APawn>, float> Suspicion;
+	TMap<TObjectKey<APawn>, float> GunWarnedAt;     // by day: when this guard told him to put his gun away
 	TWeakObjectPtr<const APawn> FocusPawn;
 	FVector FocusAt = FVector::ZeroVector;
 	float SearchUntil = 0.f;

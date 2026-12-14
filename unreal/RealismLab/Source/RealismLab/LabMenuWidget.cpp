@@ -174,6 +174,7 @@ void ULabMenuWidget::Open()
 	{
 		return;
 	}
+	SetIsFocusable(true);     // Rafi 13-12: without keyboard focus the menu never saw Esc and stayed open
 	AddToViewport(10);
 	RefreshLoadout();
 	FInputModeUIOnly M;

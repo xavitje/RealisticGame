@@ -606,7 +606,31 @@ void ALabGuardController::Tick(float DeltaSeconds)
 				continue;
 			}
 			float& S = Suspicion.FindOrAdd(TObjectKey<APawn>(P));
-			const float Rate = InTrespass(P) ? SeeRate(GetWorld(), Eye, Fwd, GuardHalfAngle, GuardRange, P, Ignore, L->IsLampOn()) : 0.f;
+			const bool bTrespass = InTrespass(P);
+			float Rate = bTrespass ? SeeRate(GetWorld(), Eye, Fwd, GuardHalfAngle, GuardRange, P, Ignore, L->IsLampOn()) : 0.f;
+			// Rafi 14-12: by day a visitor with a gun out first gets a warning; only if it is still out 8 s later does the meter fill
+			ULabPlayerComponent* PL = const_cast<APawn*>(P)->FindComponentByClass<ULabPlayerComponent>();
+			if (!H->bMuseumClosed && PL && !PL->GetCarried())
+			{
+				if (!bTrespass)
+				{
+					GunWarnedAt.Remove(TObjectKey<APawn>(P));
+				}
+				else if (Rate > 0.f)
+				{
+					float& W = GunWarnedAt.FindOrAdd(TObjectKey<APawn>(P), -1.f);
+					if (W < 0.f)
+					{
+						W = Now;
+						PL->ClientNotice(FLabSettings::L(TEXT("Guard: \"Put that weapon away, please!\""), TEXT("Bewaker: \"Stop dat wapen weg, alstublieft!\"")));
+						UE_LOG(LogTemp, Warning, TEXT("[heist] %s warns %s about his gun"), *Me->GetName(), *P->GetName());
+					}
+					if (Now - W < 8.f)
+					{
+						Rate = 0.f;
+					}
+				}
+			}
 			if (Rate > 0.f)
 			{
 				S = FMath::Min(1.f, S + Rate * Dt);
