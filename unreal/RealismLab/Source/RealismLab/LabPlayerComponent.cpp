@@ -1841,15 +1841,20 @@ void ULabPlayerComponent::TestArgs()
 	{
 		TArray<FString> Parts;
 		To.ParseIntoArray(Parts, TEXT("_"));       // FParse::Value stops at a comma: -LabTeleport=0_-80000_100
-		if (Parts.Num() == 3)
+		if (Parts.Num() == 3 || Parts.Num() == 4)
 		{
 			const FVector At(FCString::Atof(*Parts[0]), FCString::Atof(*Parts[1]), FCString::Atof(*Parts[2]));
+			const float Yaw = Parts.Num() == 4 ? FCString::Atof(*Parts[3]) : 1000.f;     // optional 4th: look that way (test shots)
 			TWeakObjectPtr<ULabPlayerComponent> Self(this);
-			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, At](float)
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, At, Yaw](float)
 			{
 				if (Self.IsValid() && Self->Owner())
 				{
 					Self->Owner()->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+					if (Yaw < 999.f && Self->Owner()->GetController())
+					{
+						Self->Owner()->GetController()->SetControlRotation(FRotator(0.f, Yaw, 0.f));
+					}
 					Self->Owner()->GetCharacterMovement()->SetMovementMode(MOVE_Falling);
 				}
 				return false;

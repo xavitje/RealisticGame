@@ -7,6 +7,7 @@
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
 #include "LevelSequence.h"
+#include "MovieSceneBindingReferences.h"
 #include "LevelSequenceActor.h"
 #include "LevelSequencePlayer.h"
 #include "MovieScene.h"
@@ -99,6 +100,54 @@ void ULabTrafficSubsystem::GatherTracks(UWorld* W)
 			continue;
 		}
 		TickResolution = MS->GetTickResolution().AsDecimal();
+		// stap 19 (Rafi: people stand still in the Wereld): SEQ_Leven was made in /Game/Maps/Wijk and its bindings name that
+		// map; the Wereld holds the same actors under the same names, so bind each actor binding to its namesake here
+		// (runtime binding overrides: works cooked too; child bindings, the body's animation, follow their actor)
+		if (const FMovieSceneBindingReferences* Refs = Seq->GetBindingReferences(); Refs && W->PersistentLevel)
+		{
+			int32 Fixed = 0, Missing = 0;
+			for (int32 i = 0; i < MS->GetPossessableCount(); ++i)
+			{
+				const FMovieScenePossessable& P = MS->GetPossessable(i);
+				const FMovieSceneObjectBindingID Id = UE::MovieScene::FRelativeObjectBindingID(P.GetGuid());
+				if (P.GetParent().IsValid() || Player->GetBoundObjects(Id).Num())
+				{
+					continue;
+				}
+				TArray<AActor*> Found;
+				for (const FMovieSceneBindingReference& R : Refs->GetReferences(P.GetGuid()))
+				{
+					TStringBuilder<256> B;
+					R.Locator.ToString(B);
+					FString Path(B.ToString());
+					int32 At = Path.Find(TEXT("PersistentLevel."), ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+					if (At == INDEX_NONE)
+					{
+						continue;
+					}
+					FString Name = Path.Mid(At + 16);
+					int32 Cut;
+					if (Name.FindChar(TEXT('.'), Cut) || Name.FindChar(TEXT(':'), Cut))
+					{
+						Name.LeftInline(Cut);
+					}
+					if (AActor* A = FindObject<AActor>(W->PersistentLevel, *Name))
+					{
+						Found.Add(A);
+					}
+				}
+				if (Found.Num())
+				{
+					It->SetBinding(Id, Found);
+					++Fixed;
+				}
+				else
+				{
+					++Missing;
+				}
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[lab] life sequence: %d actor bindings set to their namesakes in this map, %d not found"), Fixed, Missing);
+		}
 		const double Now = Player->GetCurrentTime().AsSeconds();
 		auto SectionOf = [&](AActor* A) -> UMovieScene3DTransformSection*
 		{

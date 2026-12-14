@@ -49,6 +49,7 @@ void ALabHUD::BeginPlay()
 		}
 	}
 	bMapOpen = FParse::Param(FCommandLine::Get(), TEXT("LabMap"));      // test: screenshot of the whole map
+	FParse::Value(FCommandLine::Get(), TEXT("LabMapZoom="), MapZoom);  // test: 0-2
 }
 
 void ALabHUD::TogglePause()
@@ -427,7 +428,8 @@ namespace
 {
 	// the picture's square in scene metres (tools/life/make_map.py -> assets/props/map/wijk_map.json); scene x east, y north,
 	// Unreal X = x * 100, Y = -y * 100
-	constexpr float MapLeftM = -544.702f, MapTopM = 577.386f, MapSizeM = 1047.769f;
+	// stap 19: in the Wereld the whole world (tools/life/make_world_map.py -> wereld_map.json), elsewhere the old Wijk
+	float MapLeftM = -544.702f, MapTopM = 577.386f, MapSizeM = 1047.769f;
 	FVector2D MapUV(const FVector& L)
 	{
 		return FVector2D((L.X / 100.f - MapLeftM) / MapSizeM, (MapTopM + L.Y / 100.f) / MapSizeM);
@@ -438,7 +440,16 @@ void ALabHUD::DrawMap(bool bFull)
 {
 	if (!MapTex)
 	{
-		MapTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_WijkMap.T_WijkMap"));
+		const bool bWereld = GetWorld()->GetMapName().EndsWith(TEXT("Wereld"));
+		MapTex = bWereld ? LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_WereldMap.T_WereldMap")) : nullptr;
+		if (MapTex)
+		{
+			MapLeftM = -2600.f, MapTopM = 3050.f, MapSizeM = 6200.f;
+		}
+		else
+		{
+			MapTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_WijkMap.T_WijkMap"));
+		}
 		if (!MapTex)
 		{
 			return;
@@ -459,15 +470,22 @@ void ALabHUD::DrawMap(bool bFull)
 		Size = Canvas->ClipY * 0.88f;
 		X = (Canvas->ClipX - Size) * 0.5f - 120.f * S;
 		Y = (Canvas->ClipY - Size) * 0.5f;
-		U0 = V0 = 0.f;
-		UL = 1.f;
+		// stap 19: the Wereld is 6 km across: the mouse wheel zooms (whole world, the city, the streets with names readable)
+		static const float Zooms[] = {1.f, 2.5f, 6.f};
+		if (APlayerController* PC = GetOwningPlayerController(); PC && MapSizeM > 2000.f)
+		{
+			MapZoom = FMath::Clamp(MapZoom + (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0), 0, 2);
+		}
+		UL = MapSizeM > 2000.f ? 1.f / Zooms[MapZoom] : 1.f;
+		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
+		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
 	}
 	else
 	{
 		// minimap: 150 m across, north up, following you (held inside the picture at its edges)
 		Size = 260.f * S;
 		X = Y = 24.f * S;
-		UL = 150.f / MapSizeM;
+		UL = FMath::Min(1.f, (MapSizeM > 2000.f ? 200.f : 150.f) / MapSizeM);   // the Wereld picture has fewer px per m
 		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
 		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
 	}
@@ -551,6 +569,10 @@ void ALabHUD::DrawMap(bool bFull)
 	Row(C8(46, 74, 52), *FLabSettings::L(TEXT("Trees"), TEXT("Bomen")), true);
 	LY += 20.f * S;
 	DrawText(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))) + FLabSettings::L(TEXT(": close"), TEXT(": sluiten")), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
+	if (MapSizeM > 2000.f)
+	{
+		DrawText(FLabSettings::L(TEXT("Mouse wheel: zoom"), TEXT("Muiswiel: zoomen")), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY + 30.f * S, Font, 1.2f * S);
+	}
 }
 
 void ALabHUD::ShowNotice(const FString& Text, float Seconds)

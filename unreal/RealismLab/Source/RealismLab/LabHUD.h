@@ -48,6 +48,7 @@ private:
 	void DrawMap(bool bFull);
 	UPROPERTY() TObjectPtr<class UTexture2D> MapTex;
 	bool bMapOpen = false;
+	int32 MapZoom = 1;      // the big map of the Wereld: 0 whole world, 1 the city, 2 streets
 	bool bWorldReady = false;       // the start cover is gone once streaming has settled
 	double QuietSince = 0.0;
 	void DrawLoading(int32 Wanting, bool bStreamed, double Now);

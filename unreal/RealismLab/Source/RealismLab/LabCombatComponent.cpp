@@ -2,6 +2,9 @@
 
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
+#include "Containers/Ticker.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/Volume.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
@@ -123,6 +126,11 @@ void ULabCombatComponent::BeginPlay()
 	       RifleTails.Num(), RifleReloadSteps.Num(), PistolShots.Num(), PistolTails.Num(), PistolReloadSteps.Num());
 	StoneSound = LoadFx<USoundBase>(TEXT("S_ImpactStone"));
 	FleshSound = LoadFx<USoundBase>(TEXT("S_ImpactFlesh"));
+	BrickSound = LoadFx<USoundBase>(TEXT("S_ImpactBrick"));
+	PlasterSound = LoadFx<USoundBase>(TEXT("S_ImpactPlaster"));
+	GlassSound = LoadFx<USoundBase>(TEXT("S_ImpactGlass"));
+	GlassMaterial = LoadFx<UMaterialInterface>(TEXT("M_GlassCrack"));
+	DustMaterial = LoadFx<UMaterialInterface>(TEXT("M_ImpactDust"));
 	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
 	FlashMaterial = LoadFx<UMaterialInterface>(TEXT("M_MuzzleFlash"));
 	FlashMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -474,6 +482,12 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 	{
 		Q.AddIgnoredActor(L->GetBody());
 	}
+	// Rafi 14-12 ("schieten op een muur doet niets"): in the Wereld a PCG volume round the streets caught every bullet
+	// (invisible, at 0 m when you stand in it); no volume (PCG, post-process, blocking) stops a bullet
+	for (TActorIterator<AVolume> It(GetWorld()); It; ++It)
+	{
+		Q.AddIgnoredActor(*It);
+	}
 	// what the view points at, then the bullet's real path from the muzzle to that point
 	// by object type: the visibility channel passed straight through the players' capsules (30-11)
 	FCollisionObjectQueryParams Obj;
@@ -506,7 +520,7 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 		{
 			Victim = A->GetOwner()->FindComponentByClass<ULabCombatComponent>();   // the MetaHuman body of a player
 		}
-		Surface = Victim || Cast<USkeletalMeshComponent>(H.GetComponent()) ? 2 : 1;
+		Surface = Victim || Cast<USkeletalMeshComponent>(H.GetComponent()) ? 2 : SurfaceOf(H, Path);
 		if (Victim && Victim != this)
 		{
 			// shortcut: head = the top 25 cm of the capsule; per-bone hits once the bodies get hit boxes (M2 step 3)
@@ -607,10 +621,18 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 			if (WS.IsValid()) WS->DestroyComponent();
 		}), 0.05f, false);
 	}
-	if (Surface == 1)
+	if (Surface == 1 || Surface >= 3)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, StoneSound, To, 0.5f, FMath::FRandRange(0.85f, 1.15f));
-		if (HoleMaterial)
+		USoundBase* Snd = Surface == 3 ? BrickSound.Get() : Surface == 4 ? PlasterSound.Get() : Surface == 5 ? GlassSound.Get() : StoneSound.Get();
+		UGameplayStatics::PlaySoundAtLocation(this, Snd ? Snd : StoneSound.Get(), To, Surface == 5 ? 0.8f : 0.6f, FMath::FRandRange(0.9f, 1.1f));
+		// dust as in the reference footage: reddish from brick, pale from plaster, grey from stone; glass gives none
+		if (Surface != 5)
+		{
+			SpawnDust(To, Normal, Surface == 3 ? FLinearColor(0.36f, 0.2f, 0.14f) : Surface == 4 ? FLinearColor(0.5f, 0.48f, 0.45f) : FLinearColor(0.42f, 0.4f, 0.37f));
+		}
+		UMaterialInterface* Mark = Surface == 5 && GlassMaterial ? GlassMaterial.Get() : HoleMaterial.Get();
+		const FVector MarkSize = Surface == 5 ? FVector(4.f, 16.f, 16.f) : FVector(5.f, 7.f, 7.f);
+		if (Mark)
 		{
 			// a bullet hole with its chipped ring, ~14 cm across with the chips, for a minute (5 cm was invisible beyond a few metres)
 			// Rafi 1-12 "kogelschoten visueel" on cars: on something that moves (a driving car) the hole rides along with it
@@ -624,8 +646,8 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 			}
 			const FRotator HoleRot = (-Normal).Rotation() + FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f));
 			UDecalComponent* D = Moving
-				? UGameplayStatics::SpawnDecalAttached(HoleMaterial, FVector(5.f, 7.f, 7.f), Moving, NAME_None, To, HoleRot, EAttachLocation::KeepWorldPosition, 120.f)
-				: UGameplayStatics::SpawnDecalAtLocation(this, HoleMaterial, FVector(5.f, 7.f, 7.f), To, HoleRot, 60.f);
+				? UGameplayStatics::SpawnDecalAttached(Mark, MarkSize, Moving, NAME_None, To, HoleRot, EAttachLocation::KeepWorldPosition, 120.f)
+				: UGameplayStatics::SpawnDecalAtLocation(this, Mark, MarkSize, To, HoleRot, 60.f);
 			if (D)
 			{
 				D->SetFadeScreenSize(0.f);
@@ -645,6 +667,129 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, FleshSound, To, 0.7f);
 	}
+}
+
+uint8 ULabCombatComponent::SurfaceOf(const FHitResult& H, const FVector& Path)
+{
+	UPrimitiveComponent* C = H.GetComponent();
+	if (!C)
+	{
+		return 1;
+	}
+	// the material under the bullet: a complex trace on just that component gives the face, the face its section
+	UMaterialInterface* M = nullptr;
+	FHitResult F;
+	FCollisionQueryParams CQ(TEXT("LabShotSurface"), true);
+	CQ.bReturnFaceIndex = true;
+	if (C->LineTraceComponent(F, H.ImpactPoint - Path * 20.f, H.ImpactPoint + Path * 20.f, CQ) && F.FaceIndex >= 0)
+	{
+		int32 Section = 0;
+		M = C->GetMaterialFromCollisionFaceIndex(F.FaceIndex, Section);
+	}
+	if (!M)
+	{
+		M = C->GetMaterial(0);
+	}
+	FString N = M ? M->GetName() + TEXT(" ") + (M->GetMaterial() ? M->GetMaterial()->GetName() : FString()) : FString();
+	N += TEXT(" ") + C->GetName();
+	N.ToLowerInline();
+	auto Has = [&N](std::initializer_list<const TCHAR*> Words)
+	{
+		for (const TCHAR* Wd : Words)
+		{
+			if (N.Contains(Wd)) return true;
+		}
+		return false;
+	};
+	static int32 Logged = 0;
+	if (Logged++ < 12)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] surface of %s: %s"), *C->GetName(), *N);
+	}
+	if (Has({TEXT("glass"), TEXT("glas"), TEXT("window"), TEXT("raam"), TEXT("ruit")}))
+	{
+		return 5;
+	}
+	if (Has({TEXT("stucco"), TEXT("plaster"), TEXT("pleister"), TEXT("paint"), TEXT("verf"), TEXT("render")}))
+	{
+		return 4;
+	}
+	if (Has({TEXT("brick"), TEXT("baksteen"), TEXT("klinker"), TEXT("gevel"), TEXT("facade")}))
+	{
+		return 3;
+	}
+	return 1;
+}
+
+void ULabCombatComponent::SpawnDust(const FVector& At, const FVector& Normal, const FLinearColor& Color)
+{
+	UWorld* W = GetWorld();
+	AActor* O = GetOwner();
+	if (!W || !O || !DustMaterial || !FlashMesh)
+	{
+		return;
+	}
+	FVector Cam = At + Normal * 300.f;
+	if (APlayerController* PC = W->GetFirstPlayerController())
+	{
+		FRotator R;
+		PC->GetPlayerViewPoint(Cam, R);
+	}
+	// a few soft puffs blown out of the hole, growing and fading in about a second
+	struct FPuff
+	{
+		TWeakObjectPtr<UStaticMeshComponent> C;
+		TWeakObjectPtr<UMaterialInstanceDynamic> M;
+		FVector Vel;
+		float Size, Life;
+	};
+	TArray<FPuff> Puffs;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(O);
+		C->SetStaticMesh(FlashMesh);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(DustMaterial, C);
+		M->SetVectorParameterValue(TEXT("Color"), Color * FMath::FRandRange(0.85f, 1.1f));
+		C->SetMaterial(0, M);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetUsingAbsoluteScale(true);
+		C->RegisterComponent();
+		const FVector V = (Normal + FMath::VRand() * 0.45f).GetSafeNormal() * FMath::FRandRange(40.f, 130.f);
+		Puffs.Add({C, M, V, FMath::FRandRange(0.35f, 0.6f), FMath::FRandRange(1.0f, 1.8f)});
+	}
+	const FVector Face = (Cam - At).GetSafeNormal();
+	auto Age = MakeShared<float>(0.f);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Puffs, At, Face, Age](float Dt)
+	{
+		*Age += Dt;
+		bool bAny = false;
+		for (const FPuff& P : Puffs)
+		{
+			UStaticMeshComponent* C = P.C.Get();
+			if (!C)
+			{
+				continue;
+			}
+			const float T = *Age / P.Life;
+			if (T >= 1.f)
+			{
+				C->DestroyComponent();
+				continue;
+			}
+			bAny = true;
+			const float Slow = (1.f - FMath::Exp(-3.f * *Age)) / 3.f;      // the puff brakes in the air, then sinks a little
+			C->SetWorldLocationAndRotation(At + P.Vel * Slow - FVector(0.f, 0.f, 12.f * *Age * *Age), FRotationMatrix::MakeFromZ(Face).Rotator());
+			C->SetWorldScale3D(FVector(0.06f + P.Size * FMath::Sqrt(T)));
+			if (UMaterialInstanceDynamic* M = P.M.Get())
+			{
+				M->SetScalarParameterValue(TEXT("Opacity"), 0.9f * FMath::Pow(1.f - T, 1.3f));
+			}
+		}
+		return bAny;
+	}));
 }
 
 void ULabCombatComponent::Reload()

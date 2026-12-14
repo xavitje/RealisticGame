@@ -145,6 +145,15 @@ private:
 	UPROPERTY() TObjectPtr<USoundBase> DrySound;
 	UPROPERTY() TObjectPtr<USoundBase> StoneSound;
 	UPROPERTY() TObjectPtr<USoundBase> FleshSound;
+	// stap 19 (Rafi 14-12): per surface, tools/props/impact_fx.py
+	UPROPERTY() TObjectPtr<USoundBase> BrickSound;
+	UPROPERTY() TObjectPtr<USoundBase> PlasterSound;
+	UPROPERTY() TObjectPtr<USoundBase> GlassSound;
+	UPROPERTY() TObjectPtr<UMaterialInterface> GlassMaterial;
+	UPROPERTY() TObjectPtr<UMaterialInterface> DustMaterial;
+	/** Surface code of a hit by its material's name: 1 stone, 3 brick, 4 plaster, 5 glass. */
+	static uint8 SurfaceOf(const FHitResult& H, const FVector& Path);
+	void SpawnDust(const FVector& At, const FVector& Normal, const FLinearColor& Color);
 	UPROPERTY() TObjectPtr<USoundAttenuation> ShotAttenuation;
 	UPROPERTY() TObjectPtr<USoundAttenuation> SuppressedAttenuation;
 	UPROPERTY() TObjectPtr<UMaterialInterface> HoleMaterial;
