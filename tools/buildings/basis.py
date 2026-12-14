@@ -249,7 +249,7 @@ def gang_bg(ox, house, m, mats, coll):
         _, lo, hi = museum_props.load("jas_leer")
         for k, (yy, yw, dx) in enumerate(((1.88, 86.0, 0.0), (2.27, 93.0, 0.05), (2.64, 89.0, 0.01))):
             PROPS.append(("jas_leer", ox + IN0 + 0.03 + dx + (hi.y - lo.y) / 2, yy, g + 1.81 - (hi.z - lo.z), yw, None))
-    elif os.environ.get("LAB_JASSEN") == "hangend":  # only coats scanned hanging (arms down): wool coat + suede jacket
+    elif os.environ.get("LAB_JASSEN", "hangend") == "hangend":  # Rafi 14-12 (kaart): wool coat + suede jacket, both scanned hanging
         for name, yy, yw, h in (("jas_wol", 1.95, 90.0, 1.02), ("jas_suede", 2.50, 270.0, 0.68)):
             _, lo2, hi2 = museum_props.load(name)
             f = h / (hi2.z - lo2.z)
@@ -576,7 +576,7 @@ def export(a, house, inside, ox):
     # EV100 13.3 made it black (Rafi 01-12), and EV 9.5 (the museum's) still gave mean 2.4/255
     z0, z1 = LEVEL[0] - 0.3, sum(FLOORS) + 6.0
     c = to_city @ Vector((ox + W / 2, D / 2 + 0.15, (z0 + z1) / 2))
-    info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W - 0.3, D - 0.3, z1 - z0],
+    info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W + 1.0, D + 1.0, z1 - z0],   # 0.5 m past the walls: a 3rd-person camera in the front wall left the box at night (stap21b/22 gang 20u white)
                                    ev100=9.0, ev100_min=6.0)]   # day: up to EV 9 by the front door (stap 21 burnt out at 6)
     import museum_props                       # the free models: placed in Unreal like the museum's (build_grey_city)
     info["props"] = [dict(name=museum_props.safe(n), file=n, pos=list(to_city @ Vector((x, y, zz))),
