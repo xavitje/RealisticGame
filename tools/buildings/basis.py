@@ -232,8 +232,38 @@ def gang_bg(ox, house, m, mats, coll):
     zt = LEVEL[2]
     post = Vector((ox + CB[0] - 0.05, SY0 - 0.05, zt))
     o.append(bar("Trap_post", post, post + Vector((0, 0, 1.05)), 0.045, m.stair, coll, square=True))
-    lamp("L_gang", ox + (IN0 + GX) / 2, 2.6, LEVEL[2] - SLAB - 0.05, coll, 40.0)
-    lamp("L_hal", ox + 2.9, 5.0, LEVEL[2] - SLAB - 0.05, coll, 40.0)
+    # lights (Rafi 14-12: "meer lampen en dus meer licht"): visible fittings, each with its own light
+    glow = bpy.data.materials.new("Gang_glow")
+    glow.use_nodes = True
+    gb = glow.node_tree.nodes["Principled BSDF"]
+    gb.inputs["Emission Color"].default_value = (*bs.blackbody_rgb(2700.0), 1.0)
+    gb.inputs["Emission Strength"].default_value = 25.0
+    zc = LEVEL[2] - SLAB - 0.18                              # under the beams
+    gx = (IN0 + GX - t) / 2                                  # middle of the gang
+
+    def pendant(nm, x, y, w=60.0, drop=0.45):
+        """A glass globe on a cord from the ceiling."""
+        o.append(bar(nm + "_cord", Vector((ox + x, y, zc)), Vector((ox + x, y, zc - drop)), 0.004, m.black, coll))
+        b(nm + "_bulb", (x - 0.09, y - 0.09, zc - drop - 0.18), (x + 0.09, y + 0.09, zc - drop), glow, 0.08)
+        lamp(nm, ox + x, y, zc - drop - 0.25, coll, w)
+
+    def sconce(nm, x, y, z, side, w=40.0):
+        """A wall lamp: a small plate on the wall and a glowing shade (side +1/-1 = which way it faces along x)."""
+        pa, pb = sorted((x, x + 0.015 * side))
+        b(nm + "_plate", (pa, y - 0.06, z - 0.08), (pb, y + 0.06, z + 0.08), m.steel)
+        xa, xb = sorted((x + 0.015 * side, x + 0.16 * side))
+        b(nm + "_shade", (xa, y - 0.07, z - 0.02), (xb, y + 0.07, z + 0.14), glow, 0.03)
+        lamp(nm, ox + x + 0.25 * side, y, z + 0.05, coll, w)
+
+    pendant("L_gang1", gx, 1.2)
+    pendant("L_gang2", gx, 3.2)
+    sconce("L_gang_w1", IN0 + 0.16, 2.3, g + 1.9, 1)          # over the coat rack
+    sconce("L_gang_w2", GX - t, 3.9, g + 1.9, -1)
+    pendant("L_hal", 3.0, 4.95, 60.0, 0.3)
+    sconce("L_hal_w", 0.40, 5.45, g + 1.9, 1)
+    sconce("L_trap_w", CB[1], SY1 - 0.35, g + 2.0, -1)              # on the stair's right wall
+    lamp("L_trap_top", ox + (CB[0] + CB[1]) / 2, SY0 + 0.3, LEVEL[3] - SLAB - 0.3, coll, 60.0)   # over the landing
+    lamp("L_kelder_trap", ox + (CB[0] + CB[1]) / 2, SY0 + 0.4, LEVEL[0] + 2.0, coll, 40.0)     # bare bulb at the foot
     return o
 
 
