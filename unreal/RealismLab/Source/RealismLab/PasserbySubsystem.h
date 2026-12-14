@@ -47,6 +47,8 @@ private:
 		// stap 22 (Rafi 14-12, perf): out of sight or far away the person is parked: hidden, the body no longer follows the
 		// sequence-driven root (no transform updates for body, face and clothes) and no skeletal mesh ticks
 		TWeakObjectPtr<USkeletalMeshComponent> Body;
+		TWeakObjectPtr<USceneComponent> Parent;
+		FName Socket;
 		FTransform BodyRel;
 		bool bParked = false;
 	};

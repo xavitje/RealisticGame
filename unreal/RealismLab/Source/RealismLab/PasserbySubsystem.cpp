@@ -96,6 +96,8 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 		{
 			P.Body = Body;
 			P.BodyRel = Body->GetRelativeTransform();
+			P.Parent = Body->GetAttachParent();
+			P.Socket = Body->GetAttachSocketName();
 		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
@@ -268,15 +270,14 @@ void UPasserbySubsystem::Park(FPerson& P, bool bPark)
 	}
 	A->SetActorHiddenInGame(bPark);
 	// the body (and the face and clothes on it) stops following the root the sequence moves; back in place when it wakes
-	const FTransform World = B->GetComponentTransform();
-	B->SetUsingAbsoluteLocation(bPark);
-	B->SetUsingAbsoluteRotation(bPark);
+	// stap 23: absolute location flags left a woken body at the world origin; detach and re-attach instead
 	if (bPark)
 	{
-		B->SetWorldLocationAndRotation(World.GetLocation(), World.GetRotation());     // stays where it was, out of sight
+		B->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
 	}
-	else
+	else if (USceneComponent* Parent = P.Parent.Get())
 	{
+		B->AttachToComponent(Parent, FAttachmentTransformRules::KeepRelativeTransform, P.Socket);
 		B->SetRelativeTransform(P.BodyRel);
 	}
 	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(A))
