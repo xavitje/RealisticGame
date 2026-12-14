@@ -186,7 +186,7 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 		{
 			const AActor* A = P.Actor.Get();
 			const USkeletalMeshComponent* B = P.Body.Get();
-			if (A && FVector::Dist(A->GetActorLocation(), Eye) < 2500.f)
+			if (A && (FVector::Dist(A->GetActorLocation(), Eye) < 2500.f || (B && FVector::Dist(B->GetComponentLocation(), Eye) < 2500.f)))
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[park] %s at %.0f m: parked %d hidden %d body %s (visible %d, tick %d, rendered %d) actor %s"),
 					*A->GetName(), FVector::Dist(A->GetActorLocation(), Eye) / 100.f, P.bParked, A->IsHidden(),
