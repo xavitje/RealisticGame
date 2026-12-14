@@ -206,6 +206,11 @@ private:
 	float SightAlpha = 0.f;
 	float ReloadAlpha = 0.f;
 	float KickAlpha = 0.f;
+	// a player is held in place while the floor under him is not (yet) streamed in (Rafi 14-12: sank through the street)
+	FVector SafeGround = FVector::ZeroVector;
+	bool bHeldNoFloor = false;
+	double NextFloorCheck = 0.0;
+	void HoldOnFloor(ACharacter* C);
 	float ReadyAlpha = 0.f;     // first person: 0 at rest .. 1 held up ahead (after a shot without aiming)
 	double ShotUntil = 0.0;     // world time: held up and ahead until then      // first person: recoil of the last shots, dies away in ~0.15 s    // first person: 0 .. 1 how far the gun is tipped over for a reload     // first person: 0 eyes .. 1 looking through the gun's sights (while aiming)
 };

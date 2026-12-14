@@ -416,6 +416,48 @@ void ULabPlayerComponent::PlaceGear()
 	}
 }
 
+void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
+{
+	// Rafi 14-12: standing still before the museum he sank through the street: World Partition had not (or no longer)
+	// streamed the ground in. Like the guards (ALabGuardController): no floor within 50 m under him, he is held at the
+	// last spot that had one until it is back (nothing in the city is deeper; the canals have a bottom)
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextFloorCheck)
+	{
+		return;
+	}
+	NextFloorCheck = Now + 0.2;
+	UCharacterMovementComponent* M = C->GetCharacterMovement();
+	if (!M)
+	{
+		return;
+	}
+	FHitResult Hit;
+	FCollisionQueryParams Q(TEXT("LabPlayerFloor"), false, C);
+	const FVector At = C->GetActorLocation();
+	const bool bGround = GetWorld()->LineTraceSingleByChannel(Hit, At, At - FVector(0.f, 0.f, 5000.f), ECC_Visibility, Q);
+	if (!bGround && !bHeldNoFloor)
+	{
+		bHeldNoFloor = true;
+		M->DisableMovement();
+		if (!SafeGround.IsZero() && FVector::Dist2D(SafeGround, At) < 1000.f)     // not after a teleport: held where he is
+		{
+			C->SetActorLocation(SafeGround, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[lab] no floor under %s at %s: held until it streams in"), *C->GetName(), *At.ToString());
+	}
+	else if (bGround && bHeldNoFloor)
+	{
+		bHeldNoFloor = false;
+		M->SetMovementMode(MOVE_Falling);     // lands on the floor that is back
+		UE_LOG(LogTemp, Warning, TEXT("[lab] floor back under %s"), *C->GetName());
+	}
+	else if (bGround && M->IsMovingOnGround())
+	{
+		SafeGround = At;
+	}
+}
+
 void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -424,6 +466,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		TickHeist();
 	}
 	ACharacter* C = Owner();
+	if (C && Cast<APlayerController>(C->GetController()))
+	{
+		HoldOnFloor(C);
+	}
 	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()))     // enemies aim via SetAimingAI
 	{
 		// Rafi 29-11: "pas richten als je op rechtermuisknop klikt": right mouse is the sample's aim; only with an item

@@ -55,7 +55,11 @@ void ALabHUD::TogglePause()
 	{
 		return;
 	}
-	bMapOpen = false;     // Rafi 13-12: Esc over the map closes the map and opens the menu; Continue leaves it closed
+	if (bMapOpen)
+	{
+		bMapOpen = false;     // Esc over the map only closes the map (14-12 test: it opened the pause menu at once too)
+		return;
+	}
 	PauseMenu->IsOpen() ? PauseMenu->Close() : PauseMenu->Open();
 }
 
