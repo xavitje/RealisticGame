@@ -45,6 +45,7 @@ Y0, Y1 = gevel.WALL, D - 0.3     # inside faces of front and back wall
 CA, CB = (2.40, 3.45), (3.55, 4.60)
 SY0, SY1 = 5.6, 8.0
 GARDEN = 10.0
+GANG = False                     # stap 20 proposal (--gang): see gang_bg()
 
 
 def parse():
@@ -57,6 +58,8 @@ def parse():
     ap.add_argument("--look", default="AgX - Medium High Contrast")
     ap.add_argument("--save", action="store_true")
     ap.add_argument("--export", action="store_true", help="also write unreal/export/basis/ (use --cams none to skip renders)")
+    ap.add_argument("--gang", action="store_true", help="stap 20 proposal: a hallway from the front door, the kelder stair "
+                    "under the house stair, open treads and handrails (renders only until Rafi approves)")
     return ap.parse_args(argv)
 
 
@@ -123,6 +126,117 @@ def flight(name, col, ys, ye, z0, z1, mat, coll):
     return out
 
 
+def bar(name, p0, p1, r, mat, coll, square=False):
+    """A round (or square) bar from p0 to p1: handrails, balusters, brackets."""
+    import bmesh
+    d = Vector(p1) - Vector(p0)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=4 if square else 12, radius1=r, radius2=r, depth=d.length)
+    rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix()
+    bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=rot, verts=bm.verts)
+    bmesh.ops.translate(bm, vec=(Vector(p0) + Vector(p1)) / 2, verts=bm.verts)
+    return bs.mesh_obj(name, bm, mat, coll)
+
+
+def flight_open(name, col, ys, ye, z0, z1, mat, coll):
+    """Straight stair like flight(), built as a real one: 30 mm treads with a nosing, 18 mm risers and two 40 mm strings,
+    open underneath."""
+    n = math.ceil((z1 - z0) / 0.19)
+    rise, run = (z1 - z0) / n, (ye - ys) / n
+    sg = 1 if run > 0 else -1
+    out = []
+    for k in range(n):
+        a, b = ys + run * k, ys + run * (k + 1)
+        zt = z0 + rise * (k + 1)
+        lo, hi = min(a, b) - (0.03 if sg < 0 else 0.0), max(a, b) + (0.03 if sg > 0 else 0.0)
+        out.append(box(f"{name}_tread{k}", (col[0] + 0.04, lo, zt - 0.03), (col[1] - 0.04, hi, zt), mat, coll, bevel=0.006))
+        out.append(box(f"{name}_riser{k}", (col[0] + 0.04, a - 0.009, zt - rise), (col[1] - 0.04, a + 0.009, zt - 0.03),
+                       mat, coll))
+    for x in (col[0], col[1] - 0.04):           # the strings: a 0.28 m board along the pitch
+        for k in range(n):
+            a, b = ys + run * k, ys + run * (k + 1)
+            out.append(box(f"{name}_string{x:.2f}_{k}", (x, min(a, b), z0 + rise * k - 0.12), (x + 0.04, max(a, b),
+                           z0 + rise * (k + 1) + 0.06), mat, coll))
+    return out
+
+
+def gang_bg(ox, house, m, mats, coll):
+    """Stap 20 proposal (Rafi via the plan: "je komt binnen in een lege kamer, er is geen gang, en achter een deuropening
+    zit een trapgat waar je in moet springen"). The ground floor as a Dutch town house is entered (references: funda
+    canal-house listings, 'Dutch Quirk #71' on the steep stairs): the front door opens on a hallway (gang) along the
+    left party wall with the meterkast beside the door and a coat rack, a door into the woonkamer; at its end a cross
+    hall in front of the stair core with the toilet, the kelderdeur (the kelder stair now runs under the stair up)
+    and a passage in column A to the back, where the steep house stair starts; handrails on brackets on the walls."""
+    o = []
+    g = LEVEL[1]
+
+    def b(name, lo, hi, mat, bevel=0.0):
+        o.append(box(name, (ox + lo[0], lo[1], lo[2]), (ox + hi[0], hi[1], hi[2]), mat, coll, bevel))
+        return o[-1]
+
+    # where the front door is: the generator's door leaf in the house (bay 0, door_side 0)
+    doors = [d for d in house if "door" in d.name.lower() and "leaf" in d.name.lower() and d.type == "MESH"]
+    xs = [(d.matrix_world @ Vector(c)).x - ox for d in doors for c in d.bound_box]
+    dx1 = max([x for x in xs if x < W / 2] or [1.3])
+    GX = max(1.35, dx1 + 0.14)                 # gang wall (its hall face), ~1.2 m clear
+    YH = 4.4                                    # the gang meets the cross hall
+    print(f"[basis] gang: door leaf to x {dx1:.2f}, gang wall at x {GX:.2f}", flush=True)
+    tiles = bpy.data.materials.new("Gang_tegels")         # black and white marble tiles, set diagonally (gang)
+    tiles.use_nodes = True
+    nt = tiles.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc, mp, ck = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeMapping"), nt.nodes.new("ShaderNodeTexChecker")
+    mp.inputs["Rotation"].default_value[2] = math.radians(45)
+    ck.inputs["Scale"].default_value = 1.0 / 0.30 / 2 * 2      # 0.30 m tiles
+    ck.inputs["Color1"].default_value = (0.75, 0.74, 0.70, 1)
+    ck.inputs["Color2"].default_value = (0.03, 0.03, 0.03, 1)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], ck.inputs["Vector"])
+    nt.links.new(ck.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.25
+    t = 0.1
+    # gang wall with the woonkamer door, the cross-hall wall, and the wall closing the cross hall to the right
+    for x in wall_x("Gang_hall", ox + GX, ox + 4.7 + t / 2, YH, g, LEVEL[2] - SLAB, m.plaster, coll):
+        o.append(x)
+    b("Gang_wall_a", (GX - t, Y0, g), (GX, 1.9, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_wall_b", (GX - t, 2.8, g), (GX, YH + t / 2, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_wall_lintel", (GX - t, 1.9, g + 2.1), (GX, 2.8, LEVEL[2] - SLAB), m.plaster)
+    b("Gang_door_woon", (GX - t + 0.03, 1.92, g), (GX - t + 0.07, 2.78, g + 2.08), mats["door_back"], 0.005)
+    b("Hall_wall_r", (4.7, YH, g), (4.7 + t, 5.5, LEVEL[2] - SLAB), m.plaster)
+    # floor tiles over gang and cross hall
+    b("Gang_floor", (IN0, Y0, g), (GX - t, YH, g + 0.012), tiles)
+    b("Hall_floor", (IN0, YH, g), (4.7, 5.55, g + 0.012), tiles)
+    # meterkast: a cupboard behind the front wall beside the door, a door of its own
+    b("Meterkast", (IN0, Y0, g), (IN0 + 0.45, Y0 + 0.65, g + 2.25), m.white, 0.01)          # left of the door
+    b("Meterkast_knob", (IN0 + 0.45, Y0 + 0.52, g + 1.05), (IN0 + 0.48, Y0 + 0.56, g + 1.09), m.steel)
+    # kapstok (coat rack) with a few coats, a doormat
+    b("Kapstok", (IN0, 1.6, g + 1.75), (IN0 + 0.03, 2.8, g + 1.85), m.wood)
+    for k, y in enumerate((1.75, 2.1, 2.5)):
+        b(f"Jas{k}", (IN0 + 0.03, y - 0.14, g + 0.85), (IN0 + 0.16, y + 0.14, g + 1.78), m.fabric if k != 1 else m.rug, 0.03)
+    b("Deurmat", (dx1 - 0.85, Y0 + 0.1, g + 0.012), (dx1 + 0.02, Y0 + 0.75, g + 0.025), m.cork)
+    # toilet off the cross hall: a door in the partition at y 5.5 (left of the core)
+    b("WC_door", (0.75, 5.47, g), (1.55, 5.51, g + 2.08), m.white, 0.005)
+    # kelderdeur in front of column B (the kelder stair goes down under the house stair), a little ajar
+    b("Kelder_wall_l", (CB[0] - 0.05, 5.45, g + 2.1), (CB[1] + 0.1, 5.55, LEVEL[2] - SLAB), m.plaster)
+    b("Kelder_door", (CB[1] - 0.05, 4.48, g), (CB[1] - 0.01, 5.44, g + 2.08), mats["door_back"], 0.005)   # open, against the hall wall
+    # handrails on brackets: on the right wall of the house stair (column B) and down the kelder stair
+    for nm, z0, z1, ya, yb in (("Leuning_trap", LEVEL[1], LEVEL[2], SY1, SY0), ("Leuning_kelder", LEVEL[0], LEVEL[1], SY1, SY0)):
+        xr = CB[1] - 0.06
+        p0 = Vector((ox + xr, ya + 0.1, z0 + 0.9))
+        p1 = Vector((ox + xr, yb - 0.1, z1 + 0.9))
+        o.append(bar(nm, p0, p1, 0.022, m.wood, coll))
+        for k in range(4):
+            q = p0.lerp(p1, (k + 0.5) / 4)
+            o.append(bar(f"{nm}_knop{k}", q, q + Vector((0.06, 0, -0.04)), 0.008, m.steel, coll))
+    # a balustrade round the stairwell where the house stair arrives on the 1e (a newel post and spindles)
+    zt = LEVEL[2]
+    post = Vector((ox + CB[0] - 0.05, SY0 - 0.05, zt))
+    o.append(bar("Trap_post", post, post + Vector((0, 0, 1.05)), 0.045, m.stair, coll, square=True))
+    lamp("L_gang", ox + (IN0 + GX) / 2, 2.6, LEVEL[2] - SLAB - 0.05, coll, 40.0)
+    lamp("L_hal", ox + 2.9, 5.0, LEVEL[2] - SLAB - 0.05, coll, 40.0)
+    return o
+
+
 def floor(name, ox, z, hole, m, coll):
     """Floor slab at level z (top) with the stair hole [x0, x1] (house x), boards on top, beams underneath every 0.6 m
     (old canal-house ceiling)."""
@@ -167,10 +281,17 @@ def shell(ox, m, mats, coll):
     # floors with the hole of the flight that arrives there: flight L runs in column A (+y) for even L, B (-y) for odd
     for L in range(1, len(LEVEL)):
         hole = CA if (L - 1) % 2 == 0 else CB
+        if GANG and L == 1:
+            hole = CB
         o += floor(f"Floor{L}", ox, LEVEL[L], hole, m, coll)
     for L in range(len(LEVEL) - 1):
         col = CA if L % 2 == 0 else CB
         ys, ye = (SY0, SY1) if L % 2 == 0 else (SY1, SY0)
+        if GANG and L == 0:
+            col, ys, ye = CB, SY1, SY0
+        if GANG and L == 1:          # open under (treads, risers, strings): the kelder stair runs beneath it
+            o += flight_open(f"Stair{L}", (ox + col[0], ox + col[1]), ys, ye, LEVEL[L], LEVEL[L + 1], m.stair, coll)
+            continue
         o += flight(f"Stair{L}", (ox + col[0], ox + col[1]), ys, ye, LEVEL[L], LEVEL[L + 1], m.stair, coll)
     # stair core walls (bg .. 3e), the divider between the flights, partitions at y 5.5 and 8.1 with doors
     for L in range(1, len(LEVEL) - 1):
@@ -260,11 +381,13 @@ def furnish(ox, m, coll):
     b("Rug", (2.2, 1.2, g), (5.6, 4.4, g + 0.01), m.rug, 0.0)
     p("sofa_02", 6.3, 2.8, g, -90.0)
     p("modern_coffee_table_01", 4.4, 2.8, g, 90.0)
-    p("modern_wooden_cabinet", IN0 + 0.28, 2.8, g, 90.0)
-    p("television_02", IN0 + 0.35, 2.8, g + 0.68, 90.0)
+    wl = 1.95 if GANG else IN0                  # the woonkamer's left wall: the gang wall with --gang
+    p("modern_wooden_cabinet", wl + 0.28, 3.4, g, 90.0)
+    p("television_02", wl + 0.35, 3.4, g + 0.68, 90.0)
     p("ArmChair_01", 4.8, 0.95, g, 200.0)
     p("potted_plant_02", 6.35, 0.8, g)
-    p("wooden_bookshelf_worn", IN0 + 0.32, 4.85, g, 90.0)
+    if not GANG:                                # with --gang that spot is the cross hall
+        p("wooden_bookshelf_worn", IN0 + 0.32, 4.85, g, 90.0)
     # bg: keuken (counter and fridge: no free model yet)
     b("Counter", (IN0, 9.0, g), (IN0 + 0.62, Y1, g + 0.9), m.white)
     b("Counter_top", (IN0, 9.0, g + 0.9), (IN0 + 0.65, Y1, g + 0.94), m.black)
@@ -450,7 +573,11 @@ def main():
         piv.location = (xo + n["width"], st.FAR - 5.3, 0.0)
         piv.rotation_euler.z = math.pi
         xo += n["width"]
+    global GANG
+    GANG = a.gang
     inside = shell(ox, m, mats, coll) + furnish(ox, m, coll) + garden(ox, m, coll)
+    if GANG:
+        inside += gang_bg(ox, house, m, mats, coll)
     try:                                         # the free models, for the renders (the house renders without them)
         sys.path.insert(0, str(ROOT / "tools" / "buildings"))
         import museum_props
@@ -482,6 +609,11 @@ def main():
         "trap": ((ox + 4.1, 9.8, LEVEL[1] + 1.65), (ox + 4.1, 5.6, LEVEL[2] + 0.6), 18),
         "zolder": ((ox + 3.5, 9.8, LEVEL[5] + 1.7), (ox + 3.3, 0.0, LEVEL[5] + 1.3), 18),
         "tuin": ((ox + 6.2, D + GARDEN - 0.6, 1.7), (ox + 2.5, D - 0.5, 4.5), 20),
+        # --gang: in at the front door, the cross hall with kelderdeur, the house stair with its handrail
+        "gang": ((ox + 0.7, Y0 + 0.35, LEVEL[1] + 1.65), (ox + 0.9, 5.4, LEVEL[1] + 1.2), 18),
+        "hal": ((ox + 0.35, 4.95, LEVEL[1] + 1.6), (ox + 4.6, 5.2, LEVEL[1] + 1.1), 16),
+        "trap_op": ((ox + 3.0, 9.0, LEVEL[1] + 1.6), (ox + 4.1, 6.0, LEVEL[1] + 2.4), 18),
+        "kelder_trap": ((ox + 4.05, 5.75, LEVEL[1] + 1.5), (ox + 4.05, 8.0, LEVEL[0] + 0.3), 16),
     }
     if a.export:
         export(a, house, [o for o in inside if not o.name.startswith("Alley")], ox)
