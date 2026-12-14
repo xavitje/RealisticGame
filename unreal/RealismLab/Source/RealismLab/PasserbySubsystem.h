@@ -33,6 +33,9 @@ public:
 	/** Hair is shown up to this distance (m), brows/beard/lashes up to SmallGroomM. */
 	static constexpr float HairM = 35.f;
 	static constexpr float SmallGroomM = 12.f;
+	/** Beyond this distance (m), or out of view and further than NearM, a passer-by is parked (see FPerson). */
+	static constexpr float LiveM = 150.f;
+	static constexpr float NearM = 15.f;
 
 private:
 	struct FPerson
@@ -41,7 +44,13 @@ private:
 		TArray<TWeakObjectPtr<UGroomComponent>> Hair;
 		TArray<TWeakObjectPtr<UGroomComponent>> Small;
 		bool bFace = false;
+		// stap 22 (Rafi 14-12, perf): out of sight or far away the person is parked: hidden, the body no longer follows the
+		// sequence-driven root (no transform updates for body, face and clothes) and no skeletal mesh ticks
+		TWeakObjectPtr<USkeletalMeshComponent> Body;
+		FTransform BodyRel;
+		bool bParked = false;
 	};
+	void Park(FPerson& P, bool bPark);
 	TArray<FPerson> People;
 	float Accum = 0.f;
 };
