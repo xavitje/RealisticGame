@@ -680,8 +680,11 @@ void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)
 		UAnimSequenceBase* ArmsLow = LowPoses.IsValidIndex(InHand) && LowPoses[InHand] ? LowPoses[InHand].Get() : (LowPoses.IsValidIndex(1) ? LowPoses[1].Get() : nullptr);
 		A->SetHoldPoses(ArmsLow, HoldPoses.IsValidIndex(InHand) ? HoldPoses[InHand].Get() : nullptr);
 		A->SetAiming(bAiming);
+		// the torch is one-handed: the arms' pistol pose would keep the left hand up in the picture, so it goes down
+		const bool bLamp = InHand == 2;
+		const FVector LowL = ShL + FVector(0.f, 0.f, -60.f);
 		A->SetHandTargets(1.f, T.InverseTransformPosition(WristR), T.InverseTransformPosition(PoleR),
-		                  K && K->IsDown() ? 0.f : AlphaL, T.InverseTransformPosition(WristL), T.InverseTransformPosition(PoleL), true);
+		                  K && K->IsDown() ? 0.f : (bLamp ? 1.f : AlphaL), T.InverseTransformPosition(bLamp ? LowL : WristL), T.InverseTransformPosition(PoleL), true);
 		return;
 	}
 	// third person too both hands on the gun (it no longer hangs from the right palm); none while down
@@ -760,7 +763,7 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G, const FTransform* Eye)
 	{
 		case 0: Hip = FVector(30.f, 9.f, -3.5f);  Aim = FVector(32.f, 0.f, 0.f); break;        // rifle: stock at the shoulder; dot on the eye line
 		case 1: Hip = FVector(30.f, 4.f, -6.5f); Aim = FVector(38.f, 0.f, -0.2f); break;       // pistol
-		default: Hip = FVector(32.f, 7.f, -7.f); Aim = FVector(34.f, 3.f, -4.f); break;       // lamp: in front of the hand, beam ahead
+		default: Hip = FVector(30.f, 12.f, -13.f); Aim = FVector(34.f, 3.f, -4.f); break;     // lamp: low right in the hand (Rafi 13-12), up ahead aiming
 	}
 	const FVector At = FMath::Lerp(Hip, Aim, A);
 	const UStaticMesh* SM = G.Mesh->GetStaticMesh();
@@ -792,7 +795,7 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G, const FTransform* Eye)
 	{
 		case 0: RestRot = FRotator(-12.f, -10.f, -6.f); break;    // rifle: low ready
 		case 1: RestRot = FRotator(-25.f, -8.f, 0.f); break;      // pistol: low ready, two hands
-		default: RestRot = FRotator(-15.f, 0.f, 0.f); break;      // lamp: beam ahead and down
+		default: RestRot = FRotator(-10.f, -20.f, 0.f); break;    // lamp: beam ahead, down and in, its body seen past the hand
 	}
 	ReadyAlpha = FMath::FInterpTo(ReadyAlpha, GetWorld()->GetTimeSeconds() < ShotUntil ? 1.f : 0.f, GetWorld()->GetDeltaSeconds(), 12.f);
 	FQuat R = FQuat::Slerp(RestRot.Quaternion(), FQuat::Identity, FMath::Max(A, ReadyAlpha));
@@ -820,7 +823,8 @@ void ULabPlayerComponent::PlaceViewModel(FLabGear& G, const FTransform* Eye)
 		// (there the gun at the eye line read as aiming all the time): at rest the gun at the chest, muzzle further down
 		const float Rest = 1.f - FMath::Max(A, ReadyAlpha);
 		// the torch: low at the right side of the chest, the arm bent, beam ahead (not at the eye like a gun)
-		const FVector Low = InHand == 2 ? FVector(-8.f, 14.f, -30.f) : FVector(-6.f, -3.f, -24.f) * Rest;
+		// Rafi 13-12: the torch at rest hangs in the hand at the side (arm low, beam ahead and down); aiming brings it up
+		const FVector Low = (InHand == 2 ? FVector(-22.f, 18.f, -72.f) : FVector(-6.f, -3.f, -24.f)) * Rest;
 		const FQuat RT = FQuat::Slerp(FQuat::Identity, FRotator(-15.f, -5.f, 0.f).Quaternion(), Rest) * R;
 		G.Mesh->SetWorldLocationAndRotation(Eye->TransformPosition(At + Dip + Low - RT.RotateVector(Sight)), Eye->GetRotation() * RT);
 		G.Mesh->SetVisibility(true, true);
