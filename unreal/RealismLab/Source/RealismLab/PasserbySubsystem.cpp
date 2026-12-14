@@ -92,6 +92,11 @@ void UPasserbySubsystem::AddPerson(AActor* A)
 					C->LeaderPoseComponent.IsValid() ? *C->LeaderPoseComponent->GetName() : TEXT("-"), C->GetNumLODs());
 			}
 		}
+		if (Body && !A->GetOwner() && Body->GetAttachParent())     // never players'/enemies' bodies; the root drives the body
+		{
+			P.Body = Body;
+			P.BodyRel = Body->GetRelativeTransform();
+		}
 		for (UGroomComponent* G : TInlineComponentArray<UGroomComponent*>(A))
 		{
 			(G->GetName() == TEXT("Hair") ? P.Hair : P.Small).Add(G);
@@ -138,18 +143,41 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[test] no life: %s, %d actors removed"), *NoLife, Gone);
 	}
-	Accum += DeltaTime;
-	if (Accum < 0.25f || People.Num() == 0)
-	{
-		return;
-	}
-	Accum = 0.f;
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
-	if (!Cam)
+	if (!Cam || People.Num() == 0)
 	{
 		return;
 	}
 	const FVector Eye = Cam->GetCameraLocation();
+	// every frame (a dot product per person): park who is far or out of view, so turning round never shows a gap
+	if (!FParse::Param(FCommandLine::Get(), TEXT("LabNoPark")))
+	{
+		const FVector Look = Cam->GetCameraRotation().Vector();
+		// half the horizontal view plus a margin, as a cosine against the direction to the person
+		const float Cos = FMath::Cos(FMath::DegreesToRadians(FMath::Min(Cam->GetFOVAngle() * 0.5f + 25.f, 89.f)));
+		for (FPerson& P : People)
+		{
+			AActor* A = P.Actor.Get();
+			USkeletalMeshComponent* B = P.Body.Get();
+			if (!A || !B)
+			{
+				continue;
+			}
+			const FVector To = A->GetActorLocation() - Eye;
+			const float M = To.Size() / 100.f;
+			const bool bLive = B->IsSimulatingPhysics() || (M < LiveM && (M < NearM || FVector::DotProduct(To.GetSafeNormal(), Look) > Cos));
+			if (bLive == P.bParked)
+			{
+				Park(P, !bLive);
+			}
+		}
+	}
+	Accum += DeltaTime;
+	if (Accum < 0.25f)
+	{
+		return;
+	}
+	Accum = 0.f;
 	// tests (-LabTrackWalker): where is the nearest walker every 0.25 s; a walk that jumps back shows up as a step back
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabTrackWalker")) && People.Num())
 	{
@@ -206,6 +234,30 @@ void UPasserbySubsystem::Tick(float DeltaTime)
 	}
 }
 
+void UPasserbySubsystem::Park(FPerson& P, bool bPark)
+{
+	AActor* A = P.Actor.Get();
+	USkeletalMeshComponent* B = P.Body.Get();
+	P.bParked = bPark;
+	A->SetActorHiddenInGame(bPark);
+	// the body (and the face and clothes on it) stops following the root the sequence moves; back in place when it wakes
+	const FTransform World = B->GetComponentTransform();
+	B->SetUsingAbsoluteLocation(bPark);
+	B->SetUsingAbsoluteRotation(bPark);
+	if (bPark)
+	{
+		B->SetWorldLocationAndRotation(World.GetLocation(), World.GetRotation());     // stays where it was, out of sight
+	}
+	else
+	{
+		B->SetRelativeTransform(P.BodyRel);
+	}
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(A))
+	{
+		S->SetComponentTickEnabled(!bPark);
+	}
+}
+
 AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To, FVector& OutAt) const
 {
 	const FVector Dir = (To - From).GetSafeNormal();
@@ -217,7 +269,7 @@ AActor* UPasserbySubsystem::RayHitPerson(const FVector& From, const FVector& To,
 		AActor* A = P.Actor.Get();
 		// a body with an owner belongs to a player or an enemy (AddPerson for its grooms): bullets hit its capsule, and a
 		// ragdoll from here would tear the body off its capsule
-		if (!A || A->GetOwner() || A->GetActorLocation().Z < -1e5f)
+		if (!A || A->GetOwner() || P.bParked || A->GetActorLocation().Z < -1e5f)
 		{
 			continue;
 		}
