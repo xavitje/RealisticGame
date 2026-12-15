@@ -17,6 +17,8 @@
 #include "GameFramework/GameStateBase.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
 #include "LabEnemyController.h"
 #include "LabGameMode.h"
 #include "LabPlayerComponent.h"
@@ -180,6 +182,23 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		L->SetSeen(S);
 	}
 	PoliceTick();
+#if !UE_BUILD_SHIPPING
+	// tests: -LabCmdFile=<file>: run the console commands written there, one per line, then delete it (no window focus needed)
+	static FString CmdFile;
+	static const bool bCmdFile = FParse::Value(FCommandLine::Get(), TEXT("LabCmdFile="), CmdFile);
+	TArray<FString> Cmds;
+	if (bCmdFile && IFileManager::Get().FileExists(*CmdFile) && FFileHelper::LoadFileToStringArray(Cmds, *CmdFile) && IFileManager::Get().Delete(*CmdFile))
+	{
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			for (const FString& Cmd : Cmds)
+			{
+				PC->ConsoleCommand(Cmd);
+				UE_LOG(LogTemp, Warning, TEXT("[lab] cmd %s"), *Cmd);
+			}
+		}
+	}
+#endif
 }
 
 FVector ALabHeistState::MuseumCentre()
