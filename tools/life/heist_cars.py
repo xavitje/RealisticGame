@@ -5,7 +5,10 @@ dark grey). Brand badges off, Dutch plate, real length, nose on -Y, wheels on z 
   python tools/life/heist_cars.py                                     (paints livery.png)
   blender -b --factory-startup -P tools/life/heist_cars.py            (4 renders in renders/kraak/stap25_*.png)
   python tools/life/heist_cars.py --sheet                             (renders/kraak/stap25_autos.jpg)
+  blender -b --factory-startup -P tools/life/heist_cars.py -- --export   (assets/life/cars/<car>/: body, wheel_l, wheel_r,
+                                                                       car.json, nose on +X like prep_cars.py; then import_heist_cars.py)
 """
+import json
 import math
 import pathlib
 import re
@@ -16,6 +19,7 @@ LIVE = pathlib.Path(r"D:\RealisticGame\assets")  # hdri, textures and plate are 
 EXT = ROOT / "assets" / "props_ext"
 LIVERY = EXT / "politie_touran" / "livery.png"
 OUT = ROOT / "renders" / "kraak"
+PLATES = {"politie_touran": "QX-317-P", "vlucht_octavia": "QV-604-T"}
 BLUE, RED = (0, 68, 150), (255, 62, 28)
 # model units of the Touran: y -2.55 (nose) .. 2.63, x +-1.09, z -0.55 .. 1.05
 Y0, Y1, X1, Z0, Z1 = -2.7, 2.7, 1.1, -0.65, 1.15
@@ -78,6 +82,13 @@ def paint():
     for name, im in (("left", side(True)), ("right", side(False)), ("hood", across("hood")), ("rear", across("rear"))):
         A.paste(im, (0, (3 - ROWS[name]) * H))
     A.resize((4096, 4096)).save(LIVERY)
+    for car, nr in PLATES.items():                          # invented: Dutch plates never carry a Q
+        im = Image.new("RGB", (520, 110), (247, 197, 0))    # same look as make_plate.py
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 0, 44, 110], fill=(0, 51, 153))
+        d.text((70, 12), nr, fill=(10, 10, 10), font=ImageFont.truetype("arialbd.ttf", 78))
+        d.rectangle([0, 0, 519, 109], outline=(10, 10, 10), width=4)
+        im.save(EXT / car / "kenteken.png")
     print("livery", LIVERY)
 
 
@@ -174,7 +185,7 @@ def drop_islands(o, test):
     return len(kill)
 
 
-def plate(y, z, sgn, width):
+def plate(car, y, z, sgn, width):
     """Dutch plate 520 x 110 mm on the nose (sgn -1) or tail (+1)."""
     h = width * 110 / 520
     me = bpy.data.meshes.new("kenteken")
@@ -185,7 +196,7 @@ def plate(y, z, sgn, width):
         uv.data[i].uv = c
     o = bpy.data.objects.new("kenteken", me)
     bpy.context.scene.collection.objects.link(o)
-    me.materials.append(image(mat("Kenteken", (1, 1, 1), 0.35), LIVE / "life" / "cars" / "kenteken.png"))
+    me.materials.append(image(mat("Kenteken", (1, 1, 1), 0.35), EXT / car / "kenteken.png"))
     return o
 
 
@@ -243,7 +254,7 @@ def touran():
                 o.data.materials[i] = paint_m
                 livery_uv(o)
             elif m and m.name.startswith("window"):
-                o.data.materials[i] = GLASS
+                o.data.materials[i] = GLASS if "--export" not in sys.argv else LENS if "Fara" in o.name else LENS_RED if "Marker" in o.name else GLASS
     zt = 1.09
     dark, blue = mat("Balk", (0.02, 0.02, 0.022), 0.35), mat("Balk_blauw", (0.005, 0.06, 0.9), 0.08, coat=1.0, emit=0.6)
     white = mat("Balk_wit", (0.75, 0.76, 0.78), 0.15, coat=1.0)
@@ -252,7 +263,7 @@ def touran():
            box("balk_links", (0.22, y0, zt + 0.04), (0.74, y1, zt + 0.17), blue, 0.04),
            box("balk_rechts", (-0.74, y0, zt + 0.04), (-0.22, y1, zt + 0.17), blue, 0.04),
            box("balk_midden", (-0.215, y0 + 0.01, zt + 0.04), (0.215, y1 - 0.01, zt + 0.165), white, 0.03)]
-    ms += [plate(-2.585, -0.245, -1, 0.61), plate(2.535, 0.01, 1, 0.61)]
+    ms += [plate("politie_touran", -2.585, -0.245, -1, 0.61), plate("politie_touran", 2.535, 0.01, 1, 0.61)]
     return ms, 4.407
 
 
@@ -267,9 +278,11 @@ def octavia():
             n = m.name if m else ""
             if n.startswith("body"):
                 o.data.materials[i] = paint_m
-            elif re.match(r"d_glass|glass|lamp_glass", n):
+            elif n.startswith("d_glass"):
                 o.data.materials[i] = GLASS
-    ms += [plate(-58.0, -5.6, -1, 13.2), plate(57.5, -1.5, 1, 13.2)]
+            elif re.match(r"glass|lamp_glass", n):
+                o.data.materials[i] = LENS if "--export" in sys.argv else GLASS
+    ms += [plate("vlucht_octavia", -58.0, -5.6, -1, 13.2), plate("vlucht_octavia", 57.5, -1.5, 1, 13.2)]
     return ms, 4.572
 
 
@@ -295,6 +308,97 @@ def shoot(name):
         sc.camera = cam
         sc.render.filepath = str(OUT / f"stap25_{name}_{view}.png")
         bpy.ops.render.render(write_still=True)
+
+
+# corner -> (object test, hub is the middle of the bounding box)
+def wheels(car, ms):
+    """{corner: objects that turn with the wheel}; calipers and brake pads stay on the body. Nose is on -Y, left is +X."""
+    if car == "politie_touran":
+        return {c: [o for o in ms if o.name.startswith(c + "_")] for c in ("FL", "FR", "RL", "RR")}
+    out = {}
+    for o in ms:
+        P = world(o)
+        lo, hi = [Vector([f(p[i] for p in P) for i in range(3)]) for f in (min, max)]
+        c = (lo + hi) / 2
+        if not re.match(r"gum|silver", o.name) or hi.y - lo.y > 0.72 or abs(c.x) < 0.5 or hi.z > 0.72:
+            continue
+        hub = -1.36 if c.y < 0 else 1.23
+        if abs(c.y - hub) < 0.06:
+            out.setdefault(("F" if c.y < 0 else "R") + ("L" if c.x > 0 else "R"), []).append(o)
+    return out
+
+
+def flat_materials(ms):
+    """Few, plain slots: same colour/metal/roughness (rounded) = one slot. Returns {slot: values} for the importer."""
+    table, seen = {}, {}
+    for o in ms:
+        for i, m in enumerate(o.data.materials):
+            if m is None:
+                continue
+            base = m.name.split(".")[0]
+            if base in ("Politie_lak", "Lak_donkergrijs", "Kenteken", "Ruit"):
+                key = name = base
+                val = {}
+            else:
+                b = m.node_tree.nodes.get("Principled BSDF") if m.use_nodes else None
+                b = b or next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                col = [0.12] * 3 if b is None or b.inputs["Base Color"].links else list(b.inputs["Base Color"].default_value)[:3]
+                val = dict(color=[round(c, 1 if max(col) > 0.1 else 2) for c in col], metal=round(b.inputs["Metallic"].default_value) if b else 0,
+                           rough=round(max(b.inputs["Roughness"].default_value, 0.1) * 4) / 4 or 0.1 if b else 0.5,
+                           emit=b.inputs["Emission Strength"].default_value if base == "Balk_blauw" else 0)
+                key = json.dumps(val)
+                name = seen.setdefault(key, f"Vlak_{len(seen)}")
+            if name not in bpy.data.materials or bpy.data.materials[name] is not m:
+                o.data.materials[i] = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+            table[name] = val
+    return table
+
+
+def export(car, ms):
+    out = ROOT / "assets" / "life" / "cars" / car
+    out.mkdir(parents=True, exist_ok=True)
+    for o in ms:                                            # one UV layer: the striping on the paint, else the model's own
+        ul = o.data.uv_layers
+        keep = ul.get("livery") or (ul[0] if ul else ul.new())
+        for n in [u.name for u in ul if u.name != keep.name]:
+            ul.remove(ul[n])
+        ul[0].name = "UVMap"
+    table = flat_materials(ms)
+    W = wheels(car, ms)
+    assert sorted(W) == ["FL", "FR", "RL", "RR"] and all(W.values()), {k: len(v) for k, v in W.items()}
+    turn = Matrix.Rotation(math.radians(90), 4, "Z")        # nose -Y -> +X
+    hubs = {}
+    for o in ms:
+        o.data.transform(turn)
+    for c, objs in W.items():
+        P = [p for o in objs for p in world(o)]
+        lo, hi = [Vector([f(p[i] for p in P) for i in range(3)]) for f in (min, max)]
+        hubs[c] = [round(v, 4) for v in (lo + hi) / 2]
+        radius = round((hi.z - lo.z) / 2, 4)
+
+    def join(objs, name, shift=(0, 0, 0)):
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        if len(objs) > 1:
+            bpy.ops.object.join()
+        j = bpy.context.view_layer.objects.active
+        j.name = name
+        j.data.transform(Matrix.Translation(-Vector(shift)))
+        bpy.ops.export_scene.fbx(filepath=str(out / f"{name}.fbx"), use_selection=True, apply_unit_scale=True, bake_space_transform=False,
+                                 object_types={"MESH"}, mesh_smooth_type="FACE", path_mode="COPY", embed_textures=False,
+                                 axis_forward="X", axis_up="Z")
+        j.data.calc_loop_triangles()
+        return len(j.data.loop_triangles)
+
+    turning = {o for v in W.values() for o in v}
+    rest = [o for o in ms if o not in turning]              # before join() removes objects
+    tris = {"wheel_l": join(W["FL"], "wheel_l", hubs["FL"]), "wheel_r": join(W["FR"], "wheel_r", hubs["FR"]),
+            "body": join(rest, "body")}
+    info = dict(car=car, hubs=hubs, wheel_radius=radius, tris=tris, materials=table)
+    (out / "car.json").write_text(json.dumps(info, indent=1))
+    print("[export]", car, "radius", radius, "hubs", hubs, "tris", tris, "slots", len(table))
 
 
 for car, fn in (("politie", touran), ("vlucht", octavia)):
@@ -323,6 +427,10 @@ for car, fn in (("politie", touran), ("vlucht", octavia)):
     nt.links.new(tr.outputs[0], mix.inputs[1])
     nt.links.new(nt.nodes["Principled BSDF"].outputs[0], mix.inputs[2])
     nt.links.new(mix.outputs[0], nt.nodes["Material Output"].inputs[0])
+    LENS, LENS_RED = mat("Lens", (0.6, 0.62, 0.65), 0.1, coat=1.0), mat("Lens_rood", (0.3, 0.01, 0.01), 0.1, coat=1.0)
     ms, length = fn()
     seat(ms, length)
-    shoot(car)
+    if "--export" in sys.argv:
+        export({"politie": "politie_touran", "vlucht": "vlucht_octavia"}[car], ms)
+    else:
+        shoot(car)

@@ -9,6 +9,10 @@
    "Enabled": true
   },
   {
+   "Name": "ChaosVehiclesPlugin",
+   "Enabled": true
+  },
+  {
    "Name": "EditorScriptingUtilities",
    "Enabled": true
   },
