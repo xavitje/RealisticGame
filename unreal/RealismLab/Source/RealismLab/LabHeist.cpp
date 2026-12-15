@@ -76,6 +76,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		{
 			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie_touran/SM_politie_touran_%s.SM_politie_touran_%s"), Part, Part)));
 		}
+		Paths.Add(FSoftObjectPath(TEXT("/Game/Lab/Fx/S_Siren.S_Siren")));
 		const double T0 = FPlatformTime::Seconds();
 		PoliceAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([T0]
 		{
@@ -363,6 +364,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	const int32 Round = PoliceCars;
 	Stop = Best.Last();
 	Best.RemoveAt(0);
+	Car->SetBlueLights(true);
 	Car->DriveAlong(Best, [Self, Door, Out, Search, bStreet, Round]()
 	{
 		// the alarm may be over by then (caught or escaped)

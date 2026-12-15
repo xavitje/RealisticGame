@@ -114,6 +114,8 @@ void ULabPlayerComponent::BeginPlay()
 	{
 		return;
 	}
+	// a person leans on things with ~600 N; the engine default (7500 N) walked parked cars away (15-12)
+	C->GetCharacterMovement()->PushForceFactor = 60000.f;
 	// Rafi 1-12: swimming in the canals (its own component: water, floating, climbing out)
 	if (!C->FindComponentByClass<ULabSwimComponent>())
 	{

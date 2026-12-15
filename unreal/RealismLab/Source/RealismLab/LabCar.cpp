@@ -1,6 +1,8 @@
 #include "LabCar.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
@@ -16,6 +18,9 @@
 #include "InputModifiers.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 
 namespace
 {
@@ -100,8 +105,11 @@ void ALabCar::Build()
 			USpotLightComponent* L = NewObject<USpotLightComponent>(this);
 			L->SetupAttachment(Body);
 			L->SetRelativeLocationAndRotation(FVector(B.Max.X - 5.f, Side * B.GetExtent().Y * 0.7f, B.Min.Z + 70.f), FRotator(-1.5f, 0.f, 0.f));    // dipped: the beam meets the road ~40 m ahead
-			L->SetIntensityUnits(ELightUnits::Lumens);
-			L->SetIntensity(4000.f);            // 15-12 test: 1500 lm lit only a few metres; a narrow beam that carries ~50 m
+			// a real dipped beam puts much less light on the road close by than far off, so the road looks evenly lit; a plain
+			// cone with inverse-square falloff burnt out the first metres (15-12). Hence no inverse square: lux in the beam
+			L->bUseInverseSquaredFalloff = false;
+			L->SetLightFalloffExponent(2.f);
+			L->SetIntensity(14.f);
 			L->SetAttenuationRadius(6000.f);
 			L->SetInnerConeAngle(8.f);
 			L->SetOuterConeAngle(24.f);
@@ -117,7 +125,7 @@ void ALabCar::Build()
 bool ALabCar::Enter(APawn* Who)
 {
 	APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
-	if (!HasAuthority() || Driver || !PC)
+	if (!HasAuthority() || Driver || !PC || AutoWay.Num() > 0)      // not out of a car with its crew still driving
 	{
 		return false;
 	}
@@ -133,6 +141,7 @@ bool ALabCar::Enter(APawn* Who)
 	Who->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	bHandbrake = false;
 	OnRep_Driver();
+	SetBlueLights(false);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets into %s"), *Who->GetName(), *GetName());
 	return true;
 }
@@ -168,6 +177,80 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabCar, Driver);
+	DOREPLIFETIME(ALabCar, bBlue);
+	DOREPLIFETIME(ALabCar, bSelfDriving);
+}
+
+void ALabCar::SetBlueLights(bool bOn)
+{
+	bBlue = bOn;
+	OnRep_Lights();
+}
+
+void ALabCar::OnRep_Lights()
+{
+	for (USpotLightComponent* L : Lamps)
+	{
+		if (L)
+		{
+			L->SetVisibility(Driver || bSelfDriving);
+		}
+	}
+	if (bBlue && Blue.Num() == 0)
+	{
+		// the bar of the Touran (cm, measured on the mesh): a blue block left and right of the white middle
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,
+			TEXT("/Game/Life/CarsLean/politie_touran/MI_politie_touran_Vlak_17.MI_politie_touran_Vlak_17")), this);
+		M->SetScalarParameterValue(TEXT("Emit"), 25.f);
+		for (const float Side : {-1.f, 1.f})
+		{
+			UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
+			G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+			G->SetMaterial(0, M);
+			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			G->SetCastShadow(false);
+			G->SetupAttachment(Body);
+			G->SetRelativeLocation(FVector(24.f, Side * 40.5f, 167.f));
+			G->SetRelativeScale3D(FVector(0.277f, 0.445f, 0.112f));      // just over the bar's own blue
+			G->RegisterComponent();
+			BlueGlow.Add(G);
+			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+			L->SetupAttachment(Body);
+			L->SetRelativeLocation(FVector(24.f, Side * 60.f, 250.f));      // well above the bar, else it lights the dark side of the bar too
+			L->SetIntensityUnits(ELightUnits::Lumens);
+			L->SetIntensity(1000.f);
+			L->SetAttenuationRadius(1800.f);
+			L->SetLightColor(FLinearColor(0.02f, 0.12f, 1.f));
+			L->SetCastShadows(false);
+			L->RegisterComponent();
+			Blue.Add(L);
+		}
+	}
+	for (int32 i = 0; i < Blue.Num(); ++i)
+	{
+		Blue[i]->SetVisibility(bBlue && i == 0);        // Tick swaps them
+		BlueGlow[i]->SetVisibility(bBlue && i == 0);
+	}
+	const bool bSiren = bBlue && bSelfDriving;
+	if (bSiren && !Siren)
+	{
+		Siren = NewObject<UAudioComponent>(this);
+		Siren->SetupAttachment(Body);
+		Siren->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Siren.S_Siren")));
+		Siren->bOverrideAttenuation = true;
+		Siren->AttenuationOverrides.bAttenuate = Siren->AttenuationOverrides.bSpatialize = true;
+		Siren->AttenuationOverrides.AttenuationShapeExtents = FVector(800.f);
+		Siren->AttenuationOverrides.FalloffDistance = 20000.f;
+		Siren->SetVolumeMultiplier(0.6f);
+		Siren->RegisterComponent();
+		Siren->Play();
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s siren on (%s)"), *GetName(), Siren->Sound ? TEXT("sound ok") : TEXT("NO SOUND"));
+	}
+	else if (!bSiren && Siren)
+	{
+		Siren->FadeOut(0.3f, 0.f);
+		Siren = nullptr;
+	}
 }
 
 void ALabCar::OnRep_Driver()
@@ -193,7 +276,7 @@ void ALabCar::OnRep_Driver()
 	{
 		if (L)
 		{
-			L->SetVisibility(Driver != nullptr);
+			L->SetVisibility(Driver || bSelfDriving);
 		}
 	}
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
@@ -281,6 +364,16 @@ void ALabCar::Tick(float Dt)
 	{
 		Arm->SetWorldRotation(LocalPC->GetControlRotation());     // mouse look: the player's own look input turns it
 	}
+	if (bBlue && Blue.Num() == 2)
+	{
+		// left, right, twice a second each: calm enough for photosensitive players (under 3 flashes a second)
+		const int32 On = FMath::FloorToInt(GetWorld()->GetTimeSeconds() * 4.f) % 2;
+		for (int32 i = 0; i < 2; ++i)
+		{
+			Blue[i]->SetVisibility(i == On);
+			BlueGlow[i]->SetVisibility(i == On);
+		}
+	}
 	const FTransform X = Body->GetComponentTransform();
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(Body->GetPhysicsLinearVelocity(), Fwd);       // cm/s, + forward
@@ -306,6 +399,7 @@ void ALabCar::Tick(float Dt)
 	const float K = Load / Sag;
 	const float Damp = 2.f * FMath::Sqrt(K * MassKg / WheelAt.Num()) * 0.35f;
 	const float TopSpeed = TopSpeedKmh / 0.036f;
+	const bool bLocked = bHandbrake && !Driver && AutoWay.Num() == 0;       // parked: all four wheels hold (15-12: an officer walked one away)
 	FCollisionQueryParams Q(TEXT("LabCarWheel"), false, this);
 	if (Driver)
 	{
@@ -343,13 +437,17 @@ void ALabCar::Tick(float Dt)
 		const FVector WFwd = FVector::VectorPlaneProject(SteerQ.RotateVector(Fwd), H.ImpactNormal).GetSafeNormal();
 		const FVector WSide = FVector::CrossProduct(H.ImpactNormal, WFwd);
 		const FVector V = Body->GetPhysicsLinearVelocityAtPoint(H.ImpactPoint);
-		const float Grip = Normal * ((bHandbrake && !bFront) ? 0.35f : 1.05f);     // dry asphalt ~1.0
+		const float Grip = Normal * ((bHandbrake && !bFront && !bLocked) ? 0.35f : 1.05f);     // dry asphalt ~1.0
 		// sideways: stop the slide (as much as the grip allows): this is what makes the car turn
 		float Side = -FVector::DotProduct(V, WSide) * (MassKg / WheelAt.Num()) / Dt;
 		// along: front-wheel drive (Touran, Octavia), brakes on all four; gas against the motion = brake
 		float Along = 0.f;
 		const float VAlong = FVector::DotProduct(V, WFwd);
-		if (bHandbrake && !bFront)
+		if (bLocked)
+		{
+			Along = -VAlong * (MassKg / WheelAt.Num()) / Dt;
+		}
+		else if (bHandbrake && !bFront)
 		{
 			Along = FMath::Clamp(-VAlong * MassKg * 0.5f / Dt, -Grip * 0.8f, Grip * 0.8f);   // two rear wheels: stop, not swing
 		}
@@ -397,11 +495,8 @@ void ALabCar::DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived)
 	AutoMoved = GetWorld()->GetTimeSeconds();
 	AutoUntil = AutoMoved + 40.f;
 	bHandbrake = false;
-	// shortcut: lamps only on the server's screen (not replicated), fine for solo/host; replicate a flag for co-op clients
-	for (USpotLightComponent* L : Lamps)
-	{
-		L->SetVisibility(true);
-	}
+	bSelfDriving = true;
+	OnRep_Lights();
 }
 
 void ALabCar::AutoDrive(float Speed)
@@ -424,10 +519,8 @@ void ALabCar::AutoDrive(float Speed)
 		AutoWay.Reset();
 		Throttle = Steer = 0.f;
 		bHandbrake = true;
-		for (USpotLightComponent* L : Lamps)
-		{
-			L->SetVisibility(false);
-		}
+		bSelfDriving = false;
+		OnRep_Lights();
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s parked %.0f cm from its stop"), *GetName(), Dist);
 		if (TFunction<void()> F = MoveTemp(OnArrived))
 		{
