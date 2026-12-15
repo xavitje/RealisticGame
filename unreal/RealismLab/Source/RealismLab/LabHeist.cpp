@@ -71,6 +71,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Outfits/Politie/%s.%s"), *A, *A)));
 			}
 		}
+		for (const TCHAR* Part : {TEXT("body"), TEXT("wheel_l"), TEXT("wheel_r")})      // their car (SpawnPolice)
+		{
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie_touran/SM_politie_touran_%s.SM_politie_touran_%s"), Part, Part)));
+		}
 		const double T0 = FPlatformTime::Seconds();
 		PoliceAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([T0]
 		{
@@ -246,8 +250,78 @@ FVector ALabHeistState::MuseumCentre()
 
 void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
 {
-	// one car's crew: two officers up to 10 m out from the door, side by side, facing it (the car itself comes with the
-	// models Rafi approves; until then they walk in from there)
+	// a police Touran drives up the street to the door, stops, and its crew gets out. The street runs square to the
+	// door: walk along it both ways in 5 m steps (ground within 80 cm, no wall) and come from the longer side, up to 100 m
+	++PoliceCars;
+	// the stop: the road 12, 9 or 6 m out, on about the door's level (not the canal behind the quay)
+	FHitResult G;
+	bool bRoad = false;
+	for (const float D : {1200.f, 900.f, 600.f})
+	{
+		const FVector Front = Door + Out * D;
+		if (GetWorld()->LineTraceSingleByChannel(G, Front + FVector(0.f, 0.f, 300.f), Front - FVector(0.f, 0.f, 1000.f), ECC_Visibility)
+			&& FMath::Abs(G.ImpactPoint.Z - Door.Z) < 150.f)
+		{
+			bRoad = true;
+			break;
+		}
+	}
+	if (!bRoad)
+	{
+		SpawnOfficers(Door, Out, Search, bStreet);
+		return;
+	}
+	const FVector Stop = G.ImpactPoint;
+	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
+	FVector Start = Stop;
+	float Run = 0.f;
+	for (const float Sign : {1.f, -1.f})
+	{
+		FVector Last = Stop;
+		float D = 500.f;
+		for (; D <= 10000.f; D += 500.f)
+		{
+			const FVector To = Stop + Side * Sign * D;
+			FHitResult Hit, Wall;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, FVector(To.X, To.Y, Last.Z + 300.f), FVector(To.X, To.Y, Last.Z - 500.f), ECC_Visibility)
+				|| FMath::Abs(Hit.ImpactPoint.Z - Last.Z) > 80.f
+				|| GetWorld()->LineTraceSingleByChannel(Wall, Last + FVector(0.f, 0.f, 120.f), Hit.ImpactPoint + FVector(0.f, 0.f, 120.f), ECC_Visibility))
+			{
+				break;
+			}
+			Last = Hit.ImpactPoint;
+		}
+		if (D - 500.f > Run)
+		{
+			Run = D - 500.f;
+			Start = Last;
+		}
+	}
+	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f,
+		FTransform((Stop - Start).GetSafeNormal2D().Rotation(), Start + FVector(0.f, 0.f, 60.f))) : nullptr;
+	if (!Car)
+	{
+		SpawnOfficers(Door, Out, Search, bStreet);     // no 30 m of street: they come on foot as before
+		return;
+	}
+	Car->Tags.Add(TEXT("politie"));
+	PoliceVehicles.Add(Car);
+	TWeakObjectPtr<ALabHeistState> Self(this);
+	const int32 Round = PoliceCars;
+	Car->DriveAlong({Stop}, [Self, Door, Out, Search, bStreet, Round]()
+	{
+		// the alarm may be over by then (caught or escaped)
+		if (Self.IsValid() && Self->PoliceHereAt >= 0.f && Self->PoliceCars >= Round)
+		{
+			Self->SpawnOfficers(Door, Out, Search, bStreet);
+		}
+	});
+	UE_LOG(LogTemp, Warning, TEXT("[heist] police car %s drives %.0f m to %s"), *Car->GetName(), Run / 100.f, *Stop.ToString());
+}
+
+void ALabHeistState::SpawnOfficers(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
+{
+	// one car's crew: two officers up to 10 m out from the door, side by side, facing it, by their car
 	ALabGameMode* GM = GetWorld()->GetAuthGameMode<ALabGameMode>();
 	if (!GM)
 	{
@@ -255,6 +329,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	}
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
 	TArray<FVector> Way;          // the street crew stays where it got out
+	const int32 First = Police.Num();
 	for (int32 i = 0; i < 2; ++i)
 	{
 		// walk out over the ground a metre at a time: down the steps, but not over the quay (15-12: they stood in the
@@ -280,7 +355,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 		{
 			Way = ALabEnemyController::FindWay(GetWorld(), At, Search.Last());      // one way for both, through the doors that just opened
 		}
-		const FString Body = FString(PoliceNames[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(PoliceNames)]) + TEXT("_Politie");
+		const FString Body = FString(PoliceNames[(First + i) % UE_ARRAY_COUNT(PoliceNames)]) + TEXT("_Politie");
 		APawn* P = GM->SpawnArmedAI(FTransform((-Out).Rotation(), At), Body, [&](ALabEnemyController* C)
 		{
 			C->Weapon = 1;                // the 9 mm service pistol
@@ -295,7 +370,6 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 			UE_LOG(LogTemp, Warning, TEXT("[heist] police officer %s (%s, %s) at %s"), *P->GetName(), *Body, bStreet ? TEXT("street") : TEXT("search"), *At.ToString());
 		}
 	}
-	++PoliceCars;
 }
 
 void ALabHeistState::PoliceTick()
@@ -442,6 +516,14 @@ void ALabHeistState::EndPolice(bool bCaught)
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] police done: %s (%d officers, %d cars)"), bCaught ? TEXT("CAUGHT") : TEXT("ESCAPED"), Police.Num(), PoliceCars);
 	Police.Reset();
+	for (const TWeakObjectPtr<ALabCar>& Car : PoliceVehicles)
+	{
+		if (Car.IsValid() && !Car->GetDriver())
+		{
+			Car->Destroy();           // gone with their crew; one a player drives away stays his (any car can be stolen)
+		}
+	}
+	PoliceVehicles.Reset();
 	PoliceCars = 0;
 	PoliceHereAt = -1.f;
 	bAlarm = false;                   // a new alarm can go off again (the HUD banner goes)

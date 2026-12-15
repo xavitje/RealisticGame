@@ -33,6 +33,10 @@ public:
 	APawn* GetDriver() const { return Driver; }
 	/** Builds the components from BodyMesh/WheelMesh/WheelAt (call after setting them on a spawned car). */
 	void Build();
+	/** Server: a car of model /Game/Life/CarsLean/<Name> (hubs from assets/life/cars/<Name>/car.json). */
+	static ALabCar* SpawnModel(UWorld* World, const FString& Name, float FrontX, float RearX, float HalfTrack, float Radius, const FTransform& T);
+	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
+	void DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived);
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& T) override;
@@ -53,6 +57,10 @@ private:
 	TWeakObjectPtr<APlayerController> LocalPC;      // the driver's, on his own machine: the car's keys and camera are on
 	UFUNCTION() void OnRep_Driver();
 	TWeakObjectPtr<APawn> LastDriver;
+	TArray<FVector> AutoWay;      // DriveAlong: points still to go
+	TFunction<void()> OnArrived;
+	float AutoUntil = 0.f;
+	void AutoDrive(float Speed);
 	void BindKeys();
 	// the driver's input (local), sent to the server which runs the physics
 	float Throttle = 0.f, Steer = 0.f;

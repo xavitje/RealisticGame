@@ -55,10 +55,12 @@ private:
 	// is gone); everyone 300 m away and unseen for 2 min = escaped. Both end the alarm.
 	void PoliceTick();
 	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
+	void SpawnOfficers(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
 	void EndPolice(bool bCaught);
 	FVector MuseumCentre();
 	TArray<TWeakObjectPtr<APawn>> Police;
 	int32 PoliceCars = 0;
+	TArray<TWeakObjectPtr<class ALabCar>> PoliceVehicles;
 	TSharedPtr<struct FStreamableHandle> PoliceAssets;      // loaded from the alarm on, see Tick
 	float PoliceHereAt = -1.f, NextCar = 0.f;
 	FVector AlarmWhere = FVector::ZeroVector, Museum = FVector::ZeroVector;

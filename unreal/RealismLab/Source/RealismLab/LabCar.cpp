@@ -285,11 +285,15 @@ void ALabCar::Tick(float Dt)
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(Body->GetPhysicsLinearVelocity(), Fwd);       // cm/s, + forward
 	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
+	if (HasAuthority() && !Driver && AutoWay.Num() > 0)
+	{
+		AutoDrive(Speed);
+	}
 	const float SteerMax = MaxSteerDeg * FMath::GetMappedRangeValueClamped(FVector2D(500.f, 3000.f), FVector2D(1.f, 0.35f), FMath::Abs(Speed));
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * SteerMax, Dt, 6.f);
 	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed / WheelRadius) * Dt, 360.f);
 	// parked: an empty car that stood still for half a second sleeps, else it creeps down the slightest slope (a hit wakes it)
-	const bool bStill = !Driver && LastCompress.Num() > 0 && !LastCompress.ContainsByPredicate([](float C) { return C <= 0.f; })
+	const bool bStill = !Driver && AutoWay.Num() == 0 && LastCompress.Num() > 0 && !LastCompress.ContainsByPredicate([](float C) { return C <= 0.f; })
 		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 25.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 4.f;
 	StillFor = bStill ? StillFor + Dt : 0.f;
 	const bool bParked = StillFor > 0.5f;
@@ -382,6 +386,80 @@ void ALabCar::Tick(float Dt)
 	}
 }
 
+void ALabCar::DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived)
+{
+	if (!HasAuthority() || Driver || Way.Num() == 0)
+	{
+		return;
+	}
+	AutoWay = Way;
+	OnArrived = MoveTemp(Arrived);
+	AutoUntil = GetWorld()->GetTimeSeconds() + 40.f;
+	bHandbrake = false;
+	// shortcut: lamps only on the server's screen (not replicated), fine for solo/host; replicate a flag for co-op clients
+	for (USpotLightComponent* L : Lamps)
+	{
+		L->SetVisibility(true);
+	}
+}
+
+void ALabCar::AutoDrive(float Speed)
+{
+	// steer at the next point, ~50 km/h, slowing to a stop at the last one; no traffic sense (empty streets at night)
+	const FVector At = GetActorLocation();
+	const FVector To = AutoWay[0] - At;
+	const float Dist = To.Size2D();
+	const bool bLast = AutoWay.Num() == 1;
+	if (!bLast && Dist < 600.f)
+	{
+		AutoWay.RemoveAt(0);
+		return;
+	}
+	const bool bDone = GetWorld()->GetTimeSeconds() > AutoUntil || (bLast && (Dist < 150.f || (Dist < 500.f && FMath::Abs(Speed) < 30.f)));
+	if (bDone)
+	{
+		AutoWay.Reset();
+		Throttle = Steer = 0.f;
+		bHandbrake = true;
+		for (USpotLightComponent* L : Lamps)
+		{
+			L->SetVisibility(false);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s parked %.0f cm from its stop"), *GetName(), Dist);
+		if (TFunction<void()> F = MoveTemp(OnArrived))
+		{
+			F();
+		}
+		return;
+	}
+	const FVector Dir = To.GetSafeNormal2D();
+	const float Angle = FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Dir, GetActorRightVector()), FVector::DotProduct(Dir, GetActorForwardVector())));
+	Steer = FMath::Clamp(Angle / MaxSteerDeg, -1.f, 1.f);
+	// braking distance at ~4 m/s2 plus 3 m to spare: v = sqrt(2 a d)
+	const float Want = FMath::Min(1400.f, bLast ? FMath::Sqrt(2.f * 400.f * FMath::Max(0.f, Dist - 300.f)) : 1400.f) * (FMath::Abs(Angle) > 45.f ? 0.4f : 1.f);
+	Throttle = Speed > Want + 150.f ? -1.f : FMath::Clamp((Want - Speed) / 300.f, 0.f, 1.f);
+	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
+}
+
+ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, float Front, float Rear, float Half, float R, const FTransform& T)
+{
+	auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
+	ALabCar* Car = World ? World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn) : nullptr;
+	if (!Car)
+	{
+		return nullptr;
+	}
+	Car->BodyMesh = Mesh(TEXT("body"));
+	Car->WheelMesh = Mesh(TEXT("wheel_l"));
+	Car->WheelMeshR = Mesh(TEXT("wheel_r"));
+	Car->WheelRadius = R;
+	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
+	Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
+	Car->FinishSpawning(T);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+	return Car;
+}
+
 // lab.car <name> <front axle X> <rear axle X> <half track> <radius> (cm): a drivable car 8 m ahead, from the meshes
 // /Game/Life/CarsLean/<name>/SM_<name>_body, _wheel_l, _wheel_r (assets/life/cars/<name>/car.json has the hubs).
 // e.g. lab.car vlucht_octavia 134.2 -122.7 73 32
@@ -395,21 +473,6 @@ static FAutoConsoleCommandWithWorldAndArgs GLabCar(
 		{
 			return;
 		}
-		const FString& N = Args[0];
-		auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
-		const float Front = FCString::Atof(*Args[1]), Rear = FCString::Atof(*Args[2]), Half = FCString::Atof(*Args[3]), R = FCString::Atof(*Args[4]);
 		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
-		ALabCar* Car = World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-		if (!Car)
-		{
-			return;
-		}
-		Car->BodyMesh = Mesh(TEXT("body"));
-		Car->WheelMesh = Mesh(TEXT("wheel_l"));
-		Car->WheelMeshR = Mesh(TEXT("wheel_r"));
-		Car->WheelRadius = R;
-		// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
-		Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
-		Car->FinishSpawning(T);
-		UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+		ALabCar::SpawnModel(World, Args[0], FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), T);
 	}));
