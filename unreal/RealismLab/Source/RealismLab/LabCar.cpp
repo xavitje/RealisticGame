@@ -15,6 +15,7 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
+#include "Kismet/GameplayStatics.h"
 #include "InputModifiers.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
@@ -238,6 +239,17 @@ void ALabCar::SetBlueLights(bool bOn)
 
 void ALabCar::OnRep_Lights()
 {
+	if (bFlooded && !bSplashed && !IsHidden())      // hidden: it sank long before this player joined
+	{
+		bSplashed = true;
+		// the splash, then ~10 s of air bubbling out (tools/props/splash_fx.py), from where it went in
+		USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_CarSplash.S_CarSplash"));
+		USoundAttenuation* A = NewObject<USoundAttenuation>(this);
+		A->Attenuation.AttenuationShapeExtents = FVector(600.f);
+		A->Attenuation.FalloffDistance = 6000.f;
+		UAudioComponent* C = UGameplayStatics::SpawnSoundAtLocation(this, S, GetActorLocation(), FRotator::ZeroRotator, 1.f, 1.f, 0.f, A);
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s splash (%s, %s)"), *GetName(), S ? TEXT("sound ok") : TEXT("NO SOUND"), C && C->IsPlaying() ? TEXT("playing") : TEXT("not playing"));
+	}
 	for (USpotLightComponent* L : Lamps)
 	{
 		if (L)

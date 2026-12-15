@@ -80,6 +80,7 @@ private:
 	void InWater(float DeltaSeconds);
 	float MeetMs = 0.f;           // what the last look for passers-by cost (-LabCarLog)
 	bool bOverWater = false;      // the last thing under a wheel was water
+	bool bSplashed = false;       // its splash has sounded on this machine
 	float WaterLine = 0.f, WetFor = 0.f;      // cm; s since it went in
 	TWeakObjectPtr<class ULabSwimComponent> Water;      // whoever knows the water height (a player's)
 	TWeakObjectPtr<APawn> LastDriver;

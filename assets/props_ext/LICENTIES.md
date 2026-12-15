@@ -47,3 +47,4 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | politie_touran | https://sketchfab.com/3d-models/volkswagen-touran-2010-df02e4f4d2df4491ae5c681ca4cc77f3 (striping, lichtbalk en kenteken zelf gemaakt; echte maker van het model onbekend, vervangen voor een uitgave) | romanian_guy_0069 | CC BY 4.0 | 186,800 |
 | vlucht_octavia | https://sketchfab.com/3d-models/2009-skoda-octavia-combi-9b9f212d14b34d44bebf9fbb22afa54a (lak donkergrijs; echte maker van het model onbekend, vervangen voor een uitgave) | tonielpro520 | CC BY 4.0 | 484,000 |
 | S_Siren (geluid) | zelf gemaakt: tools/props/siren_fx.py | eigen werk | geen licentie nodig | - |
+| S_CarSplash (geluid) | zelf gemaakt: tools/props/splash_fx.py | eigen werk | geen licentie nodig | - |
