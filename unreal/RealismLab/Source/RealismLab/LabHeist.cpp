@@ -311,7 +311,15 @@ void ALabHeistState::PoliceTick()
 			// the second car takes another entrance: a double door is two doors side by side
 			AMuseumDoor* const* Other = i == 0 || Doors.Num() == 0 ? nullptr : Doors.FindByPredicate([&](const AMuseumDoor* D) { return FVector::Dist2D(D->GetActorLocation(), Doors[0]->GetActorLocation()) > 500.f; });
 			const FVector Door = Other ? (*Other)->GetActorLocation() : Doors.Num() > 0 ? Doors[0]->GetActorLocation() : C;
-			const FVector Out = (Door - C).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : (Door - C).GetSafeNormal2D();
+			FVector Out = (Door - C).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : (Door - C).GetSafeNormal2D();
+			const AMuseumDoor* Leaf = Other ? *Other : Doors.Num() > 0 ? Doors[0] : nullptr;
+			if (Leaf && Leaf->Leaf->GetStaticMesh())
+			{
+				// square to the door, not away from the middle of the museum (15-12: an officer began inside the facade)
+				const FVector Size = Leaf->Leaf->GetStaticMesh()->GetBoundingBox().GetSize();
+				const FVector N = (Size.X < Size.Y ? Leaf->GetActorForwardVector() : Leaf->GetActorRightVector()).GetSafeNormal2D();
+				Out = FVector::DotProduct(N, Out) < 0.f ? -N : N;
+			}
 			SpawnPolice(Door, Out, {AlarmWhere}, i == 1);    // the nearest door: in and search; the other: the street
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[heist] POLICE at the museum: %d officers, %d public doors"), Police.Num(), Doors.Num());

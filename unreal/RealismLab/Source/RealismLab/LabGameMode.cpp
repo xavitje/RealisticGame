@@ -88,10 +88,8 @@ APawn* ALabGameMode::SpawnArmedAI(const FTransform& T, const FString& Body, TFun
 	{
 		return nullptr;
 	}
-	if (ULabPlayerComponent* L = E->FindComponentByClass<ULabPlayerComponent>())
-	{
-		L->BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Body, *Body, *Body));
-	}
+	// by tag, like the guards: the pawn's components do not exist before FinishSpawning (15-12: every officer was Pieter)
+	E->Tags.Add(FName(*(TEXT("lab_body:") + Body)));
 	E->AIControllerClass = ALabEnemyController::StaticClass();
 	E->AutoPossessAI = EAutoPossessAI::Disabled;      // possessed below, after Setup (OnPossess draws the gun)
 	E->FinishSpawning(T);

@@ -32,6 +32,7 @@
 #include "Misc/CommandLine.h"
 #include "Net/UnrealNetwork.h"
 #include "Containers/Ticker.h"
+#include "AnimationRuntime.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "LabSettings.h"
@@ -295,6 +296,76 @@ void ULabPlayerComponent::SpawnBody()
 	}
 }
 
+// the police uniform (tools/people/make_police_uniform.py, import_police.py; approved by Rafi 15-12) over the guard's body
+// and clothes: own shirt and trouser materials, and the cap, belt, microphone and shoulder slides, which were modelled in
+// the man's reference pose, so a piece sits right when it undoes its bone's reference transform
+static void DressPolice(USkeletalMeshComponent* Skin, const FString& Name)
+{
+	AActor* Man = Skin->GetOwner();
+	const TCHAR* Dir = TEXT("/Game/Outfits/Politie/");
+	auto Material = [&](const TCHAR* What)
+	{
+		const FString N = FString::Printf(TEXT("MI_%s_%s"), What, *Name);
+		return LoadObject<UMaterialInterface>(nullptr, *(Dir + N + TEXT(".") + N));
+	};
+	UMaterialInterface* Shirt = Material(TEXT("Overhemd"));
+	UMaterialInterface* Trousers = Material(TEXT("Broek"));
+	int32 Cloth = 0, Pieces = 0;
+	for (USkeletalMeshComponent* S : TInlineComponentArray<USkeletalMeshComponent*>(Man))
+	{
+		for (int32 i = 0; i < S->GetNumMaterials(); ++i)
+		{
+			const FString Path = S->GetMaterial(i) && S->GetMaterial(i)->GetBaseMaterial() ? S->GetMaterial(i)->GetBaseMaterial()->GetPathName() : FString();
+			if (UMaterialInterface* M = Path.Contains(TEXT("/Shirt_04/")) ? Shirt : Path.Contains(TEXT("/Cargopants/")) ? Trousers : nullptr)
+			{
+				S->SetMaterial(i, M);
+				++Cloth;
+			}
+		}
+	}
+	for (USceneComponent* G : TInlineComponentArray<USceneComponent*>(Man))
+	{
+		if (G->GetName() == TEXT("Hair"))
+		{
+			G->SetHiddenInGame(true);      // it would stick through the cap: SM_<name>_Haar is the short hair below it
+		}
+	}
+	const FReferenceSkeleton& Ref = Skin->GetSkeletalMeshAsset()->GetRefSkeleton();
+	const TPair<const TCHAR*, const TCHAR*> Parts[] = {{TEXT("Pet"), TEXT("head")}, {TEXT("Haar"), TEXT("head")}, {TEXT("SchouderL"), TEXT("clavicle_l")}, {TEXT("SchouderR"), TEXT("clavicle_r")}};
+	for (const TPair<const TCHAR*, const TCHAR*>& Part : Parts)
+	{
+		const FString N = FString::Printf(TEXT("SM_%s_%s"), *Name, Part.Key);
+		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *(Dir + N + TEXT(".") + N));
+		const int32 Bone = Ref.FindBoneIndex(Part.Value);
+		if (!SM || Bone == INDEX_NONE)
+		{
+			continue;
+		}
+		UStaticMeshComponent* E = NewObject<UStaticMeshComponent>(Man);
+		E->SetStaticMesh(SM);
+		E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		E->SetupAttachment(Skin, Part.Value);
+		E->SetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone).Inverse());
+		E->RegisterComponent();
+		++Pieces;
+	}
+	for (const TCHAR* Part : {TEXT("Koppel"), TEXT("Mic")})        // these bend with the shirt they lie on
+	{
+		const FString N = FString::Printf(TEXT("SKM_%s_%s"), *Name, Part);
+		if (USkeletalMesh* SM = LoadObject<USkeletalMesh>(nullptr, *(Dir + N + TEXT(".") + N)))
+		{
+			USkeletalMeshComponent* E = NewObject<USkeletalMeshComponent>(Man);
+			E->SetSkeletalMeshAsset(SM);
+			E->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			E->SetupAttachment(Skin);
+			E->RegisterComponent();
+			E->SetLeaderPoseComponent(Skin, true);
+			++Pieces;
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] police uniform %s: %d materials, %d of %d pieces"), *Name, Cloth, Pieces, (int32)UE_ARRAY_COUNT(Parts) + 2);
+}
+
 void ULabPlayerComponent::BuildGear()
 {
 	ACharacter* C = Owner();
@@ -330,6 +401,16 @@ void ULabPlayerComponent::BuildGear()
 		{
 			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.012f, 0.013f));
 		}
+	}
+	FString Officer = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_Politie_C
+	if (Officer.RemoveFromEnd(TEXT("_Politie_C")) && Officer.RemoveFromStart(TEXT("BP_")))
+	{
+		Belt->SetStaticMesh(nullptr);              // his own belt comes with the uniform
+		if (Gear.Num())
+		{
+			Gear[0].Mesh->SetStaticMesh(nullptr);   // no rifle on his back: the service pistol only
+		}
+		DressPolice(Visible, Officer);
 	}
 	// museum guards (Rafi 13-12: Jan's uniform): navy epaulettes with a silver trim on both shoulders, from the
 	// clavicle towards the upper arm as tools/people/guard_epaulettes.py placed them on Jan (mesh 13 cm long).

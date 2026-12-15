@@ -518,6 +518,13 @@ def hair(face, skin):
     k *= np.maximum(back, ramp(P[:, 2], top - 0.125, top - 0.112))            # in front of the ear only sideburns
     ear = (np.abs(P[:, 0]) > 0.0765) & (P[:, 2] < top - 0.085) & (P[:, 1] < 0.02)
     k[ear] = 0
+    if sys.argv[-1] == "export":                               # for Unreal: the same short hair as a shell over the scalp
+        fs = [list(p.vertices) for p in me.polygons if p.material_index == 0 and k[list(p.vertices)].max() > 0.02]
+        ids = sorted({i for f in fs for i in f})
+        new = {i: j for j, i in enumerate(ids)}
+        N = face.matrix_world.to_3x3().normalized()
+        mesh("haar", [face.matrix_world @ me.vertices[i].co + (N @ me.vertices[i].normal).normalized() * 0.0015 for i in ids],
+             [[new[i] for i in f] for f in fs], material("haar", (30, 22, 18), rough=0.7), uvs=[(float(k[i]), 0.5) for i in ids])
     at = me.attributes.new("hair", "FLOAT", "POINT")
     at.data.foreach_set("value", k.astype(np.float32))
     nt = skin.node_tree
@@ -581,6 +588,7 @@ def person(name, mats, shared):
     epaulettes(tree([shirt]), mats, sho)
     cap(face, mats, shared["word_mat"], shared["word"].shape[1] / shared["word"].shape[0])
     col = bpy.data.collections.new(name)
+    col["onder"] = round((zt - 0.035) * 100, 1)                                  # cm, for Unreal: the shirt ends here
     for o in set(bpy.data.objects) - before:
         for c in list(o.users_collection):
             c.objects.unlink(o)
@@ -588,6 +596,49 @@ def person(name, mats, shared):
             col.objects.link(o)
     print("POLITIE", name, "broekband", round(zt, 3), "onderdelen", len(col.objects))
     return col
+
+
+GROUPS = dict(Haar=("haar",), Pet=("cap", "seam", "peak", "Sphere"), Mic=("mic", "grille", "lead"), SchouderR=("epaulette-1",), SchouderL=("epaulette1",))
+
+
+def export_gear(col):
+    """The loose pieces for Unreal (tools/people/import_police.py), one FBX per bone they hang on, in the man's own
+    reference pose: SM_<name>_Pet, _Mic, _SchouderL/R and _Koppel (all the rest: the belt with what hangs on it)."""
+    sets = {}
+    for o in list(col.objects):
+        if o.parent or o.find_armature() or any(m and m.name.split("_")[0] in ("shirt", "trousers", "boots", "skin", "hands") for m in o.data.materials):
+            continue
+        g = next((k for k, pre in GROUPS.items() if o.name.startswith(pre)), "Koppel")
+        sets.setdefault(g, []).append(o)
+    dg = bpy.context.evaluated_depsgraph_get()
+    for g, obs in sets.items():
+        done = []
+        for o in obs:
+            if o.type == "CURVE":
+                o.data.bevel_resolution = 1
+        bpy.context.scene.collection.children.get(col.name) or bpy.context.scene.collection.children.link(col)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for o in obs:
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg)
+            me.transform(o.matrix_world)
+            if not me.uv_layers:
+                me.uv_layers.new(name="UVMap")
+            me.uv_layers[0].name = "UVMap"
+            n = bpy.data.objects.new("x", me)
+            bpy.context.scene.collection.objects.link(n)
+            done.append(n)
+        bpy.ops.object.select_all(action="DESELECT")
+        for n in done:
+            n.select_set(True)
+        bpy.context.view_layer.objects.active = done[0]
+        bpy.ops.object.join()
+        one = bpy.context.view_layer.objects.active
+        one.name = f"SM_{col.name}_{g}"
+        bpy.ops.object.material_slot_remove_unused()
+        bpy.ops.export_scene.fbx(filepath=str(OUT / f"SM_{col.name}_{g}.fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", mesh_smooth_type="FACE")
+        print("POLITIE export", one.name, len(obs), "delen", len(one.data.polygons), "vlakken", [m.name for m in one.data.materials],
+              [round(v, 3) for v in one.bound_box[0]], [round(v, 3) for v in one.bound_box[6]])
+        bpy.data.objects.remove(one)
 
 
 def main():
@@ -610,6 +661,13 @@ def main():
                 screen=material("screen", (60, 74, 66), rough=0.15), gold=material("gold", (214, 170, 60), rough=0.5))
     shared = dict(word=word, word_mat=word_mat)
     cols = [person(x, mats, shared) for x in NAMES]
+    if sys.argv[-1] == "export":
+        wm.filepath_raw, wm.file_format = str(OUT / "T_PoliceWord.png"), "PNG"
+        wm.save()
+        (OUT / "politie.json").write_text(json.dumps({c.name: c["onder"] for c in cols}))
+        for c in cols:
+            export_gear(c)
+        return
     gap = 1.16
     w = len(NAMES) * gap
     for i, c in enumerate(cols):
