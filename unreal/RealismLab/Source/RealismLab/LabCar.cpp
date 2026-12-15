@@ -320,6 +320,19 @@ void ALabCar::Tick(float Dt)
 		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
 		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
 	}
+	static const bool bLog = FParse::Param(FCommandLine::Get(), TEXT("LabCarLog"));      // tests: once a second in the log
+	if (bLog && FMath::FloorToInt(GetWorld()->GetTimeSeconds()) != FMath::FloorToInt(GetWorld()->GetTimeSeconds() - Dt))
+	{
+		int32 Ground = 0;
+		for (const float C : LastCompress)
+		{
+			Ground += C > 0.f;
+		}
+		const FVector L = GetActorLocation();
+		const FRotator R = GetActorRotation();
+		UE_LOG(LogTemp, Warning, TEXT("[car] %s km/h %.1f pos %.0f %.0f %.1f yaw %.1f pitch %.1f roll %.1f wheels %d gas %.1f steer %.1f hand %d"), *GetName(), Speed * 0.036f, L.X, L.Y, L.Z,
+			R.Yaw, R.Pitch, R.Roll, Ground, Throttle, SteerNow, bHandbrake ? 1 : 0);
+	}
 }
 
 // lab.car <name> <front axle X> <rear axle X> <half track> <radius> (cm): a drivable car 8 m ahead, from the meshes

@@ -12,6 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 MP = unreal.MaterialProperty
+ses = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.EditorStaticMeshLibrary   # commandlet: no subsystem
 
 
 def run(src, dest, name, options=None):
@@ -104,6 +105,11 @@ for car in ("politie_touran", "vlucht_octavia"):
         for i, n in enumerate(names):
             assert n in mats, f"{car} {part}: unknown slot {n}"
             sm.set_material(i, mats[n])
+        ses.remove_collisions(sm)
+        if part == "body":                          # physics (ALabCar) needs a simple hull; the wheels are raycasts
+            ses.add_simple_collisions(sm, unreal.ScriptCollisionShapeType.NDOP26)
+            n = ses.get_simple_collision_count(sm) + ses.get_convex_collision_count(sm)
+            assert n, f"{car}: body without simple collision"
         eal.save_loaded_asset(sm)
         b = sm.get_bounding_box()
         unreal.log_warning(f"[heistcars] {car} {part}: {len(names)} slots, size cm {[round(getattr(b.max, a) - getattr(b.min, a)) for a in 'xyz']}, "
