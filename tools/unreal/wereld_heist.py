@@ -42,7 +42,8 @@ def heler():
     d, a = min(near, key=lambda x: x[0], default=(1e9, None))
     assert d < 100.0, f"no coffee table in the base (nearest {d:.0f} cm of {len(near)})"
     if not a.actor_has_tag("lab_heler"):
-        a.tags = list(a.tags) + ["lab_heler"]
+        a.modify()                                       # 15-12: without this the actor is not dirty and nothing is saved
+        a.set_editor_property("tags", list(a.tags) + ["lab_heler"])
     unreal.log_warning(f"[ue] heler: {a.get_actor_label()} at {a.get_actor_location()} tagged ({d:.0f} cm off the plan)")
 
 
@@ -51,8 +52,13 @@ def main():
     bwc.load_all()
     heler()
     if os.environ.get("LAB_HEIST_ONLY") == "heler":          # only the tag, guards/cameras/loot stay as they are
-        unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-        unreal.log_warning("[ue] Wereld heler: saved")
+        ext = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())) / "__ExternalActors__/Maps/Wereld"
+        # only the table: the ocean rebuilds itself on load and would be saved along (15-12)
+        dirty = [p for p in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages() if b"modern_coffee_table_01" in (ext / (p.get_name().split("/Maps/Wereld/")[-1] + ".uasset")).read_bytes()]
+        unreal.EditorLoadingAndSavingUtils.save_packages(dirty, False)
+        on_disk = [f for f in ext.rglob("*.uasset") if b"lab_heler" in f.read_bytes()]
+        assert len(on_disk) == 1, f"tag on disk in {len(on_disk)} files; saved {[p.get_name() for p in dirty]}"
+        unreal.log_warning(f"[ue] Wereld heler: saved, on disk in {on_disk[0].name}")
         return
     gone = 0
     for a in eas.get_all_level_actors():
