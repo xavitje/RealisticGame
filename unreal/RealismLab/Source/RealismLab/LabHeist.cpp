@@ -218,114 +218,6 @@ FVector ALabHeistState::MuseumCentre()
 	return Museum;
 }
 
-TArray<FVector> ALabHeistState::RouteVia(const FVector& Door, const FVector& To) const
-{
-	// 15-12 test: officers walking straight at a spot inside stuck on the first wall. They take the guards' rounds
-	// instead (those go through doorways and along corridors): the shortest way over those points, door to target
-	TArray<FVector> Pts;
-	TArray<TArray<int32>> Next;
-	auto Node = [&](const FVector& P)
-	{
-		for (int32 i = 0; i < Pts.Num(); ++i)
-		{
-			if (FVector::DistSquared(Pts[i], P) < FMath::Square(60.f))
-			{
-				return i;
-			}
-		}
-		Next.AddDefaulted();
-		return Pts.Add(P);
-	};
-	auto Link = [&](int32 A, int32 B) { if (A != B) { Next[A].AddUnique(B); Next[B].AddUnique(A); } };
-	for (TActorIterator<ALabGuardPost> G(GetWorld()); G; ++G)
-	{
-		for (int32 i = 0; i < G->Route.Num(); ++i)
-		{
-			Link(Node(G->Route[i]), Node(G->Route[(i + 1) % G->Route.Num()]));      // rounds are loops
-		}
-	}
-	// where two rounds pass close by on the same floor they join
-	for (int32 a = 0; a < Pts.Num(); ++a)
-	{
-		for (int32 b = a + 1; b < Pts.Num(); ++b)
-		{
-			if (FVector::Dist2D(Pts[a], Pts[b]) < 250.f && FMath::Abs(Pts[a].Z - Pts[b].Z) < 100.f)
-			{
-				Link(a, b);
-			}
-		}
-	}
-	auto Nearest = [&](const FVector& P)
-	{
-		int32 Best = INDEX_NONE;
-		float BestD = FMath::Square(1500.f);      // a round point within 15 m, else none
-		for (int32 i = 0; i < Pts.Num(); ++i)
-		{
-			const float D = FVector::DistSquared2D(Pts[i], P) + FMath::Square(3.f * (Pts[i].Z - P.Z));   // same floor first
-			if (D < BestD)
-			{
-				BestD = D;
-				Best = i;
-			}
-		}
-		return Best;
-	};
-	const int32 S = Nearest(Door), T = Nearest(To);
-	TArray<FVector> Out = {Door};
-	if (S != INDEX_NONE && T != INDEX_NONE)
-	{
-		// Dijkstra (a few hundred points at most)
-		TArray<float> Dist;
-		TArray<int32> Prev;
-		TArray<bool> Done;
-		Dist.Init(1e18f, Pts.Num());
-		Prev.Init(INDEX_NONE, Pts.Num());
-		Done.Init(false, Pts.Num());
-		Dist[S] = 0.f;
-		for (;;)
-		{
-			int32 U = INDEX_NONE;
-			for (int32 i = 0; i < Pts.Num(); ++i)
-			{
-				if (!Done[i] && (U == INDEX_NONE || Dist[i] < Dist[U]))
-				{
-					U = i;
-				}
-			}
-			if (U == INDEX_NONE || Dist[U] >= 1e18f || U == T)
-			{
-				break;
-			}
-			Done[U] = true;
-			for (const int32 V : Next[U])
-			{
-				const float D = Dist[U] + FVector::Dist(Pts[U], Pts[V]);
-				if (D < Dist[V])
-				{
-					Dist[V] = D;
-					Prev[V] = U;
-				}
-			}
-		}
-		TArray<FVector> Way;
-		for (int32 i = T; i != INDEX_NONE && (Prev[i] != INDEX_NONE || i == S); i = Prev[i])
-		{
-			Way.Insert(Pts[i], 0);
-			if (i == S)
-			{
-				break;
-			}
-		}
-		if (Way.Num() > 0 && FVector::DistSquared(Way[0], Pts[S]) < 1.f)
-		{
-			Out.Append(Way);
-		}
-	}
-	Out.Add(To);
-	UE_LOG(LogTemp, Warning, TEXT("[heist] police route: %d points over %d round points"), Out.Num(), Pts.Num());
-	return Out;
-}
-
 void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
 {
 	// one car's crew: two officers up to 10 m out from the door, side by side, facing it (the car itself comes with the
@@ -338,6 +230,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	// shortcut: plain MetaHumans in their own clothes until the police uniform (render first) is approved
 	static const TCHAR* Bodies[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Sem"), TEXT("Youssef")};
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
+	TArray<FVector> Way;          // the street crew stays where it got out
 	for (int32 i = 0; i < 2; ++i)
 	{
 		// walk out over the ground a metre at a time: down the steps, but not over the quay (15-12: they stood in the
@@ -359,13 +252,17 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 			Ground = Hit.ImpactPoint;
 			bGround = true;
 		}
+		if (i == 0 && !bStreet)
+		{
+			Way = ALabEnemyController::FindWay(GetWorld(), At, Search.Last());      // one way for both, through the doors that just opened
+		}
 		const FString Body = Bodies[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(Bodies)];
 		APawn* P = GM->SpawnArmedAI(FTransform((-Out).Rotation(), At), Body, [&](ALabEnemyController* C)
 		{
 			C->Weapon = 1;                // the 9 mm service pistol
 			C->ReactTime = 2.5f;          // plan 15-12: they shout first, then shoot
 			C->Shout = FLabSettings::L(TEXT("POLICE! Stay where you are!"), TEXT("POLITIE! Staan blijven!"));
-			C->SearchAlong(bStreet ? TArray<FVector>{Door + Out * 600.f} : Search);
+			C->SearchAlong(Way);
 		});
 		if (P)
 		{
@@ -415,7 +312,7 @@ void ALabHeistState::PoliceTick()
 			AMuseumDoor* const* Other = i == 0 || Doors.Num() == 0 ? nullptr : Doors.FindByPredicate([&](const AMuseumDoor* D) { return FVector::Dist2D(D->GetActorLocation(), Doors[0]->GetActorLocation()) > 500.f; });
 			const FVector Door = Other ? (*Other)->GetActorLocation() : Doors.Num() > 0 ? Doors[0]->GetActorLocation() : C;
 			const FVector Out = (Door - C).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : (Door - C).GetSafeNormal2D();
-			SpawnPolice(Door, Out, RouteVia(Door, AlarmWhere), i == 1);    // the nearest door: in and search; the other: the street
+			SpawnPolice(Door, Out, {AlarmWhere}, i == 1);    // the nearest door: in and search; the other: the street
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[heist] POLICE at the museum: %d officers, %d public doors"), Police.Num(), Doors.Num());
 		return;
@@ -476,7 +373,7 @@ void ALabHeistState::PoliceTick()
 			}
 		}
 		const FVector Out = (Door - C).GetSafeNormal2D();
-		SpawnPolice(Door, Out.IsNearlyZero() ? FVector::ForwardVector : Out, RouteVia(Door, Near->GetActorLocation()), false);
+		SpawnPolice(Door, Out.IsNearlyZero() ? FVector::ForwardVector : Out, {Near->GetActorLocation()}, false);
 		UE_LOG(LogTemp, Warning, TEXT("[heist] police reinforcement, car %d"), PoliceCars);
 	}
 }

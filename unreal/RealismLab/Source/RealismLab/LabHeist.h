@@ -57,8 +57,6 @@ private:
 	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
 	void EndPolice(bool bCaught);
 	FVector MuseumCentre();
-	/** The door, then the shortest way over the guards' rounds to the round point nearest To, then To. */
-	TArray<FVector> RouteVia(const FVector& Door, const FVector& To) const;
 	TArray<TWeakObjectPtr<APawn>> Police;
 	int32 PoliceCars = 0;
 	float PoliceHereAt = -1.f, NextCar = 0.f;

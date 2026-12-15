@@ -28,6 +28,9 @@ public:
 	FString Shout;
 	/** Walk these points in order while nobody is in sight (police: the front door, then where the alarm went off). */
 	void SearchAlong(const TArray<FVector>& Points);
+	/** A walkable way over the floor (stairs, round walls; museum doors count as open): A* on a 40 cm grid, traced as it
+	 *  goes. Ends at To, or at the reachable spot closest to it. */
+	static TArray<FVector> FindWay(const UWorld* World, const FVector& From, const FVector& To);
 	/** Last time he really had a player in sight (world seconds; -100 = never). */
 	float LastSightTime() const { return LastSight; }
 
@@ -46,6 +49,11 @@ private:
 	FVector LastSeen = FVector::ZeroVector;
 	bool bHasLastSeen = false;
 	TArray<FVector> SearchPath;     // next points after LastSeen
+	FVector SearchGoal = FVector::ZeroVector;      // where the whole way leads (a found way may end a little short)
+	bool bOnPath = false;           // LastSeen is a point of a found way: walk it exactly
+	float NearestYet = 1e9f;        // to LastSeen; no progress for 2 s = stuck, look for a way round
+	float ProgressAt = 0.f;
+	float NextWay = 0.f;
 	int32 BurstLeft = 0;
 	float NextShot = 0.f;
 	float NextLook = 0.f;
