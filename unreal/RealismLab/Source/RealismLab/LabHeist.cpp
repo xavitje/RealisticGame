@@ -16,6 +16,8 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
 #include "LabCombatComponent.h"
+#include "LabEnemyController.h"
+#include "LabGameMode.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
 #include "MuseumDoor.h"
@@ -40,6 +42,7 @@ void ALabHeistState::BeginPlay()
 	{
 		Hour = FMath::Fmod(H, 24.f);
 	}
+	FParse::Value(FCommandLine::Get(), TEXT("LabPoliceDelay="), PoliceDelay);   // tests: -LabPoliceDelay=10
 }
 
 void ALabHeistState::Tick(float DeltaSeconds)
@@ -175,6 +178,187 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		}
 		L->SetSeen(S);
 	}
+	PoliceTick();
+}
+
+FVector ALabHeistState::MuseumCentre()
+{
+	// the middle of the guards' rounds (the museum has no actor of its own); found once
+	if (Museum.IsZero())
+	{
+		FVector Sum = FVector::ZeroVector;
+		int32 N = 0;
+		for (TActorIterator<ALabGuardPost> G(GetWorld()); G; ++G)
+		{
+			Sum += G->GetActorLocation();
+			++N;
+		}
+		Museum = N > 0 ? Sum / N : FVector::ZeroVector;
+	}
+	return Museum;
+}
+
+void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
+{
+	// one car's crew: two officers 10 m out from the door, side by side, facing it (the car itself comes with the
+	// models Rafi approves; until then they walk in from there)
+	ALabGameMode* GM = GetWorld()->GetAuthGameMode<ALabGameMode>();
+	if (!GM)
+	{
+		return;
+	}
+	// shortcut: plain MetaHumans in their own clothes until the police uniform (render first) is approved
+	static const TCHAR* Bodies[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Sem"), TEXT("Youssef")};
+	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
+	for (int32 i = 0; i < 2; ++i)
+	{
+		FVector At = Door + Out * 1000.f + Side * (i == 0 ? -150.f : 150.f);
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 300.f), At - FVector(0.f, 0.f, 800.f), ECC_Visibility))
+		{
+			At = Hit.ImpactPoint + FVector(0.f, 0.f, 92.f);      // capsule centre over the pavement
+		}
+		const FString Body = Bodies[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(Bodies)];
+		APawn* P = GM->SpawnArmedAI(FTransform((-Out).Rotation(), At), Body, [&](ALabEnemyController* C)
+		{
+			C->Weapon = 1;                // the 9 mm service pistol
+			C->ReactTime = 2.5f;          // plan 15-12: they shout first, then shoot
+			C->Shout = FLabSettings::L(TEXT("POLICE! Stay where you are!"), TEXT("POLITIE! Staan blijven!"));
+			C->SearchAlong(bStreet ? TArray<FVector>{Door + Out * 600.f} : Search);
+		});
+		if (P)
+		{
+			P->Tags.Add(TEXT("politie"));
+			Police.Add(P);
+			UE_LOG(LogTemp, Warning, TEXT("[heist] police officer %s (%s, %s) at %s"), *P->GetName(), *Body, bStreet ? TEXT("street") : TEXT("search"), *At.ToString());
+		}
+	}
+	++PoliceCars;
+}
+
+void ALabHeistState::PoliceTick()
+{
+	if (!bAlarm || PoliceIn() > 0.f)
+	{
+		return;
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	const FVector C = MuseumCentre();
+	TArray<APawn*> Players;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled())
+		{
+			Players.Add(*It);
+		}
+	}
+	auto Standing = [](const APawn* P) { const ULabCombatComponent* K = P->FindComponentByClass<ULabCombatComponent>(); return K && !K->IsDown(); };
+	if (PoliceHereAt < 0.f)
+	{
+		// they are here: the public doors (main entrance, shop exit), furthest first from where the alarm went off
+		PoliceHereAt = Now;
+		NextCar = Now + 120.f;
+		TArray<AMuseumDoor*> Doors;
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		{
+			if (D->bPublic)
+			{
+				Doors.Add(*D);
+				D->ForceOpen(true);       // the keyholder of the security firm lets them in
+			}
+		}
+		Doors.Sort([this](const AMuseumDoor& A, const AMuseumDoor& B) { return FVector::DistSquared(A.GetActorLocation(), AlarmWhere) < FVector::DistSquared(B.GetActorLocation(), AlarmWhere); });
+		for (int32 i = 0; i < 2; ++i)
+		{
+			const FVector Door = Doors.Num() > 0 ? Doors[FMath::Min(i, Doors.Num() - 1)]->GetActorLocation() : C;
+			const FVector Out = (Door - C).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : (Door - C).GetSafeNormal2D();
+			SpawnPolice(Door, Out, {Door, AlarmWhere}, i == 1);    // the nearest door: in and search; the other: the street
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] POLICE at the museum: %d officers, %d public doors"), Police.Num(), Doors.Num());
+		return;
+	}
+	Police.RemoveAll([](const TWeakObjectPtr<APawn>& P) { return !P.IsValid(); });
+	if (Players.Num() == 0)
+	{
+		return;
+	}
+	// caught: nobody standing any more (a teammate can still help you up before the last one goes down)
+	if (!Players.ContainsByPredicate(Standing))
+	{
+		EndPolice(true);
+		return;
+	}
+	float Nearest = 1e9f;
+	APawn* Near = nullptr;
+	for (APawn* P : Players)
+	{
+		const float D = FVector::Dist2D(P->GetActorLocation(), C);
+		if (Standing(P) && D < Nearest)
+		{
+			Nearest = D;
+			Near = P;
+		}
+	}
+	float Seen = PoliceHereAt;
+	for (const TWeakObjectPtr<APawn>& P : Police)
+	{
+		if (const ALabEnemyController* E = Cast<ALabEnemyController>(P->GetController()))
+		{
+			Seen = FMath::Max(Seen, E->LastSightTime());
+		}
+	}
+	// escaped: everyone standing over 300 m from the museum and no officer saw anyone for 2 min
+	// shortcut: no "500 m in a car" yet (needs the getaway car); no chase (Rafi's card: later, with car theft)
+	if (Nearest > 30000.f && Now - Seen > 120.f)
+	{
+		EndPolice(false);
+		return;
+	}
+	// another car every 2 min while someone is still within 300 m, sent to where he is
+	if (Nearest <= 30000.f && Now >= NextCar && PoliceCars < 4 && Near)
+	{
+		NextCar = Now + 120.f;
+		const FVector Out = (Near->GetActorLocation() - C).GetSafeNormal2D();
+		SpawnPolice(C + Out * FMath::Min(Nearest, 3000.f), Out.IsNearlyZero() ? FVector::ForwardVector : Out, {Near->GetActorLocation()}, false);
+		UE_LOG(LogTemp, Warning, TEXT("[heist] police reinforcement, car %d"), PoliceCars);
+	}
+}
+
+void ALabHeistState::EndPolice(bool bCaught)
+{
+	const FString Msg = bCaught
+		? FLabSettings::L(TEXT("Caught by the police. The loot is gone. Enter: start again"), TEXT("Gepakt door de politie. De buit is weg. Enter: opnieuw beginnen"))
+		: FLabSettings::L(TEXT("You got away. The police have stopped searching"), TEXT("Je bent ontkomen. De politie zoekt niet meer"));
+	if (bCaught)
+	{
+		for (TPair<TObjectKey<AActor>, int32>& B : BagValue)
+		{
+			B.Value = 0;              // shortcut: the bag stays, empty (the police took the loot back)
+		}
+	}
+	for (const TWeakObjectPtr<APawn>& P : Police)
+	{
+		if (P.IsValid())
+		{
+			if (AController* Ctl = P->GetController())
+			{
+				Ctl->Destroy();
+			}
+			P->Destroy();
+		}
+	}
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (ULabPlayerComponent* L = It->IsPlayerControlled() ? It->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+		{
+			L->ClientNotice(Msg);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] police done: %s (%d officers, %d cars)"), bCaught ? TEXT("CAUGHT") : TEXT("ESCAPED"), Police.Num(), PoliceCars);
+	Police.Reset();
+	PoliceCars = 0;
+	PoliceHereAt = -1.f;
+	bAlarm = false;                   // a new alarm can go off again (the HUD banner goes)
 }
 
 void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -235,6 +419,18 @@ void ALabHeistState::RaiseAlarm(const FString& Why)
 	bAlarm = true;
 	AlarmAt = GetWorld()->GetTimeSeconds();
 	AlarmWhy = Why;
+	// where it happened: the player nearest the museum (the police search there first)
+	const FVector C = MuseumCentre();
+	float Best = 1e18f;
+	AlarmWhere = C;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsPlayerControlled() && FVector::DistSquared(It->GetActorLocation(), C) < Best)
+		{
+			Best = FVector::DistSquared(It->GetActorLocation(), C);
+			AlarmWhere = It->GetActorLocation();
+		}
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] ALARM: %s (police in %.0f s)"), *Why, PoliceDelay);
 }
 

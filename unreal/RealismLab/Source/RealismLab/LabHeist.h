@@ -33,7 +33,7 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Heist") float MinutesPerSecond = 1.f;       // one game hour = one real minute
 	UPROPERTY(EditAnywhere, Category = "Heist") float OpenAt = 10.f;
 	UPROPERTY(EditAnywhere, Category = "Heist") float CloseAt = 17.f;
-	UPROPERTY(EditAnywhere, Category = "Heist") float PoliceDelay = 150.f;     // ~2.5 min, as a city police car
+	UPROPERTY(EditAnywhere, Category = "Heist") float PoliceDelay = 150.f;     // ~2.5 min, as a city police car (-LabPoliceDelay=)
 	/** Step 2: the recorder in the security room switched off: the cameras film nothing any more. */
 	UPROPERTY(Replicated) bool bCamerasOff = false;
 	/** Step 3: the alarm panel (same desk, needs a level 2 pass) switched off: cutting a case no longer rings. */
@@ -48,6 +48,17 @@ public:
 	virtual void BeginPlay() override;
 
 private:
+	// step 4 (plan 15-12): the police. At 0:00 two cars' worth of officers at the public doors (two go in, two keep the
+	// street), another car every 2 min while someone stays within 300 m (max 4 cars). Everyone down = caught (the loot
+	// is gone); everyone 300 m away and unseen for 2 min = escaped. Both end the alarm.
+	void PoliceTick();
+	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
+	void EndPolice(bool bCaught);
+	FVector MuseumCentre();
+	TArray<TWeakObjectPtr<APawn>> Police;
+	int32 PoliceCars = 0;
+	float PoliceHereAt = -1.f, NextCar = 0.f;
+	FVector AlarmWhere = FVector::ZeroVector, Museum = FVector::ZeroVector;
 	bool bHoursApplied = false;
 	bool bSunLooked = false;
 	TWeakObjectPtr<class ADirectionalLight> Sun;

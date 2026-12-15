@@ -26,13 +26,19 @@ void ALabEnemyController::OnPossess(APawn* InPawn)
 	Super::OnPossess(InPawn);
 	if (ULabPlayerComponent* L = InPawn->FindComponentByClass<ULabPlayerComponent>())
 	{
-		L->ToggleGear(0);       // rifle in the hands from the start
+		L->ToggleGear(Weapon);  // the gun in the hands from the start (set before possession: police the pistol)
 	}
 	if (ACharacter* C = Cast<ACharacter>(InPawn))
 	{
 		// far away the hidden mannequin (motion matching) may update less often; the body copies it
 		C->GetMesh()->bEnableUpdateRateOptimizations = true;
 	}
+}
+
+void ALabEnemyController::SearchAlong(const TArray<FVector>& Points)
+{
+	SearchPath = Points;
+	bHasLastSeen = false;            // the next tick without a target takes the first point
 }
 
 APawn* ALabEnemyController::FindTarget(FVector& OutAimPoint) const
@@ -132,6 +138,14 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 			if (SeenSince < 0.f)
 			{
 				SeenSince = Now;
+				SearchPath.Reset();      // found him: the search is over
+				if (!Shout.IsEmpty())
+				{
+					if (ULabPlayerComponent* TL = T->FindComponentByClass<ULabPlayerComponent>())
+					{
+						TL->ClientNotice(Shout);
+					}
+				}
 			}
 		}
 		else
@@ -163,6 +177,12 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 			{
 				bHasLastSeen = false;
 			}
+		}
+		if (!bHasLastSeen && SearchPath.Num() > 0)
+		{
+			LastSeen = SearchPath[0];      // on to the next point of the search
+			SearchPath.RemoveAt(0);
+			bHasLastSeen = true;
 		}
 		return;
 	}
@@ -226,7 +246,7 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		K->Reload();
 		return;
 	}
-	if (Now < NextShot || Now - SeenSince < 1.3f || K->IsReloading())       // ~1.3 s to react after spotting someone
+	if (Now < NextShot || Now - SeenSince < ReactTime || K->IsReloading())       // ~1.3 s to react after spotting someone
 	{
 		return;
 	}
@@ -234,14 +254,14 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 	// (first burst ~2.4 m off at 40 m, after 4 s ~0.8 m; 30-11: three hits in one burst felt unfair)
 	if (BurstLeft <= 0)
 	{
-		BurstLeft = FMath::RandRange(3, 5);
+		BurstLeft = Weapon == 1 ? FMath::RandRange(1, 2) : FMath::RandRange(3, 5);   // a pistol: one or two aimed shots
 	}
 	const FVector Eye = Me->GetPawnViewLocation();
 	const float Settle = FMath::Clamp((Now - SeenSince) / 4.f, 0.f, 1.f);
 	const FVector Miss = FMath::VRand() * FMath::FRandRange(0.f, FMath::Lerp(0.06f, 0.02f, Settle) * Dist);
-	K->Fire(0, Eye, (Chest + Miss - Eye).GetSafeNormal());
+	K->Fire(Weapon, Eye, (Chest + Miss - Eye).GetSafeNormal());
 	--BurstLeft;
-	NextShot = Now + (BurstLeft > 0 ? 0.12f : FMath::FRandRange(0.8f, 1.6f));
+	NextShot = Now + (BurstLeft > 0 ? (Weapon == 1 ? 0.4f : 0.12f) : FMath::FRandRange(0.8f, 1.6f));
 }
 
 bool ALabEnemyController::IsCovered(const FVector& At, const FVector& Threat) const

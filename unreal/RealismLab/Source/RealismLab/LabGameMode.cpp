@@ -72,19 +72,36 @@ void ALabGameMode::SpawnEnemies(const FTransform& Start, int32 N)
 	{
 		const FVector Fwd = Start.GetRotation().GetForwardVector(), Right = Start.GetRotation().GetRightVector();
 		FTransform T(Start.Rotator() + FRotator(0.f, 180.f, 0.f), Start.GetLocation() + Fwd * (2500.f + 400.f * (i / 3)) + Right * (250.f * (i % 3 - 1)));
-		APawn* E = GetWorld()->SpawnActorDeferred<APawn>(DefaultPawnClass, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
-		if (!E)
+		const FString B = Bodies[i % UE_ARRAY_COUNT(Bodies)];
+		if (!SpawnArmedAI(T, B, [](ALabEnemyController*) {}))
 		{
 			continue;
 		}
-		const FString B = Bodies[i % UE_ARRAY_COUNT(Bodies)];
-		if (ULabPlayerComponent* L = E->FindComponentByClass<ULabPlayerComponent>())
-		{
-			L->BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *B, *B, *B));
-		}
-		E->AIControllerClass = ALabEnemyController::StaticClass();
-		E->AutoPossessAI = EAutoPossessAI::Spawned;
-		E->FinishSpawning(T);
 		UE_LOG(LogTemp, Warning, TEXT("[lab] enemy %d (%s) at %s"), i, *B, *T.GetLocation().ToString());
 	}
+}
+
+APawn* ALabGameMode::SpawnArmedAI(const FTransform& T, const FString& Body, TFunctionRef<void(ALabEnemyController*)> Setup)
+{
+	APawn* E = GetWorld()->SpawnActorDeferred<APawn>(DefaultPawnClass, T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+	if (!E)
+	{
+		return nullptr;
+	}
+	if (ULabPlayerComponent* L = E->FindComponentByClass<ULabPlayerComponent>())
+	{
+		L->BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Body, *Body, *Body));
+	}
+	E->AIControllerClass = ALabEnemyController::StaticClass();
+	E->AutoPossessAI = EAutoPossessAI::Disabled;      // possessed below, after Setup (OnPossess draws the gun)
+	E->FinishSpawning(T);
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ALabEnemyController* C = GetWorld()->SpawnActor<ALabEnemyController>(E->GetActorLocation(), E->GetActorRotation(), P);
+	if (C)
+	{
+		Setup(C);
+		C->Possess(E);
+	}
+	return E;
 }

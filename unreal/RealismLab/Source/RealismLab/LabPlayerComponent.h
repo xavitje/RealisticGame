@@ -120,6 +120,8 @@ private:
 	void Holster() { ToggleGear(INDEX_NONE); }
 	friend class ULabSwimComponent;      // puts the gun away when you land in the water
 	friend class ALabGuardController;    // a guard tells you to put your gun away (ClientNotice)
+	friend class ALabEnemyController;    // the police shout "staan blijven" (ClientNotice)
+	friend class ALabHeistState;         // caught / escaped (ClientNotice)
 	void Pause();
 	void ToggleMap();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
