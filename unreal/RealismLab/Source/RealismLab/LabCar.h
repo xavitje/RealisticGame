@@ -43,6 +43,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> Arm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Cam;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
+	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Lamps;
 	UPROPERTY() TObjectPtr<class UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<class UInputAction> ThrottleAction;
 	UPROPERTY() TObjectPtr<class UInputAction> SteerAction;

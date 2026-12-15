@@ -1,6 +1,7 @@
 #include "LabCar.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -81,6 +82,36 @@ void ALabCar::Build()
 		W->RegisterComponent();
 		Wheels.Add(W);
 	}
+	// 15-12 test: at night outside the city it was black behind the wheel. Two headlights at the front corners of the
+	// body (its local bounds), dipped a little; on while someone drives
+	for (USpotLightComponent* L : Lamps)
+	{
+		if (L)
+		{
+			L->DestroyComponent();
+		}
+	}
+	Lamps.Reset();
+	if (BodyMesh)
+	{
+		const FBox B = BodyMesh->GetBoundingBox();
+		for (const float Side : {-1.f, 1.f})
+		{
+			USpotLightComponent* L = NewObject<USpotLightComponent>(this);
+			L->SetupAttachment(Body);
+			L->SetRelativeLocationAndRotation(FVector(B.Max.X - 5.f, Side * B.GetExtent().Y * 0.7f, B.Min.Z + 70.f), FRotator(-4.f, 0.f, 0.f));
+			L->SetIntensityUnits(ELightUnits::Lumens);
+			L->SetIntensity(1500.f);            // a halogen dipped beam
+			L->SetAttenuationRadius(6000.f);
+			L->SetInnerConeAngle(12.f);
+			L->SetOuterConeAngle(32.f);
+			L->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
+			L->SetCastShadows(false);           // two moving shadow-casting spots per car cost too much
+			L->SetVisibility(Driver != nullptr);
+			L->RegisterComponent();
+			Lamps.Add(L);
+		}
+	}
 }
 
 bool ALabCar::Enter(APawn* Who)
@@ -158,6 +189,13 @@ void ALabCar::OnRep_Driver()
 		}
 	}
 	Last = Driver;
+	for (USpotLightComponent* L : Lamps)
+	{
+		if (L)
+		{
+			L->SetVisibility(Driver != nullptr);
+		}
+	}
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
 	APlayerController* PC = Driver && Driver->IsLocallyControlled() ? Cast<APlayerController>(Driver->GetController()) : nullptr;
 	if (PC && !LocalPC.IsValid())
