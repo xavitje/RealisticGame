@@ -29,9 +29,31 @@ def ue(p):
     return unreal.Vector(p[0] * 100.0, -p[1] * 100.0, p[2] * 100.0)     # city (x east, y north) -> Unreal cm
 
 
+def heler():
+    """Step 4c: the fence's table is the coffee table in the base's living room: tag lab_heler (LabPlayerComponent sells
+    the bag there). Run this script again after the base is placed anew (wereld_own.py): that makes new actors."""
+    bj = ROOT / "unreal" / "export" / "basis" / "basis.json"
+    bj = bj if bj.exists() else pathlib.Path("D:/RealisticGame/unreal/export/basis/basis.json")
+    at = [ue(p["pos"]) for p in json.loads(bj.read_text(encoding="utf-8"))["props"] if p["name"] == "modern_coffee_table_01"]
+    assert len(at) == 1, f"basis.json: {len(at)} coffee tables"
+    near = [(a.get_actor_location().distance(at[0]), a) for a in eas.get_all_level_actors()
+            if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh
+            and "modern_coffee_table_01" in a.static_mesh_component.static_mesh.get_path_name()]
+    d, a = min(near, key=lambda x: x[0], default=(1e9, None))
+    assert d < 100.0, f"no coffee table in the base (nearest {d:.0f} cm of {len(near)})"
+    if not a.actor_has_tag("lab_heler"):
+        a.tags = list(a.tags) + ["lab_heler"]
+    unreal.log_warning(f"[ue] heler: {a.get_actor_label()} at {a.get_actor_location()} tagged ({d:.0f} cm off the plan)")
+
+
 def main():
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
+    heler()
+    if os.environ.get("LAB_HEIST_ONLY") == "heler":          # only the tag, guards/cameras/loot stay as they are
+        unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+        unreal.log_warning("[ue] Wereld heler: saved")
+        return
     gone = 0
     for a in eas.get_all_level_actors():
         if a.actor_has_tag(TAG):
