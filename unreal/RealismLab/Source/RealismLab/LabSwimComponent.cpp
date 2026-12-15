@@ -85,6 +85,7 @@ void ULabSwimComponent::BeginPlay()
 			if (bWater)
 			{
 				M->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);     // bullets (Visibility) still hit the surface
+				M->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Ignore);  // a car sinks too (its wheels know the water by this)
 				M->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);   // swimming, the camera arm was pulled into the back
 				++N;
 			}

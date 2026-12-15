@@ -513,7 +513,7 @@ void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
 {
 	// Rafi 14-12: standing still before the museum he sank through the street: World Partition had not (or no longer)
 	// streamed the ground in. Like the guards (ALabGuardController): no floor within 50 m under him, he is held at the
-	// last spot that had one until it is back (nothing in the city is deeper; the canals have a bottom)
+	// last spot that had one until it is back (nothing in the city is deeper)
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextFloorCheck)
 	{
@@ -528,7 +528,12 @@ void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
 	FHitResult Hit;
 	FCollisionQueryParams Q(TEXT("LabPlayerFloor"), false, C);
 	const FVector At = C->GetActorLocation();
-	const bool bGround = GetWorld()->LineTraceSingleByChannel(Hit, At, At - FVector(0.f, 0.f, 5000.f), ECC_Visibility, Q);
+	bool bGround = GetWorld()->LineTraceSingleByChannel(Hit, At, At - FVector(0.f, 0.f, 5000.f), ECC_Visibility, Q);
+	if (!bGround && GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 150.f), At, ECC_Visibility, Q))
+	{
+		// 15-12: just under the water line far from the quay there is no bottom: that is ULabSwimComponent's, not a gap in the city
+		bGround = Hit.GetComponent() && Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Ignore;
+	}
 	if (!bGround && !bHeldNoFloor)
 	{
 		bHeldNoFloor = true;
@@ -653,6 +658,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		const FVector Steady(C->GetActorLocation().X, C->GetActorLocation().Y, Head.Z);
 		const FVector Target = FMath::Lerp(Steady + Yaw.RotateVector(FVector(12.f, 0.f, 0.f)), Head, 0.1f);
 		EyeZ = EyeZ == 0.f ? Target.Z : FMath::FInterpTo(EyeZ, Target.Z, DeltaTime, 4.f);    // smooth the bob
+		if (const ULabSwimComponent* Swim = C->FindComponentByClass<ULabSwimComponent>(); Swim && Swim->IsSwimming())
+		{
+			EyeZ = FMath::Max(EyeZ, Swim->GetSurface() + 20.f);      // the swimming clips dip the head: the eyes stay above the water
+		}
 		const FVector Eye(Target.X, Target.Y, EyeZ);
 		// Rafi 30-11: the camera stays at the eyes; aiming zooms in (the rifle: through its scope, ALabHUD draws the
 		// scope picture), and the gun is held in front of the camera (PlaceViewModel), not by the body's hands
@@ -1274,7 +1283,7 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	}
 	for (TActorIterator<ALabCar> It(GetWorld()); It; ++It)
 	{
-		if (!It->GetDriver() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f))
+		if (!It->GetDriver() && !It->IsFlooded() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f))
 		{
 			return E(TEXT("get in"), TEXT("instappen"));
 		}
@@ -1827,7 +1836,7 @@ void ULabPlayerComponent::ApplyView()
 	{
 		if (i != InHand)
 		{
-			Gear[i].Mesh->SetVisibility(!bArms);       // holstered gear is on the hidden body
+			Gear[i].Mesh->SetVisibility(!bArms, true);       // holstered gear is on the hidden body; its sight and suppressor too
 		}
 	}
 	if (Belt)

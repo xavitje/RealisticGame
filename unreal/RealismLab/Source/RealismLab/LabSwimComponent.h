@@ -18,6 +18,7 @@ class REALISMLAB_API ULabSwimComponent : public UActorComponent
 public:
 	ULabSwimComponent();
 	bool IsSwimming() const { return bSwimming; }
+	float GetSurface() const { return Surface; }
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	/** The water line of the canals and other plain water planes (cm); -LabWaterZ= overrides it. */

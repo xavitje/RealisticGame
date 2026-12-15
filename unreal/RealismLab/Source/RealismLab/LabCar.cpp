@@ -18,10 +18,15 @@
 #include "InputModifiers.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
+#include "LabSwimComponent.h"
+#include "PasserbySubsystem.h"
+#include "Components/CapsuleComponent.h"
 #include "LabSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+
+static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
 
 namespace
 {
@@ -129,7 +134,7 @@ void ALabCar::Build()
 bool ALabCar::Enter(APawn* Who)
 {
 	APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
-	if (!HasAuthority() || Driver || !PC || AutoWay.Num() > 0)      // not out of a car with its crew still driving
+	if (!HasAuthority() || Driver || !PC || bFlooded || AutoWay.Num() > 0)      // not out of a car with its crew still driving
 	{
 		return false;
 	}
@@ -160,6 +165,27 @@ void ALabCar::Exit()
 	const FBox B = Body->Bounds.GetBox();
 	FVector At = GetActorLocation() - GetActorRightVector() * (B.GetExtent().Size2D() * 0.45f + 70.f);
 	At.Z = B.Min.Z + 100.f;
+	if (bFlooded)
+	{
+		// in the canal: at the water line on a side with room (not inside the quay); ULabSwimComponent takes over from there
+		const FVector Mid(GetActorLocation().X, GetActorLocation().Y, WaterLine - 10.f), E = BodyMesh->GetBoundingBox().GetExtent();
+		const ACharacter* C = Cast<ACharacter>(Who);
+		const float R = C ? C->GetCapsuleComponent()->GetScaledCapsuleRadius() : 35.f, Half = C ? C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		FCollisionQueryParams Q(TEXT("LabCarSwimOut"), false, this);
+		Q.AddIgnoredActor(Who);
+		At = Mid + FVector(0.f, 0.f, 150.f);      // boxed in on all sides: off the roof
+		const FVector Side = GetActorRightVector().GetSafeNormal2D() * (E.Y + 80.f), Ahead = GetActorForwardVector().GetSafeNormal2D() * (E.X + 80.f);
+		for (const FVector& Off : {-Side, Side, Ahead, -Ahead})
+		{
+			FHitResult H;
+			if (!GetWorld()->LineTraceSingleByChannel(H, Mid, Mid + Off, ECC_Pawn, Q)
+				&& !GetWorld()->OverlapBlockingTestByChannel(Mid + Off, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(R, Half), Q))
+			{
+				At = Mid + Off;
+				break;
+			}
+		}
+	}
 	Who->SetActorLocationAndRotation(At, FRotator(0.f, GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	Who->SetActorHiddenInGame(false);
 	OnRep_Driver();
@@ -173,6 +199,7 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	DOREPLIFETIME(ALabCar, Driver);
 	DOREPLIFETIME(ALabCar, bBlue);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
+	DOREPLIFETIME(ALabCar, bFlooded);
 	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ALabCar, BodyMesh, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, WheelMesh, COND_InitialOnly);
@@ -215,7 +242,7 @@ void ALabCar::OnRep_Lights()
 	{
 		if (L)
 		{
-			L->SetVisibility(Driver || bSelfDriving);
+			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
 		}
 	}
 	if (bBlue && Blue.Num() == 0)
@@ -308,7 +335,7 @@ void ALabCar::OnRep_Driver()
 	{
 		if (L)
 		{
-			L->SetVisibility(Driver || bSelfDriving);
+			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
 		}
 	}
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
@@ -334,7 +361,16 @@ void ALabCar::OnRep_Driver()
 			S->RemoveMappingContext(Context);
 		}
 		AActor::DisableInput(Old);
-		Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
+		// first person looks through its own camera, not the pawn's (15-12: after getting out it looked from the pawn, under water)
+		ULabPlayerComponent* L = Old->GetPawn() ? Old->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		if (L && L->IsFirstPerson())
+		{
+			L->ApplyView();
+		}
+		else
+		{
+			Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
+		}
 	}
 }
 
@@ -429,6 +465,23 @@ void ALabCar::Tick(float Dt)
 	{
 		MeetPeople(Dt, X);
 	}
+	// the passers-by have no collision (there are hundreds): the car looks for them itself. Stepping aside every machine does
+	// for itself (they are scenery there), going down the server decides
+	if (UPasserbySubsystem* PS = BodyMesh && !bFlooded && FMath::Abs(Speed) > 20.f && CVarLabWalkersMeet.GetValueOnGameThread() ? GetWorld()->GetSubsystem<UPasserbySubsystem>() : nullptr)
+	{
+		TArray<AActor*> Hit;
+		const double T0 = FPlatformTime::Seconds();
+		PS->MeetCar(X, BodyMesh->GetBoundingBox(), Speed, Dt, bSelfDriving, Hit);
+		MeetMs = float(FPlatformTime::Seconds() - T0) * 1000.f;
+		if (HasAuthority())
+		{
+			for (AActor* Person : Hit)
+			{
+				MulticastKnock(Person, Body->GetPhysicsLinearVelocity());
+				Body->AddImpulse(-Body->GetPhysicsLinearVelocity() * 120.f);      // as in MeetPeople
+			}
+		}
+	}
 	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
 	if (HasAuthority() && !Driver && AutoWay.Num() > 0)
 	{
@@ -463,7 +516,11 @@ void ALabCar::Tick(float Dt)
 		const FVector Hub = X.TransformPosition(WheelAt[i]);
 		const FVector Top = Hub + Up * Travel;
 		FHitResult H;
-		const bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (WheelRadius + Travel), ECC_Visibility, Q);
+		bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (WheelRadius + Travel), ECC_Visibility, Q);
+		// water (ULabSwimComponent::BeginPlay opened it for pawns and cars, but bullets still hit it) carries no wheel
+		const bool bWet = bHit && H.GetComponent() && H.GetComponent()->GetCollisionResponseToChannel(ECC_Vehicle) == ECR_Ignore;
+		bOverWater = bHit ? bWet : bOverWater;
+		bHit = bHit && !bWet;
 		float Compress = 0.f;
 		if (bHit)
 		{
@@ -521,6 +578,10 @@ void ALabCar::Tick(float Dt)
 		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
 		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
 	}
+	if (HasAuthority() && Body->IsSimulatingPhysics())
+	{
+		InWater(Dt);
+	}
 	static const bool bLog = FParse::Param(FCommandLine::Get(), TEXT("LabCarLog"));      // tests: once a second in the log
 	if (bLog && FMath::FloorToInt(GetWorld()->GetTimeSeconds()) != FMath::FloorToInt(GetWorld()->GetTimeSeconds() - Dt))
 	{
@@ -531,8 +592,69 @@ void ALabCar::Tick(float Dt)
 		}
 		const FVector L = GetActorLocation();
 		const FRotator R = GetActorRotation();
-		UE_LOG(LogTemp, Warning, TEXT("[car] %s km/h %.1f pos %.0f %.0f %.1f yaw %.1f pitch %.1f roll %.1f wheels %d gas %.1f steer %.1f hand %d"), *GetName(), Speed * 0.036f, L.X, L.Y, L.Z,
-			R.Yaw, R.Pitch, R.Roll, Ground, Throttle, SteerNow, bHandbrake ? 1 : 0);
+		UE_LOG(LogTemp, Warning, TEXT("[car] %s km/h %.1f pos %.0f %.0f %.1f yaw %.1f pitch %.1f roll %.1f wheels %d gas %.1f steer %.1f hand %d people %.3f ms"), *GetName(), Speed * 0.036f, L.X, L.Y, L.Z,
+			R.Yaw, R.Pitch, R.Roll, Ground, Throttle, SteerNow, bHandbrake ? 1 : 0, MeetMs);
+	}
+}
+
+void ALabCar::InWater(float Dt)
+{
+	const FVector At = GetActorLocation();
+	if (!bFlooded && !bOverWater && At.Z > 0.f)
+	{
+		return;                 // the street: nothing to ask
+	}
+	if (!Water.IsValid())
+	{
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It && !Water.IsValid(); ++It)
+		{
+			const APawn* P = It->Get()->GetPawn();
+			Water = P ? P->FindComponentByClass<ULabSwimComponent>() : nullptr;
+		}
+		if (!Water.IsValid())
+		{
+			return;
+		}
+	}
+	// the same water line as the swimmer's; like him: in the canal only with nothing under the wheels, in the sea once it is deep
+	bool bOcean = false;
+	WaterLine = Water->SurfaceAt(At, bOcean);
+	const float Depth = WaterLine - At.Z;           // of the car's underside
+	if (Depth <= 0.f || !(bFlooded || bOverWater || bOcean))
+	{
+		return;
+	}
+	if (!bFlooded && Depth > 60.f)
+	{
+		bFlooded = true;        // the engine drowns
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s is in the water at %s"), *GetName(), *At.ToString());
+		AutoWay.Reset();        // the crew of a self-driving police car goes down with it
+		bSelfDriving = false;
+		Exit();
+		SetBlueLights(false);
+	}
+	if (Depth > 500.f)
+	{
+		// out of sight in the murk (there is no canal bed): leave it there
+		Body->SetSimulatePhysics(false);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SetActorHiddenInGame(true);
+		return;
+	}
+	// it holds its air for a while (floats with the water at the doors), then fills up in ~6 s and sinks, the heavy nose first
+	WetFor += Dt;
+	const float Lift = FMath::GetMappedRangeValueClamped(FVector2D(1.f, 7.f), FVector2D(1.6f, 0.85f), WetFor);
+	const FVector V = Body->GetPhysicsLinearVelocity();
+	Body->AddForceAtLocation(FVector(0.f, 0.f, MassKg * Gravity * Lift * FMath::Min(1.f, Depth / 90.f)), At + GetActorUpVector() * 75.f - GetActorForwardVector() * 12.f);
+	Body->AddForce(-V * MassKg * 1.8f);
+	Body->AddTorqueInDegrees(-Body->GetPhysicsAngularVelocityInDegrees() * 2.f, NAME_None, true);
+}
+
+void ALabCar::MulticastKnock_Implementation(AActor* Person, FVector_NetQuantize Velocity)
+{
+	if (UPasserbySubsystem* PS = GetWorld()->GetSubsystem<UPasserbySubsystem>())
+	{
+		PS->KnockDown(Person, Velocity);
 	}
 }
 
@@ -723,6 +845,22 @@ static FAutoConsoleCommandWithWorldAndArgs GLabOfficers(
 		{
 			Men[i]->TeleportTo(Car->GetActorLocation() + Car->GetActorForwardVector() * Ahead + Car->GetActorRightVector() * (i ? 45.f : -45.f) + FVector(0.f, 0.f, 100.f),
 				(-Car->GetActorForwardVector()).Rotation(), false, true);
+		}
+	}));
+
+// lab.walkers <cm>: six passers-by in front of the last car
+static FAutoConsoleCommandWithWorldAndArgs GLabWalkers(
+	TEXT("lab.walkers"), TEXT("Test: put six passers-by in front of the last car: lab.walkers <cm>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ALabCar* Car = nullptr;
+		for (TActorIterator<ALabCar> It(World); It; ++It)
+		{
+			Car = *It;
+		}
+		if (UPasserbySubsystem* PS = Car ? World->GetSubsystem<UPasserbySubsystem>() : nullptr)
+		{
+			PS->PlaceAhead(Car->GetActorTransform(), Args.Num() > 0 ? FCString::Atof(*Args[0]) : 1500.f);
 		}
 	}));
 

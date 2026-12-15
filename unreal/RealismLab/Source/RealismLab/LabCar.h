@@ -31,6 +31,8 @@ public:
 	bool Enter(APawn* Who);
 	void Exit();
 	APawn* GetDriver() const { return Driver; }
+	/** It went into the water: engine, lights and siren dead, nobody gets in any more. */
+	bool IsFlooded() const { return bFlooded; }
 	/** Builds the components from BodyMesh/WheelMesh/WheelAt (call after setting them on a spawned car). */
 	void Build();
 	/** Server: a car of model /Game/Life/CarsLean/<Name> (hubs from assets/life/cars/<Name>/car.json). */
@@ -56,6 +58,7 @@ private:
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bSelfDriving = false;
+	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bFlooded = false;
 	UFUNCTION() void OnRep_Lights();
 	UPROPERTY() TObjectPtr<class UInputMappingContext> Context;
 	UPROPERTY() TObjectPtr<class UInputAction> ThrottleAction;
@@ -72,6 +75,13 @@ private:
 	double NetTime = 0.0;         // when that came in; 0 = nothing yet
 	/** Server: people at the bumper step aside (slow) or are knocked over (20 km/h or more). */
 	void MeetPeople(float DeltaSeconds, const FTransform& X);
+	UFUNCTION(NetMulticast, Reliable) void MulticastKnock(AActor* Person, FVector_NetQuantize Velocity);      // a passer-by run over
+	/** Server: floats for a moment, then sinks; the driver swims. */
+	void InWater(float DeltaSeconds);
+	float MeetMs = 0.f;           // what the last look for passers-by cost (-LabCarLog)
+	bool bOverWater = false;      // the last thing under a wheel was water
+	float WaterLine = 0.f, WetFor = 0.f;      // cm; s since it went in
+	TWeakObjectPtr<class ULabSwimComponent> Water;      // whoever knows the water height (a player's)
 	TWeakObjectPtr<APawn> LastDriver;
 	TArray<FVector> AutoWay;      // DriveAlong: points still to go
 	TFunction<void()> OnArrived;
