@@ -45,6 +45,14 @@ KINDS = dict(
               radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4),
               ),
 )
+# 15-12 cooked run: every hitch (~0.7 s, every ~4 s on foot) was berm generating one 64 m cell = 384x384 rays in one
+# frame. LAB_PCG_BERM=off drops the verge blades (zode's patches still cover P_berm/P_maai near the camera);
+# LAB_PCG_BERM=GRID32:50 keeps them on a coarser raster (64x64 rays per 32 m cell, as zode).
+_B = os.environ.get("LAB_PCG_BERM", "")
+if _B == "off":
+    del KINDS["berm"]
+elif _B:
+    KINDS["berm"].update(grid=_B.split(":")[0], coarse=float(_B.split(":")[1]))
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
 YELLOW = ("dandelion_01", "celandine_01")
