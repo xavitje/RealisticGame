@@ -169,4 +169,5 @@ def main():
                        f"window lights (off by day; tag {NIGHT}); saved")
 
 
-main()
+if not os.environ.get("LAB_LIGHT_LIB"):     # wereld_wijklicht.py imports this file as a library
+    main()
