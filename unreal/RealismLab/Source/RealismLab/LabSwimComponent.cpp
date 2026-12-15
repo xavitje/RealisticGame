@@ -1,5 +1,6 @@
 #include "LabSwimComponent.h"
 
+#include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -132,6 +133,29 @@ void ULabSwimComponent::SetClip(const TCHAR* Name, bool bLoop)
 	A->SetSwim(Clip, bLoop);       // no clip imported yet: the walking pose stays (tools/unreal/import_swim.py)
 }
 
+void ULabSwimComponent::Strokes(bool bOn)
+{
+	if (bOn && !StrokeSound)
+	{
+		StrokeSound = NewObject<UAudioComponent>(GetOwner());
+		StrokeSound->SetupAttachment(GetOwner()->GetRootComponent());
+		StrokeSound->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Swim.S_Swim")));     // loops (tools/props/real_fx.py)
+		StrokeSound->bOverrideAttenuation = true;
+		StrokeSound->AttenuationOverrides.bAttenuate = StrokeSound->AttenuationOverrides.bSpatialize = true;
+		StrokeSound->AttenuationOverrides.AttenuationShapeExtents = FVector(300.f);
+		StrokeSound->AttenuationOverrides.FalloffDistance = 2500.f;
+		StrokeSound->bAutoDestroy = true;
+		StrokeSound->RegisterComponent();
+		StrokeSound->FadeIn(0.3f, 0.6f);
+		UE_LOG(LogTemp, Warning, TEXT("[swim] strokes (%s)"), StrokeSound->Sound ? TEXT("sound ok") : TEXT("NO SOUND"));
+	}
+	else if (!bOn && StrokeSound)
+	{
+		StrokeSound->FadeOut(0.5f, 0.f);
+		StrokeSound = nullptr;
+	}
+}
+
 void ULabSwimComponent::HoldCamera()
 {
 	// the sample's camera follows the body into the water: in the water our own shoulder camera, kept above the surface
@@ -176,6 +200,7 @@ void ULabSwimComponent::Leave()
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
 	bSwimming = false;
 	bClimbing = false;
+	Strokes(false);
 	SetClip(nullptr);
 	M->MaxFlySpeed = SavedWalkSpeed > 0.f ? SavedWalkSpeed : M->MaxFlySpeed;
 	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, BodyDrop));
@@ -206,6 +231,7 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	{
 		// pulled up the quay wall in ~1.6 s (the climbing clip): first up, then over the edge
 		ClimbT = FMath::Min(1.f, ClimbT + DeltaTime / 1.6f);
+		Strokes(false);
 		SetClip(TEXT("climbing_to_top"), false);
 		const FVector Up(ClimbFrom.X, ClimbFrom.Y, ClimbTo.Z);
 		const FVector At = ClimbT < 0.6f ? FMath::Lerp(ClimbFrom, Up, ClimbT / 0.6f) : FMath::Lerp(Up, ClimbTo, (ClimbT - 0.6f) / 0.4f);
@@ -253,7 +279,9 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 		return;
 	}
 	// treading water when still, the breaststroke when moving
-	SetClip(M->Velocity.Size2D() > 40.f ? TEXT("swimming") : TEXT("treading_water"));
+	const bool bMoving = M->Velocity.Size2D() > 40.f;
+	SetClip(bMoving ? TEXT("swimming") : TEXT("treading_water"));
+	Strokes(bMoving);
 	// afloat: hold the body at the water line (no gravity in flying mode), swimming only flat
 	M->Velocity.Z = 0.f;
 	const float Want = Surface - FloatDepth;      // on the sea: rides the waves (the interp below keeps it calm)

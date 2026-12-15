@@ -1,9 +1,9 @@
-"""assets/props/combat_fx: S_Siren.wav (tools/props/siren_fx.py, looping) and S_CarSplash.wav (splash_fx.py) -> /Game/Lab/Fx."""
+"""assets/props/combat_fx: S_Siren, S_CarSplash and S_Swim.wav (tools/props/real_fx.py) -> /Game/Lab/Fx; siren and swim loop."""
 from pathlib import Path
 
 import unreal
 
-for name, loop in (("S_Siren", True), ("S_CarSplash", False)):
+for name, loop in (("S_Siren", True), ("S_CarSplash", False), ("S_Swim", True)):
     t = unreal.AssetImportTask()
     t.filename, t.destination_path = str(Path(__file__).resolve().parents[2] / f"assets/props/combat_fx/{name}.wav"), "/Game/Lab/Fx"
     t.automated, t.replace_existing, t.save = True, True, True

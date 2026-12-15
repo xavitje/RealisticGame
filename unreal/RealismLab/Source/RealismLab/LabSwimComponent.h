@@ -44,6 +44,8 @@ private:
 	float SavedWalkSpeed = 0.f;
 	void SetClip(const TCHAR* Name, bool bLoop = true);    // /Game/Anim/Swim/<Name>_Pieter on the body, nullptr = none
 	FString Playing;
+	void Strokes(bool bOn);                                // the sound of swimming, while he moves through the water
+	UPROPERTY() TObjectPtr<class UAudioComponent> StrokeSound;
 	float Surface = 0.f;                       // this tick's water surface under the swimmer (SurfaceAt)
 	TWeakObjectPtr<class AWaterBody> Ocean;    // the world's ocean, if any
 	TArray<FVector2D> Land;                    // its spline loop (world xy): inside it is land, not sea
