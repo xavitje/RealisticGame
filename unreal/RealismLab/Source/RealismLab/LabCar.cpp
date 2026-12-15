@@ -394,7 +394,8 @@ void ALabCar::DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived)
 	}
 	AutoWay = Way;
 	OnArrived = MoveTemp(Arrived);
-	AutoUntil = GetWorld()->GetTimeSeconds() + 40.f;
+	AutoMoved = GetWorld()->GetTimeSeconds();
+	AutoUntil = AutoMoved + 40.f;
 	bHandbrake = false;
 	// shortcut: lamps only on the server's screen (not replicated), fine for solo/host; replicate a flag for co-op clients
 	for (USpotLightComponent* L : Lamps)
@@ -415,7 +416,9 @@ void ALabCar::AutoDrive(float Speed)
 		AutoWay.RemoveAt(0);
 		return;
 	}
-	const bool bDone = GetWorld()->GetTimeSeconds() > AutoUntil || (bLast && (Dist < 150.f || (Dist < 500.f && FMath::Abs(Speed) < 30.f)));
+	const float Now = GetWorld()->GetTimeSeconds();
+	AutoMoved = FMath::Abs(Speed) > 50.f ? Now : AutoMoved;
+	const bool bDone = Now > AutoUntil || Now > AutoMoved + 4.f || To.Z > 400.f || (bLast && (Dist < 150.f || (Dist < 500.f && FMath::Abs(Speed) < 30.f)));
 	if (bDone)
 	{
 		AutoWay.Reset();

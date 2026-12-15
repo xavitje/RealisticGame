@@ -11,6 +11,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
+#include "Algo/Reverse.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "GameFramework/Character.h"
@@ -253,17 +254,63 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	// a police Touran drives up the street to the door, stops, and its crew gets out. The street runs square to the
 	// door: walk along it both ways in 5 m steps (ground within 80 cm, no wall) and come from the longer side, up to 100 m
 	++PoliceCars;
-	// the stop: the road 12, 9 or 6 m out, on about the door's level (not the canal behind the quay)
-	FHitResult G;
-	bool bRoad = false;
-	for (const float D : {1200.f, 900.f, 600.f})
+	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
+	// room for the whole car, not a thin line (15-12: one tipped off the quay, one hit a post): level ground under both
+	// sides at To, and a box as wide as the car plus Margin free all the way from From (moving things do not count)
+	const bool bLog = FParse::Param(FCommandLine::Get(), TEXT("LabCarLog"));
+	auto Fits = [this, &Out, &Side, bLog](const FVector& From, FVector& To, float Margin)
 	{
-		const FVector Front = Door + Out * D;
-		if (GetWorld()->LineTraceSingleByChannel(G, Front + FVector(0.f, 0.f, 300.f), Front - FVector(0.f, 0.f, 1000.f), ECC_Visibility)
-			&& FMath::Abs(G.ImpactPoint.Z - Door.Z) < 150.f)
+		const FVector Mid = (From + To) * 0.5f;
+		FHitResult Hit;
+		float Z = From.Z;
+		for (const FVector& P : {Mid, To})
 		{
-			bRoad = true;
-			break;
+			float Centre = 0.f;
+			for (const float W : {0.f, 100.f + Margin, -100.f - Margin})
+			{
+				const FVector Q = P + Out * W;
+				if (!GetWorld()->LineTraceSingleByChannel(Hit, FVector(Q.X, Q.Y, Z + 150.f), FVector(Q.X, Q.Y, Z - 300.f), ECC_Visibility)
+					|| Hit.ImpactPoint.Z < -90.f      // the canal: its water plane (-107 cm, LabSwimComponent) is solid for a trace
+					|| FMath::Abs(Hit.ImpactPoint.Z - (W == 0.f ? Z : Centre)) > 35.f)
+				{
+					if (bLog)
+					{
+						UE_LOG(LogTemp, Warning, TEXT("[car] no lane at %s margin %.0f side %.0f: ground %.0f (%s), was %.0f"), *P.ToString(), Margin, W, Hit.ImpactPoint.Z,
+							Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("none"), W == 0.f ? Z : Centre);
+					}
+					return false;
+				}
+				Centre = W == 0.f ? Hit.ImpactPoint.Z : Centre;
+			}
+			Z = Centre;
+		}
+		To.Z = Z;
+		const FVector Up(0.f, 0.f, 95.f);
+		const FVector Dir = (To - From).GetSafeNormal2D();
+		const bool bHit = GetWorld()->SweepSingleByChannel(Hit, From + Up, To + Up + FVector(0.f, 0.f, 1.f), (Dir.IsNearlyZero() ? Side : Dir).ToOrientationQuat(),
+			ECC_Vehicle, FCollisionShape::MakeBox(FVector(100.f, 100.f + Margin, 60.f)));
+		const bool bFree = !bHit || (Hit.GetComponent() && Hit.GetComponent()->Mobility == EComponentMobility::Movable);
+		if (!bFree && bLog)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[car] no lane at %s margin %.0f: %s %s in the way"), *To.ToString(), Margin, Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("-"),
+				Hit.GetComponent() ? *Hit.GetComponent()->GetName() : TEXT("-"));
+		}
+		return bFree;
+	};
+	// the stop: the spot 5 to 12 m out from the door with the most room (not the steps, not the canal behind the quay)
+	FVector Stop = FVector::ZeroVector;
+	bool bRoad = false;
+	for (const float Margin : {80.f, 40.f, 15.f})
+	{
+		for (float D = 1200.f; D >= 500.f && !bRoad; D -= 50.f)
+		{
+			FHitResult G;
+			const FVector Front = Door + Out * D;
+			if (GetWorld()->LineTraceSingleByChannel(G, Front + FVector(0.f, 0.f, 150.f), Front - FVector(0.f, 0.f, 500.f), ECC_Visibility))
+			{
+				Stop = G.ImpactPoint;
+				bRoad = Fits(G.ImpactPoint, Stop, Margin);
+			}
 		}
 	}
 	if (!bRoad)
@@ -271,34 +318,40 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 		SpawnOfficers(Door, Out, Search, bStreet);
 		return;
 	}
-	const FVector Stop = G.ImpactPoint;
-	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
-	FVector Start = Stop;
-	float Run = 0.f;
+	TArray<FVector> Best;
 	for (const float Sign : {1.f, -1.f})
 	{
-		FVector Last = Stop;
-		float D = 500.f;
-		for (; D <= 10000.f; D += 500.f)
+		TArray<FVector> Points = {Stop};
+		for (bool bOn = true; bOn && Points.Num() <= 20;)
 		{
-			const FVector To = Stop + Side * Sign * D;
-			FHitResult Hit, Wall;
-			if (!GetWorld()->LineTraceSingleByChannel(Hit, FVector(To.X, To.Y, Last.Z + 300.f), FVector(To.X, To.Y, Last.Z - 500.f), ECC_Visibility)
-				|| FMath::Abs(Hit.ImpactPoint.Z - Last.Z) > 80.f
-				|| GetWorld()->LineTraceSingleByChannel(Wall, Last + FVector(0.f, 0.f, 120.f), Hit.ImpactPoint + FVector(0.f, 0.f, 120.f), ECC_Visibility))
+			bOn = false;
+			for (const float Margin : {80.f, 40.f, 15.f})
 			{
-				break;
+				for (const float Shift : {0.f, -50.f, 50.f, -100.f, 100.f})
+				{
+					FVector To = Points.Last() + Side * Sign * 500.f + Out * Shift;
+					if (!bOn && Fits(Points.Last(), To, Margin))
+					{
+						Points.Add(To);
+						bOn = true;
+					}
+				}
 			}
-			Last = Hit.ImpactPoint;
 		}
-		if (D - 500.f > Run)
+		if (Points.Num() > Best.Num())
 		{
-			Run = D - 500.f;
-			Start = Last;
+			Best = MoveTemp(Points);
 		}
 	}
+	// a later car stops behind the ones that are there
+	while (Best.Num() > 0 && PoliceVehicles.ContainsByPredicate([&](const TWeakObjectPtr<ALabCar>& V) { return V.IsValid() && FVector::Dist2D(V->GetActorLocation(), Best[0]) < 800.f; }))
+	{
+		Best.RemoveAt(0);
+	}
+	Algo::Reverse(Best);
+	const float Run = (Best.Num() - 1) * 500.f;
 	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f,
-		FTransform((Stop - Start).GetSafeNormal2D().Rotation(), Start + FVector(0.f, 0.f, 60.f))) : nullptr;
+		FTransform((Best[1] - Best[0]).GetSafeNormal2D().Rotation(), Best[0] + FVector(0.f, 0.f, 60.f))) : nullptr;
 	if (!Car)
 	{
 		SpawnOfficers(Door, Out, Search, bStreet);     // no 30 m of street: they come on foot as before
@@ -308,7 +361,9 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	PoliceVehicles.Add(Car);
 	TWeakObjectPtr<ALabHeistState> Self(this);
 	const int32 Round = PoliceCars;
-	Car->DriveAlong({Stop}, [Self, Door, Out, Search, bStreet, Round]()
+	Stop = Best.Last();
+	Best.RemoveAt(0);
+	Car->DriveAlong(Best, [Self, Door, Out, Search, bStreet, Round]()
 	{
 		// the alarm may be over by then (caught or escaped)
 		if (Self.IsValid() && Self->PoliceHereAt >= 0.f && Self->PoliceCars >= Round)

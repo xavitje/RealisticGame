@@ -59,7 +59,7 @@ private:
 	TWeakObjectPtr<APawn> LastDriver;
 	TArray<FVector> AutoWay;      // DriveAlong: points still to go
 	TFunction<void()> OnArrived;
-	float AutoUntil = 0.f;
+	float AutoUntil = 0.f, AutoMoved = 0.f;      // give up at; last time it was rolling
 	void AutoDrive(float Speed);
 	void BindKeys();
 	// the driver's input (local), sent to the server which runs the physics
