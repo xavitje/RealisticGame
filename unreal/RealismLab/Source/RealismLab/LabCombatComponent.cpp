@@ -885,6 +885,13 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	{
 		return;
 	}
+	// guards and police are on one side: their stray shots do not hurt each other (15-12: officers shot their own)
+	const APawn* Me = Cast<APawn>(GetOwner());
+	const APawn* Shooter = Cast<APawn>(By);
+	if (Me && Shooter && !Me->IsPlayerControlled() && !Shooter->IsPlayerControlled())
+	{
+		return;
+	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabGod")) && Cast<APawn>(GetOwner())->IsPlayerControlled())
 	{
 		ClientHurt(-Dir);       // test: players feel the hit but do not go down (watch the enemies at work)

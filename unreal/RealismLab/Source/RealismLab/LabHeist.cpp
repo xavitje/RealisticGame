@@ -220,7 +220,7 @@ FVector ALabHeistState::MuseumCentre()
 
 void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
 {
-	// one car's crew: two officers 10 m out from the door, side by side, facing it (the car itself comes with the
+	// one car's crew: two officers up to 10 m out from the door, side by side, facing it (the car itself comes with the
 	// models Rafi approves; until then they walk in from there)
 	ALabGameMode* GM = GetWorld()->GetAuthGameMode<ALabGameMode>();
 	if (!GM)
@@ -232,11 +232,24 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
 	for (int32 i = 0; i < 2; ++i)
 	{
-		FVector At = Door + Out * 1000.f + Side * (i == 0 ? -150.f : 150.f);
-		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 300.f), At - FVector(0.f, 0.f, 800.f), ECC_Visibility))
+		// walk out over the ground a metre at a time: down the steps, but not over the quay (15-12: they stood in the
+		// canal) nor through a wall; the last good spot, a metre back from the edge
+		const FVector From = Door + Side * (i == 0 ? -75.f : 75.f);
+		FVector At = From, Ground = From;
+		bool bGround = false;
+		for (float D = 200.f; D <= 1000.f; D += 100.f)
 		{
-			At = Hit.ImpactPoint + FVector(0.f, 0.f, 92.f);      // capsule centre over the pavement
+			const FVector To = From + Out * D;
+			FHitResult Hit, Wall;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, FVector(To.X, To.Y, Ground.Z + 150.f), FVector(To.X, To.Y, Ground.Z - 800.f), ECC_Visibility)
+				|| (bGround && (FMath::Abs(Hit.ImpactPoint.Z - Ground.Z) > 80.f
+					|| GetWorld()->LineTraceSingleByChannel(Wall, Ground + FVector(0.f, 0.f, 100.f), Hit.ImpactPoint + FVector(0.f, 0.f, 100.f), ECC_Visibility))))
+			{
+				break;
+			}
+			At = (bGround ? Ground : Hit.ImpactPoint) + FVector(0.f, 0.f, 92.f);      // capsule centre over the pavement
+			Ground = Hit.ImpactPoint;
+			bGround = true;
 		}
 		const FString Body = Bodies[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(Bodies)];
 		APawn* P = GM->SpawnArmedAI(FTransform((-Out).Rotation(), At), Body, [&](ALabEnemyController* C)
@@ -290,7 +303,9 @@ void ALabHeistState::PoliceTick()
 		Doors.Sort([this](const AMuseumDoor& A, const AMuseumDoor& B) { return FVector::DistSquared(A.GetActorLocation(), AlarmWhere) < FVector::DistSquared(B.GetActorLocation(), AlarmWhere); });
 		for (int32 i = 0; i < 2; ++i)
 		{
-			const FVector Door = Doors.Num() > 0 ? Doors[FMath::Min(i, Doors.Num() - 1)]->GetActorLocation() : C;
+			// the second car takes another entrance: a double door is two doors side by side
+			AMuseumDoor* const* Other = i == 0 || Doors.Num() == 0 ? nullptr : Doors.FindByPredicate([&](const AMuseumDoor* D) { return FVector::Dist2D(D->GetActorLocation(), Doors[0]->GetActorLocation()) > 500.f; });
+			const FVector Door = Other ? (*Other)->GetActorLocation() : Doors.Num() > 0 ? Doors[0]->GetActorLocation() : C;
 			const FVector Out = (Door - C).GetSafeNormal2D().IsNearlyZero() ? FVector::ForwardVector : (Door - C).GetSafeNormal2D();
 			SpawnPolice(Door, Out, {Door, AlarmWhere}, i == 1);    // the nearest door: in and search; the other: the street
 		}
@@ -339,8 +354,21 @@ void ALabHeistState::PoliceTick()
 	if (Nearest <= 30000.f && Now >= NextCar && PoliceCars < 4 && Near)
 	{
 		NextCar = Now + 120.f;
-		const FVector Out = (Near->GetActorLocation() - C).GetSafeNormal2D();
-		SpawnPolice(C + Out * FMath::Min(Nearest, 3000.f), Out.IsNearlyZero() ? FVector::ForwardVector : Out, {Near->GetActorLocation()}, false);
+		// through the public door nearest to him, but not right in front of his nose
+		FVector Door = C;
+		float Best = 1e9f;
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		{
+			const float Dist = FVector::Dist2D(D->GetActorLocation(), Near->GetActorLocation());
+			const float Cost = Dist + (Dist < 1500.f ? 100000.f : 0.f);
+			if (D->bPublic && Cost < Best)
+			{
+				Best = Cost;
+				Door = D->GetActorLocation();
+			}
+		}
+		const FVector Out = (Door - C).GetSafeNormal2D();
+		SpawnPolice(Door, Out.IsNearlyZero() ? FVector::ForwardVector : Out, {Door, Near->GetActorLocation()}, false);
 		UE_LOG(LogTemp, Warning, TEXT("[heist] police reinforcement, car %d"), PoliceCars);
 	}
 }
