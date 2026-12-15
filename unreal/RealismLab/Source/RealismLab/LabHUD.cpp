@@ -217,18 +217,18 @@ void ALabHUD::DrawHUD()
 		DrawRect(Red, 0, E, E, Canvas->ClipY - 2 * E);
 		DrawRect(Red, Canvas->ClipX - E, E, E, Canvas->ClipY - 2 * E);
 	}
+	const bool bNotice = !Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil;
 	if (K && K->IsDown())
 	{
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
 		float W, H;
-		const FString T = K->IsBeingRevived() ? FLabSettings::L(TEXT("being helped up..."), TEXT("je wordt geholpen..."))
+		const FString T = bNotice ? Notice : K->IsBeingRevived() ? FLabSettings::L(TEXT("being helped up..."), TEXT("je wordt geholpen..."))      // "caught by the police" also shows while down
 		                                      : FLabSettings::L(TEXT("DOWN - wait for help, or Enter: start over"), TEXT("NEERGESCHOTEN - wacht op hulp, of Enter: opnieuw beginnen"));
 		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
 		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
 		return;
 	}
 	// what E does here, just under the crosshair's height (Rafi 1-12); a notice takes its place while it shows
-	const bool bNotice = !Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil;
 	if (const ULabPlayerComponent* LPP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LPP && !bNotice
 		&& !(KeypadView && !KeypadView->IsActorBeingDestroyed() && GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() == KeypadView))
 	{

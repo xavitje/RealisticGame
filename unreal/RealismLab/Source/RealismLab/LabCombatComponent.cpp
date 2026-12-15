@@ -1289,7 +1289,19 @@ void ULabCombatComponent::ServerRespawn_Implementation()
 	{
 		if (It->GetClass()->GetName() == TEXT("PlayerStart"))
 		{
-			At = It->GetActorLocation() + It->GetActorRightVector() * FMath::FRandRange(-150.f, 150.f);
+			// a free spot beside it: the start in the base is right by a wall, and inside it you hang in the air
+			At = It->GetActorLocation();
+			for (int32 Try = 0; Try < 8; ++Try)
+			{
+				const FVector Side = At + It->GetActorRightVector() * FMath::FRandRange(-150.f, 150.f);
+				FHitResult Wall;
+				FCollisionQueryParams Q(TEXT("LabRespawn"), false, C);
+				if (!GetWorld()->EncroachingBlockingGeometry(C, Side, C->GetActorRotation()) && !GetWorld()->LineTraceSingleByChannel(Wall, At, Side, ECC_Visibility, Q))
+				{
+					At = Side;
+					break;
+				}
+			}
 			break;
 		}
 	}
