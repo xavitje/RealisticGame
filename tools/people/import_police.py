@@ -109,7 +109,8 @@ def skinned(sm, shirt, name, belt=None):
     au, bones = G.GeometryScript_AssetUtils, G.GeometryScript_BoneWeights
     src, dst = G.DynamicMesh(), G.DynamicMesh()
     au.copy_mesh_from_skeletal_mesh(shirt, src, G.GeometryScriptCopyMeshFromAssetOptions(), G.GeometryScriptMeshReadLOD())
-    au.copy_mesh_from_static_mesh(sm, dst, G.GeometryScriptCopyMeshFromAssetOptions(), G.GeometryScriptMeshReadLOD())
+    # material ids by slot, not by section: the sections of Daan's belt are in another order than its slots
+    au.copy_mesh_from_static_mesh_v2(sm, dst, G.GeometryScriptCopyMeshFromAssetOptions(), G.GeometryScriptMeshReadLOD(), use_section_materials=False)
     bones.copy_bones_from_mesh(src, dst)
     # flat at the belt's height while the weights are taken over: a holster moves with the belt above it, and stays straight
     flat, centre = 0.01, G.Vector(0, 0, belt or 0)
