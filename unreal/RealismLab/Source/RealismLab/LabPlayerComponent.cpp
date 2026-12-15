@@ -93,6 +93,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, Seen);
 	DOREPLIFETIME(ULabPlayerComponent, ActionProgress);
 	DOREPLIFETIME(ULabPlayerComponent, BagValue);
+	DOREPLIFETIME(ULabPlayerComponent, Saldo);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -179,6 +180,10 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		ShoulderCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")) - 10.f);
 		BindInput();
 		TestArgs();
+		// what this player earned in earlier games (GameUserSettings.ini [LabSaldo]); shortcut: trusted from his machine (co-op with friends)
+		int32 SavedSaldo = 0;
+		GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
+		ServerSetSaldo(SavedSaldo);
 	}
 }
 
@@ -1245,6 +1250,16 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("pick up bag"), TEXT("tas oppakken"));
 		}
 	}
+	if (Carried && GetBagValue() > 0)
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
+			{
+				return E(TEXT("sell the loot"), TEXT("buit verkopen"));
+			}
+		}
+	}
 	return Carried ? E(TEXT("put bag down"), TEXT("tas neerzetten")) : FString();
 }
 
@@ -1493,6 +1508,26 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		ClientNotice(FString::Printf(TEXT("Pasje opgepakt (niveau %d)"), Level));
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s took access card %s (level %d)"), *C->GetName(), *It->GetName(), Level);
 		return;
+	}
+	// step 4 payout: the bag on the fence's table in the base (tag lab_heler): he pays FenceShare of what is in it
+	if (Carried)
+	{
+		ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+		int32* V = HS ? HS->BagValue.Find(TObjectKey<AActor>(Carried)) : nullptr;
+		for (TActorIterator<AActor> It(GetWorld()); It && V && *V > 0; ++It)
+		{
+			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
+			{
+				const int32 Paid = FMath::RoundToInt(*V * HS->FenceShare);
+				Saldo += Paid;
+				ClientSaveSaldo(Saldo);
+				ClientNotice(FString::Printf(TEXT("%s EUR %d (%d%% %s EUR %d).  %s EUR %d"), *FLabSettings::L(TEXT("The fence pays"), TEXT("De heler betaalt")), Paid,
+					FMath::RoundToInt(HS->FenceShare * 100.f), *FLabSettings::L(TEXT("of"), TEXT("van")), *V, *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), Saldo));
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s sold loot worth EUR %d for EUR %d (balance %d)"), *C->GetName(), *V, Paid, Saldo);
+				*V = 0;               // the bag stays with you, empty
+				return;
+			}
+		}
 	}
 	if (Carried)
 	{
@@ -2041,4 +2076,15 @@ void ULabPlayerComponent::TickHeist()
 		ActionLoot = nullptr;
 		ActionProgress = -1.f;
 	}
+}
+
+void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved)
+{
+	Saldo = FMath::Max(0, Saved);
+}
+
+void ULabPlayerComponent::ClientSaveSaldo_Implementation(int32 NewSaldo)
+{
+	GConfig->SetInt(TEXT("LabSaldo"), TEXT("Saldo"), NewSaldo, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 }

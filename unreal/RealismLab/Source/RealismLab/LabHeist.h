@@ -38,6 +38,8 @@ public:
 	UPROPERTY(Replicated) bool bCamerasOff = false;
 	/** Step 3: the alarm panel (same desk, needs a level 2 pass) switched off: cutting a case no longer rings. */
 	UPROPERTY(Replicated) bool bAlarmOff = false;
+	/** Step 4: the fence's share of the loot's value (plan 15-12: ~40%, a real fence pays well under the price). */
+	UPROPERTY(EditAnywhere, Category = "Heist") float FenceShare = 0.4f;
 	/** Server: what is in each loot bag (the bag actor travels between players, its contents with it). */
 	TMap<TObjectKey<AActor>, int32> BagValue;
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */

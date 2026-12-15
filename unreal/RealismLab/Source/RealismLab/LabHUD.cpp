@@ -319,6 +319,12 @@ void ALabHUD::DrawHUD()
 		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 14.f, Y - 8.f, W + 28.f, H + 16.f);
 		DrawText(Notice, FLinearColor(1.f, 1.f, 1.f, 0.95f), X, Y, GEngine->GetMediumFont(), NS);
 	}
+	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetSaldo() > 0 && Hud == 0)
+	{
+		// step 4: what you earned (bottom left, over the keycard line)
+		const float CS = Canvas->ClipY / 1080.f;
+		DrawText(FString::Printf(TEXT("%s: EUR %d"), *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), LP->GetSaldo()), FLinearColor(0.85f, 1.f, 0.8f, 0.85f), 28.f * CS, Canvas->ClipY - 80.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
+	}
 	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetCardLevel() > 0 && Hud == 0)
 	{
 		const float CS = Canvas->ClipY / 1080.f;

@@ -134,6 +134,8 @@ public:
 	/** Heist step 3: 0..1 while taking loot (E held still), -1 otherwise; euros in the bag on his back. */
 	float GetActionProgress() const { return ActionProgress; }
 	int32 GetBagValue() const { return BagValue; }
+	/** Step 4 payout: euros earned (the fence's share of sold loot), saved per player on his own machine. */
+	int32 GetSaldo() const { return Saldo; }
 	/** Rafi 1-12 ("je moet E spammen tot de deur opengaat"): what E would do right now, for the line on screen
 	 *  ("E: deur openen", "E: code intypen", "E: pas scannen", ...); empty when nothing is within reach. */
 	FString GetInteractPrompt() const;
@@ -185,6 +187,9 @@ private:
 	UPROPERTY(Replicated) float Seen = 0.f;
 	UPROPERTY(Replicated) float ActionProgress = -1.f;
 	UPROPERTY(Replicated) int32 BagValue = 0;
+	UPROPERTY(Replicated) int32 Saldo = 0;
+	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved);
+	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo);
 	TWeakObjectPtr<class ALabLoot> ActionLoot;
 	TWeakObjectPtr<class AMuseumDoor> ActionDoor;      // the lock he is picking (Rafi 13-12)
 	float ActionStart = 0.f;
