@@ -227,7 +227,6 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	{
 		return;
 	}
-	// shortcut: plain MetaHumans in their own clothes until the police uniform (render first) is approved
 	// <Name>_Politie: MetaHuman in the approved police uniform (tools/people/make_police_uniform.py)
 	static const TCHAR* Bodies[] = {TEXT("Bram_Politie"), TEXT("Daan_Politie"), TEXT("Sem_Politie"), TEXT("Youssef_Politie")};
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
