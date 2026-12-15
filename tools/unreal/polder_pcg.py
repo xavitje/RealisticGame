@@ -48,7 +48,7 @@ KINDS = dict(
 # 15-12 cooked run: every hitch (~0.7 s, every ~4 s on foot) was berm generating one 64 m cell = 384x384 rays in one
 # frame. LAB_PCG_BERM=off drops the verge blades (zode's patches still cover P_berm/P_maai near the camera);
 # LAB_PCG_BERM=GRID32:50 keeps them on a coarser raster (64x64 rays per 32 m cell, as zode).
-_B = os.environ.get("LAB_PCG_BERM", "")
+_B = os.environ.get("LAB_PCG_BERM", "GRID32:50")      # 15-12: closest to the old verge on the shots (berm_*.jpg)
 if _B == "off":
     del KINDS["berm"]
 elif _B:
