@@ -1,0 +1,353 @@
+#include "LabCar.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Net/UnrealNetwork.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "InputAction.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "LabPlayerComponent.h"
+#include "LabSettings.h"
+
+namespace
+{
+	constexpr float Gravity = 980.f;        // cm/s2
+	constexpr float Travel = 18.f;          // suspension travel above the wheel's rest position (cm)
+	constexpr float Sag = 8.f;              // how far the springs sink under the car's own weight (cm)
+}
+
+ALabCar::ALabCar()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;     // forces go in before the physics step
+	bReplicates = true;
+	SetReplicatingMovement(true);
+	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
+	RootComponent = Body;
+	Body->SetCollisionProfileName(TEXT("Vehicle"));
+	Body->SetSimulatePhysics(true);
+	Body->SetLinearDamping(0.05f);
+	Body->SetAngularDamping(0.8f);           // no endless spinning after a knock
+	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
+	Arm->SetupAttachment(Body);
+	Arm->TargetArmLength = 650.f;
+	Arm->SocketOffset = FVector(0.f, 0.f, 180.f);
+	Arm->bEnableCameraLag = true;
+	Arm->CameraLagSpeed = 8.f;
+	Arm->SetUsingAbsoluteRotation(true);      // mouse look stays put when the car turns under it
+	Cam = CreateDefaultSubobject<UCameraComponent>(TEXT("Cam"));
+	Cam->SetupAttachment(Arm);
+	AutoPossessAI = EAutoPossessAI::Disabled;
+}
+
+void ALabCar::OnConstruction(const FTransform& T)
+{
+	Super::OnConstruction(T);
+	Build();
+}
+
+void ALabCar::Build()
+{
+	if (BodyMesh)
+	{
+		Body->SetStaticMesh(BodyMesh);
+	}
+	Body->SetMassOverrideInKg(NAME_None, MassKg, true);
+	// low centre of mass: a real car does not roll over in every corner
+	Body->SetCenterOfMass(FVector(0.f, 0.f, -25.f));
+	for (UStaticMeshComponent* W : Wheels)
+	{
+		if (W)
+		{
+			W->DestroyComponent();
+		}
+	}
+	Wheels.Reset();
+	LastCompress.Init(0.f, WheelAt.Num());
+	for (int32 i = 0; i < WheelAt.Num(); ++i)
+	{
+		UStaticMeshComponent* W = NewObject<UStaticMeshComponent>(this);
+		W->SetStaticMesh(WheelMesh);
+		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // the raycasts carry the car, not the wheel meshes
+		W->SetupAttachment(Body);
+		W->SetRelativeLocation(WheelAt[i]);
+		W->RegisterComponent();
+		Wheels.Add(W);
+	}
+}
+
+bool ALabCar::Enter(APawn* Who)
+{
+	APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
+	if (!HasAuthority() || Driver || !PC)
+	{
+		return false;
+	}
+	Driver = Who;
+	SetOwner(PC);                   // his machine may now send the car its keys (ServerDrive)
+	// he rides along hidden, his bag on his back with him; shortcut: driver only, the 4 seats come with co-op passengers
+	Who->SetActorEnableCollision(false);
+	Who->SetActorHiddenInGame(true);
+	if (ACharacter* C = Cast<ACharacter>(Who))
+	{
+		C->GetCharacterMovement()->DisableMovement();
+	}
+	Who->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	bHandbrake = false;
+	OnRep_Driver();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets into %s"), *Who->GetName(), *GetName());
+	return true;
+}
+
+void ALabCar::Exit()
+{
+	APawn* Who = Driver;
+	if (!HasAuthority() || !Who)
+	{
+		return;
+	}
+	Driver = nullptr;
+	Throttle = Steer = 0.f;
+	bHandbrake = true;
+	Who->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	// out on the driver's side (left in the Netherlands), a little away from the door
+	const FBox B = Body->Bounds.GetBox();
+	FVector At = GetActorLocation() - GetActorRightVector() * (B.GetExtent().Size2D() * 0.45f + 70.f);
+	At.Z = B.Min.Z + 100.f;
+	Who->SetActorLocationAndRotation(At, FRotator(0.f, GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+	Who->SetActorHiddenInGame(false);
+	Who->SetActorEnableCollision(true);
+	if (ACharacter* C = Cast<ACharacter>(Who))
+	{
+		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+	}
+	OnRep_Driver();
+	SetOwner(nullptr);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets out of %s"), *Who->GetName(), *GetName());
+}
+
+void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+{
+	Super::GetLifetimeReplicatedProps(Out);
+	DOREPLIFETIME(ALabCar, Driver);
+}
+
+void ALabCar::OnRep_Driver()
+{
+	// every machine: the driver's MetaHuman body (its own actor) hidden while he sits in the car
+	TWeakObjectPtr<APawn>& Last = LastDriver;
+	if (Last.IsValid() && Last.Get() != Driver)
+	{
+		if (ULabPlayerComponent* L = Last->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+		{
+			L->GetBody()->SetActorHiddenInGame(false);
+		}
+	}
+	if (Driver)
+	{
+		if (ULabPlayerComponent* L = Driver->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+		{
+			L->GetBody()->SetActorHiddenInGame(true);
+		}
+	}
+	Last = Driver;
+	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
+	APlayerController* PC = Driver && Driver->IsLocallyControlled() ? Cast<APlayerController>(Driver->GetController()) : nullptr;
+	if (PC && !LocalPC.IsValid())
+	{
+		LocalPC = PC;
+		EnableInput(PC);
+		BindKeys();
+		if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			S->AddMappingContext(Context, 10);
+		}
+		PC->SetViewTargetWithBlend(this, 0.4f);
+	}
+	else if (!PC && LocalPC.IsValid())
+	{
+		APlayerController* Old = LocalPC.Get();
+		LocalPC = nullptr;
+		Throttle = Steer = 0.f;
+		if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(Old->GetLocalPlayer()))
+		{
+			S->RemoveMappingContext(Context);
+		}
+		DisableInput(Old);
+		Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
+	}
+}
+
+void ALabCar::BindKeys()
+{
+	UEnhancedInputComponent* EI = Cast<UEnhancedInputComponent>(InputComponent);
+	if (!EI || Context)
+	{
+		return;                       // bound once: EnableInput keeps the same component on the next drive
+	}
+	Context = NewObject<UInputMappingContext>(this, TEXT("IMC_LabCar"));
+	ThrottleAction = NewObject<UInputAction>(this, TEXT("IA_LabCarThrottle"));
+	SteerAction = NewObject<UInputAction>(this, TEXT("IA_LabCarSteer"));
+	BrakeAction = NewObject<UInputAction>(this, TEXT("IA_LabCarBrake"));
+	ExitAction = NewObject<UInputAction>(this, TEXT("IA_LabCarExit"));
+	ThrottleAction->ValueType = SteerAction->ValueType = EInputActionValueType::Axis1D;
+	// the walking keys drive (W A S D, fixed in the settings menu): W gas, S brake/reverse, A/D steer
+	auto Neg = [this](FEnhancedActionKeyMapping& M) { M.Modifiers.Add(NewObject<UInputModifierNegate>(this)); };
+	Context->MapKey(ThrottleAction, EKeys::W);
+	Neg(Context->MapKey(ThrottleAction, EKeys::S));
+	Context->MapKey(SteerAction, EKeys::D);
+	Neg(Context->MapKey(SteerAction, EKeys::A));
+	Context->MapKey(BrakeAction, EKeys::SpaceBar);
+	Context->MapKey(ExitAction, FLabSettings::Key(TEXT("k_use")));
+	EI->BindAction(ThrottleAction, ETriggerEvent::Triggered, this, &ALabCar::OnThrottle);
+	EI->BindAction(ThrottleAction, ETriggerEvent::Completed, this, &ALabCar::OnThrottle);
+	EI->BindAction(SteerAction, ETriggerEvent::Triggered, this, &ALabCar::OnSteer);
+	EI->BindAction(SteerAction, ETriggerEvent::Completed, this, &ALabCar::OnSteer);
+	EI->BindAction(BrakeAction, ETriggerEvent::Triggered, this, &ALabCar::OnBrake);
+	EI->BindAction(BrakeAction, ETriggerEvent::Completed, this, &ALabCar::OnBrake);
+	EI->BindAction(ExitAction, ETriggerEvent::Started, this, &ALabCar::OnExit);
+}
+
+void ALabCar::OnThrottle(const FInputActionValue& V) { Throttle = V.Get<float>(); ServerDrive(Throttle, Steer, bHandbrake); }
+void ALabCar::OnSteer(const FInputActionValue& V) { Steer = V.Get<float>(); ServerDrive(Throttle, Steer, bHandbrake); }
+void ALabCar::OnBrake(const FInputActionValue& V) { bHandbrake = V.Get<bool>(); ServerDrive(Throttle, Steer, bHandbrake); }
+void ALabCar::OnExit() { ServerExit(); }
+
+void ALabCar::ServerDrive_Implementation(float InThrottle, float InSteer, bool bInHandbrake)
+{
+	Throttle = FMath::Clamp(InThrottle, -1.f, 1.f);
+	Steer = FMath::Clamp(InSteer, -1.f, 1.f);
+	bHandbrake = bInHandbrake;
+}
+
+void ALabCar::ServerExit_Implementation()
+{
+	Exit();
+}
+
+void ALabCar::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	if (Wheels.Num() != WheelAt.Num() || Dt <= 0.f)
+	{
+		return;
+	}
+	if (LocalPC.IsValid())
+	{
+		Arm->SetWorldRotation(LocalPC->GetControlRotation());     // mouse look: the player's own look input turns it
+	}
+	const FTransform X = Body->GetComponentTransform();
+	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
+	const float Speed = FVector::DotProduct(Body->GetPhysicsLinearVelocity(), Fwd);       // cm/s, + forward
+	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
+	const float SteerMax = MaxSteerDeg * FMath::GetMappedRangeValueClamped(FVector2D(500.f, 3000.f), FVector2D(1.f, 0.35f), FMath::Abs(Speed));
+	SteerNow = FMath::FInterpTo(SteerNow, Steer * SteerMax, Dt, 6.f);
+	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed / WheelRadius) * Dt, 360.f);
+	const bool bAuth = HasAuthority() && Body->IsSimulatingPhysics();
+	const float Load = MassKg * Gravity / FMath::Max(1, WheelAt.Num());     // per wheel, at rest
+	const float K = Load / Sag;
+	const float Damp = 2.f * FMath::Sqrt(K * MassKg / WheelAt.Num()) * 0.35f;
+	const float TopSpeed = TopSpeedKmh / 0.036f;
+	FCollisionQueryParams Q(TEXT("LabCarWheel"), false, this);
+	if (Driver)
+	{
+		Q.AddIgnoredActor(Driver);
+	}
+	for (int32 i = 0; i < WheelAt.Num(); ++i)
+	{
+		const bool bFront = i < 2, bLeft = (i % 2) == 0;
+		const FVector Hub = X.TransformPosition(WheelAt[i]);
+		const FVector Top = Hub + Up * Travel;
+		FHitResult H;
+		const bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (WheelRadius + Travel), ECC_Visibility, Q);
+		float Compress = 0.f;
+		if (bHit)
+		{
+			Compress = FMath::Max(0.f, (Travel + WheelRadius) - H.Distance + Sag);   // 0 = wheel hanging free
+		}
+		// the wheel mesh on its spring: from Sag under the body to Travel above
+		const float Drop = bHit ? (H.Distance - WheelRadius - Travel) : Travel;
+		Wheels[i]->SetRelativeLocation(WheelAt[i] - FVector(0.f, 0.f, FMath::Clamp(Drop, -Travel, Travel)));
+		// shortcut: the right wheels are the left mesh turned round (yaw 180), so they spin the other way; a model whose
+		// wheel faces the other side needs the halves swapped here
+		Wheels[i]->SetRelativeRotation(FRotator(bLeft ? -Spin : Spin, (bFront ? SteerNow : 0.f) + (bLeft ? 0.f : 180.f), 0.f));
+		if (!bAuth || !bHit || Compress <= 0.f)
+		{
+			LastCompress[i] = Compress;
+			continue;
+		}
+		const float CompressVel = (Compress - LastCompress[i]) / Dt;
+		LastCompress[i] = Compress;
+		const float Normal = FMath::Max(0.f, K * Compress + Damp * CompressVel);
+		Body->AddForceAtLocation(Up * Normal, Hub);
+		// tyre: the wheel's own forward and side on the road
+		const FQuat SteerQ(Up, FMath::DegreesToRadians(bFront ? SteerNow : 0.f));
+		const FVector WFwd = FVector::VectorPlaneProject(SteerQ.RotateVector(Fwd), H.ImpactNormal).GetSafeNormal();
+		const FVector WSide = FVector::CrossProduct(H.ImpactNormal, WFwd);
+		const FVector V = Body->GetPhysicsLinearVelocityAtPoint(H.ImpactPoint);
+		const float Grip = Normal * ((bHandbrake && !bFront) ? 0.35f : 1.05f);     // dry asphalt ~1.0
+		// sideways: stop the slide (as much as the grip allows): this is what makes the car turn
+		float Side = -FVector::DotProduct(V, WSide) * (MassKg / WheelAt.Num()) / Dt;
+		// along: front-wheel drive (Touran, Octavia), brakes on all four; gas against the motion = brake
+		float Along = 0.f;
+		const float VAlong = FVector::DotProduct(V, WFwd);
+		if (bHandbrake && !bFront)
+		{
+			Along = -FMath::Sign(VAlong) * Grip * 0.8f;
+		}
+		else if (Throttle * VAlong < -50.f)
+		{
+			Along = -FMath::Sign(VAlong) * Grip * 0.9f;                            // braking
+		}
+		else if (bFront && FMath::Abs(Throttle) > 0.f)
+		{
+			const float Max = Throttle > 0.f ? TopSpeed : TopSpeed * 0.2f;         // reverse up to ~35 km/h
+			const float Left = FMath::Clamp(1.f - FMath::Abs(Speed) / Max, 0.f, 1.f);
+			Along = Throttle * MassKg * 450.f * 0.5f * Left;                       // ~0-100 in 8 s, two driven wheels
+		}
+		else
+		{
+			Along = -VAlong * MassKg * 0.02f;                                      // rolling and engine drag
+		}
+		// the friction circle: grip shared between sideways and along
+		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
+		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
+	}
+}
+
+// lab.car /Game/Path/SM_Body /Game/Path/SM_Wheel [wheelbase cm] [track cm] [wheel radius cm]: a drivable car 8 m ahead
+static FAutoConsoleCommandWithWorldAndArgs GLabCar(
+	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <body mesh> <wheel mesh> [wheelbase] [track] [radius]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		APawn* P = PC ? PC->GetPawn() : nullptr;
+		if (!P || Args.Num() < 2 || World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
+		const float Base = Args.IsValidIndex(2) ? FCString::Atof(*Args[2]) : 270.f;
+		const float Track = Args.IsValidIndex(3) ? FCString::Atof(*Args[3]) : 155.f;
+		const float R = Args.IsValidIndex(4) ? FCString::Atof(*Args[4]) : 32.f;
+		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
+		ALabCar* Car = World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
+		if (!Car)
+		{
+			return;
+		}
+		Car->BodyMesh = LoadObject<UStaticMesh>(nullptr, *Args[0]);
+		Car->WheelMesh = LoadObject<UStaticMesh>(nullptr, *Args[1]);
+		Car->WheelRadius = R;
+		// wheel hubs: the axles half the wheelbase ahead and behind the body origin, at wheel height above its floor
+		const float Z = R;            // shortcut: assumes the body mesh's origin on the ground under its middle
+		Car->WheelAt = {FVector(Base * 0.5f, -Track * 0.5f, Z), FVector(Base * 0.5f, Track * 0.5f, Z), FVector(-Base * 0.5f, -Track * 0.5f, Z), FVector(-Base * 0.5f, Track * 0.5f, Z)};
+		Car->FinishSpawning(T);
+		UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+	}));

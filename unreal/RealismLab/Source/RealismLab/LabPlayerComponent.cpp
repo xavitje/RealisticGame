@@ -1,6 +1,7 @@
 #include "LabPlayerComponent.h"
 
 #include "LabBodyAnimInstance.h"
+#include "LabCar.h"
 #include "LabCombatComponent.h"
 #include "LabHeist.h"
 #include "LabHUD.h"
@@ -1181,6 +1182,13 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			}
 		}
 	}
+	for (TActorIterator<ALabCar> It(GetWorld()); It; ++It)
+	{
+		if (!It->GetDriver() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f))
+		{
+			return E(TEXT("get in"), TEXT("instappen"));
+		}
+	}
 	for (TActorIterator<ALabLoot> It(GetWorld()); It; ++It)
 	{
 		if (!It->IsTaken() && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
@@ -1367,6 +1375,14 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			{
 				ClientNotice(FLabSettings::L(TEXT("Alarm panel: keycard level 2 needed"), TEXT("Alarmpaneel: pasje niveau 2 nodig")));
 			}
+			return;
+		}
+	}
+	// Rafi 15-12: every car can be taken: right next to one, E gets in behind the wheel
+	for (TActorIterator<ALabCar> It(GetWorld()); It; ++It)
+	{
+		if (!It->GetDriver() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f) && It->Enter(C))
+		{
 			return;
 		}
 	}

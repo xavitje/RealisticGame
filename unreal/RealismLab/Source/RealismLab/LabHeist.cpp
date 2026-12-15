@@ -15,6 +15,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
+#include "LabCar.h"
 #include "LabCombatComponent.h"
 #include "LabEnemyController.h"
 #include "LabGameMode.h"
@@ -307,9 +308,10 @@ void ALabHeistState::PoliceTick()
 			Seen = FMath::Max(Seen, E->LastSightTime());
 		}
 	}
-	// escaped: everyone standing over 300 m from the museum and no officer saw anyone for 2 min
-	// shortcut: no "500 m in a car" yet (needs the getaway car); no chase (Rafi's card: later, with car theft)
-	if (Nearest > 30000.f && Now - Seen > 120.f)
+	// escaped: everyone standing over 300 m from the museum and no officer saw anyone for 2 min, or everyone over 500 m
+	// away in a car (no chase yet: Rafi's card, later with car theft)
+	const bool bAllInCars = !Players.ContainsByPredicate([&](const APawn* P) { return Standing(P) && !Cast<ALabCar>(P->GetAttachParentActor()); });
+	if ((Nearest > 30000.f && Now - Seen > 120.f) || (Nearest > 50000.f && bAllInCars))
 	{
 		EndPolice(false);
 		return;
