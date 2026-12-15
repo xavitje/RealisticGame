@@ -59,6 +59,7 @@ private:
 	FVector MuseumCentre();
 	TArray<TWeakObjectPtr<APawn>> Police;
 	int32 PoliceCars = 0;
+	TSharedPtr<struct FStreamableHandle> PoliceAssets;      // loaded from the alarm on, see Tick
 	float PoliceHereAt = -1.f, NextCar = 0.f;
 	FVector AlarmWhere = FVector::ZeroVector, Museum = FVector::ZeroVector;
 	bool bHoursApplied = false;

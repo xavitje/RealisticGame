@@ -11,6 +11,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
@@ -48,9 +50,33 @@ void ALabHeistState::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("LabPoliceDelay="), PoliceDelay);   // tests: -LabPoliceDelay=10
 }
 
+// <Name>_Politie: MetaHuman in the approved police uniform (tools/people/make_police_uniform.py)
+static const TCHAR* const PoliceNames[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Sem"), TEXT("Youssef")};
+
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	// the officers load in the background from the alarm on, on every machine: loaded at their arrival the game stood
+	// still for 2.5 s (15-12)
+	if (bAlarm && !PoliceAssets)
+	{
+		TArray<FSoftObjectPath> Paths;
+		for (const TCHAR* N : PoliceNames)
+		{
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/MetaHumans/%s_Politie/BP_%s_Politie.BP_%s_Politie_C"), N, N, N)));
+			for (const TCHAR* Part : {TEXT("SM_%s_Pet"), TEXT("SM_%s_Haar"), TEXT("SM_%s_SchouderL"), TEXT("SM_%s_SchouderR"),
+				TEXT("SKM_%s_Koppel"), TEXT("SKM_%s_Mic"), TEXT("MI_Overhemd_%s"), TEXT("MI_Broek_%s")})
+			{
+				const FString A = FString(Part).Replace(TEXT("%s"), N);
+				Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Outfits/Politie/%s.%s"), *A, *A)));
+			}
+		}
+		const double T0 = FPlatformTime::Seconds();
+		PoliceAssets = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([T0]
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[heist] police loaded in %.1f s"), FPlatformTime::Seconds() - T0);
+		}));
+	}
 	// the sun follows the clock on every machine (13-12 test: bright daylight at 23:40). Highest (60 deg) at 13:00,
 	// under the horizon from about 19:00 to 7:00. Night as tools/unreal/nacht_setup.py (Rafi 13-12: "totale darkness"
 	// at night, the level exposes like a sunny street): moonlight, a dim sky, the exposure opened to a night street and
@@ -227,8 +253,6 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	{
 		return;
 	}
-	// <Name>_Politie: MetaHuman in the approved police uniform (tools/people/make_police_uniform.py)
-	static const TCHAR* Bodies[] = {TEXT("Bram_Politie"), TEXT("Daan_Politie"), TEXT("Sem_Politie"), TEXT("Youssef_Politie")};
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
 	TArray<FVector> Way;          // the street crew stays where it got out
 	for (int32 i = 0; i < 2; ++i)
@@ -256,7 +280,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 		{
 			Way = ALabEnemyController::FindWay(GetWorld(), At, Search.Last());      // one way for both, through the doors that just opened
 		}
-		const FString Body = Bodies[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(Bodies)];
+		const FString Body = FString(PoliceNames[(PoliceCars * 2 + i) % UE_ARRAY_COUNT(PoliceNames)]) + TEXT("_Politie");
 		APawn* P = GM->SpawnArmedAI(FTransform((-Out).Rotation(), At), Body, [&](ALabEnemyController* C)
 		{
 			C->Weapon = 1;                // the 9 mm service pistol
