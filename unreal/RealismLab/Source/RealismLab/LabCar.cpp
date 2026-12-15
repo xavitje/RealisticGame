@@ -99,12 +99,12 @@ void ALabCar::Build()
 		{
 			USpotLightComponent* L = NewObject<USpotLightComponent>(this);
 			L->SetupAttachment(Body);
-			L->SetRelativeLocationAndRotation(FVector(B.Max.X - 5.f, Side * B.GetExtent().Y * 0.7f, B.Min.Z + 70.f), FRotator(-4.f, 0.f, 0.f));
+			L->SetRelativeLocationAndRotation(FVector(B.Max.X - 5.f, Side * B.GetExtent().Y * 0.7f, B.Min.Z + 70.f), FRotator(-1.5f, 0.f, 0.f));    // dipped: the beam meets the road ~40 m ahead
 			L->SetIntensityUnits(ELightUnits::Lumens);
-			L->SetIntensity(1500.f);            // a halogen dipped beam
+			L->SetIntensity(4000.f);            // 15-12 test: 1500 lm lit only a few metres; a narrow beam that carries ~50 m
 			L->SetAttenuationRadius(6000.f);
-			L->SetInnerConeAngle(12.f);
-			L->SetOuterConeAngle(32.f);
+			L->SetInnerConeAngle(8.f);
+			L->SetOuterConeAngle(24.f);
 			L->SetLightColor(FLinearColor(1.f, 0.93f, 0.82f));
 			L->SetCastShadows(false);           // two moving shadow-casting spots per car cost too much
 			L->SetVisibility(Driver != nullptr);
