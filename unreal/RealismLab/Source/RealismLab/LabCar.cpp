@@ -163,7 +163,7 @@ void ALabCar::OnRep_Driver()
 	if (PC && !LocalPC.IsValid())
 	{
 		LocalPC = PC;
-		EnableInput(PC);
+		AActor::EnableInput(PC);       // APawn refuses it for a player who does not possess the car
 		BindKeys();
 		if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 		{
@@ -180,7 +180,7 @@ void ALabCar::OnRep_Driver()
 		{
 			S->RemoveMappingContext(Context);
 		}
-		DisableInput(Old);
+		AActor::DisableInput(Old);
 		Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
 	}
 }
@@ -250,7 +250,16 @@ void ALabCar::Tick(float Dt)
 	const float SteerMax = MaxSteerDeg * FMath::GetMappedRangeValueClamped(FVector2D(500.f, 3000.f), FVector2D(1.f, 0.35f), FMath::Abs(Speed));
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * SteerMax, Dt, 6.f);
 	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed / WheelRadius) * Dt, 360.f);
-	const bool bAuth = HasAuthority() && Body->IsSimulatingPhysics();
+	// parked: an empty car that stood still for half a second sleeps, else it creeps down the slightest slope (a hit wakes it)
+	const bool bStill = !Driver && LastCompress.Num() > 0 && !LastCompress.ContainsByPredicate([](float C) { return C <= 0.f; })
+		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 25.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 4.f;
+	StillFor = bStill ? StillFor + Dt : 0.f;
+	const bool bParked = StillFor > 0.5f;
+	if (bParked && HasAuthority() && Body->RigidBodyIsAwake())
+	{
+		Body->PutRigidBodyToSleep();
+	}
+	const bool bAuth = HasAuthority() && Body->IsSimulatingPhysics() && !bParked;
 	const float Load = MassKg * Gravity / FMath::Max(1, WheelAt.Num());     // per wheel, at rest
 	const float K = Load / Sag;
 	const float Damp = 2.f * FMath::Sqrt(K * MassKg / WheelAt.Num()) * 0.35f;
@@ -300,7 +309,7 @@ void ALabCar::Tick(float Dt)
 		const float VAlong = FVector::DotProduct(V, WFwd);
 		if (bHandbrake && !bFront)
 		{
-			Along = -FMath::Sign(VAlong) * Grip * 0.8f;
+			Along = FMath::Clamp(-VAlong * MassKg * 0.5f / Dt, -Grip * 0.8f, Grip * 0.8f);   // two rear wheels: stop, not swing
 		}
 		else if (Throttle * VAlong < -50.f)
 		{

@@ -55,7 +55,8 @@ private:
 	void BindKeys();
 	// the driver's input (local), sent to the server which runs the physics
 	float Throttle = 0.f, Steer = 0.f;
-	bool bHandbrake = false;
+	bool bHandbrake = true;      // parked until someone gets in
+	float StillFor = 0.f;         // s without a driver and without moving
 	float Spin = 0.f, SteerNow = 0.f;
 	TArray<float> LastCompress;
 	void OnThrottle(const struct FInputActionValue& V);
