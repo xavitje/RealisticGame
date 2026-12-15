@@ -133,9 +133,9 @@ void ALabCar::Exit()
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets out of %s"), *Who->GetName(), *GetName());
 }
 
-void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const
+void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
-	Super::GetLifetimeReplicatedProps(Out);
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabCar, Driver);
 }
 
