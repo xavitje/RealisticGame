@@ -57,6 +57,23 @@ static const TCHAR* const PoliceNames[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Sem
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+#if !UE_BUILD_SHIPPING
+	// tests: -LabCmdFile=<file>: run the console commands written there, one per line, then delete it (no window focus needed)
+	static FString CmdFile;
+	static const bool bCmdFile = FParse::Value(FCommandLine::Get(), TEXT("LabCmdFile="), CmdFile);
+	TArray<FString> Cmds;
+	if (bCmdFile && IFileManager::Get().FileExists(*CmdFile) && FFileHelper::LoadFileToStringArray(Cmds, *CmdFile) && IFileManager::Get().Delete(*CmdFile))
+	{
+		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			for (const FString& Cmd : Cmds)
+			{
+				PC->ConsoleCommand(Cmd);
+				UE_LOG(LogTemp, Warning, TEXT("[lab] cmd %s"), *Cmd);
+			}
+		}
+	}
+#endif
 	// the officers load in the background from the alarm on, on every machine: loaded at their arrival the game stood
 	// still for 2.5 s (15-12)
 	if (bAlarm && !PoliceAssets)
@@ -214,23 +231,6 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		L->SetSeen(S);
 	}
 	PoliceTick();
-#if !UE_BUILD_SHIPPING
-	// tests: -LabCmdFile=<file>: run the console commands written there, one per line, then delete it (no window focus needed)
-	static FString CmdFile;
-	static const bool bCmdFile = FParse::Value(FCommandLine::Get(), TEXT("LabCmdFile="), CmdFile);
-	TArray<FString> Cmds;
-	if (bCmdFile && IFileManager::Get().FileExists(*CmdFile) && FFileHelper::LoadFileToStringArray(Cmds, *CmdFile) && IFileManager::Get().Delete(*CmdFile))
-	{
-		if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
-		{
-			for (const FString& Cmd : Cmds)
-			{
-				PC->ConsoleCommand(Cmd);
-				UE_LOG(LogTemp, Warning, TEXT("[lab] cmd %s"), *Cmd);
-			}
-		}
-	}
-#endif
 }
 
 FVector ALabHeistState::MuseumCentre()
@@ -884,6 +884,12 @@ void ALabGuardController::TakeDown(APawn* By)
 	ClearFocus(EAIFocusPriority::Gameplay);
 	BK->StartTakedown(Me);
 	UE_LOG(LogTemp, Warning, TEXT("[heist] %s taken down by %s"), *Me->GetName(), *By->GetName());
+}
+
+void ALabGuardController::BackUp(APawn* By)
+{
+	State = ELabGuardState::Patrol;       // a car knocked him over: awake again, and he knows who it was
+	Attacked(By);
 }
 
 void ALabGuardController::Attacked(APawn* By)

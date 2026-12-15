@@ -136,6 +136,8 @@ public:
 	void TakeDown(APawn* By);
 	/** A player hit him: he fights back (alarm). */
 	void Attacked(APawn* By);
+	/** Standing again after a car knocked him over. */
+	void BackUp(APawn* By);
 	/** A whistle (or another noise) at At: he comes to look, unless he is already after someone. True: he heard it. */
 	bool HearNoise(const FVector& At);
 

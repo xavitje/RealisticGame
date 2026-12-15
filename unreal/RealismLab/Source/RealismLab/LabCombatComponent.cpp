@@ -18,6 +18,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "LabCar.h"
+#include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
 #include "PasserbySubsystem.h"
@@ -909,7 +911,7 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	}
 }
 
-void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
+void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car, float DownKmh)
 {
 	if (bDown || !GetOwner()->HasAuthority())
 	{
@@ -918,7 +920,7 @@ void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
 	const float Kmh = Velocity.Size() * 0.036f;
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s at %.0f km/h"), *GetOwner()->GetName(), Car ? *Car->GetName() : TEXT("a car"), Kmh);
 	ClientHurt(-Velocity.GetSafeNormal());
-	if (Kmh < 12.f)      // a car at 15-20 km/h knocks an adult over (the Wijk's cars drive about that)
+	if (Kmh < DownKmh)      // a car at 15-20 km/h knocks an adult over (the Wijk's cars drive about that)
 	{
 		// creeping: a shove out of the way and a bruise
 		Health = FMath::Max(1.f, Health - Kmh);
@@ -930,9 +932,37 @@ void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
 		return;
 	}
 	// faster: thrown over the bonnet, down at once (badly hurt; a team mate can still help him up)
+	const float Left = FMath::Max(30.f, Health - Kmh);
 	Health = 0.f;
 	DownPush = Velocity * 1.1f + FVector(0.f, 0.f, 250.f + Velocity.Size() * 0.2f);
 	GoDown();
+	if (!Cast<APawn>(GetOwner())->IsPlayerControlled())
+	{
+		const ALabCar* C = Cast<ALabCar>(Car);
+		GetWorld()->GetTimerManager().SetTimer(ReviveTimer, FTimerDelegate::CreateUObject(this, &ULabCombatComponent::BackUpAfterCar, Left,
+			TWeakObjectPtr<APawn>(C ? C->GetDriver() : nullptr)), 8.f, true);
+	}
+}
+
+void ULabCombatComponent::BackUpAfterCar(float NewHealth, TWeakObjectPtr<APawn> By)
+{
+	if (bDown && IsHauledBySomeone())
+	{
+		return;              // the timer comes back
+	}
+	GetWorld()->GetTimerManager().ClearTimer(ReviveTimer);
+	if (!bDown)
+	{
+		return;
+	}
+	Health = NewHealth;
+	bDown = false;
+	OnRep_Down();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets up after the car (health %.0f)"), *GetOwner()->GetName(), Health);
+	if (ALabGuardController* G = Cast<ALabGuardController>(Cast<APawn>(GetOwner())->GetController()))
+	{
+		G->BackUp(By.Get());
+	}
 }
 
 void ULabCombatComponent::GoDown()
@@ -1012,7 +1042,7 @@ void ULabCombatComponent::OnRep_Down()
 		M->SetSimulatePhysics(false);
 		M->SetCollisionProfileName(MeshProfile.IsNone() ? FName(TEXT("CharacterMesh")) : MeshProfile);
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);     // as in ULabPlayerComponent::BeginPlay
 		// stand up ON the ground under the body: trace down from above the pelvis to the street, capsule on top of it
 		const float Half = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		FVector Stand = Pelvis + FVector(0.f, 0.f, Half);

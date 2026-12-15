@@ -16,6 +16,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -35,6 +36,9 @@ ALabCar::ALabCar()
 	PrimaryActorTick.TickGroup = TG_PrePhysics;     // forces go in before the physics step
 	bReplicates = true;
 	SetReplicatingMovement(true);
+	GetReplicatedMovement_Mutable().LocationQuantizationLevel = EVectorQuantization::RoundTwoDecimals;      // whole cm / 1.4 degrees would judder
+	GetReplicatedMovement_Mutable().RotationQuantizationLevel = ERotatorQuantization::ShortComponents;
+	SetNetCullDistanceSquared(FMath::Square(40000.f));      // seen (and its siren heard) from 400 m, not the default 150
 	Body = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Body"));
 	RootComponent = Body;
 	Body->SetCollisionProfileName(TEXT("Vehicle"));
@@ -132,15 +136,10 @@ bool ALabCar::Enter(APawn* Who)
 	Driver = Who;
 	SetOwner(PC);                   // his machine may now send the car its keys (ServerDrive)
 	// he rides along hidden, his bag on his back with him; shortcut: driver only, the 4 seats come with co-op passengers
-	Who->SetActorEnableCollision(false);
 	Who->SetActorHiddenInGame(true);
-	if (ACharacter* C = Cast<ACharacter>(Who))
-	{
-		C->GetCharacterMovement()->DisableMovement();
-	}
+	OnRep_Driver();                 // his collision and walking go off before he is attached
 	Who->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	bHandbrake = false;
-	OnRep_Driver();
 	SetBlueLights(false);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets into %s"), *Who->GetName(), *GetName());
 	return true;
@@ -163,11 +162,6 @@ void ALabCar::Exit()
 	At.Z = B.Min.Z + 100.f;
 	Who->SetActorLocationAndRotation(At, FRotator(0.f, GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	Who->SetActorHiddenInGame(false);
-	Who->SetActorEnableCollision(true);
-	if (ACharacter* C = Cast<ACharacter>(Who))
-	{
-		C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-	}
 	OnRep_Driver();
 	SetOwner(nullptr);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets out of %s"), *Who->GetName(), *GetName());
@@ -179,6 +173,34 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	DOREPLIFETIME(ALabCar, Driver);
 	DOREPLIFETIME(ALabCar, bBlue);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
+	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(ALabCar, BodyMesh, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, WheelMesh, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, WheelMeshR, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, WheelAt, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, WheelRadius, COND_InitialOnly);
+}
+
+void ALabCar::OnRep_Model()
+{
+	Build();
+	OnRep_Lights();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] client: car %s is a %s, %d wheels, driver %s, blue %d, self-driving %d"), *GetName(), *GetNameSafe(BodyMesh), Wheels.Num(),
+		*GetNameSafe(Driver), bBlue ? 1 : 0, bSelfDriving ? 1 : 0);
+}
+
+void ALabCar::OnRep_ReplicatedMovement()
+{
+	// not Super: that would switch the physics on here too, and a car without springs drags over the road
+	const FRepMovement& M = GetReplicatedMovement();
+	NetAt = M.Location;
+	NetRot = M.Rotation.Quaternion();
+	NetVel = M.LinearVelocity;
+	if (NetTime == 0.0 || FVector::Dist(NetAt, GetActorLocation()) > 500.f)
+	{
+		SetActorLocationAndRotation(NetAt, NetRot, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	NetTime = GetWorld()->GetTimeSeconds();
 }
 
 void ALabCar::SetBlueLights(bool bOn)
@@ -263,9 +285,19 @@ void ALabCar::OnRep_Driver()
 		{
 			L->GetBody()->SetActorHiddenInGame(false);
 		}
+		Last->SetActorEnableCollision(true);
+		if (ACharacter* C = Cast<ACharacter>(Last.Get()))
+		{
+			C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		}
 	}
 	if (Driver)
 	{
+		Driver->SetActorEnableCollision(false);
+		if (ACharacter* C = Cast<ACharacter>(Driver))
+		{
+			C->GetCharacterMovement()->DisableMovement();
+		}
 		if (ULabPlayerComponent* L = Driver->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
 		{
 			L->GetBody()->SetActorHiddenInGame(true);
@@ -336,9 +368,9 @@ void ALabCar::BindKeys()
 	EI->BindAction(ExitAction, ETriggerEvent::Started, this, &ALabCar::OnExit);
 }
 
-void ALabCar::OnThrottle(const FInputActionValue& V) { Throttle = V.Get<float>(); ServerDrive(Throttle, Steer, bHandbrake); }
-void ALabCar::OnSteer(const FInputActionValue& V) { Steer = V.Get<float>(); ServerDrive(Throttle, Steer, bHandbrake); }
-void ALabCar::OnBrake(const FInputActionValue& V) { bHandbrake = V.Get<bool>(); ServerDrive(Throttle, Steer, bHandbrake); }
+void ALabCar::OnThrottle(const FInputActionValue& V) { Throttle = V.Get<float>(); }       // Tick sends them
+void ALabCar::OnSteer(const FInputActionValue& V) { Steer = V.Get<float>(); }
+void ALabCar::OnBrake(const FInputActionValue& V) { bHandbrake = V.Get<bool>(); }
 void ALabCar::OnExit() { ServerExit(); }
 
 void ALabCar::ServerDrive_Implementation(float InThrottle, float InSteer, bool bInHandbrake)
@@ -363,6 +395,10 @@ void ALabCar::Tick(float Dt)
 	if (LocalPC.IsValid())
 	{
 		Arm->SetWorldRotation(LocalPC->GetControlRotation());     // mouse look: the player's own look input turns it
+		if (!HasAuthority())
+		{
+			ServerDrive(Throttle, Steer, bHandbrake);              // every frame: a lost packet must not leave the gas stuck
+		}
 	}
 	if (bBlue && Blue.Num() == 2)
 	{
@@ -374,9 +410,25 @@ void ALabCar::Tick(float Dt)
 			BlueGlow[i]->SetVisibility(i == On);
 		}
 	}
+	if (!HasAuthority())
+	{
+		if (Body->IsSimulatingPhysics())
+		{
+			Body->SetSimulatePhysics(false);
+		}
+		if (NetTime > 0.0)
+		{
+			const FVector Want = NetAt + NetVel * FMath::Min(GetWorld()->GetTimeSeconds() - NetTime, 0.25);
+			SetActorLocationAndRotation(FMath::VInterpTo(GetActorLocation() + NetVel * Dt, Want, Dt, 10.f), FMath::QInterpTo(GetActorQuat(), NetRot, Dt, 12.f));
+		}
+	}
 	const FTransform X = Body->GetComponentTransform();
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
-	const float Speed = FVector::DotProduct(Body->GetPhysicsLinearVelocity(), Fwd);       // cm/s, + forward
+	const float Speed = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Fwd);       // cm/s, + forward
+	if (HasAuthority())
+	{
+		MeetPeople(Dt, X);
+	}
 	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
 	if (HasAuthority() && !Driver && AutoWay.Num() > 0)
 	{
@@ -484,6 +536,62 @@ void ALabCar::Tick(float Dt)
 	}
 }
 
+void ALabCar::MeetPeople(float Dt, const FTransform& X)
+{
+	// people do not stop a car (their capsules are query only, ULabPlayerComponent::BeginPlay): slowly driven at they step
+	// aside, at 20 km/h or more they go down
+	const FVector Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y), V = Body->GetPhysicsLinearVelocity();
+	const float Speed = FVector::DotProduct(V, Fwd), Dir = FMath::Sign(Speed);
+	if (!BodyMesh || FMath::Abs(Speed) < 20.f)
+	{
+		return;
+	}
+	const FBox B = BodyMesh->GetBoundingBox();
+	const float Bumper = Dir > 0.f ? B.Max.X : -B.Min.X;
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		const FVector L = X.InverseTransformPosition(It->GetActorLocation());
+		const float Gap = L.X * Dir - Bumper - 35.f;         // from the bumper to his capsule
+		const float Closing = FMath::Abs(Speed) - FVector::DotProduct(It->GetVelocity(), Fwd) * Dir;
+		if (!K || K->IsDown() || !It->GetActorEnableCollision() || FMath::Abs(L.Z - 90.f) > 90.f || FMath::Abs(L.Y) > B.Max.Y + 15.f
+			|| Gap < -B.GetSize().X || Gap > 60.f + FMath::Abs(Speed) || Closing <= 0.f)
+		{
+			continue;
+		}
+		const bool bTouch = Gap < FMath::Abs(Speed) * Dt * 2.f + 5.f;
+		if (FMath::Min(Closing, FMath::Abs(Speed)) * 0.036f >= 20.f)
+		{
+			if (bTouch)
+			{
+				K->HitByVehicle(V, this, 20.f);
+				Body->AddImpulse(-V * 120.f);       // carrying him along costs the car about a twelfth of its speed
+			}
+			continue;
+		}
+		// to his own side of the car, unless there is no street there (a quay edge)
+		const float Feet = It->GetActorLocation().Z - It->GetSimpleCollisionHalfHeight();
+		auto Street = [&](float Side)
+		{
+			const FVector At = It->GetActorLocation() + Right * Side * 150.f;
+			FCollisionQueryParams Q(TEXT("LabCarAside"), false, this);
+			Q.AddIgnoredActor(*It);
+			FHitResult H;
+			return GetWorld()->LineTraceSingleByChannel(H, At, FVector(At.X, At.Y, Feet - 60.f), ECC_Visibility, Q);
+		};
+		float Side = L.Y < 0.f ? -1.f : 1.f;
+		Side = !Street(Side) && Street(-Side) ? -Side : Side;
+		if (!It->IsPlayerControlled())
+		{
+			It->AddMovementInput(Right * Side, 3.f);         // more than his controller's own wish to walk on
+		}
+		if (bTouch && !It->GetCharacterMovement()->IsFalling())
+		{
+			It->LaunchCharacter(Right * Side * 300.f + V * 1.1f + FVector(0.f, 0.f, 80.f), true, true);
+		}
+	}
+}
+
 void ALabCar::DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived)
 {
 	if (!HasAuthority() || Driver || Way.Num() == 0)
@@ -533,6 +641,19 @@ void ALabCar::AutoDrive(float Speed)
 	Steer = FMath::Clamp(Angle / MaxSteerDeg, -1.f, 1.f);
 	// braking distance at ~4 m/s2 plus 3 m to spare: v = sqrt(2 a d)
 	const float Want = FMath::Min(1400.f, bLast ? FMath::Sqrt(2.f * 400.f * FMath::Max(0.f, Dist - 300.f)) : 1400.f) * (FMath::Abs(Angle) > 45.f ? 0.4f : 1.f);
+	// never over a player who stands in the way: stop (and after 4 s the crew gets out there)
+	const FTransform X = GetActorTransform();
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		const FVector L = X.InverseTransformPosition(It->GetActorLocation());
+		if (K && L.X > 0.f && L.X < 700.f + Speed * Speed / 1000.f && FMath::Abs(L.Y) < 160.f && FMath::Abs(L.Z) < 250.f)
+		{
+			Throttle = Speed > 100.f ? -1.f : 0.f;
+			bHandbrake = Speed < 300.f;
+			return;
+		}
+	}
 	Throttle = Speed > Want + 150.f ? -1.f : FMath::Clamp((Want - Speed) / 300.f, 0.f, 1.f);
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
 }
@@ -571,4 +692,73 @@ static FAutoConsoleCommandWithWorldAndArgs GLabCar(
 		}
 		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
 		ALabCar::SpawnModel(World, Args[0], FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), T);
+	}));
+
+// test of running people over: lab.officers <cm> puts the two nearest guards or officers that far ahead of the last car
+static FAutoConsoleCommandWithWorldAndArgs GLabOfficers(
+	TEXT("lab.officers"), TEXT("Put the two nearest officers ahead of the last car: lab.officers <cm>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ALabCar* Car = nullptr;
+		for (TActorIterator<ALabCar> It(World); It; ++It)
+		{
+			Car = *It;
+		}
+		if (!Car || World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
+		TArray<ACharacter*> Men;
+		for (TActorIterator<ACharacter> It(World); It; ++It)
+		{
+			const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+			if (K && !K->IsDown() && !It->IsPlayerControlled())
+			{
+				Men.Add(*It);
+			}
+		}
+		Men.Sort([Car](const ACharacter& A, const ACharacter& B) { return A.GetSquaredDistanceTo(Car) < B.GetSquaredDistanceTo(Car); });
+		const float Ahead = Args.Num() > 0 ? FCString::Atof(*Args[0]) : 2500.f;
+		for (int32 i = 0; i < FMath::Min(2, Men.Num()); ++i)
+		{
+			Men[i]->TeleportTo(Car->GetActorLocation() + Car->GetActorForwardVector() * Ahead + Car->GetActorRightVector() * (i ? 45.f : -45.f) + FVector(0.f, 0.f, 100.f),
+				(-Car->GetActorForwardVector()).Rotation(), false, true);
+		}
+	}));
+
+// BugItGo does not work on a listen server (no cheats there), so tests of playing together move the host with this
+static FAutoConsoleCommandWithWorldAndArgs GLabGoto(
+	TEXT("lab.goto"), TEXT("Host: move yourself: lab.goto <X> <Y> <Z> <yaw>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* PC = World && World->GetNetMode() != NM_Client ? World->GetFirstPlayerController() : nullptr;
+		if (PC && PC->GetPawn() && Args.Num() >= 4)
+		{
+			const FRotator Rot(0.f, FCString::Atof(*Args[3]), 0.f);
+			PC->GetPawn()->TeleportTo(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2])), Rot, false, true);
+			PC->SetControlRotation(Rot);
+		}
+	}));
+
+// tests of playing together: lab.gather puts the other players beside the host, lab.gather car beside the last car
+static FAutoConsoleCommandWithWorldAndArgs GLabGather(
+	TEXT("lab.gather"), TEXT("Host: bring the other players here (lab.gather car: to the driver's door of the last car)"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		APlayerController* Host = World && World->GetNetMode() != NM_Client ? World->GetFirstPlayerController() : nullptr;
+		const AActor* To = Host ? Host->GetPawn() : nullptr;
+		for (TActorIterator<ALabCar> It(World); It && Args.Num() > 0; ++It)
+		{
+			To = *It;
+		}
+		int32 N = 0;
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It && To; ++It)
+		{
+			if (APawn* P = It->Get() != Host ? It->Get()->GetPawn() : nullptr)
+			{
+				const float Side = Args.Num() > 0 ? -190.f : 120.f * ++N;
+				P->TeleportTo(To->GetActorLocation() + To->GetActorRightVector() * Side + FVector(0.f, 0.f, Args.Num() > 0 ? 100.f : 0.f), To->GetActorRotation(), false, true);
+				It->Get()->ClientSetRotation(To->GetActorRotation());
+			}
+		}
 	}));

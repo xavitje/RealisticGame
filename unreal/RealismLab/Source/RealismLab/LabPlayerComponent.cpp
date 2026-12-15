@@ -116,6 +116,8 @@ void ULabPlayerComponent::BeginPlay()
 	}
 	// a person leans on things with ~600 N; the engine default (7500 N) walked parked cars away (15-12)
 	C->GetCharacterMovement()->PushForceFactor = 60000.f;
+	// walking only needs queries; as a physics body the capsule was a post that stopped a car at full throttle (15-12)
+	C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	// Rafi 1-12: swimming in the canals (its own component: water, floating, climbing out)
 	if (!C->FindComponentByClass<ULabSwimComponent>())
 	{

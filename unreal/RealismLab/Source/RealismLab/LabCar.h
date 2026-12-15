@@ -17,12 +17,12 @@ public:
 	ALabCar();
 
 	/** Body and the left wheel; the right wheel its own mesh, or (none) the left one turned round. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> BodyMesh;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMesh;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMeshR;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> BodyMesh;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMesh;
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMeshR;
 	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TArray<FVector> WheelAt;
-	UPROPERTY(EditAnywhere, Category = "Car") float WheelRadius = 32.f;
+	UPROPERTY(ReplicatedUsing = OnRep_Model, EditAnywhere, BlueprintReadWrite, Category = "Car") TArray<FVector> WheelAt;
+	UPROPERTY(Replicated, EditAnywhere, Category = "Car") float WheelRadius = 32.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float MassKg = 1450.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float TopSpeedKmh = 170.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float MaxSteerDeg = 32.f;
@@ -43,6 +43,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& T) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void OnRep_ReplicatedMovement() override;
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
@@ -64,6 +65,13 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Driver) TObjectPtr<APawn> Driver;
 	TWeakObjectPtr<APlayerController> LocalPC;      // the driver's, on his own machine: the car's keys and camera are on
 	UFUNCTION() void OnRep_Driver();
+	UFUNCTION() void OnRep_Model();
+	// clients do not simulate the car (its springs run on the server): it glides along the last received movement
+	FVector NetAt = FVector::ZeroVector, NetVel = FVector::ZeroVector;
+	FQuat NetRot = FQuat::Identity;
+	double NetTime = 0.0;         // when that came in; 0 = nothing yet
+	/** Server: people at the bumper step aside (slow) or are knocked over (20 km/h or more). */
+	void MeetPeople(float DeltaSeconds, const FTransform& X);
 	TWeakObjectPtr<APawn> LastDriver;
 	TArray<FVector> AutoWay;      // DriveAlong: points still to go
 	TFunction<void()> OnArrived;
@@ -71,7 +79,8 @@ private:
 	void AutoDrive(float Speed);
 	void BindKeys();
 	// the driver's input (local), sent to the server which runs the physics
-	float Throttle = 0.f, Steer = 0.f;
+	float Throttle = 0.f;
+	UPROPERTY(Replicated) float Steer = 0.f;      // the others see the front wheels turn
 	bool bHandbrake = true;      // parked until someone gets in
 	float StillFor = 0.f;         // s without a driver and without moving
 	float Spin = 0.f, SteerNow = 0.f;

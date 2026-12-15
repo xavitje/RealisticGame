@@ -49,8 +49,9 @@ public:
 	void ApplyHit(float Damage, bool bHead, const FVector& Dir, AActor* By);
 	/** Server: fire weapon 0 (rifle) or 1 (pistol) from Start along Dir (players: the view; enemies: their eyes). */
 	void Fire(int32 Weapon, const FVector& Start, const FVector& Dir);
-	/** Server: a car at Velocity (cm/s) ran into him: knocked over above ~12 km/h, else shoved aside. */
-	void HitByVehicle(const FVector& Velocity, AActor* Car);
+	/** Server: a car at Velocity (cm/s) ran into him: knocked over from DownKmh on, else shoved aside. Guards and police get
+	 *  up again by themselves after 8 s and go on. */
+	void HitByVehicle(const FVector& Velocity, AActor* Car, float DownKmh = 12.f);
 	/** Rafi 30-11: start again at the start point (down with nobody to help, or stuck): full health and ammo. */
 	void RequestRespawn();
 	/** Pause menu: four enemies down the street ahead (server). */
@@ -189,6 +190,8 @@ private:
 	FVector CoverNormal = FVector::ZeroVector;
 	FVector LastCoverPos = FVector::ZeroVector;
 	FTimerHandle ReviveTimer;
+	/** Up again after a car knocked him over (guards, police). */
+	void BackUpAfterCar(float NewHealth, TWeakObjectPtr<APawn> By);
 	TWeakObjectPtr<AActor> Reviver;
 	FVector MeshRelLoc = FVector::ZeroVector;      // the mannequin's place in the capsule, back after getting up
 	FRotator MeshRelRot = FRotator::ZeroRotator;
