@@ -16,9 +16,10 @@ class REALISMLAB_API ALabCar : public APawn
 public:
 	ALabCar();
 
-	/** Body and one wheel mesh (the same wheel at all four corners, mirrored on the left). */
+	/** Body and the left wheel; the right wheel its own mesh, or (none) the left one turned round. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> BodyMesh;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMeshR;
 	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Car") TArray<FVector> WheelAt;
 	UPROPERTY(EditAnywhere, Category = "Car") float WheelRadius = 32.f;

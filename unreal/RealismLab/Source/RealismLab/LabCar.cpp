@@ -74,7 +74,7 @@ void ALabCar::Build()
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		UStaticMeshComponent* W = NewObject<UStaticMeshComponent>(this);
-		W->SetStaticMesh(WheelMesh);
+		W->SetStaticMesh((i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // the raycasts carry the car, not the wheel meshes
 		W->SetupAttachment(Body);
 		W->SetRelativeLocation(WheelAt[i]);
@@ -275,9 +275,9 @@ void ALabCar::Tick(float Dt)
 		// the wheel mesh on its spring: from Sag under the body to Travel above
 		const float Drop = bHit ? (H.Distance - WheelRadius - Travel) : Travel;
 		Wheels[i]->SetRelativeLocation(WheelAt[i] - FVector(0.f, 0.f, FMath::Clamp(Drop, -Travel, Travel)));
-		// shortcut: the right wheels are the left mesh turned round (yaw 180), so they spin the other way; a model whose
-		// wheel faces the other side needs the halves swapped here
-		Wheels[i]->SetRelativeRotation(FRotator(bLeft ? -Spin : Spin, (bFront ? SteerNow : 0.f) + (bLeft ? 0.f : 180.f), 0.f));
+		// a right wheel without its own mesh is the left one turned round (yaw 180), so it spins the other way
+		const bool bTurned = !bLeft && !WheelMeshR;
+		Wheels[i]->SetRelativeRotation(FRotator(bTurned ? Spin : -Spin, (bFront ? SteerNow : 0.f) + (bTurned ? 180.f : 0.f), 0.f));
 		if (!bAuth || !bHit || Compress <= 0.f)
 		{
 			LastCompress[i] = Compress;
@@ -322,32 +322,34 @@ void ALabCar::Tick(float Dt)
 	}
 }
 
-// lab.car /Game/Path/SM_Body /Game/Path/SM_Wheel [wheelbase cm] [track cm] [wheel radius cm]: a drivable car 8 m ahead
+// lab.car <name> <front axle X> <rear axle X> <half track> <radius> (cm): a drivable car 8 m ahead, from the meshes
+// /Game/Life/CarsLean/<name>/SM_<name>_body, _wheel_l, _wheel_r (assets/life/cars/<name>/car.json has the hubs).
+// e.g. lab.car vlucht_octavia 134.2 -122.7 73 32
 static FAutoConsoleCommandWithWorldAndArgs GLabCar(
-	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <body mesh> <wheel mesh> [wheelbase] [track] [radius]"),
+	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name> <front X> <rear X> <half track> <radius>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 		APawn* P = PC ? PC->GetPawn() : nullptr;
-		if (!P || Args.Num() < 2 || World->GetNetMode() == NM_Client)
+		if (!P || Args.Num() < 5 || World->GetNetMode() == NM_Client)
 		{
 			return;
 		}
-		const float Base = Args.IsValidIndex(2) ? FCString::Atof(*Args[2]) : 270.f;
-		const float Track = Args.IsValidIndex(3) ? FCString::Atof(*Args[3]) : 155.f;
-		const float R = Args.IsValidIndex(4) ? FCString::Atof(*Args[4]) : 32.f;
+		const FString& N = Args[0];
+		auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
+		const float Front = FCString::Atof(*Args[1]), Rear = FCString::Atof(*Args[2]), Half = FCString::Atof(*Args[3]), R = FCString::Atof(*Args[4]);
 		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
 		ALabCar* Car = World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 		if (!Car)
 		{
 			return;
 		}
-		Car->BodyMesh = LoadObject<UStaticMesh>(nullptr, *Args[0]);
-		Car->WheelMesh = LoadObject<UStaticMesh>(nullptr, *Args[1]);
+		Car->BodyMesh = Mesh(TEXT("body"));
+		Car->WheelMesh = Mesh(TEXT("wheel_l"));
+		Car->WheelMeshR = Mesh(TEXT("wheel_r"));
 		Car->WheelRadius = R;
-		// wheel hubs: the axles half the wheelbase ahead and behind the body origin, at wheel height above its floor
-		const float Z = R;            // shortcut: assumes the body mesh's origin on the ground under its middle
-		Car->WheelAt = {FVector(Base * 0.5f, -Track * 0.5f, Z), FVector(Base * 0.5f, Track * 0.5f, Z), FVector(-Base * 0.5f, -Track * 0.5f, Z), FVector(-Base * 0.5f, Track * 0.5f, Z)};
+		// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
+		Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
 		Car->FinishSpawning(T);
 		UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
 	}));
