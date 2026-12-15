@@ -20,6 +20,17 @@ public:
 	ALabEnemyController();
 	virtual void Tick(float DeltaSeconds) override;
 
+	/** Heist step 4, police: 1 = the pistol (Dutch police carry a 9 mm, not a rifle); 0 = rifle (M2 test enemies). */
+	int32 Weapon = 0;
+	/** Seconds from spotting someone to the first shot (police: they shout first). */
+	float ReactTime = 1.3f;
+	/** Shown to the player he spots (once per sighting), e.g. "Politie! Staan blijven!"; empty: none. */
+	FString Shout;
+	/** Walk these points in order while nobody is in sight (police: the front door, then where the alarm went off). */
+	void SearchAlong(const TArray<FVector>& Points);
+	/** Last time he really had a player in sight (world seconds; -100 = never). */
+	float LastSightTime() const { return LastSight; }
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 
@@ -34,6 +45,7 @@ private:
 	TWeakObjectPtr<APawn> Target;
 	FVector LastSeen = FVector::ZeroVector;
 	bool bHasLastSeen = false;
+	TArray<FVector> SearchPath;     // next points after LastSeen
 	int32 BurstLeft = 0;
 	float NextShot = 0.f;
 	float NextLook = 0.f;
