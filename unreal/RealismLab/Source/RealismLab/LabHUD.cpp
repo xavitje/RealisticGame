@@ -356,12 +356,8 @@ void ALabHUD::DrawHUD()
 	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
 	const double Now = GetWorld()->GetRealTimeSeconds();
 	APlayerController* PC = GetOwningPlayerController();
-	const ALabCar* Car = Cast<ALabCar>(P);
-	const APawn* Me = Car && Car->GetDriver() ? Car->GetDriver() : P;      // at the wheel the player's own character is the driver
-	if (!L && Me)
-	{
-		L = Me->FindComponentByClass<ULabPlayerComponent>();
-	}
+	const ALabCar* Car = Cast<ALabCar>(P ? P->GetAttachParentActor() : nullptr);      // the driver stays the pawn, riding along hidden
+	const APawn* Me = P;
 	const ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
 	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 	// Rafi 2-12 settings: HUD Full (0) / Minimal (1) / Off (2)
@@ -626,7 +622,7 @@ void ALabHUD::DrawHUD()
 				: FLabSettings::L(TEXT("a guard sees you"), TEXT("een bewaker ziet je")));
 			const FVector2D TS = TextSize(T, LabStyle::SemiBold, 17.f);
 			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.7f), (SW - TS.X) * 0.5f - 14.f * Px, SH * 0.5f - 184.f * Px, TS.X + 28.f * Px, TS.Y + 12.f * Px);
-			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f - 178.f * Px, LabStyle::SemiBold, 17.f, Col);
+			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f - 178.f * Px, LabStyle::SemiBold, 17.f, HudText);      // the arc has the colour
 		}
 	}
 	if (Hud != 2)
