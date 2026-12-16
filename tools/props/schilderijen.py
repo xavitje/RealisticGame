@@ -42,7 +42,7 @@ def canvas(o):
     t = nt.nodes.new("ShaderNodeTexImage")
     t.image = bpy.data.images.load(str(ART / f"{o['q']}.jpg"), check_existing=True)
     nt.links.new(t.outputs["Color"], p.inputs["Base Color"])
-    p.inputs["Roughness"].default_value = 0.42          # varnish
+    p.inputs["Roughness"].default_value = 0.65          # matte varnish (0.42 mirrored the gallery lamps at night)
     return mt
 
 

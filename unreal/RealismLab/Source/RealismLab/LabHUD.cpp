@@ -588,7 +588,7 @@ void ALabHUD::DrawHUD()
 				}
 			}
 			float Ang = 0.f;
-			if (Who && PC)
+			if (Who && PC && !L->IsSeenByCamera())
 			{
 				const FVector Rel = FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).UnrotateVector(Who->GetActorLocation() - Me->GetActorLocation());
 				Ang = FMath::RadiansToDegrees(FMath::Atan2(Rel.Y, Rel.X));
@@ -598,8 +598,12 @@ void ALabHUD::DrawHUD()
 			Arc(Mid, 120.f * Px, Ang - 32.f, Ang + 32.f, 11.f * Px, FLinearColor(0.f, 0.f, 0.f, 0.5f));
 			Arc(Mid, 120.f * Px, Ang - 32.f, Ang + 32.f, 5.f * Px, FLinearColor(0.84f, 0.83f, 0.79f, 0.3f));
 			Arc(Mid, 120.f * Px, Ang - 32.f * S, Ang + 32.f * S, 7.f * Px, Col);
-			const FString T = Upper(S >= 0.6f ? FLabSettings::L(TEXT("you are being seen"), TEXT("je wordt gezien"))
-				: Who ? FLabSettings::L(TEXT("a guard noticed something"), TEXT("een bewaker merkt iets")) : FLabSettings::L(TEXT("a camera has you in view"), TEXT("een camera heeft je in beeld")));
+			const bool bDay = HS && !HS->bMuseumClosed;      // by day being seen is fine: say what is wrong (heist thread, 16-12)
+			const FString T = Upper(bDay && L->GetCarried() ? FLabSettings::L(TEXT("a guard sees your bag"), TEXT("een bewaker ziet je tas"))
+				: bDay && (L->GetGearInHand() == 0 || L->GetGearInHand() == 1) ? FLabSettings::L(TEXT("a guard sees your weapon"), TEXT("een bewaker ziet je wapen"))
+				: L->IsSeenByCamera() ? FLabSettings::L(TEXT("a camera is filming you"), TEXT("een camera filmt je"))
+				: S < 0.6f ? FLabSettings::L(TEXT("a guard noticed something"), TEXT("een bewaker merkt iets"))
+				: FLabSettings::L(TEXT("a guard sees you"), TEXT("een bewaker ziet je")));
 			const FVector2D TS = TextSize(T, LabStyle::SemiBold, 17.f);
 			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.7f), (SW - TS.X) * 0.5f - 14.f * Px, SH * 0.5f + 150.f * Px, TS.X + 28.f * Px, TS.Y + 12.f * Px);
 			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f + 156.f * Px, LabStyle::SemiBold, 17.f, Col);

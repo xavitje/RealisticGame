@@ -84,6 +84,8 @@ public:
 	void StartHaul(APawn* Body, bool bCarry);
 	void StopHaul();
 	APawn* GetHauled() const { return Hauled; }
+	/** Server: this player shot or hit someone less than Secs ago. */
+	bool HurtSomeone(float Secs) const { return LastHurt >= 0.f && GetWorld()->GetTimeSeconds() - LastHurt < Secs; }
 	bool IsCarrying() const { return Hauled && bHaulCarry; }
 	/** A body being hauled by someone (so nobody else grabs it, and its pass prompt still works). */
 	bool IsHauledBySomeone() const;
@@ -181,6 +183,7 @@ private:
 	bool bFiredThisPress = false;
 	float NextShot = 0.f;          // world time
 	float ServerNextShot = 0.f;
+	float LastHurt = -1.f;
 	float Hurt = 0.f;
 	FTimerHandle ReloadTimer;
 	// cover (Q): against a wall or behind something low (crouched; standing up to aim over it)

@@ -560,6 +560,7 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 		const FVector End = bHit ? H.ImpactPoint : Target;
 		if (AActor* Person = PS->RayHitPerson(From, End, At))
 		{
+			LastHurt = GetWorld()->GetTimeSeconds();
 			MulticastPasserbyHit(Person, At, Path);
 			MulticastShot(Weapon, From, At, -Path, 2);
 			return;
@@ -905,6 +906,14 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 		return;
 	}
 	Health = FMath::Max(0.f, Health - Damage * (bHead ? 3.f : 1.f));
+	if (ULabCombatComponent* BK = By ? By->FindComponentByClass<ULabCombatComponent>() : nullptr)
+	{
+		BK->LastHurt = GetWorld()->GetTimeSeconds();
+	}
+	if (ALabGuardController* G = Me && Health > 0.f ? Cast<ALabGuardController>(Me->GetController()) : nullptr)
+	{
+		G->Attacked(Cast<APawn>(By));      // shot but still standing: he knows
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s for %.0f%s, health %.0f"), *GetOwner()->GetName(), By ? *By->GetName() : TEXT("-"),
 		Damage, bHead ? TEXT(" (head)") : TEXT(""), Health);
 	ClientHurt(-Dir);
