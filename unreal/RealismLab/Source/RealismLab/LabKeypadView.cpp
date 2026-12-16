@@ -54,6 +54,7 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 		return false;
 	}
 	Player = PC;
+	Answer = 0;
 	Door = InDoor;
 	// the keypad prop on the wall next to this door: the nearest keypad mesh within 3 m of where you stand, a single
 	// actor or one instance of the museum's instanced props (APropInstances)
@@ -229,6 +230,7 @@ void ALabKeypadView::PressKey(int32 Index)
 		return;
 	}
 	PressedLeft[Index] = 0.15f;
+	Answer = 0;
 	SetLed(0, FLinearColor(0.2f, 1.f, 0.3f), 0.12f);
 	if (Index == 9)              // *: clear
 	{
@@ -265,6 +267,8 @@ void ALabKeypadView::Submit()
 
 void ALabKeypadView::Result(bool bOk)
 {
+	Sent = Typed;
+	Answer = bOk ? 1 : -1;
 	Typed.Empty();
 	if (Dots)
 	{

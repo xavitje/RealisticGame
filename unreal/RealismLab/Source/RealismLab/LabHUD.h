@@ -24,7 +24,7 @@ public:
 	void TogglePause();
 	/** M: the whole map open/closed. */
 	void ToggleMap() { bMapOpen = !bMapOpen; }
-	/** A short line in the lower middle of the screen for a few seconds ("Pasje nodig (niveau 1)"). */
+	/** A short message top right for a few seconds ("Pasje nodig (niveau 1)"); Speaker: "words" becomes a subtitle. */
 	void ShowNotice(const FString& Text, float Seconds = 3.f);
 	/** Rafi 1-12: the keypad of a museum door on screen, and the server's answer to the code. */
 	void OpenKeypad(class AMuseumDoor* Door);
@@ -41,8 +41,25 @@ private:
 	UPROPERTY() TObjectPtr<ULabMenuWidget> PauseMenu;
 	UPROPERTY() TObjectPtr<class ULabKeypadWidget> Keypad;
 	UPROPERTY() TObjectPtr<class ALabKeypadView> KeypadView;
-	FString Notice;
-	double NoticeUntil = 0.0;
+	// Rafi 16-12, the redrawn ingame HUD: messages top right (4 s), what somebody says as a subtitle
+	struct FLabToast { FString Head, Body; double Until = 0.0; bool bAlert = false; };
+	TArray<FLabToast> Toasts;
+	FString SubSpeaker, SubLine;
+	double SubUntil = 0.0;
+	FString NotedCode;                // the code on the last note you read, shown again at a keypad
+	FString HoldLabel;                // the action line as it stood when a hold (taking loot) began
+	double CarriedSince = -100.0, CoverSince = -100.0, GearSince = -100.0, CarSince = -100.0;
+	bool bWasCarried = false, bWasCover = false, bWasCar = false, bWasAlarm = false;
+	int32 LastGear = INDEX_NONE;
+	float AlarmTotal = 0.f;
+	float Px = 1.f;                   // screen pixels per pixel of a 1080 high screen
+	FVector2D TextSize(const FString& T, int32 Weight, float Size) const;
+	void Txt(const FString& T, float X, float Y, int32 Weight, float Size, const FLinearColor& C, bool bShadow = false);
+	float KeyCapWidth(const FString& Key, float H) const;
+	float KeyCap(const FString& Key, float X, float Y, float H, const FLinearColor& C, bool bBox = true);
+	void Arc(const FVector2D& C, float R, float A0, float A1, float Thick, const FLinearColor& Col);
+	void Icon(int32 Kind, float X, float Y, float S, const FLinearColor& C);      // 0 padlock, 1 bag, 2 microphone
+	void PromptRow(const TArray<FString>& Segs, float CX, float Y, float Progress, const FString& KeyHint);
 	FString CachedPrompt;
 	double NextPromptAt = 0.0;
 	void DrawMap(bool bFull);

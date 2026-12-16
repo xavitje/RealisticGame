@@ -9,6 +9,11 @@
 #include "LabPlanBoard.h"
 #include "MuseumDoor.h"
 #include "LabHeist.h"
+#include "LabCar.h"
+#include "GameFramework/Character.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
+#include "Fonts/FontMeasure.h"
 #include "ContentStreaming.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
@@ -21,6 +26,146 @@
 #include "GameFramework/PlayerState.h"
 #include "WorldPartition/WorldPartitionSubsystem.h"
 #include "EngineUtils.h"
+
+namespace
+{
+	// the HUD's colours: the menus' (LabStyle) plus red for danger and blue for the crew and the police; linear values
+	const FLinearColor HudText = LabStyle::Text, HudDim = LabStyle::Dim, HudAmber = LabStyle::Accent;
+	const FLinearColor HudRed(0.78f, 0.065f, 0.028f);            // #E5482F
+	const FLinearColor HudBlue(0.078f, 0.275f, 0.807f);          // #4F8FE8
+	const FLinearColor HudPanel(0.004f, 0.005f, 0.004f, 0.80f);
+}
+
+// sizes are in pixels on a 1080 high screen (as in the mockups); a Slate font size is in points (x 0.75)
+FVector2D ALabHUD::TextSize(const FString& T, int32 Weight, float Size) const
+{
+	const FVector2D R(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(T, LabStyle::Font((LabStyle::EWeight)Weight, Size * 0.75f * Px)));
+	return R;
+}
+
+void ALabHUD::Txt(const FString& T, float X, float Y, int32 Weight, float Size, const FLinearColor& C, bool bShadow)
+{
+	FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(T), LabStyle::Font((LabStyle::EWeight)Weight, Size * 0.75f * Px), C);
+	if (bShadow)
+	{
+		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.7f));
+	}
+	Canvas->DrawItem(Item);
+}
+
+float ALabHUD::KeyCapWidth(const FString& Key, float H) const
+{
+	return FMath::Max(H, TextSize(Key.ToUpper(), LabStyle::Condensed, H / Px * 0.56f).X + H * 0.5f);
+}
+
+float ALabHUD::KeyCap(const FString& Key, float X, float Y, float H, const FLinearColor& C, bool bBox)
+{
+	const FString T = Key.ToUpper();
+	const float FS = H / Px * 0.56f, W = KeyCapWidth(Key, H), B = FMath::Max(1.f, 2.f * Px);
+	const FVector2D TS = TextSize(T, LabStyle::Condensed, FS);
+	if (bBox)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X, Y, W, H);
+		DrawRect(C, X, Y, W, B);
+		DrawRect(C, X, Y + H - B, W, B);
+		DrawRect(C, X, Y, B, H);
+		DrawRect(C, X + W - B, Y, B, H);
+	}
+	Txt(T, X + (W - TS.X) * 0.5f, Y + (H - TS.Y) * 0.5f, LabStyle::Condensed, FS, C);
+	return W;
+}
+
+void ALabHUD::Arc(const FVector2D& C, float R, float A0, float A1, float Thick, const FLinearColor& Col)
+{
+	// degrees, 0 = up, clockwise; short straight pieces
+	const int32 N = FMath::Max(1, FMath::CeilToInt((A1 - A0) / 4.f));
+	auto At = [&](float A) { const float Rad = FMath::DegreesToRadians(A); return C + FVector2D(FMath::Sin(Rad), -FMath::Cos(Rad)) * R; };
+	for (int32 i = 0; i < N; ++i)
+	{
+		FCanvasLineItem Line(At(A0 + (A1 - A0) * i / N), At(A0 + (A1 - A0) * (i + 1) / N));
+		Line.LineThickness = Thick;
+		Line.SetColor(Col);
+		Canvas->DrawItem(Line);
+	}
+}
+
+void ALabHUD::Icon(int32 Kind, float X, float Y, float S, const FLinearColor& C)
+{
+	if (Kind == 0)          // padlock
+	{
+		DrawRect(C, X + 0.2f * S, Y + 0.45f * S, 0.6f * S, 0.47f * S);
+		Arc(FVector2D(X + 0.5f * S, Y + 0.45f * S), 0.2f * S, -90.f, 90.f, 0.1f * S, C);
+	}
+	else if (Kind == 1)     // bag
+	{
+		DrawRect(C, X + 0.1f * S, Y + 0.38f * S, 0.8f * S, 0.5f * S);
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 0.1f * S, Y + 0.56f * S, 0.8f * S, 0.06f * S);
+		Arc(FVector2D(X + 0.5f * S, Y + 0.38f * S), 0.2f * S, -90.f, 90.f, 0.09f * S, C);
+	}
+	else                    // microphone
+	{
+		DrawRect(C, X + 0.38f * S, Y + 0.08f * S, 0.24f * S, 0.5f * S);
+		Arc(FVector2D(X + 0.5f * S, Y + 0.45f * S), 0.3f * S, 90.f, 270.f, 0.08f * S, C);
+		DrawRect(C, X + 0.46f * S, Y + 0.75f * S, 0.08f * S, 0.17f * S);
+	}
+}
+
+void ALabHUD::PromptRow(const TArray<FString>& Segs, float CX, float Y, float Progress, const FString& KeyHint)
+{
+	// one dark row of actions: "E: open door" becomes the key in a box and the words; a line without a key is something
+	// you cannot do now ("Keycard needed (level 2)"): a padlock and red. Progress 0..1: a ring round the first key fills
+	struct FSeg { FString Key, Label; float W; };
+	TArray<FSeg> Row;
+	const float H = 56.f * Px, KH = 38.f * Px;
+	float Total = 0.f;
+	for (const FString& Raw : Segs)
+	{
+		FSeg S;
+		FString Pre, Post;
+		if (Raw.TrimStart().Split(TEXT(": "), &Pre, &Post) && (Pre == KeyHint || (Pre.Len() <= 6 && !Pre.Contains(TEXT(" ")))))
+		{
+			S.Key = Pre;
+			S.Label = Post;
+		}
+		else
+		{
+			S.Label = Raw.TrimStart();
+		}
+		S.W = (S.Key.IsEmpty() ? 26.f * Px : KeyCapWidth(S.Key, KH)) + TextSize(S.Label, LabStyle::Medium, 25.f).X + 44.f * Px;
+		Total += S.W + (Row.Num() ? 8.f * Px : 0.f);
+		Row.Add(S);
+	}
+	float X = CX - Total * 0.5f;
+	for (int32 i = 0; i < Row.Num(); ++i)
+	{
+		const FSeg& S = Row[i];
+		const bool bNo = S.Key.IsEmpty();
+		DrawRect(HudPanel, X, Y, S.W, H);
+		DrawRect(bNo ? HudRed : HudAmber, X, Y, 3.f * Px, H);
+		float TX = X + 14.f * Px;
+		if (bNo)
+		{
+			Icon(0, TX, Y + (H - 26.f * Px) * 0.5f, 26.f * Px, HudRed);
+			TX += 26.f * Px;
+		}
+		else
+		{
+			const float KW = KeyCapWidth(S.Key, KH);
+			const bool bRing = i == 0 && Progress >= 0.f;
+			KeyCap(S.Key, TX, Y + (H - KH) * 0.5f, KH, HudText, !bRing);
+			if (bRing)
+			{
+				const FVector2D Mid(TX + KW * 0.5f, Y + H * 0.5f);
+				Arc(Mid, 23.f * Px, 0.f, 360.f, 3.f * Px, FLinearColor(0.84f, 0.83f, 0.79f, 0.25f));
+				Arc(Mid, 23.f * Px, 0.f, 360.f * FMath::Clamp(Progress, 0.f, 1.f), 4.f * Px, HudAmber);
+			}
+			TX += KW;
+		}
+		const FVector2D LS = TextSize(S.Label, LabStyle::Medium, 25.f);
+		Txt(S.Label, TX + 14.f * Px, Y + (H - LS.Y) * 0.5f, LabStyle::Medium, 25.f, bNo ? FLinearColor(0.88f, 0.45f, 0.38f) : HudText);
+		X += S.W + 8.f * Px;
+	}
+}
 
 void ALabHUD::BeginPlay()
 {
@@ -185,156 +330,390 @@ void ALabHUD::DrawHUD()
 	{
 		return;
 	}
-	const ULabCombatComponent* K = P ? P->FindComponentByClass<ULabCombatComponent>() : nullptr;
-	// Rafi 2-12 settings: HUD Full / Minimal / Off, fps and ping top right
-	const int32 Hud = FLabSettings::GetInt(TEXT("hud"));
+	// ---- Rafi 16-12: the whole ingame HUD redrawn in the menus' own look (Barlow, dark panels, amber, keys in a box);
+	// nothing stays on screen that does not matter right now. Mockups: project files ui_redesign/hud_01..10.
+	Px = Canvas->ClipY / 1080.f;
+	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
+	const double Now = GetWorld()->GetRealTimeSeconds();
+	APlayerController* PC = GetOwningPlayerController();
+	const ALabCar* Car = Cast<ALabCar>(P);
+	const APawn* Me = Car && Car->GetDriver() ? Car->GetDriver() : P;      // at the wheel the player's own character is the driver
+	if (!L && Me)
 	{
+		L = Me->FindComponentByClass<ULabPlayerComponent>();
+	}
+	const ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	// Rafi 2-12 settings: HUD Full (0) / Minimal (1) / Off (2)
+	const int32 Hud = FLabSettings::GetInt(TEXT("hud"));
+	auto Fade = [](const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, C.A * A); };
+	auto Upper = [](const FString& S) { return S.ToUpper(); };
+	auto Euro = [](int32 V)
+	{
+		FString Num = FString::FromInt(V);
+		for (int32 i = Num.Len() - 3; i > 0; i -= 3)
+		{
+			Num.InsertAt(i, TEXT("."));
+		}
+		return FString(TEXT("€ ")) + Num;
+	};
+	while (Toasts.Num() && Toasts[0].Until < Now)
+	{
+		Toasts.RemoveAt(0);
+	}
+	if (K && K->GetHurt() > 0.f)
+	{
+		// hit: a red edge that fades in about a second
+		const FLinearColor Red(0.6f, 0.f, 0.f, 0.35f * K->GetHurt());
+		const float E = SH * 0.06f;
+		DrawRect(Red, 0, 0, SW, E);
+		DrawRect(Red, 0, SH - E, SW, E);
+		DrawRect(Red, 0, E, E, SH - 2 * E);
+		DrawRect(Red, SW - E, E, E, SH - 2 * E);
+	}
+	// the crew: the other players by their game name (Rafi 16-12: not the character's name), red when down
+	auto DrawTeam = [&]()
+	{
+		const AGameStateBase* GS = GetWorld()->GetGameState();
+		const APlayerState* MyPS = PC ? PC->PlayerState : nullptr;
+		TArray<const APlayerState*> Others;
+		for (const APlayerState* PS : GS ? GS->PlayerArray : TArray<TObjectPtr<APlayerState>>())
+		{
+			if (PS && PS != MyPS && !PS->IsABot())
+			{
+				Others.Add(PS);
+			}
+		}
+		if (!Others.Num())
+		{
+			return;
+		}
+		const float RowH = 29.f * Px, X = 18.f * Px, H = Others.Num() * RowH + 16.f * Px, Y = SH - 18.f * Px - H;
+		float W = 0.f;
+		TArray<FString> Notes;
+		for (const APlayerState* PS : Others)
+		{
+			const APawn* Pawn = PS->GetPawn();
+			const ULabCombatComponent* OC = Pawn ? Pawn->FindComponentByClass<ULabCombatComponent>() : nullptr;
+			Notes.Add(OC && OC->IsDown() && Me ? FString::Printf(TEXT("%s · %d m"), *FLabSettings::L(TEXT("down"), TEXT("neer")), FMath::RoundToInt(FVector::Dist(OC->GetDownLocation(), Me->GetActorLocation()) / 100.f)) : FString());
+			W = FMath::Max(W, TextSize(PS->GetPlayerName(), LabStyle::Medium, 19.f).X + (Notes.Last().IsEmpty() ? 0.f : TextSize(Notes.Last(), LabStyle::Regular, 16.f).X + 10.f * Px) + 62.f * Px);
+		}
+		DrawRect(FLinearColor(0.004f, 0.005f, 0.004f, 0.6f), X, Y, W + 28.f * Px, H);
+		for (int32 i = 0; i < Others.Num(); ++i)
+		{
+			const APawn* Pawn = Others[i]->GetPawn();
+			const ULabPlayerComponent* OL = Pawn ? Pawn->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+			const bool bDown = !Notes[i].IsEmpty();
+			const float RY = Y + 8.f * Px + i * RowH;
+			const float D = 10.f * Px;
+			DrawRect(bDown ? HudRed : HudBlue, X + 12.f * Px, RY + (RowH - D) * 0.5f, D, D);
+			const FString Name = Others[i]->GetPlayerName();
+			float TX = X + 32.f * Px;
+			Txt(Name, TX, RY + 2.f * Px, LabStyle::Medium, 19.f, bDown ? FLinearColor(0.88f, 0.45f, 0.38f) : HudText);
+			TX += TextSize(Name, LabStyle::Medium, 19.f).X + 8.f * Px;
+			// shortcut: no voice chat in the game yet (settings: "voice" is marked later); set this from the talker state when it is there
+			const bool bTalking = false;
+			if (bTalking)
+			{
+				Icon(2, TX, RY + 4.f * Px, 20.f * Px, HudAmber);
+				TX += 24.f * Px;
+			}
+			if (OL && OL->GetCarried())
+			{
+				Icon(1, TX, RY + 4.f * Px, 20.f * Px, HudAmber);
+				TX += 24.f * Px;
+			}
+			if (bDown)
+			{
+				Txt(Notes[i], TX, RY + 5.f * Px, LabStyle::Regular, 16.f, HudDim);
+			}
+		}
+	};
+	// short messages top right, newest on top (4 s each), and what somebody says as a subtitle
+	auto DrawMessages = [&]()
+	{
+		float Y = 84.f * Px;
+		for (int32 i = Toasts.Num() - 1, Row = 0; i >= 0 && Row < 4; --i, ++Row)
+		{
+			const FLabToast& T = Toasts[i];
+			const float A = FMath::Clamp(float(T.Until - Now) / 0.4f, 0.f, 1.f) * (Row == 0 ? 1.f : 0.55f);
+			const bool bHead = !T.Head.IsEmpty();
+			const FVector2D BS = TextSize(T.Body, LabStyle::Medium, 22.f);
+			const float W = FMath::Max(330.f * Px, FMath::Max(BS.X, bHead ? TextSize(Upper(T.Head), LabStyle::Medium, 14.f).X : 0.f) + 40.f * Px);
+			const float H = (bHead ? 62.f : 46.f) * Px, X = SW - 24.f * Px - W;
+			const FLinearColor Acc = T.bAlert ? HudRed : HudAmber;
+			DrawRect(Fade(HudPanel, A), X, Y, W, H);
+			DrawRect(Fade(Acc, A), X + W - 3.f * Px, Y, 3.f * Px, H);
+			if (bHead)
+			{
+				Txt(Upper(T.Head), X + 18.f * Px, Y + 9.f * Px, LabStyle::Medium, 14.f, Fade(Acc, A));
+			}
+			Txt(T.Body, X + 18.f * Px, Y + (bHead ? 28.f : 9.f) * Px, LabStyle::Medium, 22.f, Fade(HudText, A));
+			Y += H + 8.f * Px;
+		}
+		if (Now < SubUntil && !SubLine.IsEmpty())
+		{
+			const FString Who = Upper(SubSpeaker);
+			const FVector2D WS = TextSize(Who, LabStyle::SemiBold, 16.f), LS = TextSize(SubLine, LabStyle::Regular, 26.f);
+			const float W = WS.X + LS.X + 56.f * Px, H = 52.f * Px, X = (SW - W) * 0.5f, SY = SH - 172.f * Px;
+			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.72f), X, SY, W, H);
+			Txt(Who, X + 22.f * Px, SY + (H - WS.Y) * 0.5f + 2.f * Px, LabStyle::SemiBold, 16.f, HudAmber);
+			Txt(SubLine, X + 34.f * Px + WS.X, SY + (H - LS.Y) * 0.5f, LabStyle::Regular, 26.f, HudText);
+		}
+	};
+	if (K && K->IsDown())
+	{
+		// down: who of the crew is nearest, and Enter held for a second starts over (so never by accident)
+		DrawRect(FLinearColor(0.02f, 0.f, 0.f, 0.62f), 0, 0, SW, SH);
+		const bool bCaught = Toasts.Num() > 0;      // "caught by the police" arrives as a message while down
+		const FString Title = bCaught ? Upper(Toasts.Last().Body) : K->IsBeingRevived() ? FLabSettings::L(TEXT("BEING HELPED UP"), TEXT("JE WORDT GEHOLPEN")) : FLabSettings::L(TEXT("DOWN"), TEXT("NEERGESCHOTEN"));
+		const float TSz = bCaught ? 64.f : 110.f;
+		const FVector2D TS = TextSize(Title, LabStyle::Condensed, TSz);
+		Txt(Title, (SW - TS.X) * 0.5f, SH * 0.37f, LabStyle::Condensed, TSz, bCaught ? HudBlue : HudRed, true);
+		FString Closest;
+		float Best = 1.e9f;
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			const ULabCombatComponent* OC = It->FindComponentByClass<ULabCombatComponent>();
+			const float D = FVector::Dist(It->GetActorLocation(), K->GetDownLocation());
+			if (*It != Me && It->IsPlayerControlled() && It->GetPlayerState() && OC && !OC->IsDown() && D < Best)
+			{
+				Best = D;
+				Closest = FString::Printf(TEXT("%s %s · %d m"), *It->GetPlayerState()->GetPlayerName(), *FLabSettings::L(TEXT("can help you up"), TEXT("kan je helpen")), FMath::RoundToInt(D / 100.f));
+			}
+		}
+		if (!Closest.IsEmpty())
+		{
+			const FVector2D NS = TextSize(Closest, LabStyle::Regular, 28.f);
+			Txt(Closest, (SW - NS.X) * 0.5f, SH * 0.37f + TS.Y + 14.f * Px, LabStyle::Regular, 28.f, HudText, true);
+		}
+		const float Held = PC ? PC->GetInputKeyTimeDown(EKeys::Enter) : 0.f;
+		PromptRow({TEXT("Enter: ") + FLabSettings::L(TEXT("start over"), TEXT("opnieuw beginnen")) + TEXT("  (") + FLabSettings::L(TEXT("hold"), TEXT("ingedrukt houden")) + TEXT(")")}, SW * 0.5f, SH * 0.37f + TS.Y + 78.f * Px, FMath::Clamp(Held, 0.f, 1.f), TEXT("Enter"));
+		DrawTeam();
+		return;
+	}
+	const AActor* View = PC ? PC->GetViewTarget() : nullptr;
+	if (KeypadView && !KeypadView->IsActorBeingDestroyed() && View == KeypadView)
+	{
+		// at a keypad the rest of the HUD is off: what you typed so far, the code from a note you read, and the keys
+		const FString& Typed = KeypadView->GetShown();
+		const int32 Ans = KeypadView->GetAnswer();
+		const float W = 470.f * Px, H = (NotedCode.IsEmpty() ? 250.f : 318.f) * Px, X = SW - 120.f * Px - W, Y = SH * 0.5f - H * 0.5f;
+		DrawRect(HudPanel, X, Y, W, H);
+		Txt(FLabSettings::L(TEXT("DOOR"), TEXT("DEUR")), X + 34.f * Px, Y + 30.f * Px, LabStyle::Medium, 15.f, HudAmber);
+		Txt(FLabSettings::L(TEXT("Code lock"), TEXT("Cijferslot")), X + 34.f * Px, Y + 50.f * Px, LabStyle::Condensed, 44.f, HudText);
+		const FLinearColor Good(0.21f, 0.57f, 0.19f);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			const float BX = X + 34.f * Px + i * 86.f * Px, BY = Y + 122.f * Px, BW = 74.f * Px, BH = 92.f * Px, B = 2.f * Px;
+			const FLinearColor C = Ans > 0 ? Good : Ans < 0 ? HudRed : i == Typed.Len() ? HudAmber : FLinearColor(0.84f, 0.83f, 0.79f, 0.25f);
+			DrawRect(C, BX, BY, BW, B); DrawRect(C, BX, BY + BH - B, BW, B); DrawRect(C, BX, BY, B, BH); DrawRect(C, BX + BW - B, BY, B, BH);
+			if (i < Typed.Len())
+			{
+				const FString Dg = Typed.Mid(i, 1);
+				const FVector2D DS = TextSize(Dg, LabStyle::Condensed, 64.f);
+				Txt(Dg, BX + (BW - DS.X) * 0.5f, BY + (BH - DS.Y) * 0.5f, LabStyle::Condensed, 64.f, Ans > 0 ? Good : Ans < 0 ? HudRed : HudText);
+			}
+		}
+		if (!NotedCode.IsEmpty())
+		{
+			DrawRect(FLinearColor(0.84f, 0.83f, 0.79f, 0.16f), X + 34.f * Px, Y + 238.f * Px, W - 68.f * Px, 1.f);
+			const FString Lbl = FLabSettings::L(TEXT("From the note:"), TEXT("Van het briefje:"));
+			Txt(Lbl, X + 34.f * Px, Y + 262.f * Px, LabStyle::Regular, 19.f, HudDim);
+			Txt(NotedCode, X + 46.f * Px + TextSize(Lbl, LabStyle::Regular, 19.f).X, Y + 257.f * Px, LabStyle::Condensed, 28.f, HudText);
+		}
+		PromptRow({TEXT("0-9: ") + FLabSettings::L(TEXT("type"), TEXT("typen")), TEXT("*: ") + FLabSettings::L(TEXT("clear"), TEXT("wissen")), TEXT("#: ") + FLabSettings::L(TEXT("send"), TEXT("bevestigen")), TEXT("Esc: ") + FLabSettings::L(TEXT("back"), TEXT("terug"))},
+			SW * 0.5f, SH - 92.f * Px, -1.f, FString());
+		DrawMessages();
+		return;
+	}
+	const bool bBoard = View && View->IsA<ALabPlanBoard>();
+	// what E does here, just under the crosshair's height (Rafi 1-12): the key in a box, as in the menus
+	if (L && !Car && !bBoard)
+	{
+		// five times a second is plenty (it looks through every actor near you)
+		if (Now >= NextPromptAt)
+		{
+			NextPromptAt = Now + 0.2;
+			CachedPrompt = L->GetInteractPrompt();
+		}
+		const bool bCarried = L->GetCarried() != nullptr;
+		if (bCarried != bWasCarried)
+		{
+			bWasCarried = bCarried;
+			CarriedSince = Now;
+		}
+		const FString UseKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use")));
+		FString Prompt = CachedPrompt;
+		// Rafi 16-12: "E: put bag down" stayed on screen for as long as you carried the bag: now only the first 4 seconds
+		if (Prompt == UseKey + TEXT(": ") + FLabSettings::L(TEXT("put bag down"), TEXT("tas neerzetten")) && Now - CarriedSince > 4.0)
+		{
+			Prompt.Empty();
+		}
+		const float Prog = L->GetActionProgress();
+		if (Prog >= 0.f)
+		{
+			Prompt = HoldLabel;       // busy (taking loot, picking a lock): the same line, the ring round the key fills
+		}
+		else
+		{
+			HoldLabel = Prompt.IsEmpty() ? UseKey + TEXT(": ...") : Prompt;
+		}
+		if (!Prompt.IsEmpty())
+		{
+			TArray<FString> Segs;
+			Prompt.ParseIntoArray(Segs, TEXT("    "));
+			PromptRow(Segs, SW * 0.5f, SH * 0.62f, Prog, UseKey);
+		}
+	}
+	if (Hud != 2 && L)
+	{
+		// how close a guard or camera is to spotting you: an arc round the middle of the screen, towards who it is,
+		// filling white -> amber -> red
+		const float S = L->GetSeen();
+		if (S > 0.02f && Me)
+		{
+			// shortcut: the server only sends how much, not who; the nearest guard on his feet within 60 m is taken as the one
+			// looking (else a camera: the arc sits at the top). Send the watcher along when that is wrong too often
+			const APawn* Who = nullptr;
+			float Best = 6000.f;
+			for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+			{
+				const ULabCombatComponent* GK = It->FindComponentByClass<ULabCombatComponent>();
+				const float D = FVector::Dist(It->GetActorLocation(), Me->GetActorLocation());
+				if (It->Tags.Contains(FName("lab_guard")) && GK && !GK->IsDown() && D < Best)
+				{
+					Best = D;
+					Who = *It;
+				}
+			}
+			float Ang = 0.f;
+			if (Who && PC)
+			{
+				const FVector Rel = FRotator(0.f, PC->GetControlRotation().Yaw, 0.f).UnrotateVector(Who->GetActorLocation() - Me->GetActorLocation());
+				Ang = FMath::RadiansToDegrees(FMath::Atan2(Rel.Y, Rel.X));
+			}
+			const FLinearColor Col = S < 0.5f ? FMath::Lerp(HudText, HudAmber, S * 2.f) : FMath::Lerp(HudAmber, HudRed, (S - 0.5f) * 2.f);
+			const FVector2D Mid(SW * 0.5f, SH * 0.5f);
+			Arc(Mid, 120.f * Px, Ang - 32.f, Ang + 32.f, 11.f * Px, FLinearColor(0.f, 0.f, 0.f, 0.5f));
+			Arc(Mid, 120.f * Px, Ang - 32.f, Ang + 32.f, 5.f * Px, FLinearColor(0.84f, 0.83f, 0.79f, 0.3f));
+			Arc(Mid, 120.f * Px, Ang - 32.f * S, Ang + 32.f * S, 7.f * Px, Col);
+			const FString T = Upper(S >= 0.6f ? FLabSettings::L(TEXT("you are being seen"), TEXT("je wordt gezien"))
+				: Who ? FLabSettings::L(TEXT("a guard noticed something"), TEXT("een bewaker merkt iets")) : FLabSettings::L(TEXT("a camera has you in view"), TEXT("een camera heeft je in beeld")));
+			const FVector2D TS = TextSize(T, LabStyle::SemiBold, 17.f);
+			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.7f), (SW - TS.X) * 0.5f - 14.f * Px, SH * 0.5f + 150.f * Px, TS.X + 28.f * Px, TS.Y + 12.f * Px);
+			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f + 156.f * Px, LabStyle::SemiBold, 17.f, Col);
+		}
+	}
+	if (Hud != 2)
+	{
+		// top right: the game clock and whether the museum is open (Rafi 13-12), fps and ping small under it
+		const float Right = SW - 24.f * Px;
+		float ChipLeft = Right;
+		if (HS)
+		{
+			const FString Clock = FString::Printf(TEXT("%02d:%02d"), (int32)HS->Hour, (int32)(FMath::Frac(HS->Hour) * 60.f));
+			const FString State = Upper(HS->bMuseumClosed ? FLabSettings::L(TEXT("museum closed"), TEXT("museum dicht")) : FLabSettings::L(TEXT("museum open"), TEXT("museum open")));
+			const FVector2D CS = TextSize(Clock, LabStyle::Condensed, 30.f), StS = TextSize(State, LabStyle::Medium, 17.f);
+			const float W = CS.X + StS.X + 64.f * Px, H = 48.f * Px, X = Right - W, Y = 22.f * Px;
+			ChipLeft = X;
+			DrawRect(HudPanel, X, Y, W, H);
+			Txt(Clock, X + 16.f * Px, Y + (H - CS.Y) * 0.5f, LabStyle::Condensed, 30.f, HudText);
+			DrawRect(HS->bMuseumClosed ? HudRed : FLinearColor(0.21f, 0.57f, 0.19f), X + 28.f * Px + CS.X, Y + H * 0.5f - 4.f * Px, 8.f * Px, 8.f * Px);
+			Txt(State, X + 48.f * Px + CS.X, Y + (H - StS.Y) * 0.5f, LabStyle::Medium, 17.f, HudDim);
+		}
 		FString Top;
 		if (FLabSettings::GetInt(TEXT("fpsshow")) == 1)
 		{
 			extern ENGINE_API float GAverageFPS;
 			Top += FString::Printf(TEXT("%d fps"), FMath::RoundToInt(GAverageFPS));
 		}
-		const APlayerState* MyPS = GetOwningPlayerController() ? GetOwningPlayerController()->PlayerState : nullptr;
+		const APlayerState* MyPS = PC ? PC->PlayerState : nullptr;
 		if (FLabSettings::GetInt(TEXT("ping")) == 1 && MyPS && GetWorld()->GetNetMode() == NM_Client)
 		{
 			Top += FString::Printf(TEXT("%s%d ms"), Top.IsEmpty() ? TEXT("") : TEXT("   "), FMath::RoundToInt(MyPS->GetPingInMilliseconds()));
 		}
 		if (!Top.IsEmpty())
 		{
-			float W, H;
-			const float TS = Canvas->ClipY / 1080.f;
-			GetTextSize(Top, W, H, GEngine->GetSmallFont(), 1.2f * TS);
-			DrawText(Top, FLinearColor(1.f, 1.f, 1.f, 0.75f), Canvas->ClipX - W - 20.f * TS, 16.f * TS, GEngine->GetSmallFont(), 1.2f * TS);
+			// left of the clock, so the messages keep their place under it
+			const FVector2D TS = TextSize(Top, LabStyle::Medium, 16.f);
+			Txt(Top, ChipLeft - TS.X - 16.f * Px, 36.f * Px, LabStyle::Medium, 16.f, Fade(HudText, 0.75f), true);
 		}
-	}
-	if (K && K->GetHurt() > 0.f)
-	{
-		// hit: a red edge that fades in about a second
-		const FLinearColor Red(0.6f, 0.f, 0.f, 0.35f * K->GetHurt());
-		const float E = Canvas->ClipY * 0.06f;
-		DrawRect(Red, 0, 0, Canvas->ClipX, E);
-		DrawRect(Red, 0, Canvas->ClipY - E, Canvas->ClipX, E);
-		DrawRect(Red, 0, E, E, Canvas->ClipY - 2 * E);
-		DrawRect(Red, Canvas->ClipX - E, E, E, Canvas->ClipY - 2 * E);
-	}
-	const bool bNotice = !Notice.IsEmpty() && GetWorld()->GetRealTimeSeconds() < NoticeUntil;
-	if (K && K->IsDown())
-	{
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		float W, H;
-		const FString T = bNotice ? Notice : K->IsBeingRevived() ? FLabSettings::L(TEXT("being helped up..."), TEXT("je wordt geholpen..."))      // "caught by the police" also shows while down
-		                                      : FLabSettings::L(TEXT("DOWN - wait for help, or Enter: start over"), TEXT("NEERGESCHOTEN - wacht op hulp, of Enter: opnieuw beginnen"));
-		GetTextSize(T, W, H, GEngine->GetLargeFont(), 2.f);
-		DrawText(T, FLinearColor(0.85f, 0.1f, 0.1f), (Canvas->ClipX - W) * 0.5f, Canvas->ClipY * 0.4f, GEngine->GetLargeFont(), 2.f);
-		return;
-	}
-	// what E does here, just under the crosshair's height (Rafi 1-12); a notice takes its place while it shows
-	if (const ULabPlayerComponent* LPP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LPP && !bNotice
-		&& !(GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() && GetOwningPlayerController()->GetViewTarget()->IsA<ALabPlanBoard>())
-		&& !(KeypadView && !KeypadView->IsActorBeingDestroyed() && GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() == KeypadView))
-	{
-		// five times a second is plenty (it looks through every actor near you)
-		if (GetWorld()->GetRealTimeSeconds() >= NextPromptAt)
-		{
-			NextPromptAt = GetWorld()->GetRealTimeSeconds() + 0.2;
-			CachedPrompt = LPP->GetInteractPrompt();
-		}
-		const FString& Prompt = CachedPrompt;
-		if (!Prompt.IsEmpty())
-		{
-			float W, H;
-			const float PS = Canvas->ClipY / 1080.f * 1.15f;
-			GetTextSize(Prompt, W, H, GEngine->GetMediumFont(), PS);
-			const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.62f;
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f), X - 12.f, Y - 6.f, W + 24.f, H + 12.f);
-			DrawText(Prompt, FLinearColor(1.f, 1.f, 1.f, 0.92f), X, Y, GEngine->GetMediumFont(), PS);
-		}
-	}
-	// heist: how close a guard is to spotting you (a thin bar that fills white -> amber -> red at the top), and once
-	// the alarm is on the countdown to the police
-	if (Hud != 2 && L)
-	{
-		const float TS = Canvas->ClipY / 1080.f;
-		const float S = L->GetSeen();
-		if (S > 0.02f)
-		{
-			const float W = 220.f * TS, Hh = 6.f * TS, X = (Canvas->ClipX - W) * 0.5f, Y = 64.f * TS;
-			const FLinearColor Col = S < 0.5f ? FMath::Lerp(FLinearColor(1.f, 1.f, 1.f, 0.8f), FLinearColor(1.f, 0.7f, 0.15f, 0.9f), S * 2.f)
-			                                  : FMath::Lerp(FLinearColor(1.f, 0.7f, 0.15f, 0.9f), FLinearColor(1.f, 0.1f, 0.05f, 1.f), (S - 0.5f) * 2.f);
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.4f), X - 2.f, Y - 2.f, W + 4.f, Hh + 4.f);
-			DrawRect(Col, X + W * (1.f - S) * 0.5f, Y, W * S, Hh);         // grows from the middle out
-			const FString T = S < 0.6f ? FLabSettings::L(TEXT("someone noticed something"), TEXT("iemand merkt iets"))
-			                           : FLabSettings::L(TEXT("you are being seen"), TEXT("je wordt gezien"));
-			float TW, TH;
-			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.1f * TS);
-			DrawText(T, Col, (Canvas->ClipX - TW) * 0.5f, Y + Hh + 6.f * TS, GEngine->GetSmallFont(), 1.1f * TS);
-		}
-		// taking loot: a bar where the E line stands
-		if (L->GetActionProgress() >= 0.f)
-		{
-			const float W = 260.f * TS, Hh = 8.f * TS, X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.62f;
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), X - 3.f, Y - 3.f, W + 6.f, Hh + 6.f);
-			DrawRect(FLinearColor(0.95f, 0.92f, 0.85f, 0.95f), X, Y, W * L->GetActionProgress(), Hh);
-		}
-		// what the bag on your back is worth
-		if (L->GetBagValue() > 0)
-		{
-			FString Num = FString::FromInt(L->GetBagValue());
-			for (int32 i = Num.Len() - 3; i > 0; i -= 3)
-			{
-				Num.InsertAt(i, TEXT("."));
-			}
-			const FString T = FString::Printf(TEXT("%s  \u20AC %s"), *FLabSettings::L(TEXT("Loot"), TEXT("Buit")), *Num);
-			float TW, TH;
-			GetTextSize(T, TW, TH, GEngine->GetMediumFont(), 1.0f * TS);
-			DrawText(T, FLinearColor(0.95f, 0.85f, 0.55f, 0.95f), Canvas->ClipX - TW - 24.f * TS, Canvas->ClipY - TH - 110.f * TS, GEngine->GetMediumFont(), 1.0f * TS);
-		}
-		const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
-		if (HS)
-		{
-			// the game clock, top right (Rafi 13-12: open by day, locked after closing time)
-			const FString T = FString::Printf(TEXT("%02d:%02d   %s"), (int32)HS->Hour, (int32)(FMath::Frac(HS->Hour) * 60.f),
-				HS->bMuseumClosed ? *FLabSettings::L(TEXT("museum closed"), TEXT("museum dicht")) : *FLabSettings::L(TEXT("museum open"), TEXT("museum open")));
-			float TW, TH;
-			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.2f * TS);
-			DrawText(T, FLinearColor(1.f, 1.f, 1.f, 0.8f), Canvas->ClipX - TW - 20.f * TS, 44.f * TS, GEngine->GetSmallFont(), 1.2f * TS);   // under the fps line
-		}
+		// the alarm: one block top centre with the time until the police are there and a line that runs out
 		if (HS && HS->IsAlarm())
 		{
-			const int32 Sec = FMath::CeilToInt(HS->PoliceIn());
-			const FString T = Sec > 0
-				? FString::Printf(TEXT("ALARM  -  %s %d:%02d"), *FLabSettings::L(TEXT("police in"), TEXT("politie over")), Sec / 60, Sec % 60)
-				: FLabSettings::L(TEXT("ALARM  -  the police are here"), TEXT("ALARM  -  de politie is er"));
-			const float Blink = 0.65f + 0.35f * FMath::Abs(FMath::Sin(GetWorld()->GetRealTimeSeconds() * 3.0));
-			float TW, TH;
-			GetTextSize(T, TW, TH, GEngine->GetMediumFont(), 1.2f * TS);
-			DrawText(T, FLinearColor(1.f, 0.12f, 0.08f, Blink), (Canvas->ClipX - TW) * 0.5f, 22.f * TS, GEngine->GetMediumFont(), 1.2f * TS);
+			const float Secs = HS->PoliceIn();
+			AlarmTotal = FMath::Max(AlarmTotal, Secs);
+			const bool bHere = Secs <= 0.f;
+			const FString Tag = bHere ? FLabSettings::L(TEXT("POLICE"), TEXT("POLITIE")) : TEXT("ALARM");
+			const FString Msg = bHere ? FLabSettings::L(TEXT("On the scene · get out of sight"), TEXT("Ter plaatse · ontsnap uit het zicht")) : FLabSettings::L(TEXT("Police in"), TEXT("Politie over"));
+			const int32 Sec = FMath::CeilToInt(Secs);
+			const FString Time = bHere ? FString() : FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
+			const FVector2D TgS = TextSize(Tag, LabStyle::Condensed, 30.f), MS = TextSize(Msg, LabStyle::Medium, 22.f), TiS = bHere ? FVector2D::ZeroVector : TextSize(Time, LabStyle::Condensed, 32.f);
+			const float H = 52.f * Px, TagW = TgS.X + 40.f * Px, BodyW = MS.X + TiS.X + (bHere ? 40.f : 54.f) * Px, X = (SW - TagW - BodyW) * 0.5f, Y = 22.f * Px;
+			if (bHere)
+			{
+				DrawRect(HudBlue, X, Y, TagW * 0.5f, H);
+				DrawRect(HudRed, X + TagW * 0.5f, Y, TagW * 0.5f, H);
+			}
+			else
+			{
+				DrawRect(HudRed, X, Y, TagW, H);
+			}
+			Txt(Tag, X + 20.f * Px, Y + (H - TgS.Y) * 0.5f, LabStyle::Condensed, 30.f, FLinearColor::White);
+			DrawRect(HudPanel, X + TagW, Y, BodyW, H);
+			Txt(Msg, X + TagW + 20.f * Px, Y + (H - MS.Y) * 0.5f, LabStyle::Medium, 22.f, HudText);
+			if (!bHere)
+			{
+				Txt(Time, X + TagW + 34.f * Px + MS.X, Y + (H - TiS.Y) * 0.5f, LabStyle::Condensed, 32.f, HudText);
+				DrawRect(HudRed, X + TagW, Y + H - 3.f * Px, BodyW * FMath::Clamp(Secs / FMath::Max(1.f, AlarmTotal), 0.f, 1.f), 3.f * Px);
+			}
+			if (!bWasAlarm && !HS->GetAlarmWhy().IsEmpty())
+			{
+				ShowNotice(TEXT("ALARM: ") + HS->GetAlarmWhy());
+			}
+			bWasAlarm = true;
+		}
+		else
+		{
+			AlarmTotal = 0.f;
+			bWasAlarm = false;
 		}
 	}
-	if (bNotice)
+	DrawMessages();
+	if (Hud == 0 && !bMapOpen && !bBoard)
 	{
-		float W, H;
-		const float NS = Canvas->ClipY / 1080.f * 1.3f;
-		GetTextSize(Notice, W, H, GEngine->GetMediumFont(), NS);
-		const float X = (Canvas->ClipX - W) * 0.5f, Y = Canvas->ClipY * 0.72f;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), X - 14.f, Y - 8.f, W + 28.f, H + 16.f);
-		DrawText(Notice, FLinearColor(1.f, 1.f, 1.f, 0.95f), X, Y, GEngine->GetMediumFont(), NS);
-	}
-	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetSaldo() > 0 && Hud == 0)
-	{
-		// step 4: what you earned (bottom left, over the keycard line)
-		const float CS = Canvas->ClipY / 1080.f;
-		DrawText(FString::Printf(TEXT("%s: EUR %d"), *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), LP->GetSaldo()), FLinearColor(0.85f, 1.f, 0.8f, 0.85f), 28.f * CS, Canvas->ClipY - 80.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
-	}
-	if (const ULabPlayerComponent* LP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LP && LP->GetCardLevel() > 0 && Hud == 0)
-	{
-		const float CS = Canvas->ClipY / 1080.f;
-		DrawText(FLabSettings::L(TEXT("Keycard: level %d"), TEXT("Pasje: niveau %d")).Replace(TEXT("%d"), *FString::FromInt(LP->GetCardLevel())), FLinearColor(0.75f, 0.9f, 1.f, 0.85f), 28.f * CS, Canvas->ClipY - 50.f * CS, GEngine->GetSmallFont(), 1.2f * CS);
+		// what to do now, under the minimap: read off the state of the heist (no mission script behind it)
+		if (HS && FLabSettings::GetInt(TEXT("minimap")) == 1)
+		{
+			const bool bHere = HS->IsAlarm() && HS->PoliceIn() <= 0.f;
+			const FString Goal = bHere ? FLabSettings::L(TEXT("Shake off the police"), TEXT("Schud de politie af"))
+				: HS->IsAlarm() ? FLabSettings::L(TEXT("Get away before the police arrive"), TEXT("Maak dat je wegkomt voor de politie er is"))
+				: L && L->GetBagValue() > 0 ? FLabSettings::L(TEXT("Take the loot to the fence"), TEXT("Breng de buit naar de heler"))
+				: HS->bMuseumClosed ? FLabSettings::L(TEXT("Get into the museum and take the loot"), TEXT("Kom het museum in en pak de buit"))
+				: FLabSettings::L(TEXT("Scout the museum: doors, cameras, guards"), TEXT("Verken het museum: deuren, camera's, bewakers"));
+			const FVector2D GS = TextSize(Goal, LabStyle::Medium, 20.f);
+			const float X = 18.f * Px, Y = 350.f * Px, W = GS.X + 34.f * Px, H = 62.f * Px;
+			DrawRect(HudPanel, X, Y, W, H);
+			DrawRect(HudAmber, X, Y, 3.f * Px, H);
+			Txt(FLabSettings::L(TEXT("GOAL"), TEXT("DOEL")), X + 18.f * Px, Y + 9.f * Px, LabStyle::Medium, 13.f, HudAmber);
+			Txt(Goal, X + 18.f * Px, Y + 28.f * Px, LabStyle::Medium, 20.f, HudText);
+		}
+		// how you move, when it matters to a guard (LabHeist sight: crouched 0.45x as fast noticed, running 1.6x)
+		if (const ACharacter* Ch = Cast<ACharacter>(Me); Ch && !Car && HS && (HS->bMuseumClosed || (L && L->GetSeen() > 0.02f)))
+		{
+			const bool bRun = Ch->GetVelocity().Size2D() > 350.f;
+			if (bRun || Ch->bIsCrouched)
+			{
+				Txt(Upper(bRun ? FLabSettings::L(TEXT("running · easy to spot"), TEXT("rennen · valt op")) : FLabSettings::L(TEXT("sneaking · harder to spot"), TEXT("sluipen · valt minder op"))),
+					24.f * Px, SH - 150.f * Px, LabStyle::Medium, 15.f, bRun ? HudAmber : HudDim, true);
+			}
+		}
+		DrawTeam();
 	}
 	if (bMapOpen || (Hud == 0 && FLabSettings::GetInt(TEXT("minimap")) == 1))
 	{
-		if (!GetOwningPlayerController() || !Cast<ALabPlanBoard>(GetOwningPlayerController()->GetViewTarget()))      // not over the plan board
+		if (!bBoard)      // not over the plan board
 		{
 			DrawMap(bMapOpen);
 		}
@@ -343,40 +722,124 @@ void ALabHUD::DrawHUD()
 	{
 		return;       // no crosshair over the map
 	}
-	if (!L || L->GetGearInHand() == INDEX_NONE)
+	float Bottom = SH - 24.f * Px;       // the bottom right column grows upwards: speed or ammo, then the bag
+	if (Car && Hud < 2)
 	{
-		return;
+		// at the wheel: the speed where the ammo would be; "get out" only the first seconds
+		if (!bWasCar)
+		{
+			CarSince = Now;
+		}
+		const FString Kmh = FString::FromInt(FMath::RoundToInt(Car->GetVelocity().Size() * 0.036f));
+		const FString Unit = FLabSettings::L(TEXT("km/h"), TEXT("km/u"));
+		const FVector2D KS = TextSize(Kmh, LabStyle::Condensed, 84.f), US = TextSize(Unit, LabStyle::Condensed, 34.f);
+		Txt(Kmh, SW - 28.f * Px - US.X - 8.f * Px - KS.X, Bottom - KS.Y, LabStyle::Condensed, 84.f, HudText, true);
+		Txt(Unit, SW - 28.f * Px - US.X, Bottom - US.Y - 10.f * Px, LabStyle::Condensed, 34.f, HudDim, true);
+		Bottom -= KS.Y + 12.f * Px;
+		if (Now - CarSince < 4.0)
+		{
+			const FString UseKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use")));
+			PromptRow({UseKey + TEXT(": ") + FLabSettings::L(TEXT("get out"), TEXT("uitstappen"))}, SW * 0.5f, SH - 116.f * Px, -1.f, UseKey);
+		}
 	}
-	if (K && K->IsInCover())
+	bWasCar = Car != nullptr;
+	const int32 Gear = L && !Car ? L->GetGearInHand() : INDEX_NONE;
+	if (Gear != LastGear)
 	{
-		const float Sc = Canvas->ClipY / 1080.f * 1.1f;
-		DrawText(FLabSettings::L(TEXT("in cover (%s: let go)"), TEXT("dekking (%s: los)")).Replace(TEXT("%s"), *FLabSettings::KeyText(FLabSettings::Key(TEXT("k_cover")))), FLinearColor(1.f, 1.f, 1.f, 0.7f), 40.f * Sc, Canvas->ClipY - 60.f * Sc, GEngine->GetMediumFont(), Sc);
+		LastGear = Gear;
+		GearSince = Now;
 	}
-	if (K && K->GetMag() >= 0 && Hud < 2)
+	// Rafi 16-12: the weapon's own name, not "rifle"
+	static const TCHAR* const GearName[3] = {TEXT("AR-15"), TEXT("Glock 17"), nullptr};
+	if (K && !Car && Gear != INDEX_NONE && K->GetMag() >= 0 && Hud < 2)
 	{
-		// ammo, bottom right: magazine / reserve (small, like a real HUD-less game would allow)
-		const float Sc = Canvas->ClipY / 1080.f * 1.4f;
-		// Rafi 30-11: also how many magazines are left: rounds in the gun, then one small bar per spare magazine
-		const FString T = K->IsReloading() ? FLabSettings::L(TEXT("reloading..."), TEXT("herladen...")) : FString::Printf(TEXT("%d"), K->GetMag());
-		float W, H;
-		GetTextSize(T, W, H, GEngine->GetMediumFont(), Sc);
-		const int32 Size = FMath::Max(1, K->GetMagSize());
+		// ammo, bottom right: the rounds in the gun large, the magazine's size beside it, one bar per spare magazine
+		const int32 Size = FMath::Max(1, K->GetMagSize()), Mag = K->GetMag();
 		const int32 Mags = (K->GetReserve() + Size - 1) / Size;          // a part-full last one counts as a magazine
-		const float BarW = 6.f * Sc, BarH = 16.f * Sc, Gap = 4.f * Sc;
-		const float BarsW = Mags * (BarW + Gap);
-		const float X = Canvas->ClipX - W - BarsW - 52.f * Sc, Y = Canvas->ClipY - H - 30.f * Sc;
-		DrawText(T, FLinearColor(0.f, 0.f, 0.f, 0.6f), X + 2, Y + 2, GEngine->GetMediumFont(), Sc);
-		DrawText(T, K->GetMag() == 0 ? FLinearColor(1.f, 0.3f, 0.2f) : FLinearColor(1.f, 1.f, 1.f, 0.9f), X, Y, GEngine->GetMediumFont(), Sc);
+		const FLinearColor NumCol = Mag == 0 ? HudRed : Mag * 5 <= Size ? HudAmber : HudText;
+		const float R = SW - 28.f * Px;
+		const float BarW = 9.f * Px, BarH = 22.f * Px, Gap = 5.f * Px;
 		for (int32 i = 0; i < Mags; ++i)
 		{
-			const float BX = X + W + 12.f * Sc + i * (BarW + Gap), BY = Y + (H - BarH) * 0.5f;
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), BX + 1, BY + 1, BarW, BarH);
-			DrawRect(Mags == 1 ? FLinearColor(1.f, 0.6f, 0.2f, 0.9f) : FLinearColor(1.f, 1.f, 1.f, 0.85f), BX, BY, BarW, BarH);
+			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), R - (i + 1) * (BarW + Gap) + Gap + 1.f, Bottom - BarH + 1.f, BarW, BarH);
+			DrawRect(Mags == 1 ? HudAmber : HudText, R - (i + 1) * (BarW + Gap) + Gap, Bottom - BarH, BarW, BarH);
 		}
-		if (Mags == 0 && K->GetMag() >= 0)
+		if (Mags == 0)
 		{
-			DrawText(FLabSettings::L(TEXT("no magazines left"), TEXT("geen magazijnen meer")), FLinearColor(1.f, 0.3f, 0.2f, 0.9f), X + W + 12.f * Sc, Y + H * 0.2f, GEngine->GetSmallFont(), Sc);
+			const FString T = Upper(FLabSettings::L(TEXT("no magazines left"), TEXT("geen magazijnen meer")));
+			const FVector2D TS = TextSize(T, LabStyle::Medium, 15.f);
+			Txt(T, R - TS.X, Bottom - TS.Y, LabStyle::Medium, 15.f, HudRed, true);
 		}
+		Bottom -= BarH + 6.f * Px;
+		const FString Of = FString::Printf(TEXT("/ %d"), Size), Num = FString::FromInt(Mag);
+		const FVector2D OS = TextSize(Of, LabStyle::Condensed, 34.f), NS = TextSize(Num, LabStyle::Condensed, 84.f);
+		Txt(Of, R - OS.X, Bottom - OS.Y - 8.f * Px, LabStyle::Condensed, 34.f, HudDim, true);
+		Txt(Num, R - OS.X - 8.f * Px - NS.X, Bottom - NS.Y, LabStyle::Condensed, 84.f, NumCol, true);
+		Bottom -= NS.Y;
+		const FString Name = K->IsReloading() ? Upper(FLabSettings::L(TEXT("reloading"), TEXT("herladen"))) : FString(GearName[FMath::Clamp(Gear, 0, 1)]).ToUpper();
+		const FVector2D NmS = TextSize(Name, LabStyle::Medium, 15.f);
+		Txt(Name, R - NmS.X, Bottom - NmS.Y, LabStyle::Medium, 15.f, K->IsReloading() ? HudAmber : HudDim, true);
+		Bottom -= NmS.Y + 14.f * Px;
+		if (Mag == 0 && Mags > 0 && !K->IsReloading())
+		{
+			const FString RKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_reload")));
+			PromptRow({RKey + TEXT(": ") + FLabSettings::L(TEXT("reload"), TEXT("herladen"))}, SW * 0.5f, SH * 0.5f + 90.f * Px, -1.f, RKey);
+		}
+	}
+	if (L && L->GetBagValue() > 0 && Hud < 2)
+	{
+		// the bag on your back: what is in it (this is all that stays on screen while you carry it)
+		const FString V = Euro(L->GetBagValue()), Sub = Upper(FLabSettings::L(TEXT("in the bag"), TEXT("in de tas")));
+		const FVector2D VS = TextSize(V, LabStyle::Condensed, 30.f), SS = TextSize(Sub, LabStyle::Medium, 15.f);
+		const float W = FMath::Max(VS.X, SS.X) + 70.f * Px, H = 64.f * Px, X = SW - 28.f * Px - W, Y = Bottom - H;
+		DrawRect(HudPanel, X, Y, W, H);
+		Icon(1, X + 14.f * Px, Y + 17.f * Px, 30.f * Px, HudAmber);
+		Txt(V, X + 56.f * Px, Y + 7.f * Px, LabStyle::Condensed, 30.f, HudText);
+		Txt(Sub, X + 56.f * Px, Y + 40.f * Px, LabStyle::Medium, 15.f, HudDim);
+	}
+	if (L && !Car && Hud < 2 && Now - GearSince < 2.0 && GearSince > 0.0)
+	{
+		// Rafi 16-12: what is on 1, 2 and 3 bottom centre, for two seconds after you switch
+		const FString Names[3] = {GearName[0], GearName[1], FLabSettings::L(TEXT("Torch"), TEXT("Zaklamp"))};
+		const TCHAR* const Keys[3] = {TEXT("k_gear1"), TEXT("k_gear2"), TEXT("k_gear3")};
+		float W = 0.f, Ws[3];
+		for (int32 i = 0; i < 3; ++i)
+		{
+			Ws[i] = KeyCapWidth(FLabSettings::KeyText(FLabSettings::Key(Keys[i])), 28.f * Px) + TextSize(Names[i], LabStyle::Medium, 17.f).X + 32.f * Px;
+			W += Ws[i] + (i ? 6.f * Px : 0.f);
+		}
+		float X = (SW - W) * 0.5f;
+		const float H = 44.f * Px, Y = SH - 28.f * Px - H;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const bool bOn = i == Gear;
+			DrawRect(HudPanel, X, Y, Ws[i], H);
+			if (bOn)
+			{
+				DrawRect(HudAmber, X, Y + H - 2.f * Px, Ws[i], 2.f * Px);
+			}
+			const float KW = KeyCap(FLabSettings::KeyText(FLabSettings::Key(Keys[i])), X + 12.f * Px, Y + 8.f * Px, 28.f * Px, bOn ? HudText : HudDim);
+			Txt(Names[i], X + 20.f * Px + KW, Y + (H - TextSize(Names[i], LabStyle::Medium, 17.f).Y) * 0.5f, LabStyle::Medium, 17.f, bOn ? HudText : HudDim);
+			X += Ws[i] + 6.f * Px;
+		}
+	}
+	if (K && !Car)
+	{
+		// "in cover (Q: let go)" stayed for as long as you were in cover: now the first 4 seconds
+		if (K->IsInCover() != bWasCover)
+		{
+			bWasCover = K->IsInCover();
+			CoverSince = Now;
+		}
+		if (bWasCover && Now - CoverSince < 4.0)
+		{
+			const FString CKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_cover")));
+			PromptRow({CKey + TEXT(": ") + FLabSettings::L(TEXT("leave cover"), TEXT("uit dekking"))}, SW * 0.5f, SH - 172.f * Px, -1.f, CKey);
+		}
+	}
+	if (!L || Car || L->GetGearInHand() == INDEX_NONE)
+	{
+		return;
 	}
 	const float S = Canvas->ClipY / 1080.f;           // same size on every screen height
 	if (L->GetScopeAlpha() > 0.9f)
@@ -553,7 +1016,10 @@ void ALabHUD::DrawMap(bool bFull)
 	DrawText(TEXT("N"), Cyan, X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
 	if (!bFull)
 	{
-		DrawText(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))) + FLabSettings::L(TEXT(": map"), TEXT(": kaart")), FLinearColor(1.f, 1.f, 1.f, 0.7f), X, Y + Size + 6.f * S, Font, S);
+		Px = Canvas->ClipY / 1080.f;
+		DrawRect(HudPanel, X, Y + Size, Size, 32.f * Px);
+		const float KW = KeyCap(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))), X + 8.f * Px, Y + Size + 5.f * Px, 22.f * Px, HudDim);
+		Txt(FLabSettings::L(TEXT("MAP"), TEXT("KAART")), X + 18.f * Px + KW, Y + Size + 8.f * Px, LabStyle::Medium, 14.f, HudDim);
 		return;
 	}
 	// legend, right of the map
@@ -588,8 +1054,41 @@ void ALabHUD::DrawMap(bool bFull)
 
 void ALabHUD::ShowNotice(const FString& Text, float Seconds)
 {
-	Notice = Text;
-	NoticeUntil = GetWorld()->GetRealTimeSeconds() + Seconds;
+	const double Until = GetWorld()->GetRealTimeSeconds() + FMath::Max(Seconds, 4.f);
+	FString Head, Body;
+	// what somebody says (Guard: "Put that weapon away, please!", the police's shout) is a subtitle with the speaker
+	if (Text.Split(TEXT(": \""), &Head, &Body) && Body.EndsWith(TEXT("\"")))
+	{
+		SubSpeaker = Head;
+		SubLine = Body.LeftChop(1);
+		SubUntil = Until;
+		return;
+	}
+	if (Text.StartsWith(TEXT("POLI")))
+	{
+		SubSpeaker = FLabSettings::L(TEXT("Officer"), TEXT("Agent"));
+		SubLine = Text;
+		SubUntil = Until;
+		return;
+	}
+	// the rest: a short message top right; "In the bag: golden chalice" gets its part before the colon as a small heading
+	FLabToast T;
+	T.Until = Until;
+	if (!Text.Split(TEXT(": "), &T.Head, &T.Body))
+	{
+		T.Body = Text;
+	}
+	T.bAlert = T.Head == TEXT("ALARM");
+	if (Text.StartsWith(FLabSettings::L(TEXT("The note says: "), TEXT("Op het briefje staat: "))))
+	{
+		NotedCode = T.Body;       // shown again at the keypad
+	}
+	if (Toasts.Num() && Toasts.Last().Body == T.Body)
+	{
+		Toasts.Last().Until = Until;      // the same thing again (E pressed twice): no second line
+		return;
+	}
+	Toasts.Add(T);
 }
 
 void ALabHUD::OpenKeypad(AMuseumDoor* Door)

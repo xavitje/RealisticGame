@@ -1,4 +1,5 @@
 #include "LabCombatComponent.h"
+#include "InputTriggers.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
@@ -232,7 +233,11 @@ void ULabCombatComponent::MapKeys()
 	Context->MapKey(FireAction, FLabSettings::Key(TEXT("k_fire")));
 	Context->MapKey(ReloadAction, FLabSettings::Key(TEXT("k_reload")));
 	Context->MapKey(CoverAction, FLabSettings::Key(TEXT("k_cover")));
-	Context->MapKey(RespawnAction, EKeys::Enter);
+	// Rafi 16-12 (HUD): starting over is Enter held for a second, never by accident; the HUD draws the ring
+	UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
+	Hold->HoldTimeThreshold = 1.f;
+	Hold->bIsOneShot = true;
+	Context->MapKey(RespawnAction, EKeys::Enter).Triggers.Add(Hold);
 	Context->MapKey(DodgeAction, FLabSettings::Key(TEXT("k_dodge")));
 	Context->MapKey(WhistleAction, FLabSettings::Key(TEXT("k_whistle")));
 	Context->MapKey(CarryAction, FLabSettings::Key(TEXT("k_carry")));
@@ -266,7 +271,7 @@ void ULabCombatComponent::BindInput()
 	LampAction = NewObject<UInputAction>(this, TEXT("IA_LabLamp"));
 	MapKeys();
 	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
-	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
+	In->BindAction(RespawnAction, ETriggerEvent::Triggered, this, &ULabCombatComponent::RequestRespawn);
 	In->BindAction(CoverAction, ETriggerEvent::Started, this, &ULabCombatComponent::ToggleCover);
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
 	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
