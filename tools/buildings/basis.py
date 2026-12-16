@@ -61,6 +61,8 @@ def parse():
     ap.add_argument("--export", action="store_true", help="also write unreal/export/basis/ (use --cams none to skip renders)")
     ap.add_argument("--gang", action="store_true", help="stap 20 proposal: a hallway from the front door, the kelder stair "
                     "under the house stair, open treads and handrails (renders only until Rafi approves)")
+    ap.add_argument("--planbord", action="store_true", help="stap 40 proposal: the plan board on the woonkamer's back wall "
+                    "(with --gang; renders only until Rafi approves)")
     return ap.parse_args(argv)
 
 
@@ -660,6 +662,10 @@ def main():
     inside = shell(ox, m, mats, coll) + furnish(ox, m, coll) + garden(ox, m, coll)
     if GANG:
         inside += gang_bg(ox, house, m, mats, coll)
+    if a.planbord:
+        sys.path.insert(0, str(ROOT / "tools" / "props"))
+        import planbord
+        planbord.build(coll, (ox + 3.85, LEVEL[1] + 1.52), 4.35)        # Gang_hall's room face
     try:                                         # the free models, for the renders (the house renders without them)
         sys.path.insert(0, str(ROOT / "tools" / "buildings"))
         import museum_props
@@ -696,6 +702,8 @@ def main():
         "entree": ((ox + 1.45, 3.9, LEVEL[1] + 1.6), (ox + 0.75, Y0 + 0.4, LEVEL[1] + 0.95), 16),     # meterkast, coats, mat
         "hal": ((ox + 0.35, 4.95, LEVEL[1] + 1.6), (ox + 4.6, 5.2, LEVEL[1] + 1.1), 16),
         "trap_op": ((ox + 3.0, 9.0, LEVEL[1] + 1.6), (ox + 4.1, 6.0, LEVEL[1] + 2.4), 18),
+        "planbord_kamer": ((ox + 3.75, 0.62, LEVEL[1] + 1.6), (ox + 4.12, 4.35, LEVEL[1] + 1.2), 27),
+        "planbord_dicht": ((ox + 3.42, 3.44, LEVEL[1] + 1.42), (ox + 3.66, 4.35, LEVEL[1] + 1.52), 30),
         "kelder_trap": ((ox + 4.05, 5.75, LEVEL[1] + 1.5), (ox + 4.05, 8.0, LEVEL[0] + 0.3), 16),
     }
     if a.export:
@@ -715,7 +723,7 @@ def main():
             continue
         loc, tgt, f = cams[name]
         st.camera(sc, name, loc, tgt, f)
-        st.render(sc, name, out, rng, a.look, meta)
+        st.render(sc, name, out, rng, a.look, meta, {"planbord_kamer": 0.1, "planbord_dicht": 1.35}.get(name, 0.0))
     if a.save:
         p = ROOT / "assets" / "buildings" / "basis.blend"
         p.parent.mkdir(parents=True, exist_ok=True)

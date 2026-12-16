@@ -197,7 +197,8 @@ def relief_lod(sc):
     return n
 
 
-def render(sc, name, out, rng, look, meta):
+def render(sc, name, out, rng, look, meta, ev_extra=0.0):
+    """ev_extra: on top of the automatic exposure, for a frame full of white paper (metered to grey otherwise)."""
     exr = out / f"{name}.exr"
     sc.render.filepath = str(exr)
     near = relief_lod(sc)
@@ -212,7 +213,7 @@ def render(sc, name, out, rng, look, meta):
     rgb = px.reshape(h, w, 4)[::-1, :, :3].copy()
     bpy.data.images.remove(im)
     graded, ev, gain = rs.grade(rgb, rng)
-    rs.save_graded(sc, graded, out / f"{name}.png", look)
+    rs.save_graded(sc, graded * 2.0 ** ev_extra, out / f"{name}.png", look)
     (out / f"{name}.json").write_text(json.dumps(dict(meta, seconds=round(dt, 1), exposure_ev=round(ev, 2)), indent=1))
     print(f"[street] {name}: {dt:.1f} s, exposure {ev:+.2f} EV", flush=True)
 
