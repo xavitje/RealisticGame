@@ -182,6 +182,20 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 			*T.GetScale3D().ToString(), bHit && H.GetActor() ? *FString::Printf(TEXT("%s at %.0f cm"), *H.GetActor()->GetName(), H.Distance) : TEXT("nothing"));
 	}
 	Before = PC->GetViewTarget();
+	if (APawn* Body = PC->GetPawn())
+	{
+		TArray<AActor*> Own;
+		Body->GetAttachedActors(Own, true, true);
+		Own.Add(Body);
+		for (AActor* A : Own)
+		{
+			if (!PC->HiddenActors.Contains(A))
+			{
+				PC->HiddenActors.Add(A);
+				Hid.Add(A);
+			}
+		}
+	}
 	PC->SetViewTargetWithBlend(this, 0.35f, VTBlend_EaseInOut, 2.f);
 	Input = CreateWidget<ULabKeypadInput>(PC, ULabKeypadInput::StaticClass());
 	Input->View = this;
@@ -204,6 +218,11 @@ void ALabKeypadView::End()
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
+		for (const TWeakObjectPtr<AActor>& A : Hid)
+		{
+			PC->HiddenActors.Remove(A.Get());
+		}
+		Hid.Reset();
 		if (PC->GetPawn())
 		{
 			PC->SetViewTargetWithBlend(Before.IsValid() ? Before.Get() : PC->GetPawn(), 0.3f, VTBlend_EaseInOut, 2.f);

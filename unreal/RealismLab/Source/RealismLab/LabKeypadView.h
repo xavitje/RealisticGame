@@ -44,6 +44,7 @@ private:
 	UPROPERTY() TObjectPtr<UPointLightComponent> Led[2];
 	UPROPERTY() TObjectPtr<class ULabKeypadInput> Input;
 	TWeakObjectPtr<APlayerController> Player;
+	TArray<TWeakObjectPtr<AActor>> Hid;     // your own body and what hangs on it: close to the wall it fills the view
 	TWeakObjectPtr<AActor> Before;   // what the player looked through: the pawn, or the first person camera
 	TWeakObjectPtr<AMuseumDoor> Door;
 	TWeakObjectPtr<AActor> Pad;

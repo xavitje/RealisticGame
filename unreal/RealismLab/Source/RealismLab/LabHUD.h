@@ -51,6 +51,7 @@ private:
 	double CarriedSince = -100.0, CoverSince = -100.0, GearSince = -100.0, CarSince = -100.0;
 	bool bWasCarried = false, bWasCover = false, bWasCar = false, bWasAlarm = false;
 	int32 LastGear = INDEX_NONE;
+	bool bCaught = false;             // down, and the police have been: the heist is over
 	float AlarmTotal = 0.f;
 	float Px = 1.f;                   // screen pixels per pixel of a 1080 high screen
 	FVector2D TextSize(const FString& T, int32 Weight, float Size) const;

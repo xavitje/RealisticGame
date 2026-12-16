@@ -34,6 +34,20 @@ namespace
 	const FLinearColor HudRed(0.78f, 0.065f, 0.028f);            // #E5482F
 	const FLinearColor HudBlue(0.078f, 0.275f, 0.807f);          // #4F8FE8
 	const FLinearColor HudPanel(0.004f, 0.005f, 0.004f, 0.80f);
+
+	// FCanvasTextItem draws nothing without a UFont, and LabStyle's fonts are loose .ttf files: an empty runtime font gets it
+	// past that check, the glyphs still come from the FSlateFontInfo
+	const UFont* CanvasFont()
+	{
+		static UFont* F = nullptr;
+		if (!F)
+		{
+			F = NewObject<UFont>(GetTransientPackage());
+			F->FontCacheType = EFontCacheType::Runtime;
+			F->AddToRoot();
+		}
+		return F;
+	}
 }
 
 // sizes are in pixels on a 1080 high screen (as in the mockups); a Slate font size is in points (x 0.75)
@@ -46,6 +60,7 @@ FVector2D ALabHUD::TextSize(const FString& T, int32 Weight, float Size) const
 void ALabHUD::Txt(const FString& T, float X, float Y, int32 Weight, float Size, const FLinearColor& C, bool bShadow)
 {
 	FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(T), LabStyle::Font((LabStyle::EWeight)Weight, Size * 0.75f * Px), C);
+	Item.Font = CanvasFont();
 	if (bShadow)
 	{
 		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.7f));
@@ -151,13 +166,17 @@ void ALabHUD::PromptRow(const TArray<FString>& Segs, float CX, float Y, float Pr
 		else
 		{
 			const float KW = KeyCapWidth(S.Key, KH);
-			const bool bRing = i == 0 && Progress >= 0.f;
+			const bool bHold = i == 0 && Progress >= 0.f, bRing = bHold && KW <= KH + 1.f;      // "Enter" does not fit in the ring
 			KeyCap(S.Key, TX, Y + (H - KH) * 0.5f, KH, HudText, !bRing);
 			if (bRing)
 			{
 				const FVector2D Mid(TX + KW * 0.5f, Y + H * 0.5f);
 				Arc(Mid, 23.f * Px, 0.f, 360.f, 3.f * Px, FLinearColor(0.84f, 0.83f, 0.79f, 0.25f));
 				Arc(Mid, 23.f * Px, 0.f, 360.f * FMath::Clamp(Progress, 0.f, 1.f), 4.f * Px, HudAmber);
+			}
+			else if (bHold)
+			{
+				DrawRect(HudAmber, X, Y + H - 4.f * Px, S.W * FMath::Clamp(Progress, 0.f, 1.f), 4.f * Px);
 			}
 			TX += KW;
 		}
@@ -259,6 +278,7 @@ void ALabHUD::DrawLoading(int32 Wanting, bool bStreamed, double Now)
 	auto Text = [&](const FString& T, LabStyle::EWeight Wt, float Size, const FLinearColor& Col, float Y)
 	{
 		FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(T), LabStyle::Font(Wt, Size * S), Col);
+		Item.Font = CanvasFont();
 		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.6f));
 		Canvas->DrawItem(Item);
 	};
@@ -347,7 +367,7 @@ void ALabHUD::DrawHUD()
 	// Rafi 2-12 settings: HUD Full (0) / Minimal (1) / Off (2)
 	const int32 Hud = FLabSettings::GetInt(TEXT("hud"));
 	auto Fade = [](const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, C.A * A); };
-	auto Upper = [](const FString& S) { return S.ToUpper(); };
+	auto Upper = [](const FString& S) { return FText::FromString(S).ToUpper().ToString(); };      // FString::ToUpper leaves é alone
 	auto Euro = [](int32 V)
 	{
 		FString Num = FString::FromInt(V);
@@ -465,9 +485,8 @@ void ALabHUD::DrawHUD()
 	{
 		// down: who of the crew is nearest, and Enter held for a second starts over (so never by accident)
 		DrawRect(FLinearColor(0.02f, 0.f, 0.f, 0.62f), 0, 0, SW, SH);
-		const bool bCaught = Toasts.Num() > 0;      // "caught by the police" arrives as a message while down
-		const FString Title = bCaught ? Upper(Toasts.Last().Body) : K->IsBeingRevived() ? FLabSettings::L(TEXT("BEING HELPED UP"), TEXT("JE WORDT GEHOLPEN")) : FLabSettings::L(TEXT("DOWN"), TEXT("NEERGESCHOTEN"));
-		const float TSz = bCaught ? 64.f : 110.f;
+		const FString Title = bCaught ? FLabSettings::L(TEXT("CAUGHT BY THE POLICE"), TEXT("GEPAKT DOOR DE POLITIE")) : K->IsBeingRevived() ? FLabSettings::L(TEXT("BEING HELPED UP"), TEXT("JE WORDT GEHOLPEN")) : FLabSettings::L(TEXT("DOWN"), TEXT("NEERGESCHOTEN"));
+		const float TSz = bCaught ? 84.f : 110.f;
 		const FVector2D TS = TextSize(Title, LabStyle::Condensed, TSz);
 		Txt(Title, (SW - TS.X) * 0.5f, SH * 0.37f, LabStyle::Condensed, TSz, bCaught ? HudBlue : HudRed, true);
 		FString Closest;
@@ -492,6 +511,7 @@ void ALabHUD::DrawHUD()
 		DrawTeam();
 		return;
 	}
+	bCaught = false;
 	const AActor* View = PC ? PC->GetViewTarget() : nullptr;
 	if (KeypadView && !KeypadView->IsActorBeingDestroyed() && View == KeypadView)
 	{
@@ -605,8 +625,8 @@ void ALabHUD::DrawHUD()
 				: S < 0.6f ? FLabSettings::L(TEXT("a guard noticed something"), TEXT("een bewaker merkt iets"))
 				: FLabSettings::L(TEXT("a guard sees you"), TEXT("een bewaker ziet je")));
 			const FVector2D TS = TextSize(T, LabStyle::SemiBold, 17.f);
-			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.7f), (SW - TS.X) * 0.5f - 14.f * Px, SH * 0.5f + 150.f * Px, TS.X + 28.f * Px, TS.Y + 12.f * Px);
-			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f + 156.f * Px, LabStyle::SemiBold, 17.f, Col);
+			DrawRect(FLinearColor(0.002f, 0.002f, 0.002f, 0.7f), (SW - TS.X) * 0.5f - 14.f * Px, SH * 0.5f - 184.f * Px, TS.X + 28.f * Px, TS.Y + 12.f * Px);
+			Txt(T, (SW - TS.X) * 0.5f, SH * 0.5f - 178.f * Px, LabStyle::SemiBold, 17.f, Col);
 		}
 	}
 	if (Hud != 2)
@@ -737,9 +757,11 @@ void ALabHUD::DrawHUD()
 		const FString Kmh = FString::FromInt(FMath::RoundToInt(Car->GetVelocity().Size() * 0.036f));
 		const FString Unit = FLabSettings::L(TEXT("km/h"), TEXT("km/u"));
 		const FVector2D KS = TextSize(Kmh, LabStyle::Condensed, 84.f), US = TextSize(Unit, LabStyle::Condensed, 34.f);
-		Txt(Kmh, SW - 28.f * Px - US.X - 8.f * Px - KS.X, Bottom - KS.Y, LabStyle::Condensed, 84.f, HudText, true);
-		Txt(Unit, SW - 28.f * Px - US.X, Bottom - US.Y - 10.f * Px, LabStyle::Condensed, 34.f, HudDim, true);
-		Bottom -= KS.Y + 12.f * Px;
+		const float H = 88.f * Px, W = FMath::Max(190.f * Px, KS.X + US.X + 44.f * Px), Y = Bottom - H, R = SW - 42.f * Px;
+		DrawRect(HudPanel, SW - 24.f * Px - W, Y, W, H);
+		Txt(Kmh, R - US.X - 8.f * Px - KS.X, Y - 11.f * Px, LabStyle::Condensed, 84.f, HudText);      // -11: the empty space above the digits
+		Txt(Unit, R - US.X, Y + 39.f * Px, LabStyle::Condensed, 34.f, HudDim);
+		Bottom -= H + 8.f * Px;
 		if (Now - CarSince < 4.0)
 		{
 			const FString UseKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use")));
@@ -761,33 +783,31 @@ void ALabHUD::DrawHUD()
 		const int32 Size = FMath::Max(1, K->GetMagSize()), Mag = K->GetMag();
 		const int32 Mags = (K->GetReserve() + Size - 1) / Size;          // a part-full last one counts as a magazine
 		const FLinearColor NumCol = Mag == 0 ? HudRed : Mag * 5 <= Size ? HudAmber : HudText;
-		const float R = SW - 28.f * Px;
+		const FString Name = K->IsReloading() ? Upper(FLabSettings::L(TEXT("reloading"), TEXT("herladen"))) : FString(GearName[FMath::Clamp(Gear, 0, 1)]).ToUpper();
+		const FString Of = FString::Printf(TEXT("/ %d"), Size), Num = FString::FromInt(Mag);
+		const FString None = Upper(FLabSettings::L(TEXT("no magazines left"), TEXT("geen magazijnen meer")));
+		const FVector2D OS = TextSize(Of, LabStyle::Condensed, 34.f), NS = TextSize(Num, LabStyle::Condensed, 84.f);
+		const FVector2D NmS = TextSize(Name, LabStyle::SemiBold, 20.f), NoS = TextSize(None, LabStyle::Medium, 15.f);
 		const float BarW = 9.f * Px, BarH = 22.f * Px, Gap = 5.f * Px;
+		const float H = 146.f * Px, Y = Bottom - H, R = SW - 42.f * Px;
+		const float W = FMath::Max(FMath::Max(176.f * Px, NS.X + OS.X + 44.f * Px), FMath::Max3<float>(NmS.X, Mags == 0 ? NoS.X : 0.f, Mags * (BarW + Gap)) + 36.f * Px);
+		DrawRect(HudPanel, SW - 24.f * Px - W, Y, W, H);
+		Txt(Name, R - NmS.X, Y + 9.f * Px, LabStyle::SemiBold, 20.f, K->IsReloading() ? HudAmber : HudText);
+		Txt(Num, R - OS.X - 8.f * Px - NS.X, Y + 18.f * Px, LabStyle::Condensed, 84.f, NumCol);
+		Txt(Of, R - OS.X, Y + 68.f * Px, LabStyle::Condensed, 34.f, HudDim);
 		for (int32 i = 0; i < Mags; ++i)
 		{
-			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.5f), R - (i + 1) * (BarW + Gap) + Gap + 1.f, Bottom - BarH + 1.f, BarW, BarH);
-			DrawRect(Mags == 1 ? HudAmber : HudText, R - (i + 1) * (BarW + Gap) + Gap, Bottom - BarH, BarW, BarH);
+			DrawRect(Mags == 1 ? HudAmber : HudText, R - (i + 1) * (BarW + Gap) + Gap, Y + 112.f * Px, BarW, BarH);
 		}
 		if (Mags == 0)
 		{
-			const FString T = Upper(FLabSettings::L(TEXT("no magazines left"), TEXT("geen magazijnen meer")));
-			const FVector2D TS = TextSize(T, LabStyle::Medium, 15.f);
-			Txt(T, R - TS.X, Bottom - TS.Y, LabStyle::Medium, 15.f, HudRed, true);
+			Txt(None, R - NoS.X, Y + 114.f * Px, LabStyle::Medium, 15.f, HudRed);
 		}
-		Bottom -= BarH + 6.f * Px;
-		const FString Of = FString::Printf(TEXT("/ %d"), Size), Num = FString::FromInt(Mag);
-		const FVector2D OS = TextSize(Of, LabStyle::Condensed, 34.f), NS = TextSize(Num, LabStyle::Condensed, 84.f);
-		Txt(Of, R - OS.X, Bottom - OS.Y - 8.f * Px, LabStyle::Condensed, 34.f, HudDim, true);
-		Txt(Num, R - OS.X - 8.f * Px - NS.X, Bottom - NS.Y, LabStyle::Condensed, 84.f, NumCol, true);
-		Bottom -= NS.Y;
-		const FString Name = K->IsReloading() ? Upper(FLabSettings::L(TEXT("reloading"), TEXT("herladen"))) : FString(GearName[FMath::Clamp(Gear, 0, 1)]).ToUpper();
-		const FVector2D NmS = TextSize(Name, LabStyle::Medium, 15.f);
-		Txt(Name, R - NmS.X, Bottom - NmS.Y, LabStyle::Medium, 15.f, K->IsReloading() ? HudAmber : HudDim, true);
-		Bottom -= NmS.Y + 14.f * Px;
+		Bottom -= H + 8.f * Px;
 		if (Mag == 0 && Mags > 0 && !K->IsReloading())
 		{
 			const FString RKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_reload")));
-			PromptRow({RKey + TEXT(": ") + FLabSettings::L(TEXT("reload"), TEXT("herladen"))}, SW * 0.5f, SH * 0.5f + 90.f * Px, -1.f, RKey);
+			PromptRow({RKey + TEXT(": ") + FLabSettings::L(TEXT("reload"), TEXT("herladen"))}, SW * 0.5f, SH * 0.62f + 64.f * Px, -1.f, RKey);      // under the action line
 		}
 	}
 	if (L && L->GetBagValue() > 0 && Hud < 2)
@@ -795,7 +815,7 @@ void ALabHUD::DrawHUD()
 		// the bag on your back: what is in it (this is all that stays on screen while you carry it)
 		const FString V = Euro(L->GetBagValue()), Sub = Upper(FLabSettings::L(TEXT("in the bag"), TEXT("in de tas")));
 		const FVector2D VS = TextSize(V, LabStyle::Condensed, 30.f), SS = TextSize(Sub, LabStyle::Medium, 15.f);
-		const float W = FMath::Max(VS.X, SS.X) + 70.f * Px, H = 64.f * Px, X = SW - 28.f * Px - W, Y = Bottom - H;
+		const float W = FMath::Max(VS.X, SS.X) + 70.f * Px, H = 64.f * Px, X = SW - 24.f * Px - W, Y = Bottom - H;
 		DrawRect(HudPanel, X, Y, W, H);
 		Icon(1, X + 14.f * Px, Y + 17.f * Px, 30.f * Px, HudAmber);
 		Txt(V, X + 56.f * Px, Y + 7.f * Px, LabStyle::Condensed, 30.f, HudText);
@@ -838,7 +858,7 @@ void ALabHUD::DrawHUD()
 		if (bWasCover && Now - CoverSince < 4.0)
 		{
 			const FString CKey = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_cover")));
-			PromptRow({CKey + TEXT(": ") + FLabSettings::L(TEXT("leave cover"), TEXT("uit dekking"))}, SW * 0.5f, SH - 172.f * Px, -1.f, CKey);
+			PromptRow({CKey + TEXT(": ") + FLabSettings::L(TEXT("leave cover"), TEXT("uit dekking"))}, SW * 0.5f, SH - 236.f * Px, -1.f, CKey);      // above a subtitle
 		}
 	}
 	if (!L || Car || L->GetGearInHand() == INDEX_NONE)
@@ -1017,7 +1037,7 @@ void ALabHUD::DrawMap(bool bFull)
 	FCanvasTriangleItem Arrow(Tip, L, R, GWhiteTexture);
 	Arrow.SetColor(FLinearColor(1.f, 1.f, 1.f, 1.f));
 	Canvas->DrawItem(Arrow);
-	DrawText(TEXT("N"), Cyan, X + Size * 0.5f - 5.f * S, Y + 4.f * S, GEngine->GetMediumFont(), (bFull ? 1.2f : 0.8f) * S);
+	Txt(TEXT("N"), X + (Size - TextSize(TEXT("N"), LabStyle::SemiBold, 18.f).X) * 0.5f, Y + 4.f * S, LabStyle::SemiBold, 18.f, HudText, true);
 	if (!bFull)
 	{
 		Px = Canvas->ClipY / 1080.f;
@@ -1060,6 +1080,12 @@ void ALabHUD::ShowNotice(const FString& Text, float Seconds)
 {
 	const double Until = GetWorld()->GetRealTimeSeconds() + FMath::Max(Seconds, 4.f);
 	FString Head, Body;
+	// the end of a heist: the down screen says it large (the text comes from the server, so in the host's language)
+	if (Text.StartsWith(TEXT("Caught by the police")) || Text.StartsWith(TEXT("Gepakt door de politie")))
+	{
+		bCaught = true;
+		return;
+	}
 	// what somebody says (Guard: "Put that weapon away, please!", the police's shout) is a subtitle with the speaker
 	if (Text.Split(TEXT(": \""), &Head, &Body) && Body.EndsWith(TEXT("\"")))
 	{
