@@ -48,6 +48,20 @@ def basis():
     unreal.log_warning(f"[ue] SM_basis: {len(slots)} slots (had {len(had)})")
 
 
+def sharp():
+    """Text stays readable with the textures on Low: the UI group ignores that setting."""
+    n = 0
+    for name in ("plattegrond", "geeltje_", "spel_"):
+        for p in eal.list_assets("/Game/Stad/Props", recursive=True):
+            t = unreal.load_asset(p) if "/planbord" in p and p.rsplit("/", 1)[1].startswith(name) else None
+            if isinstance(t, unreal.Texture2D):
+                t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
+                eal.save_loaded_asset(t)
+                n += 1
+    assert n >= 16, f"{n} textures"
+    unreal.log_warning(f"[ue] planbord: {n} textures sharp on every setting")
+
+
 def mesh(name):
     sms = [unreal.load_asset(x) for x in eal.list_assets(f"/Game/Stad/Props/{name}", recursive=True)]
     sm = [x for x in sms if isinstance(x, unreal.StaticMesh)]
@@ -59,6 +73,7 @@ def main():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     src = ROOT / "unreal" / "export" / "planbord" / "props"
     import_basis.props(src, unreal.load_asset("/Game/Stad/Materials/M_Simple"))
+    sharp()
     basis()
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
