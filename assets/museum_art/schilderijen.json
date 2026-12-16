@@ -27,7 +27,8 @@
    2740,
    3720
   ],
-  "hang": true
+  "hang": true,
+  "du": -2.45
  },
  {
   "slot": 1,
@@ -57,7 +58,7 @@
    4000,
    5153
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 2,
@@ -897,7 +898,7 @@
    5914,
    4256
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 30,
@@ -927,7 +928,8 @@
    2728,
    3306
   ],
-  "hang": true
+  "hang": true,
+  "du": -0.15
  },
  {
   "slot": 31,
@@ -3297,7 +3299,7 @@
    4000,
    4397
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 110,
@@ -3957,7 +3959,8 @@
    6986,
    5390
   ],
-  "hang": true
+  "hang": true,
+  "du": -1.25
  },
  {
   "slot": 132,
@@ -3987,7 +3990,8 @@
    1772,
    1108
   ],
-  "hang": true
+  "hang": true,
+  "du": 1.35
  },
  {
   "slot": 133,
@@ -4197,7 +4201,7 @@
    5762,
    4602
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 140,
@@ -4227,7 +4231,7 @@
    5838,
    4530
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 141,
@@ -4257,7 +4261,7 @@
    6590,
    5056
   ],
-  "hang": true
+  "hang": false
  },
  {
   "slot": 142,

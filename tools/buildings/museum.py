@@ -879,6 +879,8 @@ def painting(b, m, x, y, nx, ny, zc, wd, ht, rng, kind=None):
     """A real painting on a wall, its front facing (nx, ny): the next one of tools/props/schilderijen.py, at its own size.
     wd, ht and kind are what the wall had room for when they were chosen."""
     o = schilderijen.PICKS.get(len(ART))
+    du = o.get("du", 0.0) if o else 0.0              # moved along the wall, clear of windows (schilderijen_plek.py)
+    x, y = x - ny * du, y + nx * du
     ART.append((o if o and o["hang"] else None, (x, y, zc), math.atan2(nx, -ny)))
 
 
