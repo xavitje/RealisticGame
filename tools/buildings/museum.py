@@ -37,6 +37,7 @@ bs, st, gevel = pol.bs, pol.st, pol.gevel
 
 L, DP, WING = 64.0, 100.0, 14.0
 ART = []                 # (painting or None, wall point, yaw) in the order painting() is called
+TABLES = []              # the same for the paintings that lie on the workshop tables
 PL = 1.6                 # plinth top = bel-etage floor (the kelder is under it)
 F1 = 7.6                 # first floor
 E = 13.8                 # top of the wing walls
@@ -550,6 +551,7 @@ def build(coll, mats, rng):
     # back with the loading dock (the back facade runs from x = L - PAV to PAV)
     PUBLIC_DOORS.clear()
     ART.clear()
+    TABLES.clear()
     fb = F(L - PAV, DP, -1, 0)
     u0, u1 = L - PAV - DOCK[1], L - PAV - DOCK[0]
     dh, dopen, doors = dock(b, m, fb, u0, u1)
@@ -882,6 +884,13 @@ def painting(b, m, x, y, nx, ny, zc, wd, ht, rng, kind=None):
     du = o.get("du", 0.0) if o else 0.0              # moved along the wall, clear of windows (schilderijen_plek.py)
     x, y = x - ny * du, y + nx * du
     ART.append((o if o and o["hang"] else None, (x, y, zc), math.atan2(nx, -ny)))
+    # the drawn placeholder that hung here used these random numbers: keep the rest of the museum as it is
+    if (kind or ("portrait" if ht > wd * 1.1 else "landscape")) == "portrait":
+        rng.choice("abc")
+    else:
+        rng.random(), rng.choice("abc"), rng.choice("ab")
+        for _ in range(rng.randint(1, 3)):
+            rng.random(), rng.random()
 
 
 def sign(b, m, x, y, nx, ny, z, text, size=0.22, mat=None, plate=None):
@@ -1896,14 +1905,15 @@ def offices(b, m, rng):
     b.box("Safe_dial", (37.2, 98.56, z + 0.8), (37.4, 98.6, z + 1.0), m.gold)
     lamp(b, m, 32.0, 94.5, ZC1)
     # restoration workshop: big tables with paintings lying on them, easels, a light table
-    for x in (41.0, 47.0):
+    for k, x in enumerate((41.0, 47.0)):
         table(b, m, x, 93.5, z, 3.0, 1.6, top=m.white)
-        b.box("Work_canvas", (x - 0.9, 93.0, z + 0.75), (x + 0.9, 94.0, z + 0.78), rng.choice(m.canvas))
+        rng.choice(m.canvas)                            # (see painting())
+        TABLES.append((next(o for o in schilderijen.PICKS.values() if o.get("table") == k), (x, 93.5, z + 0.752), 0.0))
     for x in (40.0, 44.0, 48.0):
         obox(b, "Easel", (x, 97.6, z), (x, 97.9, z + 2.0), 0.05, 0.05, m.wood)
         obox(b, "Easel", (x - 0.4, 97.3, z), (x, 97.9, z + 2.0), 0.04, 0.04, m.wood)
         obox(b, "Easel", (x + 0.4, 97.3, z), (x, 97.9, z + 2.0), 0.04, 0.04, m.wood)
-        painting(b, m, x, 97.7, 0, -1, z + 1.5, 1.0, 0.8, rng)
+        painting(b, m, x, 97.55, 0, -1, z + 1.5, 1.0, 0.8, rng)
     shelf(b, m, WI1 - 0.6, WI1 - 0.15, 90.0, DP - T - 0.2, z, 2.0, rng, n=5)
     for x in (41.0, 47.0):
         lamp(b, m, x, 94.5, ZC1, "panel")
@@ -2224,7 +2234,8 @@ def export(b, m, extra):
     def city(p_):
         return [round(v, 3) for v in (to_city @ Vector(p_))[:3]]
     # the paintings: own meshes (schilderijen.py), placed by tools/unreal/wereld_schilderijen.py
-    info["art"] = [dict(q=o["q"], pos=city(p_), yaw=round(math.degrees(theta + yaw), 3)) for o, p_, yaw in ART if o]
+    info["art"] = [dict(q=o["q"], pos=city(p_), yaw=round(math.degrees(theta + yaw), 3), flat=flat)
+                   for lst, flat in ((ART, False), (TABLES, True)) for o, p_, yaw in lst if o]
     # exposure per room for Unreal: the level is a manual EV100 13.3 (sunny street) and lamp-lit rooms were black in
     # -game (Rafi 01-12). The whole building like a daylit interior, the glass-roofed hall nearly like outside.
     info["exposure_rooms"] = []
@@ -2333,10 +2344,10 @@ def main():
                 museum_props.place(sc.collection, n, x, y, z, yaw, height=h)
     except Exception as e:                       # the building renders without them
         print(f"[museum] props skipped: {e}", flush=True)
-    for o, p_, yaw in ART:
+    for o, p_, yaw in ART + TABLES:
         if o:
             ob = schilderijen.hang(o)
-            ob.matrix_world = Matrix.Translation(p_) @ Matrix.Rotation(yaw, 4, "Z")
+            ob.matrix_world = Matrix.Translation(p_) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(-math.pi / 2 if "table" in o else 0.0, 4, "X")
             sc.collection.objects.link(ob)
     leaves = door_leaves(m, extra["doors"])
     for d in extra["doors"]:

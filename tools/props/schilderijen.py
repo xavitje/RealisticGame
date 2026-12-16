@@ -1,6 +1,7 @@
 """The museum's real paintings (stap 42): Rijksmuseum works, public domain / CC0 from Wikimedia Commons, at their real size in
 a moulded frame. assets/museum_art/schilderijen.json: one per slot (the order in which museum.py calls painting()), with
-title, maker, year, size in cm, licence and source page; hang=False: nothing on that slot (over a door, or a second one there).
+title, maker, year, size in cm, licence and source page; hang=False: nothing on that slot (over a door, or a second one there);
+table: lies on that table of the workshop, easel: stands on an easel there (no wall behind it).
 
 hang() is used by tools/buildings/museum.py; origin = the middle of the canvas on the wall, front to -y.
   blender -b --factory-startup -P tools/props/schilderijen.py          every painting as glb in unreal/export/museum_art/props
@@ -81,7 +82,7 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     n = 0
     for o in PICKS.values():
-        if o["hang"]:
+        if o["hang"] or "table" in o:
             ob = hang(o)
             bpy.context.scene.collection.objects.link(ob)
             bpy.ops.object.select_all(action="DESELECT")

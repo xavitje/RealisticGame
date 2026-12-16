@@ -47,8 +47,8 @@ def free(o, p, yaw, du):
     return True
 
 
-spots = [(o, p, yaw) for o, p, yaw in museum.ART if o]
-assert len(spots) == sum(o["hang"] for o in schilderijen.PICKS.values())
+spots = [(o, p, yaw) for o, p, yaw in museum.ART if o and "easel" not in o]
+assert len(spots) == sum(o["hang"] and "easel" not in o for o in schilderijen.PICKS.values())
 left = [s for s in spots if not free(*s, 0.0)]             # the good ones stay; then the others look for room
 for o, p, yaw in left:
     for k in range(1, 61):

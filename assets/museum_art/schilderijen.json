@@ -898,7 +898,8 @@
    5914,
    4256
   ],
-  "hang": false
+  "hang": false,
+  "table": 0
  },
  {
   "slot": 30,
@@ -1769,7 +1770,8 @@
    8068,
    4762
   ],
-  "hang": false
+  "hang": false,
+  "table": 1
  },
  {
   "slot": 59,
@@ -4201,7 +4203,8 @@
    5762,
    4602
   ],
-  "hang": false
+  "hang": true,
+  "easel": true
  },
  {
   "slot": 140,
@@ -4231,7 +4234,8 @@
    5838,
    4530
   ],
-  "hang": false
+  "hang": true,
+  "easel": true
  },
  {
   "slot": 141,
@@ -4261,7 +4265,8 @@
    6590,
    5056
   ],
-  "hang": false
+  "hang": true,
+  "easel": true
  },
  {
   "slot": 142,
