@@ -39,6 +39,7 @@ import street_props  # noqa: E402
 W, D = 7.0, gevel.DEPTH          # width, depth of the house
 FLOORS = [3.75, 3.2, 3.05, 2.9]  # storey heights, ground first (the ground storey includes the 0.6 m plinth)
 LEVEL = [-1.9, gevel.PLINTH] + [sum(FLOORS[:i]) for i in range(1, len(FLOORS) + 1)]   # kelder, bg, 1e, 2e, 3e, zolder
+PLANBORD = (3.85, 4.35, LEVEL[1] + 1.52)      # the plan board in the woonkamer: middle x, the wall's face y, height
 SLAB = 0.25                      # floor thickness (beams + boards)
 IN0, IN1 = 0.12, W - 0.12        # inside faces of the party walls
 Y0, Y1 = gevel.WALL, D - 0.3     # inside faces of front and back wall
@@ -479,13 +480,7 @@ def furnish(ox, m, coll):
     p("dining_table", 3.9, 10.0, g, 0.0, 0.76)
     for x, y, yaw in ((3.3, 9.15, 180.0), (4.5, 9.15, 180.0), (3.3, 10.85, 0.0), (4.5, 10.85, 0.0)):
         p("dining_chair_02", x, y, g, yaw)
-    # 1e: planbordkamer, the board on the right party wall, the map on the desk
-    b("Board", (IN1 - 0.04, 0.9, e1 + 0.9), (IN1, 4.9, e1 + 2.3), m.cork)
-    rng = random.Random(4)
-    for i in range(14):
-        y, zz = rng.uniform(1.0, 4.5), rng.uniform(e1 + 1.0, e1 + 2.1)
-        b(f"Note{i}", (IN1 - 0.05, y, zz), (IN1 - 0.04, y + rng.uniform(0.2, 0.35), zz + rng.uniform(0.15, 0.28)),
-          m.red if i % 5 == 0 else m.paper, 0.0)
+    # 1e: planbordkamer, the map on the desk (the plan board itself hangs in the woonkamer: tools/props/planbord.py)
     p("metal_office_desk", 3.4, 2.6, e1)
     b("Map", (2.6, 2.3, e1 + 0.79), (4.2, 3.1, e1 + 0.795), m.paper, 0.0)
     p("vintage_radio_transceiver", 4.1, 2.35, e1 + 0.79, 0.0, 0.3)
@@ -582,6 +577,8 @@ def export(a, house, inside, ox):
     info.update(lamp_lm=500.0, lamp_k=2700.0, lamp_radius_cm=500.0, lamp_label="Basis_Lamp")
     info["exposure_rooms"] = [dict(name="binnen", centre=[round(v, 3) for v in c], size=[W + 1.0, D + 1.0, z1 - z0],   # 0.5 m past the walls: a 3rd-person camera in the front wall left the box at night (stap21b/22 gang 20u white)
                                    ev100=9.0, ev100_min=6.0)]   # day: up to EV 9 by the front door (stap 21 burnt out at 6)
+    # the plan board (wereld_planbord.py): the middle of the cork on Gang_hall's room face
+    info["planbord"] = dict(pos=[round(v, 4) for v in to_city @ Vector((ox + PLANBORD[0], PLANBORD[1], PLANBORD[2]))], yaw=math.degrees(theta))
     import museum_props                       # the free models: placed in Unreal like the museum's (build_grey_city)
     info["props"] = [dict(name=museum_props.safe(n), file=n, pos=list(to_city @ Vector((x, y, zz))),
                           yaw=yaw + math.degrees(theta),
@@ -665,7 +662,7 @@ def main():
     if a.planbord:
         sys.path.insert(0, str(ROOT / "tools" / "props"))
         import planbord
-        planbord.build(coll, (ox + 3.85, LEVEL[1] + 1.52), 4.35)        # Gang_hall's room face
+        planbord.build(coll, (ox + PLANBORD[0], PLANBORD[2]), PLANBORD[1])
     try:                                         # the free models, for the renders (the house renders without them)
         sys.path.insert(0, str(ROOT / "tools" / "buildings"))
         import museum_props

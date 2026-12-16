@@ -7,6 +7,7 @@ marker of planbord.json goes at PLAN + its "cm". The strip FREE is kept empty fo
 import math
 import pathlib
 import random
+import sys
 
 import bpy
 from mathutils import Matrix, Vector
@@ -19,18 +20,28 @@ FREE = (62.0, 2.0, 112.0, 22.0)
 RED, BLUE, YELLOW, GREEN, WHITE = (0.55, 0.012, 0.01), (0.01, 0.06, 0.42), (0.80, 0.50, 0.01), (0.01, 0.22, 0.05), (0.75, 0.74, 0.70)
 
 
+GAME = None                 # --export: the folder with the images for Unreal (planbord_tex.py game())
+
+
 def image_mat(name, file, rough, bump=None, coat=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     t = nt.nodes.new("ShaderNodeTexImage")
-    t.image = bpy.data.images.load(str(TEX / file), check_existing=True)
+    t.image = bpy.data.images.load(str((GAME or TEX) / file), check_existing=True)
     nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
     b.inputs["Roughness"].default_value = rough
     b.inputs["Coat Weight"].default_value = coat
     b.inputs["Coat Roughness"].default_value = 0.12
-    if bump:
+    if bump and GAME:                          # glTF has no height, only a normal map
+        h = nt.nodes.new("ShaderNodeTexImage")
+        h.image = bpy.data.images.load(str(GAME / "kurk_normaal.png"), check_existing=True)
+        h.image.colorspace_settings.name = "Non-Color"
+        n = nt.nodes.new("ShaderNodeNormalMap")
+        nt.links.new(h.outputs["Color"], n.inputs["Color"])
+        nt.links.new(n.outputs["Normal"], b.inputs["Normal"])
+    elif bump:
         h = nt.nodes.new("ShaderNodeTexImage")
         h.image = bpy.data.images.load(str(TEX / bump), check_existing=True)
         h.image.colorspace_settings.name = "Non-Color"
@@ -55,6 +66,8 @@ def plain_mat(name, rgb, rough, metallic=0.0, sub=0.0):
 
 def pine():
     """Lacquered pine: the grain runs along u (cm) of each frame piece."""
+    if GAME:
+        return image_mat("Planbord_grenen", "grenen.png", 0.42)
     m = bpy.data.materials.new("Planbord_grenen")
     m.use_nodes = True
     nt = m.node_tree
@@ -238,3 +251,53 @@ def build(coll, centre, wall_y):
     for i, c in enumerate(("rood", "blauw", "geel", "groen", "wit", "rood", "blauw")):       # spare pins, for the game's markers
         pin(112.6 - (i % 2) * 2.0 + rng.uniform(-0.4, 0.4), 4.0 + i * 1.9, c)
     return b.objs
+
+
+def export():
+    """glb files for Unreal in unreal/export/planbord/props: the board (origin in the middle of the cork, on the wall), a
+    push pin, 1 cm of string and the game's sticky notes (planbord_tex.py game()). tools/unreal/wereld_planbord.py."""
+    global GAME
+    out = pathlib.Path(__file__).resolve().parents[2] / "unreal" / "export" / "planbord"
+    GAME = out / "tex"
+    (out / "props").mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    coll = bpy.context.scene.collection
+
+    def save(name, objs):
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in objs:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = objs[0]
+        bpy.ops.object.convert(target="MESH")                # the string is a curve
+        for o in bpy.context.selected_objects:
+            for uv in o.data.uv_layers:
+                if name == "planbord" and o.name.startswith("Lijst"):      # frame uv is in cm: 1 m of grain, 25 cm across
+                    for d in uv.data:
+                        d.uv = (d.uv[0] / 100, d.uv[1] / 25)
+        if len(objs) > 1:
+            bpy.ops.object.join()
+        o = bpy.context.view_layer.objects.active
+        o.name = o.data.name = name
+        bpy.ops.export_scene.gltf(filepath=str(out / "props" / f"{name}.glb"), export_format="GLB", use_selection=True)
+        print(f"[planbord] {name}: {len(o.data.polygons)} faces, {len(o.data.materials)} materials, {[round(v, 3) for v in o.dimensions]}", flush=True)
+        bpy.data.objects.remove(o)
+
+    save("planbord", build(coll, (0.0, 0.0), 0.0))
+    b = Board(coll, (0.0, 0.0), 0.0)
+    mid = (CW / 2, CH / 2)
+    b.pin(*mid, plain_mat("Planbord_spel_punaise", RED, 0.22), plain_mat("Planbord_spel_naald", (0.6, 0.6, 0.62), 0.25, 1.0), random.Random(5), base=-CORK)
+    save("planbord_punaise", b.objs)
+    b.objs = []
+    n, r = 8, 0.06
+    vs = [(mid[0] + x, mid[1] + r * math.cos(a * 2 * math.pi / n), r * math.sin(a * 2 * math.pi / n)) for x in (0.0, 1.0) for a in range(n)]
+    b.mesh("Touw", vs, [(a, (a + 1) % n, (a + 1) % n + n, a + n) for a in range(n)], plain_mat("Planbord_spel_touw", (0.012, 0.05, 0.30), 0.95))
+    save("planbord_touw", b.objs)
+    for f in sorted(GAME.glob("spel_*.png")):
+        b.objs = []
+        b.sheet(f.stem, image_mat(f"Planbord_{f.stem}", f.name, 0.8), 4.0, 4.0, *mid, 0.0,
+                lambda s, t: -CORK + 0.03 + 0.6 * max(0.0, 0.8 - t) ** 1.8, n=(12, 12))
+        save(f"planbord_{f.stem}", b.objs)
+
+
+if __name__ == "__main__" and "--export" in sys.argv:
+    export()

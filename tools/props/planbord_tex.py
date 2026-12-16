@@ -292,9 +292,9 @@ def draw():
     for n, src in (("ingang", "stad/museum/ingang.png"), ("laadperron", "stad/museum/laadperron.png"),
                    ("gracht", "stad/museum/gracht.png"), ("dienstdeur", "stad/museum/dienstdeur.png")):
         photo(n, src, full(src))
-    for n, src in (("bewaker1", "kraak/stap15_youssef_100s_zoom.jpg"), ("bewaker2", "kraak/stap15_youssef_120s_zoom.jpg")):
-        w, h = Image.open(R / src).size
-        photo(n, src, (0, int(h * 0.06), w, int(h * 0.72)), size=(10.0, 13.0))
+    for n, src in (("bewaker1", "kraak/stap40_foto_henk.jpg"), ("bewaker2", "kraak/stap40_foto_bram.jpg")):
+        cx = {"bewaker1": 930, "bewaker2": 860}[n]                       # out of the game: unarmed, radio on the hip
+        photo(n, src, (cx - 330, 110, cx + 330, 110 + 880), size=(10.0, 13.0), grade=1.25)
 
     # ---- sticky notes 7.6 cm, by hand
     notes = {"kroon": ("De kroon:\n12 miljoen!\nschatkamer", (250, 226, 92)), "auto": ("Vluchtauto\nklaarzetten\naan de gracht", (250, 226, 92)),
@@ -337,9 +337,56 @@ def draw():
     print("[planbord] images and planbord.json in", OUT, flush=True)
 
 
+def game():
+    """The images for Unreal (power of two, so they stream and have mips), pine as an image, the cork's height as a normal
+    map, and the sticky notes the game hangs up itself. From the images of draw(); planbord.py --export reads them."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    import museum_heist
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    F = "C:/Windows/Fonts/"
+    out = ROOT / "unreal" / "export" / "planbord" / "tex"
+    out.mkdir(parents=True, exist_ok=True)
+    for f in sorted(OUT.glob("*.png")):
+        size = {"plattegrond": (8192, 4096), "kurk": (2048, 2048), "kurk_hoogte": (2048, 2048)}.get(f.stem, (1024, 1024))
+        Image.open(f).convert("L" if f.stem == "kurk_hoogte" else "RGB").resize(size, Image.LANCZOS).save(out / f.name)
+    h = np.asarray(Image.open(out / "kurk_hoogte.png"), np.float32) / 255 * 0.7          # mm, over 60 x 45 cm
+    dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * 600 / 2048)
+    dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * 450 / 2048)
+    n = np.stack([-dx, dy, np.ones_like(h)], -1)                                          # OpenGL (glTF): green is up
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(out / "kurk_normaal.png")
+    rng = np.random.default_rng(41)
+    g = np.zeros((512, 2048), np.float32)
+    for ny, nx, w in ((24, 6, 0.5), (90, 10, 0.3), (256, 24, 0.2)):                       # grain: long along u, fine across
+        g += w * np.asarray(Image.fromarray((rng.random((ny, nx)) * 255).astype(np.uint8)).resize((2048, 512), Image.BICUBIC), np.float32) / 255
+    t = np.clip((g - 0.35) / 0.3, 0, 1)[..., None]
+    lin = np.array([0.36, 0.19, 0.075]) * (1 - t) + np.array([0.62, 0.41, 0.20]) * t
+    Image.fromarray((np.clip(lin, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(out / "grenen.png")
+    yellow, pink, green, blue = (250, 226, 92), (246, 150, 172), (150, 214, 120), (150, 200, 240)
+    notes = {"camera": ("camera", pink), "code": ("cijfer-\nslot", yellow), "pas": ("pasje\nnodig", yellow), "beveiliging": ("beveili-\ngings-\nruimte", green),
+             "briefje": ("briefje\nmet code", green), "bewaker": ("bewaker", blue)}
+    notes.update({f"ronde_{q['body'].lower()}": (f"ronde\n{q['body']}", blue) for q in museum_heist.GUARDS if not q.get("monitors")})
+    for k, (text, c) in notes.items():
+        s = 512
+        b = np.full((s, s, 3), c, np.float32) * np.linspace(1.0, 0.965, s, dtype=np.float32)[:, None, None] * (1 + rng.normal(0, 0.008, (s, s, 1)))
+        p = Image.fromarray(np.clip(b, 0, 255).astype(np.uint8))
+        lay = Image.new("L", (s, s), 0)
+        f = ImageFont.truetype(F + "segoeprb.ttf", 170)
+        dl = ImageDraw.Draw(lay)
+        while (bb := dl.multiline_textbbox((0, 0), text, font=f, spacing=-20))[2] > s * 0.92 or bb[3] > s * 0.95:
+            f = f.font_variant(size=f.size - 4)
+        dl.multiline_text((s / 2, s * 0.5), text, font=f, fill=245, anchor="mm", align="center", spacing=-20)
+        p.paste((24, 28, 62), (0, 0), lay.rotate(float(rng.uniform(-2, 3)), resample=Image.BICUBIC))
+        p.save(out / f"spel_{k}.png")
+    print("[planbord] game images in", out, flush=True)
+
+
 if __name__ == "__main__":
     try:
         import bpy  # noqa: F401
         cut()
     except ImportError:
-        draw()
+        draw() if "game" not in sys.argv else None
+        game()
