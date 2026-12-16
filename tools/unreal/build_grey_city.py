@@ -411,6 +411,9 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
                        auto_exposure_min_brightness=lum_min, auto_exposure_max_brightness=lum).items():
         s.set_editor_property(f"override_{k}", True)
         s.set_editor_property(k, val)
+    if "hist_max" in r:         # 16-12: the meter stops at 2^4 by default; a sunlit hall is far brighter and was blown out
+        s.set_editor_property("override_histogram_log_max", True)
+        s.set_editor_property("histogram_log_max", r["hist_max"])
     v.set_editor_property("settings", s)
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this

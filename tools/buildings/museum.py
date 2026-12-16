@@ -2246,6 +2246,7 @@ def export(b, m, extra):
         c = to_city @ Vector(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
         info["exposure_rooms"].append(dict(name=name, centre=[round(v, 3) for v in c], size=[x1 - x0, y1 - y0, z1 - z0],
                                            ev100=ev, ev100_min=ev_min))
+    info["exposure_rooms"][-1]["hist_max"] = 12.0        # the sunlit hall: let the meter see it (build_grey_city.room_exposure)
     # the staff entrance at the back lies in the facade's shadow: 5/255 at the keypad with the city's daylight EV
     # (01-12), so a local zone exposes it like a shaded doorway
     for d in extra["doors"]:

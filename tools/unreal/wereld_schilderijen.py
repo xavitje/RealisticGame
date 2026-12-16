@@ -55,6 +55,25 @@ def mesh(q):
     return sm[0]
 
 
+def compress():
+    """A texture whose sides are no powers of two (or 4) gets no mips, no streaming and no compression: 157 paintings took
+    1.4 GB of video memory that way (16-12). Stretched to a power of two (the uv undoes it), at most 2K."""
+    n = 0
+    for a in ART:
+        for p in eal.list_assets(f"/Game/Stad/Props/schilderij_{a['q']}", recursive=True):
+            t = unreal.load_asset(p)
+            if isinstance(t, unreal.Texture2D):
+                t.set_editor_property("power_of_two_mode", unreal.TexturePowerOfTwoSetting.STRETCH_TO_POWER_OF_TWO)
+                t.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_FROM_TEXTURE_GROUP)
+                t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_DEFAULT)
+                t.set_editor_property("never_stream", False)
+                t.set_editor_property("max_texture_size", 2048)
+                eal.save_loaded_asset(t)
+                n += 1
+    assert n == len(ART), f"{n} textures"
+    unreal.log_warning(f"[ue] schilderijen: {n} textures compressed")
+
+
 def turn(a):
     """Front of the mesh = +y. Flat: the front up, the top of the picture away from the workshop's door side."""
     if not a["flat"]:
@@ -66,6 +85,7 @@ def turn(a):
 def main():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     import_basis.props(ROOT / "unreal" / "export" / "museum_art" / "props", unreal.load_asset("/Game/Stad/Materials/M_Simple"))
+    compress()
     meshes = {a["q"]: mesh(a["q"]) for a in ART}
     assert len(meshes) == len(ART), "a painting hangs twice"
     museum()
@@ -96,5 +116,6 @@ def main():
     unreal.log_warning(f"[ue] Wereld schilderijen: removed {len(old)}, hung {len(new)}, {disk} on disk")
 
 
-main()
-unreal.SystemLibrary.quit_editor()
+if not os.environ.get("LAB_SCHILDERIJ_LIB"):
+    main()
+    unreal.SystemLibrary.quit_editor()
