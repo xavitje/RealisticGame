@@ -25,6 +25,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
@@ -95,6 +96,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, Carried);
 	DOREPLIFETIME(ULabPlayerComponent, CardLevel);
 	DOREPLIFETIME(ULabPlayerComponent, Seen);
+	DOREPLIFETIME(ULabPlayerComponent, bSeenByCamera);
 	DOREPLIFETIME(ULabPlayerComponent, ActionProgress);
 	DOREPLIFETIME(ULabPlayerComponent, BagValue);
 	DOREPLIFETIME(ULabPlayerComponent, Saldo);
@@ -1335,6 +1337,11 @@ void ULabPlayerComponent::ClientNoted_Implementation(FName Sheet)
 
 void ULabPlayerComponent::Interact()
 {
+	if (!ALabHUD::WorldReady(GetWorld()))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] interact ignored: the start cover is up"));      // 16-12: every game began with the loot bag on the back
+		return;
+	}
 	// the plan board is only a view, on this machine; whatever else E would do here goes first
 	if (ALabPlanBoard* B = BoardInView(); B && GetInteractPrompt().EndsWith(FLabSettings::L(BoardEn, BoardNl)))
 	{
@@ -1697,17 +1704,20 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 	}
-	// a note with the staff code (tag lab_note): it reads the code of the nearest keypad door
+	// a note with the staff code (tag lab_note): the code of the keypad door nearest its first place (lab_note_0), wherever it lies
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
-		if (!It->Tags.Contains(FName("lab_note")) || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
+		if (!It->Tags.Contains(FName("lab_note")) || It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
 		{
 			continue;
 		}
+		TArray<AActor*> First;
+		UGameplayStatics::GetAllActorsWithTag(this, TEXT("lab_note_0"), First);
+		const FVector From = First.Num() ? First[0]->GetActorLocation() : It->GetActorLocation();
 		const AMuseumDoor* Near = nullptr;
 		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
 		{
-			if (D->NeedsCode() && (!Near || FVector::Dist(D->GetActorLocation(), It->GetActorLocation()) < FVector::Dist(Near->GetActorLocation(), It->GetActorLocation())))
+			if (D->NeedsCode() && (!Near || FVector::Dist(D->GetActorLocation(), From) < FVector::Dist(Near->GetActorLocation(), From)))
 			{
 				Near = *D;
 			}
@@ -1768,7 +1778,9 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		Carried->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 		const FVector Feet = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight());
 		Carried->SetActorLocationAndRotation(Feet + C->GetActorForwardVector() * 70.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f));
+		AActor* Bag = Carried;
 		Carried = nullptr;
+		ShowBag(Bag);
 		return;
 	}
 	AActor* Best = nullptr;
@@ -1786,10 +1798,18 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		// carried on the back, like the rifle: the bag hangs from the upper back
 		USkeletalMeshComponent* M = C->GetMesh();
-		const FQuat Q = C->GetActorQuat();
-		Best->SetActorLocationAndRotation(M->GetSocketLocation(TEXT("spine_03")) + Q.RotateVector(FVector(-28.f, 0.f, -5.f)), Q);
+		// behind the body you SEE (its root, +90: see SeenYaw; the capsule can face elsewhere, then the bag hung beside him),
+		// long side across the back, its front just touching the jacket (Rafi 16-12: it sat inside his back)
+		const FQuat Q = FRotator(0.f, M->GetSocketRotation(TEXT("root")).Yaw + 90.f, 0.f).Quaternion();
+		const FBox Box = Best->CalculateComponentsBoundingBoxInLocalSpace(true);
+		const FVector Half = Box.GetExtent();
+		const FQuat Turn = FRotator(0.f, Half.X > Half.Y ? 90.f : 0.f, 0.f).Quaternion();
+		const FVector At = FVector(-15.f - FMath::Min(Half.X, Half.Y), 0.f, -10.f) - Turn.RotateVector(Box.GetCenter());
+		Best->SetActorLocationAndRotation(M->GetSocketLocation(TEXT("spine_03")) + Q.RotateVector(At), Q * Turn);
+		UE_LOG(LogTemp, Warning, TEXT("[lab] bag half size %s"), *Half.ToString());
 		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
 		Carried = Best;
+		ShowBag(Best);
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] interact: carrying %s"), Carried ? *Carried->GetName() : TEXT("nothing"));
 }
@@ -1927,8 +1947,30 @@ void ULabPlayerComponent::PlaceShoulderCam()
 	ShoulderCam->SetActorLocationAndRotation(Want, V);
 }
 
+void ULabPlayerComponent::ShowBag(AActor* Bag)
+{
+	if (!Bag)
+	{
+		return;
+	}
+	const ACharacter* C = Owner();
+	const bool bHide = Bag == Carried && bFirstPerson && FPArms && C && C->IsLocallyControlled();
+	for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Bag))
+	{
+		P->SetCastHiddenShadow(true);
+		P->SetHiddenInGame(bHide);
+	}
+}
+
+void ULabPlayerComponent::OnRep_Carried(AActor* Before)
+{
+	ShowBag(Before);
+	ShowBag(Carried);
+}
+
 void ULabPlayerComponent::ApplyView()
 {
+	ShowBag(Carried);
 	for (FLabGear& G : Gear)
 	{
 		G.Mesh->SetVisibility(true);

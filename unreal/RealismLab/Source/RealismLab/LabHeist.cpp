@@ -5,7 +5,9 @@
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/SkyLight.h"
+#include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Components/SkyLightComponent.h"
@@ -48,6 +50,10 @@ void ALabHeistState::BeginPlay()
 	{
 		Hour = FMath::Fmod(H, 24.f);
 	}
+	if (HasAuthority() && !FParse::Value(FCommandLine::Get(), TEXT("LabNote="), NoteSpot))      // tests: -LabNote=2
+	{
+		NoteSpot = FMath::RandRange(0, 255);
+	}
 	FParse::Value(FCommandLine::Get(), TEXT("LabPoliceDelay="), PoliceDelay);   // tests: -LabPoliceDelay=10
 }
 
@@ -74,6 +80,25 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		}
 	}
 #endif
+	// the note with the door code lies in one of its places (Museum_briefje_0..3), another one each game: every machine hides
+	// the others. Once a second until they are there (the cell that is always loaded can come after this actor).
+	if (!bNotePlaced && NoteSpot >= 0 && GetWorld()->GetTimeSeconds() >= NextNoteScan)
+	{
+		NextNoteScan = GetWorld()->GetTimeSeconds() + 1.f;
+		TArray<AActor*> Places;
+		UGameplayStatics::GetAllActorsWithTag(this, TEXT("lab_note"), Places);
+		for (AActor* A : Places)
+		{
+			const bool bHere = A->Tags.Contains(FName(*FString::Printf(TEXT("lab_note_%d"), NoteSpot % Places.Num())));
+			A->SetActorHiddenInGame(!bHere);
+			A->SetActorEnableCollision(bHere);
+			if (bHere)
+			{
+				bNotePlaced = true;
+				UE_LOG(LogTemp, Warning, TEXT("[heist] the note lies at place %d of %d: %s"), NoteSpot % Places.Num(), Places.Num(), *A->GetActorLocation().ToString());
+			}
+		}
+	}
 	// the officers load in the background from the alarm on, on every machine: loaded at their arrival the game stood
 	// still for 2.5 s (15-12)
 	if (bAlarm && !PoliceAssets)
@@ -220,15 +245,20 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			continue;
 		}
 		float S = 0.f;
+		bool bCamera = false;
 		for (TActorIterator<ALabGuardController> G(GetWorld()); G; ++G)
 		{
 			S = FMath::Max(S, G->SuspicionOf(*It));
 		}
 		for (TActorIterator<ALabSecurityCamera> Cam(GetWorld()); Cam; ++Cam)
 		{
-			S = FMath::Max(S, Cam->SuspicionOf(*It));
+			if (Cam->SuspicionOf(*It) > S)
+			{
+				S = Cam->SuspicionOf(*It);
+				bCamera = true;
+			}
 		}
-		L->SetSeen(S);
+		L->SetSeen(S, bCamera);
 	}
 	PoliceTick();
 }
@@ -584,6 +614,10 @@ void ALabHeistState::EndPolice(bool bCaught)
 	PoliceCars = 0;
 	PoliceHereAt = -1.f;
 	bAlarm = false;                   // a new alarm can go off again (the HUD banner goes)
+	for (TActorIterator<ALabGuardController> It(GetWorld()); It; ++It)
+	{
+		It->CalmDown();               // Rafi 16-12: they stayed angry for ever and kept punching, by day too
+	}
 }
 
 void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -597,6 +631,7 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ALabHeistState, bCamerasOff);
 	DOREPLIFETIME(ALabHeistState, bAlarmOff);
 	DOREPLIFETIME(ALabHeistState, Notes);
+	DOREPLIFETIME(ALabHeistState, NoteSpot);
 }
 
 bool ALabHeistState::CamerasWatched() const
@@ -796,6 +831,7 @@ namespace
 	constexpr float GuardHalfAngle = 55.f;   // 110 degrees field of view
 	constexpr float Decay = 0.12f;           // per second when he sees nothing (8 s from full to nothing)
 	constexpr float PatrolSpeed = 0.33f;     // input scale: a slow night-round walk
+	TAutoConsoleVariable<bool> CVarSightLog(TEXT("heist.sightlog"), false, TEXT("log what every guard sees of the players, 5x a second"));
 }
 
 ALabGuardController::ALabGuardController()
@@ -836,6 +872,25 @@ void ALabGuardController::Setup(const ALabGuardPost* Post)
 	}
 }
 
+FVector ALabGuardController::Gaze(const APawn* Me, const ULabPlayerComponent* L)
+{
+	const USkeletalMeshComponent* V = L ? L->GetVisible() : nullptr;
+	const USkeletalMesh* Mesh = V ? V->GetSkeletalMeshAsset() : nullptr;
+	const int32 Head = Mesh ? Mesh->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+	if (Head == INDEX_NONE)
+	{
+		return Me->GetActorForwardVector();
+	}
+	// the reference pose looks along the mesh's +Y: that direction in the head bone's own axes, turned with the bone
+	const FReferenceSkeleton& R = Mesh->GetRefSkeleton();
+	FQuat Ref = FQuat::Identity;
+	for (int32 i = Head; i != INDEX_NONE; i = R.GetParentIndex(i))
+	{
+		Ref = R.GetRefBonePose()[i].GetRotation() * Ref;
+	}
+	return V->GetSocketQuaternion(TEXT("head")).RotateVector(Ref.UnrotateVector(FVector::YAxisVector)).GetSafeNormal2D();
+}
+
 float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
                                    const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch)
 {
@@ -850,7 +905,7 @@ float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, cons
 	const float Cos = FVector::DotProduct(Fwd, To / D);
 	if (Cos < FMath::Cos(FMath::DegreesToRadians(HalfAngleDeg)))
 	{
-		return D < 150.f ? 0.6f : 0.f;      // right behind him: he hears / feels you, slowly
+		return 0.f;      // Rafi 16-12: only what is really in his field of view (no feeling you behind his back)
 	}
 	FCollisionQueryParams Q(TEXT("LabHeistSight"), false);
 	for (const AActor* A : Ignore)
@@ -898,9 +953,16 @@ bool ALabGuardController::InTrespass(const APawn* Player) const
 	{
 		return true;
 	}
-	// day (step 5): visitors are fine, but not with a gun out or a loot bag on the back
+	// day (step 5): visitors are fine, but not with a gun in the hand (slung on the back is fine) or a real offence
 	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
-	return L && (L->GetCarried() || L->GetGearInHand() == 0 || L->GetGearInHand() == 1);
+	return IsOffender(Player) || (L && (L->GetGearInHand() == 0 || L->GetGearInHand() == 1));
+}
+
+bool ALabGuardController::IsOffender(const APawn* Player)
+{
+	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
+	const ULabCombatComponent* K = Player->FindComponentByClass<ULabCombatComponent>();
+	return (L && L->GetCarried()) || (K && (K->GetHauled() || K->HurtSomeone(30.f)));
 }
 
 float ALabGuardController::SuspicionOf(const APawn* Player) const
@@ -941,8 +1003,26 @@ void ALabGuardController::TakeDown(APawn* By)
 	UE_LOG(LogTemp, Warning, TEXT("[heist] %s taken down by %s"), *Me->GetName(), *By->GetName());
 }
 
+void ALabGuardController::CalmDown()
+{
+	Suspicion.Empty();
+	GunWarnedAt.Empty();
+	FocusPawn = nullptr;
+	if (State == ELabGuardState::Out)
+	{
+		if (APawn* Me = GetPawn())
+		{
+			Me->Tags.AddUnique(FName("lab_found"));      // the police saw him lying there: no second alarm for him
+		}
+		return;
+	}
+	State = ELabGuardState::Search;
+	SearchUntil = 0.f;                // looks round, then the nearest point of his round
+}
+
 void ALabGuardController::BackUp(APawn* By)
 {
+	GetPawn()->Tags.Remove(FName("lab_found"));
 	State = ELabGuardState::Patrol;       // a car knocked him over: awake again, and he knows who it was
 	Attacked(By);
 }
@@ -1086,8 +1166,9 @@ void ALabGuardController::Tick(float DeltaSeconds)
 	{
 		const float Dt = Now - (NextLook - 0.2f);
 		NextLook = Now + 0.2f;
+		L->SetSampleFlag(TEXT("WantsToStrafe"), true);      // the body turns to what he looks at, standing still too
 		const FVector Eye = Me->GetPawnViewLocation();
-		const FVector Fwd = Me->GetControlRotation().Vector();
+		const FVector Fwd = Gaze(Me, L);       // where the head you see looks: the focus point turns at once, the body follows
 		TArray<const AActor*> Ignore = {Me, L->GetBody()};
 		const APawn* Best = nullptr;
 		float BestS = 0.f;
@@ -1102,9 +1183,16 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			float& S = Suspicion.FindOrAdd(TObjectKey<APawn>(P));
 			const bool bTrespass = InTrespass(P);
 			float Rate = bTrespass ? SeeRate(GetWorld(), Eye, Fwd, GuardHalfAngle, GuardRange, P, Ignore, L->IsLampOn()) : 0.f;
+			if (CVarSightLog.GetValueOnGameThread() && FVector::Dist(Eye, P->GetActorLocation()) < GuardRange)
+			{
+				const FVector To = (P->GetActorLocation() - Eye).GetSafeNormal2D();
+				UE_LOG(LogTemp, Warning, TEXT("[sight] %s d %.0f angle %.0f rate %.2f meter %.2f (head %.0f actor %.0f focus %.0f) trespass %d"), *GuardName,
+					FVector::Dist(Eye, P->GetActorLocation()), FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Fwd, To))), Rate, S,
+					Fwd.Rotation().Yaw, Me->GetActorRotation().Yaw, GetControlRotation().Yaw, bTrespass);
+			}
 			// Rafi 14-12: by day a visitor with a gun out first gets a warning; only if it is still out 8 s later does the meter fill
 			ULabPlayerComponent* PL = const_cast<APawn*>(P)->FindComponentByClass<ULabPlayerComponent>();
-			if (!H->bMuseumClosed && PL && !PL->GetCarried())
+			if (!H->bMuseumClosed && PL && !IsOffender(P))
 			{
 				if (!bTrespass)
 				{
@@ -1149,7 +1237,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 		{
 			const ULabCombatComponent* OK = *It != Me && It->Tags.Contains(FName("lab_guard")) ? It->FindComponentByClass<ULabCombatComponent>() : nullptr;
 			const FVector At = OK && OK->IsDown() ? OK->GetDownLocation() : FVector::ZeroVector;
-			if (!OK || !OK->IsDown() || FVector::Dist(At, Eye) > 1500.f || FVector::DotProduct(Fwd, (At - Eye).GetSafeNormal()) < FMath::Cos(FMath::DegreesToRadians(GuardHalfAngle)))
+			if (!OK || !OK->IsDown() || It->Tags.Contains(FName("lab_found")) || FVector::Dist(At, Eye) > 1500.f || FVector::DotProduct(Fwd, (At - Eye).GetSafeNormal()) < FMath::Cos(FMath::DegreesToRadians(GuardHalfAngle)))
 			{
 				continue;
 			}

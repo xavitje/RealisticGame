@@ -264,8 +264,13 @@ void ALabHUD::DrawHUD()
 			                                  : FMath::Lerp(FLinearColor(1.f, 0.7f, 0.15f, 0.9f), FLinearColor(1.f, 0.1f, 0.05f, 1.f), (S - 0.5f) * 2.f);
 			DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.4f), X - 2.f, Y - 2.f, W + 4.f, Hh + 4.f);
 			DrawRect(Col, X + W * (1.f - S) * 0.5f, Y, W * S, Hh);         // grows from the middle out
-			const FString T = S < 0.6f ? FLabSettings::L(TEXT("someone noticed something"), TEXT("iemand merkt iets"))
-			                           : FLabSettings::L(TEXT("you are being seen"), TEXT("je wordt gezien"));
+			const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+			const bool bDay = HS && !HS->bMuseumClosed;      // by day being seen is fine: say what is wrong
+			const FString T = bDay && L->GetCarried() ? FLabSettings::L(TEXT("a guard sees your bag"), TEXT("een bewaker ziet je tas"))
+			                  : bDay && (L->GetGearInHand() == 0 || L->GetGearInHand() == 1) ? FLabSettings::L(TEXT("a guard sees your weapon"), TEXT("een bewaker ziet je wapen"))
+			                  : L->IsSeenByCamera() ? FLabSettings::L(TEXT("a camera is filming you"), TEXT("een camera filmt je"))
+			                  : S < 0.6f ? FLabSettings::L(TEXT("a guard noticed something"), TEXT("een bewaker merkt iets"))
+			                             : FLabSettings::L(TEXT("a guard sees you"), TEXT("een bewaker ziet je"));
 			float TW, TH;
 			GetTextSize(T, TW, TH, GEngine->GetSmallFont(), 1.1f * TS);
 			DrawText(T, Col, (Canvas->ClipX - TW) * 0.5f, Y + Hh + 6.f * TS, GEngine->GetSmallFont(), 1.1f * TS);

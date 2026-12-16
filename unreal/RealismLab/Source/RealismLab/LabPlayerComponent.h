@@ -82,7 +82,8 @@ public:
 	AActor* GetCarried() const { return Carried; }
 	/** Heist: 0..1 how close a guard or camera is to spotting him (server sets it, ALabHeistState). */
 	float GetSeen() const { return Seen; }
-	void SetSeen(float V) { Seen = V; }
+	void SetSeen(float V, bool bCamera) { Seen = V; bSeenByCamera = bCamera; }
+	bool IsSeenByCamera() const { return bSeenByCamera; }
 	void SetCardLevel(int32 V) { CardLevel = V; }
 	USkeletalMeshComponent* GetVisible() const { return Visible; }
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
@@ -192,9 +193,13 @@ private:
 	/** Right mouse with an item in the hand: aim pose and the small crosshair (replicated for the other players). */
 	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
-	UPROPERTY(Replicated) TObjectPtr<AActor> Carried;
+	UPROPERTY(ReplicatedUsing = OnRep_Carried) TObjectPtr<AActor> Carried;
+	UFUNCTION() void OnRep_Carried(AActor* Before);
+	/** The bag on the back: not in the own first-person view (the body is hidden there too), its shadow stays. */
+	void ShowBag(AActor* Bag);
 	UPROPERTY(Replicated) int32 CardLevel = 0;
 	UPROPERTY(Replicated) float Seen = 0.f;
+	UPROPERTY(Replicated) bool bSeenByCamera = false;
 	UPROPERTY(Replicated) float ActionProgress = -1.f;
 	UPROPERTY(Replicated) int32 BagValue = 0;
 	UPROPERTY(Replicated) int32 Saldo = 0;

@@ -244,8 +244,9 @@ def museum_extras(eas, info, tag=None, far=False):
         a.static_mesh_component.set_material(0, bl.instance("Museum_briefje", simple, dict(Color=(0.92, 0.9, 0.82),
                                                                                            Roughness=0.8, Metallic=0.0)))
         bl.G = g0
-        a.tags = [unreal.Name("lab_note")]
+        a.tags = [unreal.Name("lab_note"), unreal.Name(f"lab_note_{k}")]
         a.set_actor_label(f"Museum_briefje_{k}")
+        a.set_editor_property("is_spatially_loaded", False)      # the game hides all but one (ALabHeistState.NoteSpot)
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component

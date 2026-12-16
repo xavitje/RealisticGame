@@ -2266,8 +2266,12 @@ def export(b, m, extra):
                                   public=d.get("public", False), open_angle=d.get("open_angle", -95.0)))
     # a staff pass (level 1) left on a canteen table: opens the ALLEEN PERSONEEL doors (game: tag lab_card, E to pick up)
     info["cards"] = [dict(pos=city((11.5, 92.3, PL + 0.76)), yaw=20.0 + math.degrees(theta), level=1)]
-    # beside it a note with a code on it (game: tag lab_note, E shows the code of the nearest pin door; M1 01-12)
-    info["notes"] = [dict(pos=city((11.0, 92.1, PL + 0.76)), yaw=-12.0 + math.degrees(theta))]
+    # the note with a code on it (game: tag lab_note, E shows the code of the pin door nearest the first place; M1 01-12).
+    # Four places, the game picks one (16-12): canteen table, locker room bench, security room desk, cloakroom counter
+    # (not the offices upstairs: those are behind the door the code opens)
+    info["notes"] = [dict(pos=city((x, y, PL + h)), yaw=a + math.degrees(theta))
+                     for x, y, h, a in ((11.0, 92.1, 0.76, -12.0), (17.35, 94.5, 0.465, 15.0), (59.2, 97.35, 0.755, 8.0),
+                                        (21.0, 7.5, 1.105, -20.0))]
     info["cctv"] = [dict(pos=city(c["pos"]), target=city(c["tgt"]), screen_centre=city(c["centre"]), screen_size=c["size"],
                          screen_yaw=180.0 + math.degrees(theta)) for c in CCTV]     # screens face -x (local)
     info["loot"] = [dict(file=n, pos=city((x, y, z)), yaw=yaw + math.degrees(theta), height=h, roll=roll,

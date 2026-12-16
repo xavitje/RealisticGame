@@ -92,6 +92,9 @@ private:
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Tijd;   // MPC_Tijd.Nacht: lit windows, lamp glass
+	UPROPERTY(Replicated) int32 NoteSpot = -1;      // which place the note with the code lies in (modulo their number)
+	bool bNotePlaced = false;
+	float NextNoteScan = 0.f;
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time
 	UPROPERTY(Replicated) FString AlarmWhy;
@@ -157,11 +160,15 @@ public:
 	void TakeDown(APawn* By);
 	/** A player hit him: he fights back (alarm). */
 	void Attacked(APawn* By);
+	/** The alarm is over: forgets what he saw and goes back to his round. */
+	void CalmDown();
 	/** Standing again after a car knocked him over. */
 	void BackUp(APawn* By);
 	/** A whistle (or another noise) at At: he comes to look, unless he is already after someone. True: he heard it. */
 	bool HearNoise(const FVector& At);
 
+	/** Where the guard's visible head looks, level. */
+	static FVector Gaze(const APawn* Me, const class ULabPlayerComponent* L);
 	/** How fast one viewer fills its meter on this player (per second, 0 = not seen). Shared with the cameras. */
 	static float SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
 	                     const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch);
@@ -174,6 +181,8 @@ private:
 	void FaceTowards(const FVector& At, float DeltaSeconds);
 	bool HandleDoors(const FVector& To);     // true: wait, a door on the way is still swinging open
 	bool InTrespass(const APawn* Player) const;
+	/** By day too, and without a warning first: a loot bag, a body, or someone hurt just now. */
+	static bool IsOffender(const APawn* Player);
 
 	TArray<FVector> Route;
 	FString GuardName;          // "Henk" (post body Henk_Bewaker)
