@@ -1686,7 +1686,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			// Rafi 1-12: a guard's card opens the keypad doors too (swiped over the reader); otherwise type the code
 			if (CardLevel > 0 && D->EnterCode(D->Code))
 			{
-				ClientNotice(TEXT("Pas gescand - de deur gaat open"));
+				ClientNotice(FLabSettings::L(TEXT("Card scanned - the door opens"), TEXT("Pas gescand - de deur gaat open")));
 				return;
 			}
 			ClientOpenKeypad(D);
@@ -1712,7 +1712,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 				Near = *D;
 			}
 		}
-		ClientNotice(Near ? FString::Printf(TEXT("Op het briefje staat: %s"), *Near->Code) : FString(TEXT("Een leeg briefje")));
+		ClientNotice(Near ? FLabSettings::L(TEXT("The note says: "), TEXT("Op het briefje staat: ")) + Near->Code : FLabSettings::L(TEXT("An empty note"), TEXT("Een leeg briefje")));
 		if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()))
 		{
 			HS->AddNote(*It);      // the notice above stays: it has the code
@@ -1738,7 +1738,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		CardLevel = FMath::Max(CardLevel, Level);
 		It->SetActorHiddenInGame(true);
 		It->SetActorEnableCollision(false);
-		ClientNotice(FString::Printf(TEXT("Pasje opgepakt (niveau %d)"), Level));
+		ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::L(TEXT("Keycard picked up, level"), TEXT("Pasje opgepakt, niveau")), Level));
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s took access card %s (level %d)"), *C->GetName(), *It->GetName(), Level);
 		return;
 	}

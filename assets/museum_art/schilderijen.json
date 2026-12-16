@@ -1,0 +1,5282 @@
+[
+ {
+  "slot": 0,
+  "room": "begane",
+  "pos": [
+   63.55,
+   7.4,
+   -1,
+   0,
+   5.2,
+   1.3,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q17343143",
+  "title": "Maria met kind",
+  "maker": "Bartolomé Esteban Murillo",
+  "year": 1660,
+  "w": 137.5,
+  "h": 188.0,
+  "n": 1,
+  "file": "Bartolomé Esteban Perez Murillo 017.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Bartolom%C3%A9_Esteban_Perez_Murillo_017.jpg/1920px-Bartolom%C3%A9_Esteban_Perez_Murillo_017.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Bartolom%C3%A9_Esteban_Perez_Murillo_017.jpg",
+  "px": [
+   2740,
+   3720
+  ],
+  "hang": true
+ },
+ {
+  "slot": 1,
+  "room": "begane",
+  "pos": [
+   63.55,
+   9.8,
+   -1,
+   0,
+   5.2,
+   1.3,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q17341387",
+  "title": "Paulus geneest de kreupele in Lystra",
+  "maker": "Karel Dujardin",
+  "year": 1663,
+  "w": 139.0,
+  "h": 179.0,
+  "n": 1,
+  "file": "Karel Dujardin - Paulus geneest de kreupele te Lystra - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Karel_Dujardin_-_Paulus_geneest_de_kreupele_te_Lystra_-_Google_Art_Project.jpg/1920px-Karel_Dujardin_-_Paulus_geneest_de_kreupele_te_Lystra_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Karel_Dujardin_-_Paulus_geneest_de_kreupele_te_Lystra_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   5153
+  ],
+  "hang": true
+ },
+ {
+  "slot": 2,
+  "room": "begane",
+  "pos": [
+   39.65,
+   9.5,
+   1,
+   0,
+   5.2,
+   1.3,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q3937558",
+  "title": "Willem II en zijn bruid Maria Stuart",
+  "maker": "Antoon van Dyck",
+  "year": 1641,
+  "w": 133.7,
+  "h": 182.5,
+  "n": 2,
+  "file": "Willem II en zijn bruid Maria Stuart Rijksmuseum SK-A-102.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Willem_II_en_zijn_bruid_Maria_Stuart_Rijksmuseum_SK-A-102.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Willem_II_en_zijn_bruid_Maria_Stuart_Rijksmuseum_SK-A-102.jpeg",
+  "px": [
+   1831,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 3,
+  "room": "begane",
+  "pos": [
+   50.55,
+   2.7,
+   1,
+   0,
+   5.2,
+   1.3,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q17322460",
+  "title": "Portret van een man uit de familie van der Borght, misschien François van der Borght",
+  "maker": "Antoon van Dyck",
+  "year": 1626,
+  "w": 136.0,
+  "h": 205.0,
+  "n": 0,
+  "file": "Anthony van Dyck - Portret van een man uit de familie van der Borght.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Anthony_van_Dyck_-_Portret_van_een_man_uit_de_familie_van_der_Borght.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Anthony_van_Dyck_-_Portret_van_een_man_uit_de_familie_van_der_Borght.jpg",
+  "px": [
+   1732,
+   2616
+  ],
+  "hang": true
+ },
+ {
+  "slot": 4,
+  "room": "begane",
+  "pos": [
+   50.35,
+   2.7,
+   -1,
+   0,
+   5.2,
+   1.3,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q17321130",
+  "title": "Portret van Hendrik Casimir I (1612-40), graaf van Nassau-Dietz",
+  "maker": "Wybrand de Geest",
+  "year": 1632,
+  "w": 129.0,
+  "h": 200.0,
+  "n": 0,
+  "file": "Portret van Hendrik Casimir I (1612-40), graaf van Nassau-Dietz Rijksmuseum SK-A-569.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/0/07/Portret_van_Hendrik_Casimir_I_%281612-40%29%2C_graaf_van_Nassau-Dietz_Rijksmuseum_SK-A-569.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Hendrik_Casimir_I_(1612-40),_graaf_van_Nassau-Dietz_Rijksmuseum_SK-A-569.jpeg",
+  "px": [
+   1690,
+   2646
+  ],
+  "hang": true
+ },
+ {
+  "slot": 5,
+  "room": "modern",
+  "pos": [
+   0.47,
+   85.1,
+   1,
+   0,
+   9.9,
+   1.17,
+   1.32,
+   "portrait"
+  ],
+  "q": "Q17329930",
+  "title": "Eenden",
+  "maker": "Willem Maris",
+  "year": 1904,
+  "w": 113.0,
+  "h": 93.0,
+  "n": 0,
+  "file": "Eenden Rijksmuseum SK-A-2525.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Eenden_Rijksmuseum_SK-A-2525.jpeg/1920px-Eenden_Rijksmuseum_SK-A-2525.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Eenden_Rijksmuseum_SK-A-2525.jpeg",
+  "px": [
+   5254,
+   4350
+  ],
+  "hang": true
+ },
+ {
+  "slot": 6,
+  "room": "modern",
+  "pos": [
+   0.47,
+   81.2,
+   1,
+   0,
+   9.9,
+   0.95,
+   1.13,
+   "portrait"
+  ],
+  "q": "Q17324244",
+  "title": "Een molen aan een poldervaart, bekend als ‘In de maand juli’",
+  "maker": "Paul Joseph Constantin Gabriël",
+  "year": 1889,
+  "w": 66.0,
+  "h": 102.0,
+  "n": 1,
+  "file": "Een molen aan een poldervaart, bekend als ‘In de maand juli’ Rijksmuseum SK-A-1505.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/b/bb/Een_molen_aan_een_poldervaart%2C_bekend_als_%E2%80%98In_de_maand_juli%E2%80%99_Rijksmuseum_SK-A-1505.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Een_molen_aan_een_poldervaart,_bekend_als_%E2%80%98In_de_maand_juli%E2%80%99_Rijksmuseum_SK-A-1505.jpeg",
+  "px": [
+   1767,
+   2748
+  ],
+  "hang": true
+ },
+ {
+  "slot": 7,
+  "room": "modern",
+  "pos": [
+   0.47,
+   77.3,
+   1,
+   0,
+   9.9,
+   1.47,
+   1.31,
+   "landscape"
+  ],
+  "q": "Q17324745",
+  "title": "De heilige familie",
+  "maker": "Willy Martens",
+  "year": 1888,
+  "w": 165.0,
+  "h": 132.0,
+  "n": 0,
+  "file": "The Holy Family by Willy Martens Rijksdienst voor het Cultureel Erfgoed B548.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/32/The_Holy_Family_by_Willy_Martens_Rijksdienst_voor_het_Cultureel_Erfgoed_B548.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Holy_Family_by_Willy_Martens_Rijksdienst_voor_het_Cultureel_Erfgoed_B548.jpg",
+  "px": [
+   1402,
+   1094
+  ],
+  "hang": true
+ },
+ {
+  "slot": 8,
+  "room": "modern",
+  "pos": [
+   0.47,
+   73.4,
+   1,
+   0,
+   9.9,
+   1.47,
+   1.4,
+   "landscape"
+  ],
+  "q": "Q17334525",
+  "title": "Schafttijd in de bouwput aan de Van Diemenstraat in Amsterdam",
+  "maker": "George Hendrik Breitner",
+  "year": 1897,
+  "w": 121.7,
+  "h": 78.0,
+  "n": 0,
+  "file": "George Hendrik Breitner - Schafttijd in de bouwput aan de Van Diemenstraat te Amsterdam.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/George_Hendrik_Breitner_-_Schafttijd_in_de_bouwput_aan_de_Van_Diemenstraat_te_Amsterdam.jpg/1920px-George_Hendrik_Breitner_-_Schafttijd_in_de_bouwput_aan_de_Van_Diemenstraat_te_Amsterdam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:George_Hendrik_Breitner_-_Schafttijd_in_de_bouwput_aan_de_Van_Diemenstraat_te_Amsterdam.jpg",
+  "px": [
+   2927,
+   1877
+  ],
+  "hang": true
+ },
+ {
+  "slot": 9,
+  "room": "1800",
+  "pos": [
+   0.47,
+   65.6,
+   1,
+   0,
+   9.9,
+   1.28,
+   1.19,
+   "landscape"
+  ],
+  "q": "Q17323818",
+  "title": "De waterval van Tivoli",
+  "maker": "Abraham Teerlink",
+  "year": 1824,
+  "w": 141.0,
+  "h": 101.0,
+  "n": 0,
+  "file": "De waterval van Tivoli Rijksmuseum SK-A-1145.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/De_waterval_van_Tivoli_Rijksmuseum_SK-A-1145.jpeg/1920px-De_waterval_van_Tivoli_Rijksmuseum_SK-A-1145.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_waterval_van_Tivoli_Rijksmuseum_SK-A-1145.jpeg",
+  "px": [
+   6020,
+   4228
+  ],
+  "hang": true
+ },
+ {
+  "slot": 10,
+  "room": "1800",
+  "pos": [
+   0.47,
+   61.7,
+   1,
+   0,
+   9.9,
+   1.23,
+   1.33,
+   "landscape"
+  ],
+  "q": "Q17342460",
+  "title": "Eberhard (1445-96), hertog van Würtemberg als pelgrim in het Heilige Land",
+  "maker": "Nicaise De Keyser",
+  "year": 1846,
+  "w": 101.0,
+  "h": 126.0,
+  "n": 0,
+  "file": "Eberhard (1445-96), hertog van Würtemberg als pelgrim in het Heilige Land Rijksmuseum SK-C-290.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Eberhard_%281445-96%29%2C_hertog_van_W%C3%BCrtemberg_als_pelgrim_in_het_Heilige_Land_Rijksmuseum_SK-C-290.jpeg/1920px-Eberhard_%281445-96%29%2C_hertog_van_W%C3%BCrtemberg_als_pelgrim_in_het_Heilige_Land_Rijksmuseum_SK-C-290.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Eberhard_(1445-96),_hertog_van_W%C3%BCrtemberg_als_pelgrim_in_het_Heilige_Land_Rijksmuseum_SK-C-290.jpeg",
+  "px": [
+   2050,
+   2676
+  ],
+  "hang": true
+ },
+ {
+  "slot": 11,
+  "room": "1800",
+  "pos": [
+   0.47,
+   57.8,
+   1,
+   0,
+   9.9,
+   1.24,
+   1.28,
+   "landscape"
+  ],
+  "q": "Q17324256",
+  "title": "Cornelis Outshoorn (1810-75). Ingenieur en architect",
+  "maker": "Moritz Calisch",
+  "year": 1850,
+  "w": 99.0,
+  "h": 120.0,
+  "n": 0,
+  "file": "Cornelis Outshoorn (1810-75). Ingenieur en architect Rijksmuseum SK-A-1515.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Cornelis_Outshoorn_%281810-75%29._Ingenieur_en_architect_Rijksmuseum_SK-A-1515.jpeg/1920px-Cornelis_Outshoorn_%281810-75%29._Ingenieur_en_architect_Rijksmuseum_SK-A-1515.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Cornelis_Outshoorn_(1810-75)._Ingenieur_en_architect_Rijksmuseum_SK-A-1515.jpeg",
+  "px": [
+   2116,
+   2622
+  ],
+  "hang": true
+ },
+ {
+  "slot": 12,
+  "room": "1800",
+  "pos": [
+   0.47,
+   53.9,
+   1,
+   0,
+   9.9,
+   1.18,
+   1.47,
+   "portrait"
+  ],
+  "q": "Q17321798",
+  "title": "De ingang van het park van Saint-Cloud in Parijs",
+  "maker": "Pieter Rudolph Kleijn",
+  "year": 1809,
+  "w": 130.0,
+  "h": 100.0,
+  "n": 0,
+  "file": "De ingang van het park van Saint-Cloud in Parijs Rijksmuseum SK-A-646.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/De_ingang_van_het_park_van_Saint-Cloud_in_Parijs_Rijksmuseum_SK-A-646.jpg/1920px-De_ingang_van_het_park_van_Saint-Cloud_in_Parijs_Rijksmuseum_SK-A-646.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_ingang_van_het_park_van_Saint-Cloud_in_Parijs_Rijksmuseum_SK-A-646.jpg",
+  "px": [
+   2564,
+   1923
+  ],
+  "hang": true
+ },
+ {
+  "slot": 13,
+  "room": "1700",
+  "pos": [
+   0.47,
+   46.1,
+   1,
+   0,
+   9.9,
+   1.4,
+   1.1,
+   "landscape"
+  ],
+  "q": "Q17331955",
+  "title": "De winter",
+  "maker": "Jacob de Wit",
+  "year": 1740,
+  "w": 98.0,
+  "h": 101.0,
+  "n": 0,
+  "file": "De winter Rijksmuseum SK-A-3233.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/De_winter_Rijksmuseum_SK-A-3233.jpeg/1920px-De_winter_Rijksmuseum_SK-A-3233.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_winter_Rijksmuseum_SK-A-3233.jpeg",
+  "px": [
+   6030,
+   5932
+  ],
+  "hang": false
+ },
+ {
+  "slot": 14,
+  "room": "1700",
+  "pos": [
+   0.47,
+   42.2,
+   1,
+   0,
+   9.9,
+   0.98,
+   1.21,
+   "portrait"
+  ],
+  "q": "Q17343080",
+  "title": "Landschap met kluizenaar, pelgrim en boerin",
+  "maker": "Antonio Francesco Peruzzini",
+  "year": 1710,
+  "w": 109.8,
+  "h": 138.5,
+  "n": 0,
+  "file": "Landschap met kluizenaar, pelgrim en boerin Rijksmuseum SK-C-1356.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Landschap_met_kluizenaar%2C_pelgrim_en_boerin_Rijksmuseum_SK-C-1356.jpeg/1920px-Landschap_met_kluizenaar%2C_pelgrim_en_boerin_Rijksmuseum_SK-C-1356.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Landschap_met_kluizenaar,_pelgrim_en_boerin_Rijksmuseum_SK-C-1356.jpeg",
+  "px": [
+   2073,
+   2598
+  ],
+  "hang": false
+ },
+ {
+  "slot": 15,
+  "room": "1700",
+  "pos": [
+   0.47,
+   38.3,
+   1,
+   0,
+   9.9,
+   0.96,
+   1.19,
+   "portrait"
+  ],
+  "q": "Q17319644",
+  "title": "Portret van Willem IV (1711-51), prins van Oranje",
+  "maker": "Jacques Aved",
+  "year": 1751,
+  "w": 67.5,
+  "h": 107.5,
+  "n": 1,
+  "file": "Portret van Willem IV Rijksmuseum SK-A-6.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Portret_van_Willem_IV_Rijksmuseum_SK-A-6.jpeg/1920px-Portret_van_Willem_IV_Rijksmuseum_SK-A-6.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Willem_IV_Rijksmuseum_SK-A-6.jpeg",
+  "px": [
+   3852,
+   6110
+  ],
+  "hang": true
+ },
+ {
+  "slot": 16,
+  "room": "1700",
+  "pos": [
+   0.47,
+   34.4,
+   1,
+   0,
+   9.9,
+   1.4,
+   1.12,
+   "landscape"
+  ],
+  "q": "Q17320950",
+  "title": "Een aap en een hond bij dood wild en vruchten",
+  "maker": "Jan Weenix",
+  "year": 1704,
+  "w": 98.0,
+  "h": 121.0,
+  "n": 0,
+  "file": "Een aap en een hond bij dood wild en vruchten Rijksmuseum SK-A-463.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Een_aap_en_een_hond_bij_dood_wild_en_vruchten_Rijksmuseum_SK-A-463.jpeg/1920px-Een_aap_en_een_hond_bij_dood_wild_en_vruchten_Rijksmuseum_SK-A-463.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Een_aap_en_een_hond_bij_dood_wild_en_vruchten_Rijksmuseum_SK-A-463.jpeg",
+  "px": [
+   2100,
+   2568
+  ],
+  "hang": true
+ },
+ {
+  "slot": 17,
+  "room": "1600",
+  "pos": [
+   0.47,
+   26.6,
+   1,
+   0,
+   9.9,
+   1.21,
+   0.89,
+   "landscape"
+  ],
+  "q": "Q4028318",
+  "title": "Adolf en Catharina Croeser aan de Oude Delft",
+  "maker": "Jan Steen",
+  "year": 1655,
+  "w": 68.7,
+  "h": 82.5,
+  "n": 9,
+  "file": "Adolf en Catharina Croeser, bekend als ‘De burgemeester van Delft en zijn dochter’ Rijksmuseum SK-A-4981.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Adolf_en_Catharina_Croeser%2C_bekend_als_%E2%80%98De_burgemeester_van_Delft_en_zijn_dochter%E2%80%99_Rijksmuseum_SK-A-4981.jpeg/1920px-Adolf_en_Catharina_Croeser%2C_bekend_als_%E2%80%98De_burgemeester_van_Delft_en_zijn_dochter%E2%80%99_Rijksmuseum_SK-A-4981.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Adolf_en_Catharina_Croeser,_bekend_als_%E2%80%98De_burgemeester_van_Delft_en_zijn_dochter%E2%80%99_Rijksmuseum_SK-A-4981.jpeg",
+  "px": [
+   2096,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 18,
+  "room": "1600",
+  "pos": [
+   0.47,
+   22.7,
+   1,
+   0,
+   9.9,
+   0.97,
+   0.98,
+   "landscape"
+  ],
+  "q": "Q17334134",
+  "title": "Abraham Casteleyn en zijn echtgenote Margarieta van Bancken",
+  "maker": "Jan de Bray",
+  "year": 1663,
+  "w": 106.5,
+  "h": 83.0,
+  "n": 3,
+  "file": "Abraham Casteleyn en zijn echtgenote Margarieta van Bancken Rijksmuseum SK-A-3280.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Abraham_Casteleyn_en_zijn_echtgenote_Margarieta_van_Bancken_Rijksmuseum_SK-A-3280.jpeg/1920px-Abraham_Casteleyn_en_zijn_echtgenote_Margarieta_van_Bancken_Rijksmuseum_SK-A-3280.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Abraham_Casteleyn_en_zijn_echtgenote_Margarieta_van_Bancken_Rijksmuseum_SK-A-3280.jpeg",
+  "px": [
+   7366,
+   5636
+  ],
+  "hang": true
+ },
+ {
+  "slot": 19,
+  "room": "1600",
+  "pos": [
+   0.47,
+   18.8,
+   1,
+   0,
+   9.9,
+   1.08,
+   1.07,
+   "landscape"
+  ],
+  "q": "Q17342382",
+  "title": "Interieur van een protestantse gotische kerk",
+  "maker": "Emanuel de Witte",
+  "year": 1670,
+  "w": 104.0,
+  "h": 122.0,
+  "n": 1,
+  "file": "Interieur van een protestantse gotische kerk Rijksmuseum SK-C-270.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Interieur_van_een_protestantse_gotische_kerk_Rijksmuseum_SK-C-270.jpeg/1920px-Interieur_van_een_protestantse_gotische_kerk_Rijksmuseum_SK-C-270.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Interieur_van_een_protestantse_gotische_kerk_Rijksmuseum_SK-C-270.jpeg",
+  "px": [
+   2064,
+   2420
+  ],
+  "hang": true
+ },
+ {
+  "slot": 20,
+  "room": "1600",
+  "pos": [
+   0.47,
+   14.9,
+   1,
+   0,
+   9.9,
+   1.41,
+   1.46,
+   "landscape"
+  ],
+  "q": "Q17275995",
+  "title": "Portret van Michiel de Ruyter (1607-1676)",
+  "maker": "Ferdinand Bol",
+  "year": 1667,
+  "w": 135.0,
+  "h": 157.0,
+  "n": 1,
+  "file": "Bol, Ferdinand - Portrait of Michiel de Ruyter - Mauritshuis.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Bol%2C_Ferdinand_-_Portrait_of_Michiel_de_Ruyter_-_Mauritshuis.jpg/1920px-Bol%2C_Ferdinand_-_Portrait_of_Michiel_de_Ruyter_-_Mauritshuis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Bol,_Ferdinand_-_Portrait_of_Michiel_de_Ruyter_-_Mauritshuis.jpg",
+  "px": [
+   5121,
+   6000
+  ],
+  "hang": true
+ },
+ {
+  "slot": 21,
+  "room": "wissel",
+  "pos": [
+   0.47,
+   11.0,
+   1,
+   0,
+   9.9,
+   1.41,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q17324170",
+  "title": "Episode uit de zeeslag in de Sont tussen de Hollandse en de Zweedse vloten, 8 november 1658",
+  "maker": "Willem van de Velde",
+  "year": 1660,
+  "w": 142.0,
+  "h": 100.0,
+  "n": 0,
+  "file": "Episode uit de zeeslag in de Sont tussen de Hollandse en de Zweedse vloten, 8 november 1658 Rijksmuseum SK-A-1467.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Episode_uit_de_zeeslag_in_de_Sont_tussen_de_Hollandse_en_de_Zweedse_vloten%2C_8_november_1658_Rijksmuseum_SK-A-1467.jpeg/1920px-Episode_uit_de_zeeslag_in_de_Sont_tussen_de_Hollandse_en_de_Zweedse_vloten%2C_8_november_1658_Rijksmuseum_SK-A-1467.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Episode_uit_de_zeeslag_in_de_Sont_tussen_de_Hollandse_en_de_Zweedse_vloten,_8_november_1658_Rijksmuseum_SK-A-1467.jpeg",
+  "px": [
+   2500,
+   1750
+  ],
+  "hang": true
+ },
+ {
+  "slot": 22,
+  "room": "1600",
+  "pos": [
+   13.53,
+   20.0,
+   -1,
+   0,
+   9.9,
+   1.47,
+   1.25,
+   "landscape"
+  ],
+  "q": "Q17319845",
+  "title": "Geertruida den Dubbelde (1647-84). Echtgenote van Aert van Nes",
+  "maker": "Bartholomeus van der Helst",
+  "year": 1668,
+  "w": 125.0,
+  "h": 139.0,
+  "n": 1,
+  "file": "Geertruida den Dubbelde, de echtgenote van luitenant-admiraal Aert van Nes, by Bartholomeus van der Helst.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Geertruida_den_Dubbelde%2C_de_echtgenote_van_luitenant-admiraal_Aert_van_Nes%2C_by_Bartholomeus_van_der_Helst.jpg/1920px-Geertruida_den_Dubbelde%2C_de_echtgenote_van_luitenant-admiraal_Aert_van_Nes%2C_by_Bartholomeus_van_der_Helst.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Geertruida_den_Dubbelde,_de_echtgenote_van_luitenant-admiraal_Aert_van_Nes,_by_Bartholomeus_van_der_Helst.jpg",
+  "px": [
+   5358,
+   6056
+  ],
+  "hang": true
+ },
+ {
+  "slot": 23,
+  "room": "1600",
+  "pos": [
+   13.53,
+   24.0,
+   -1,
+   0,
+   9.9,
+   1.3,
+   0.86,
+   "landscape"
+  ],
+  "q": "Q21467444",
+  "title": "De Vaandeldrager",
+  "maker": "Rembrandt van Rijn",
+  "year": 1636,
+  "w": 96.8,
+  "h": 118.8,
+  "n": 5,
+  "file": "Rembrandt - De vaandeldrager (Q21467444).jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Rembrandt_-_De_vaandeldrager_%28Q21467444%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_-_De_vaandeldrager_(Q21467444).jpeg",
+  "px": [
+   1240,
+   1509
+  ],
+  "hang": true
+ },
+ {
+  "slot": 24,
+  "room": "1600",
+  "pos": [
+   13.53,
+   28.0,
+   -1,
+   0,
+   9.9,
+   1.21,
+   1.1,
+   "landscape"
+  ],
+  "q": "Q17341268",
+  "title": "Portret van Johannes Wtenbogaert",
+  "maker": "Rembrandt van Rijn",
+  "year": 1633,
+  "w": 103.0,
+  "h": 130.0,
+  "n": 4,
+  "file": "Rembrandt Harmensz. van Rijn - Portret van Johannes Wtenbogaert (1557-1644), Remonstrants predikant - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Rembrandt_Harmensz._van_Rijn_-_Portret_van_Johannes_Wtenbogaert_%281557-1644%29%2C_Remonstrants_predikant_-_Google_Art_Project.jpg/1920px-Rembrandt_Harmensz._van_Rijn_-_Portret_van_Johannes_Wtenbogaert_%281557-1644%29%2C_Remonstrants_predikant_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz._van_Rijn_-_Portret_van_Johannes_Wtenbogaert_(1557-1644),_Remonstrants_predikant_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   5044
+  ],
+  "hang": true
+ },
+ {
+  "slot": 25,
+  "room": "1700",
+  "pos": [
+   13.53,
+   32.0,
+   -1,
+   0,
+   9.9,
+   1.07,
+   0.85,
+   "landscape"
+  ],
+  "q": "Q17334357",
+  "title": "Familiegroep bij een klavecimbel",
+  "maker": "Cornelis Troost",
+  "year": 1739,
+  "w": 82.5,
+  "h": 94.0,
+  "n": 0,
+  "file": "Cornelis Troost - Familiegroep bij een clavecimbel.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Cornelis_Troost_-_Familiegroep_bij_een_clavecimbel.jpg/1920px-Cornelis_Troost_-_Familiegroep_bij_een_clavecimbel.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Cornelis_Troost_-_Familiegroep_bij_een_clavecimbel.jpg",
+  "px": [
+   2220,
+   2548
+  ],
+  "hang": true
+ },
+ {
+  "slot": 26,
+  "room": "1700",
+  "pos": [
+   13.53,
+   36.0,
+   -1,
+   0,
+   9.9,
+   0.97,
+   1.16,
+   "portrait"
+  ],
+  "q": "Q17321711",
+  "title": "Jan Hendrik van Rijswijk (geb 1717)",
+  "maker": "Isaac Lodewijk la Fargue van Nieuwland",
+  "year": 1754,
+  "w": 80.0,
+  "h": 97.0,
+  "n": 0,
+  "file": "Jan Hendrik van Rijswijk (geb 1717) Rijksmuseum SK-A-637.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Jan_Hendrik_van_Rijswijk_%28geb_1717%29_Rijksmuseum_SK-A-637.jpeg/1920px-Jan_Hendrik_van_Rijswijk_%28geb_1717%29_Rijksmuseum_SK-A-637.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Hendrik_van_Rijswijk_(geb_1717)_Rijksmuseum_SK-A-637.jpeg",
+  "px": [
+   3142,
+   3850
+  ],
+  "hang": true
+ },
+ {
+  "slot": 27,
+  "room": "1700",
+  "pos": [
+   13.53,
+   40.0,
+   -1,
+   0,
+   9.9,
+   1.04,
+   1.07,
+   "landscape"
+  ],
+  "q": "Q17323519",
+  "title": "Willem V (1748-1806), prins van Oranje-Nassau",
+  "maker": "Johann Georg Ziesenis",
+  "year": 1769,
+  "w": 71.0,
+  "h": 92.0,
+  "n": 0,
+  "file": "Willem V (1748-1806), prins van Oranje-Nassau Rijksmuseum SK-A-882.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Willem_V_%281748-1806%29%2C_prins_van_Oranje-Nassau_Rijksmuseum_SK-A-882.jpeg/1920px-Willem_V_%281748-1806%29%2C_prins_van_Oranje-Nassau_Rijksmuseum_SK-A-882.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Willem_V_(1748-1806),_prins_van_Oranje-Nassau_Rijksmuseum_SK-A-882.jpeg",
+  "px": [
+   2097,
+   2634
+  ],
+  "hang": true
+ },
+ {
+  "slot": 28,
+  "room": "1700",
+  "pos": [
+   13.53,
+   44.0,
+   -1,
+   0,
+   9.9,
+   1.0,
+   1.16,
+   "portrait"
+  ],
+  "q": "Q17337965",
+  "title": "De kunstgalerij van Jan Gildemeester Jansz.",
+  "maker": "Adriaan de Lelie",
+  "year": 1794,
+  "w": 85.7,
+  "h": 63.7,
+  "n": 4,
+  "file": "De kunstgalerij van Jan Gildemeester Jansz Rijksmuseum SK-A-4100.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/De_kunstgalerij_van_Jan_Gildemeester_Jansz_Rijksmuseum_SK-A-4100.jpeg/1920px-De_kunstgalerij_van_Jan_Gildemeester_Jansz_Rijksmuseum_SK-A-4100.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_kunstgalerij_van_Jan_Gildemeester_Jansz_Rijksmuseum_SK-A-4100.jpeg",
+  "px": [
+   7232,
+   5396
+  ],
+  "hang": true
+ },
+ {
+  "slot": 29,
+  "room": "1700",
+  "pos": [
+   13.53,
+   48.0,
+   -1,
+   0,
+   9.9,
+   1.43,
+   1.34,
+   "landscape"
+  ],
+  "q": "Q17336246",
+  "title": "Cornelis Calkoen op weg naar de audiëntie bij sultan Ahmed III",
+  "maker": "Jean-Baptiste van Mour",
+  "year": 1750,
+  "w": 125.0,
+  "h": 91.5,
+  "n": 0,
+  "file": "Cornelis Calkoen op weg naar de audiëntie bij sultan Ahmed III Rijksmuseum SK-A-4076.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Cornelis_Calkoen_op_weg_naar_de_audi%C3%ABntie_bij_sultan_Ahmed_III_Rijksmuseum_SK-A-4076.jpeg/1920px-Cornelis_Calkoen_op_weg_naar_de_audi%C3%ABntie_bij_sultan_Ahmed_III_Rijksmuseum_SK-A-4076.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Cornelis_Calkoen_op_weg_naar_de_audi%C3%ABntie_bij_sultan_Ahmed_III_Rijksmuseum_SK-A-4076.jpeg",
+  "px": [
+   5914,
+   4256
+  ],
+  "hang": true
+ },
+ {
+  "slot": 30,
+  "room": "1800",
+  "pos": [
+   13.53,
+   52.0,
+   -1,
+   0,
+   9.9,
+   0.91,
+   0.99,
+   "landscape"
+  ],
+  "q": "Q17324011",
+  "title": "Jonas Daniël Meijer (1780-1834). Rechtsgeleerde",
+  "maker": "Louis Moritz",
+  "year": 1820,
+  "w": 81.0,
+  "h": 98.0,
+  "n": 0,
+  "file": "Jonas Daniël Meijer (1780-1834). Rechtsgeleerde Rijksmuseum SK-A-1324.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Jonas_Dani%C3%ABl_Meijer_%281780-1834%29._Rechtsgeleerde_Rijksmuseum_SK-A-1324.jpeg/1920px-Jonas_Dani%C3%ABl_Meijer_%281780-1834%29._Rechtsgeleerde_Rijksmuseum_SK-A-1324.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jonas_Dani%C3%ABl_Meijer_(1780-1834)._Rechtsgeleerde_Rijksmuseum_SK-A-1324.jpeg",
+  "px": [
+   2728,
+   3306
+  ],
+  "hang": true
+ },
+ {
+  "slot": 31,
+  "room": "1800",
+  "pos": [
+   13.53,
+   56.0,
+   -1,
+   0,
+   9.9,
+   1.41,
+   1.0,
+   "landscape"
+  ],
+  "q": "Q17342175",
+  "title": "Weide met vee",
+  "maker": "Jan van Ravenswaay",
+  "year": 1828,
+  "w": 122.0,
+  "h": 96.0,
+  "n": 0,
+  "file": "Weide met vee Rijksmuseum SK-C-208.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Weide_met_vee_Rijksmuseum_SK-C-208.jpeg/1920px-Weide_met_vee_Rijksmuseum_SK-C-208.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Weide_met_vee_Rijksmuseum_SK-C-208.jpeg",
+  "px": [
+   3528,
+   2754
+  ],
+  "hang": true
+ },
+ {
+  "slot": 32,
+  "room": "1800",
+  "pos": [
+   13.53,
+   60.0,
+   -1,
+   0,
+   9.9,
+   1.06,
+   1.22,
+   "portrait"
+  ],
+  "q": "Q17334897",
+  "title": "Léonard Pierre Joseph Burgrave du Bus de Gisignies (1780-1849). Commissaris-generaal (1826-30)",
+  "maker": "François-Joseph Navez",
+  "year": 1836,
+  "w": 98.0,
+  "h": 113.5,
+  "n": 0,
+  "file": "Léonard Pierre Joseph Burgrave du Bus de Gisignies (1780-1849). Commissaris-generaal (1826-30) Rijksmuseum SK-A-3797.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/L%C3%A9onard_Pierre_Joseph_Burgrave_du_Bus_de_Gisignies_%281780-1849%29._Commissaris-generaal_%281826-30%29_Rijksmuseum_SK-A-3797.jpeg/1920px-L%C3%A9onard_Pierre_Joseph_Burgrave_du_Bus_de_Gisignies_%281780-1849%29._Commissaris-generaal_%281826-30%29_Rijksmuseum_SK-A-3797.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:L%C3%A9onard_Pierre_Joseph_Burgrave_du_Bus_de_Gisignies_(1780-1849)._Commissaris-generaal_(1826-30)_Rijksmuseum_SK-A-3797.jpeg",
+  "px": [
+   2187,
+   2544
+  ],
+  "hang": true
+ },
+ {
+  "slot": 33,
+  "room": "1800",
+  "pos": [
+   13.53,
+   64.0,
+   -1,
+   0,
+   9.9,
+   1.46,
+   1.08,
+   "landscape"
+  ],
+  "q": "Q17323817",
+  "title": "De cascatelle bij Tivoli bij opkomend onweer",
+  "maker": "Abraham Teerlink",
+  "year": 1824,
+  "w": 143.0,
+  "h": 101.5,
+  "n": 0,
+  "file": "De cascatelle bij Tivoli bij opkomend onweer Rijksmuseum SK-A-1144.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/De_cascatelle_bij_Tivoli_bij_opkomend_onweer_Rijksmuseum_SK-A-1144.jpeg/1920px-De_cascatelle_bij_Tivoli_bij_opkomend_onweer_Rijksmuseum_SK-A-1144.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_cascatelle_bij_Tivoli_bij_opkomend_onweer_Rijksmuseum_SK-A-1144.jpeg",
+  "px": [
+   7066,
+   5062
+  ],
+  "hang": true
+ },
+ {
+  "slot": 34,
+  "room": "1800",
+  "pos": [
+   13.53,
+   68.0,
+   -1,
+   0,
+   9.9,
+   1.3,
+   0.85,
+   "landscape"
+  ],
+  "q": "Q17342888",
+  "title": "De beeldenzaal van de Maatschappij Felix Meritis",
+  "maker": "Adriaan de Lelie",
+  "year": 1807,
+  "w": 133.0,
+  "h": 100.0,
+  "n": 0,
+  "file": "De beeldenzaal van de Maatschappij Felix Meritis Rijksmuseum SK-C-537.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/De_beeldenzaal_van_de_Maatschappij_Felix_Meritis_Rijksmuseum_SK-C-537.jpg/1920px-De_beeldenzaal_van_de_Maatschappij_Felix_Meritis_Rijksmuseum_SK-C-537.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_beeldenzaal_van_de_Maatschappij_Felix_Meritis_Rijksmuseum_SK-C-537.jpg",
+  "px": [
+   7344,
+   5490
+  ],
+  "hang": true
+ },
+ {
+  "slot": 35,
+  "room": "modern",
+  "pos": [
+   13.53,
+   72.0,
+   -1,
+   0,
+   9.9,
+   1.5,
+   1.19,
+   "landscape"
+  ],
+  "q": "Q17330167",
+  "title": "'Het late uur'",
+  "maker": "Jozef Israëls",
+  "year": 1888,
+  "w": 168.0,
+  "h": 92.0,
+  "n": 1,
+  "file": "J. Israels - Het late uur - B1302 - Cultural Heritage Agency of the Netherlands Art Collection.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/3b/J._Israels_-_Het_late_uur_-_B1302_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:J._Israels_-_Het_late_uur_-_B1302_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg",
+  "px": [
+   1772,
+   959
+  ],
+  "hang": true
+ },
+ {
+  "slot": 36,
+  "room": "modern",
+  "pos": [
+   13.53,
+   76.0,
+   -1,
+   0,
+   9.9,
+   1.14,
+   1.39,
+   "portrait"
+  ],
+  "q": "Q18607864",
+  "title": "Portret van Johan Wilhelm van Lansberge",
+  "maker": "Andries van den Berg",
+  "year": 1887,
+  "w": 88.3,
+  "h": 123.5,
+  "n": 1,
+  "file": "Portrait of Johan Wilhelm van Lansberge by Andries van den Berg Rijksmuseum Amsterdam SK-A-3808.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Portrait_of_Johan_Wilhelm_van_Lansberge_by_Andries_van_den_Berg_Rijksmuseum_Amsterdam_SK-A-3808.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_Johan_Wilhelm_van_Lansberge_by_Andries_van_den_Berg_Rijksmuseum_Amsterdam_SK-A-3808.jpg",
+  "px": [
+   1870,
+   2616
+  ],
+  "hang": true
+ },
+ {
+  "slot": 37,
+  "room": "modern",
+  "pos": [
+   13.53,
+   80.0,
+   -1,
+   0,
+   9.9,
+   1.11,
+   1.0,
+   "landscape"
+  ],
+  "q": "Q17323857",
+  "title": "Drie meisjes uit het Amsterdamse Burgerweeshuis",
+  "maker": "Thérèse Schwartze",
+  "year": 1885,
+  "w": 96.0,
+  "h": 81.5,
+  "n": 2,
+  "file": "Thérèse Schwartze - Drie meisjes uit het Amsterdamse Burgerweeshuis.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Th%C3%A9r%C3%A8se_Schwartze_-_Drie_meisjes_uit_het_Amsterdamse_Burgerweeshuis.jpg/1920px-Th%C3%A9r%C3%A8se_Schwartze_-_Drie_meisjes_uit_het_Amsterdamse_Burgerweeshuis.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Th%C3%A9r%C3%A8se_Schwartze_-_Drie_meisjes_uit_het_Amsterdamse_Burgerweeshuis.jpg",
+  "px": [
+   2940,
+   2487
+  ],
+  "hang": true
+ },
+ {
+  "slot": 38,
+  "room": "modern",
+  "pos": [
+   13.53,
+   84.0,
+   -1,
+   0,
+   9.9,
+   1.22,
+   1.03,
+   "landscape"
+  ],
+  "q": "Q13048273",
+  "title": "Portret van Annie Hall in Lissadell, Kenley, Surrey",
+  "maker": "Jan Toorop",
+  "year": 1885,
+  "w": 73.0,
+  "h": 99.0,
+  "n": 1,
+  "file": "Annie Hall te Lissadell, Surrey Rijksmuseum SK-C-1666.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Annie_Hall_te_Lissadell%2C_Surrey_Rijksmuseum_SK-C-1666.jpeg/1920px-Annie_Hall_te_Lissadell%2C_Surrey_Rijksmuseum_SK-C-1666.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Annie_Hall_te_Lissadell,_Surrey_Rijksmuseum_SK-C-1666.jpeg",
+  "px": [
+   2590,
+   3562
+  ],
+  "hang": true
+ },
+ {
+  "slot": 39,
+  "room": "1600",
+  "pos": [
+   6.85,
+   20.52,
+   -1,
+   0,
+   9.5,
+   1.97,
+   0.98,
+   "landscape"
+  ],
+  "q": "Q17320929",
+  "title": "De zielenvisserij",
+  "maker": "Adriaen van de Venne",
+  "year": 1614,
+  "w": 187.8,
+  "h": 98.5,
+  "n": 5,
+  "file": "De zielenvisserij Rijksmuseum SK-A-447.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/De_zielenvisserij_Rijksmuseum_SK-A-447.jpeg/1920px-De_zielenvisserij_Rijksmuseum_SK-A-447.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_zielenvisserij_Rijksmuseum_SK-A-447.jpeg",
+  "px": [
+   6382,
+   3334
+  ],
+  "hang": true
+ },
+ {
+  "slot": 40,
+  "room": "1600",
+  "pos": [
+   6.85,
+   23.52,
+   -1,
+   0,
+   9.5,
+   1.21,
+   1.04,
+   "landscape"
+  ],
+  "q": "Q17342917",
+  "title": "Portret van Feyntje van Steenkiste",
+  "maker": "Frans Hals",
+  "year": 1635,
+  "w": 93.0,
+  "h": 123.0,
+  "n": 3,
+  "file": "Frans Hals - Feyntje van Steenkiste - WGA11127.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/31/Frans_Hals_-_Feyntje_van_Steenkiste_-_WGA11127.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Frans_Hals_-_Feyntje_van_Steenkiste_-_WGA11127.jpg",
+  "px": [
+   821,
+   1100
+  ],
+  "hang": true
+ },
+ {
+  "slot": 41,
+  "room": "1600",
+  "pos": [
+   7.15,
+   20.52,
+   1,
+   0,
+   9.5,
+   1.45,
+   1.05,
+   "landscape"
+  ],
+  "q": "Q17342882",
+  "title": "Oude vrouw in gebed, bekend als ‘Het gebed zonder end’",
+  "maker": "Nicolaes Maes",
+  "year": 1656,
+  "w": 113.0,
+  "h": 134.0,
+  "n": 2,
+  "file": "Oude vrouw in gebed, bekend als ‘Het gebed zonder end’ Rijksmuseum SK-C-535.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Oude_vrouw_in_gebed%2C_bekend_als_%E2%80%98Het_gebed_zonder_end%E2%80%99_Rijksmuseum_SK-C-535.jpeg/1920px-Oude_vrouw_in_gebed%2C_bekend_als_%E2%80%98Het_gebed_zonder_end%E2%80%99_Rijksmuseum_SK-C-535.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Oude_vrouw_in_gebed,_bekend_als_%E2%80%98Het_gebed_zonder_end%E2%80%99_Rijksmuseum_SK-C-535.jpeg",
+  "px": [
+   4138,
+   4914
+  ],
+  "hang": true
+ },
+ {
+  "slot": 42,
+  "room": "1600",
+  "pos": [
+   7.15,
+   23.52,
+   1,
+   0,
+   9.5,
+   1.21,
+   1.25,
+   "landscape"
+  ],
+  "q": "Q17319882",
+  "title": "De menagerie",
+  "maker": "Melchior de Hondecoeter",
+  "year": 1690,
+  "w": 110.7,
+  "h": 135.0,
+  "n": 1,
+  "file": "De menagerie, Melchior d' Hondecoeter, ca. 1690 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/De_menagerie%2C_Melchior_d%27_Hondecoeter%2C_ca._1690_-_Rijksmuseum.jpg/1920px-De_menagerie%2C_Melchior_d%27_Hondecoeter%2C_ca._1690_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_menagerie,_Melchior_d%27_Hondecoeter,_ca._1690_-_Rijksmuseum.jpg",
+  "px": [
+   4453,
+   5432
+  ],
+  "hang": true
+ },
+ {
+  "slot": 43,
+  "room": "1600",
+  "pos": [
+   2.65,
+   13.65,
+   0,
+   1,
+   9.8,
+   2.07,
+   1.84,
+   "landscape"
+  ],
+  "q": "Q17341058",
+  "title": "De doornenkroning van Jezus",
+  "maker": "Gerard van Honthorst",
+  "year": 1622,
+  "w": 221.5,
+  "h": 192.4,
+  "n": 1,
+  "file": "De doornenkroning van Jezus Rijksmuseum SK-A-4837.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/De_doornenkroning_van_Jezus_Rijksmuseum_SK-A-4837.jpeg/1920px-De_doornenkroning_van_Jezus_Rijksmuseum_SK-A-4837.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_doornenkroning_van_Jezus_Rijksmuseum_SK-A-4837.jpeg",
+  "px": [
+   5454,
+   4738
+  ],
+  "hang": true
+ },
+ {
+  "slot": 44,
+  "room": "1600",
+  "pos": [
+   11.35,
+   13.65,
+   0,
+   1,
+   9.8,
+   1.81,
+   1.55,
+   "landscape"
+  ],
+  "q": "Q17342608",
+  "title": "Drie regentessen en de binnenmoeder van het leprozenhuis te Amsterdam",
+  "maker": "Werner van den Valckert",
+  "year": 1624,
+  "w": 189.5,
+  "h": 132.0,
+  "n": 2,
+  "file": "Werner van den Valckert - Drie regentessen en de binnenmoeder van het leprozenhuis te Amsterdam - SA 7419 - Amsterdam Museum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Werner_van_den_Valckert_-_Drie_regentessen_en_de_binnenmoeder_van_het_leprozenhuis_te_Amsterdam_-_SA_7419_-_Amsterdam_Museum.jpg/1920px-Werner_van_den_Valckert_-_Drie_regentessen_en_de_binnenmoeder_van_het_leprozenhuis_te_Amsterdam_-_SA_7419_-_Amsterdam_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Werner_van_den_Valckert_-_Drie_regentessen_en_de_binnenmoeder_van_het_leprozenhuis_te_Amsterdam_-_SA_7419_-_Amsterdam_Museum.jpg",
+  "px": [
+   2968,
+   2059
+  ],
+  "hang": true
+ },
+ {
+  "slot": 45,
+  "room": "1600",
+  "pos": [
+   2.65,
+   30.4,
+   0,
+   -1,
+   9.8,
+   2.39,
+   1.23,
+   "landscape"
+  ],
+  "q": "Q17320362",
+  "title": "Het gezin van Dirck Bas Jacobsz, burgemeester van Amsterdam",
+  "maker": "Dirck Dircksz. van Santvoort",
+  "year": 1635,
+  "w": 251.0,
+  "h": 136.0,
+  "n": 0,
+  "file": "Het gezin van Dirck Bas Jacobsz, burgemeester van Amsterdam Rijksmuseum SK-A-365.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Het_gezin_van_Dirck_Bas_Jacobsz%2C_burgemeester_van_Amsterdam_Rijksmuseum_SK-A-365.jpeg/1920px-Het_gezin_van_Dirck_Bas_Jacobsz%2C_burgemeester_van_Amsterdam_Rijksmuseum_SK-A-365.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_gezin_van_Dirck_Bas_Jacobsz,_burgemeester_van_Amsterdam_Rijksmuseum_SK-A-365.jpeg",
+  "px": [
+   2500,
+   1338
+  ],
+  "hang": true
+ },
+ {
+  "slot": 46,
+  "room": "1600",
+  "pos": [
+   11.35,
+   30.4,
+   0,
+   -1,
+   9.8,
+   1.8,
+   1.87,
+   "landscape"
+  ],
+  "q": "Q19421160",
+  "title": "Portret van Oopjen Coppit",
+  "maker": "Rembrandt van Rijn",
+  "year": 1634,
+  "w": 132.0,
+  "h": 207.0,
+  "n": 3,
+  "file": "Oopjen Coppit (1611-1689) Portret van Oopjen Coppit, SK-C-1768.jpg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Oopjen_Coppit_%281611-1689%29_Portret_van_Oopjen_Coppit%2C_SK-C-1768.jpg/1920px-Oopjen_Coppit_%281611-1689%29_Portret_van_Oopjen_Coppit%2C_SK-C-1768.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Oopjen_Coppit_(1611-1689)_Portret_van_Oopjen_Coppit,_SK-C-1768.jpg",
+  "px": [
+   11526,
+   18178
+  ],
+  "hang": true
+ },
+ {
+  "slot": 47,
+  "room": "1700",
+  "pos": [
+   2.65,
+   30.6,
+   0,
+   1,
+   9.8,
+   2.33,
+   1.51,
+   "landscape"
+  ],
+  "q": "Q17347299",
+  "title": "De intocht van de Franse ambassadeur in Venetië in 1706",
+  "maker": "Luca Carlevarijs",
+  "year": 1706,
+  "w": 255.0,
+  "h": 128.5,
+  "n": 0,
+  "file": "Luca Carlevarijs - De intocht van de Franse ambassadeur in Venetië in 1706 - NK2929 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Luca_Carlevarijs_-_De_intocht_van_de_Franse_ambassadeur_in_Veneti%C3%AB_in_1706_-_NK2929_-_Rijksmuseum.jpg/1920px-Luca_Carlevarijs_-_De_intocht_van_de_Franse_ambassadeur_in_Veneti%C3%AB_in_1706_-_NK2929_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Luca_Carlevarijs_-_De_intocht_van_de_Franse_ambassadeur_in_Veneti%C3%AB_in_1706_-_NK2929_-_Rijksmuseum.jpg",
+  "px": [
+   8176,
+   4099
+  ],
+  "hang": false
+ },
+ {
+  "slot": 48,
+  "room": "1700",
+  "pos": [
+   11.35,
+   30.6,
+   0,
+   1,
+   9.8,
+   1.69,
+   1.53,
+   "landscape"
+  ],
+  "q": "Q17342524",
+  "title": "Portret van Henricus Liberti (1628-61). Componist en organist",
+  "maker": "Antoon van Dyck",
+  "year": null,
+  "w": 83.5,
+  "h": 114.0,
+  "n": 0,
+  "file": "Portret van Henricus Liberti (1628-61). Componist en organist Rijksmuseum SK-C-312.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Portret_van_Henricus_Liberti_%281628-61%29._Componist_en_organist_Rijksmuseum_SK-C-312.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Henricus_Liberti_(1628-61)._Componist_en_organist_Rijksmuseum_SK-C-312.jpeg",
+  "px": [
+   1891,
+   2596
+  ],
+  "hang": false
+ },
+ {
+  "slot": 49,
+  "room": "1700",
+  "pos": [
+   6.85,
+   38.75,
+   -1,
+   0,
+   9.5,
+   1.52,
+   1.06,
+   "landscape"
+  ],
+  "q": "Q17342598",
+  "title": "De regenten van het Aalmoezeniersweeshuis te Amsterdam, 1729",
+  "maker": "Cornelis Troost",
+  "year": 1729,
+  "w": 114.0,
+  "h": 92.5,
+  "n": 0,
+  "file": "De regenten van het Aalmoezeniersweeshuis te Amsterdam, 1729 Rijksmuseum SK-C-411.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/De_regenten_van_het_Aalmoezeniersweeshuis_te_Amsterdam%2C_1729_Rijksmuseum_SK-C-411.jpeg/1920px-De_regenten_van_het_Aalmoezeniersweeshuis_te_Amsterdam%2C_1729_Rijksmuseum_SK-C-411.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_regenten_van_het_Aalmoezeniersweeshuis_te_Amsterdam,_1729_Rijksmuseum_SK-C-411.jpeg",
+  "px": [
+   2922,
+   2343
+  ],
+  "hang": true
+ },
+ {
+  "slot": 50,
+  "room": "1700",
+  "pos": [
+   6.85,
+   41.75,
+   -1,
+   0,
+   9.5,
+   1.55,
+   1.45,
+   "landscape"
+  ],
+  "q": "Q28061171",
+  "title": "Stilleven met pronkbeker, zilveren kan en kreeft",
+  "maker": "Abraham van Beijeren",
+  "year": 1700,
+  "w": 121.0,
+  "h": 102.5,
+  "n": 0,
+  "file": "Abraham van Beijeren - VERVALLEN Vruchtenstilleven met kreeft, - 1953.0059 - Groninger Museum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Abraham_van_Beijeren_-_VERVALLEN_Vruchtenstilleven_met_kreeft%2C_-_1953.0059_-_Groninger_Museum.jpg/1920px-Abraham_van_Beijeren_-_VERVALLEN_Vruchtenstilleven_met_kreeft%2C_-_1953.0059_-_Groninger_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Abraham_van_Beijeren_-_VERVALLEN_Vruchtenstilleven_met_kreeft,_-_1953.0059_-_Groninger_Museum.jpg",
+  "px": [
+   1989,
+   1685
+  ],
+  "hang": true
+ },
+ {
+  "slot": 51,
+  "room": "1700",
+  "pos": [
+   7.15,
+   38.75,
+   1,
+   0,
+   9.5,
+   1.4,
+   1.28,
+   "landscape"
+  ],
+  "q": "Q17319813",
+  "title": "Arcadisch landschap met Mercurius en Io",
+  "maker": "Johannes Glauber",
+  "year": 1703,
+  "w": 90.0,
+  "h": 124.0,
+  "n": 0,
+  "file": "J. Glauber - Arcadisch landschap met Mercurius en Io - B946 - Cultural Heritage Agency of the Netherlands Art Collection.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/2d/J._Glauber_-_Arcadisch_landschap_met_Mercurius_en_Io_-_B946_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:J._Glauber_-_Arcadisch_landschap_met_Mercurius_en_Io_-_B946_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg",
+  "px": [
+   1289,
+   1772
+  ],
+  "hang": true
+ },
+ {
+  "slot": 52,
+  "room": "1700",
+  "pos": [
+   7.15,
+   41.75,
+   1,
+   0,
+   9.5,
+   1.52,
+   1.15,
+   "landscape"
+  ],
+  "q": "Q17319741",
+  "title": "Willem Crul (1721-81). Schout bij nacht",
+  "maker": "Johann Ernst Heinsius",
+  "year": 1785,
+  "w": 88.0,
+  "h": 113.0,
+  "n": 1,
+  "file": "Portrait of Willem Crul by Cornelis van Cuylenburgh (II) Rijksmuseum Amsterdam SK-A-76.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Portrait_of_Willem_Crul_by_Cornelis_van_Cuylenburgh_%28II%29_Rijksmuseum_Amsterdam_SK-A-76.jpg/1920px-Portrait_of_Willem_Crul_by_Cornelis_van_Cuylenburgh_%28II%29_Rijksmuseum_Amsterdam_SK-A-76.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_Willem_Crul_by_Cornelis_van_Cuylenburgh_(II)_Rijksmuseum_Amsterdam_SK-A-76.jpg",
+  "px": [
+   2900,
+   3738
+  ],
+  "hang": true
+ },
+ {
+  "slot": 53,
+  "room": "1600",
+  "pos": [
+   2.65,
+   30.4,
+   0,
+   -1,
+   9.8,
+   1.66,
+   1.84,
+   "portrait"
+  ],
+  "q": "Q17321321",
+  "title": "Een hond en een kat bij een half geslachte ree",
+  "maker": "Jan Baptist Weenix",
+  "year": 1650,
+  "w": 162.0,
+  "h": 180.0,
+  "n": 0,
+  "file": "Jan Baptist Weenix - A Dog and a Cat near a Partially Disembowelled Deer.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/e4/Jan_Baptist_Weenix_-_A_Dog_and_a_Cat_near_a_Partially_Disembowelled_Deer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Baptist_Weenix_-_A_Dog_and_a_Cat_near_a_Partially_Disembowelled_Deer.jpg",
+  "px": [
+   1430,
+   1600
+  ],
+  "hang": false
+ },
+ {
+  "slot": 54,
+  "room": "1600",
+  "pos": [
+   11.35,
+   30.4,
+   0,
+   -1,
+   9.8,
+   2.4,
+   1.95,
+   "landscape"
+  ],
+  "q": "Q17342490",
+  "title": "Pronkstilleven",
+  "maker": "Adriaen van Utrecht",
+  "year": 1644,
+  "w": 242.5,
+  "h": 185.0,
+  "n": 1,
+  "file": "Banquet Still Life, Adriaen van Utrecht, 1644 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Banquet_Still_Life%2C_Adriaen_van_Utrecht%2C_1644_-_Rijksmuseum.jpg/1920px-Banquet_Still_Life%2C_Adriaen_van_Utrecht%2C_1644_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Banquet_Still_Life,_Adriaen_van_Utrecht,_1644_-_Rijksmuseum.jpg",
+  "px": [
+   5385,
+   4060
+  ],
+  "hang": false
+ },
+ {
+  "slot": 55,
+  "room": "1700",
+  "pos": [
+   2.65,
+   30.6,
+   0,
+   1,
+   9.8,
+   2.29,
+   1.81,
+   "landscape"
+  ],
+  "q": "Q17342612",
+  "title": "De vier oppercommissarissen der Walen te Amsterdam",
+  "maker": "Wybrand Hendriks",
+  "year": 1791,
+  "w": 214.0,
+  "h": 199.0,
+  "n": 0,
+  "file": "De vier oppercommissarissen der Walen te Amsterdam Rijksmuseum SK-C-422.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/De_vier_oppercommissarissen_der_Walen_te_Amsterdam_Rijksmuseum_SK-C-422.jpeg/1920px-De_vier_oppercommissarissen_der_Walen_te_Amsterdam_Rijksmuseum_SK-C-422.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_vier_oppercommissarissen_der_Walen_te_Amsterdam_Rijksmuseum_SK-C-422.jpeg",
+  "px": [
+   2902,
+   2700
+  ],
+  "hang": true
+ },
+ {
+  "slot": 56,
+  "room": "1700",
+  "pos": [
+   11.35,
+   30.6,
+   0,
+   1,
+   9.8,
+   2.32,
+   1.7,
+   "landscape"
+  ],
+  "q": "Q17342949",
+  "title": "De vier regenten, de secretaris en de binnenvader van het Leprozenhuis te Amsterdam, 1773",
+  "maker": "Jacobus Luberti Augustini",
+  "year": 1773,
+  "w": 212.0,
+  "h": 176.0,
+  "n": 0,
+  "file": "Jacobus Luberti Augustini - Regents of the Leprozenhuis in Amsterdam 1773 - SK-C-586.JPG",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Jacobus_Luberti_Augustini_-_Regents_of_the_Leprozenhuis_in_Amsterdam_1773_-_SK-C-586.JPG/1920px-Jacobus_Luberti_Augustini_-_Regents_of_the_Leprozenhuis_in_Amsterdam_1773_-_SK-C-586.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jacobus_Luberti_Augustini_-_Regents_of_the_Leprozenhuis_in_Amsterdam_1773_-_SK-C-586.JPG",
+  "px": [
+   1950,
+   1598
+  ],
+  "hang": true
+ },
+ {
+  "slot": 57,
+  "room": "1700",
+  "pos": [
+   2.65,
+   49.9,
+   0,
+   -1,
+   9.8,
+   1.79,
+   1.57,
+   "landscape"
+  ],
+  "q": "Q2252345",
+  "title": "Anatomische les van Dr. Jan Deijman",
+  "maker": "Rembrandt van Rijn",
+  "year": 1656,
+  "w": 134.0,
+  "h": 100.0,
+  "n": 13,
+  "file": "Rembrandt - Anatomische les van Dr. Jan Deijman.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Rembrandt_-_Anatomische_les_van_Dr._Jan_Deijman.jpg/1920px-Rembrandt_-_Anatomische_les_van_Dr._Jan_Deijman.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_-_Anatomische_les_van_Dr._Jan_Deijman.jpg",
+  "px": [
+   3508,
+   2642
+  ],
+  "hang": false
+ },
+ {
+  "slot": 58,
+  "room": "1700",
+  "pos": [
+   11.35,
+   49.9,
+   0,
+   -1,
+   9.8,
+   2.05,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q17335957",
+  "title": "Hermanus Boerhaave (1668-1738). Hoogleraar in de geneeskunde te Leiden met zijn vrouw Maria Drolenvaux (1686-1746) en dochtertje Johanna Maria (1712-1791)",
+  "maker": "Arent de Gelder",
+  "year": 1720,
+  "w": 173.0,
+  "h": 104.5,
+  "n": 0,
+  "file": "Hermanus Boerhaave (1668-1738). Hoogleraar in de geneeskunde te Leiden met zijn vrouw Maria Drolenvaux (1686-1746) en dochtertje Johanna Maria (1712-1791) gerestaureerde versie.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Hermanus_Boerhaave_%281668-1738%29._Hoogleraar_in_de_geneeskunde_te_Leiden_met_zijn_vrouw_Maria_Drolenvaux_%281686-1746%29_en_dochtertje_Johanna_Maria_%281712-1791%29_gerestaureerde_versie.jpg/1920px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Hermanus_Boerhaave_(1668-1738)._Hoogleraar_in_de_geneeskunde_te_Leiden_met_zijn_vrouw_Maria_Drolenvaux_(1686-1746)_en_dochtertje_Johanna_Maria_(1712-1791)_gerestaureerde_versie.jpg",
+  "px": [
+   8068,
+   4762
+  ],
+  "hang": false
+ },
+ {
+  "slot": 59,
+  "room": "1800",
+  "pos": [
+   2.65,
+   50.1,
+   0,
+   1,
+   9.8,
+   2.35,
+   1.26,
+   "landscape"
+  ],
+  "q": "Q9372103",
+  "title": "Vertumnus en Pomona",
+  "maker": "Hendrick Goltzius",
+  "year": 1613,
+  "w": 157.8,
+  "h": 90.0,
+  "n": 1,
+  "file": "Vertumnus en Pomona Rijksmuseum SK-A-2217.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Vertumnus_en_Pomona_Rijksmuseum_SK-A-2217.jpeg/1920px-Vertumnus_en_Pomona_Rijksmuseum_SK-A-2217.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Vertumnus_en_Pomona_Rijksmuseum_SK-A-2217.jpeg",
+  "px": [
+   5974,
+   3408
+  ],
+  "hang": false
+ },
+ {
+  "slot": 60,
+  "room": "1800",
+  "pos": [
+   11.35,
+   50.1,
+   0,
+   1,
+   9.8,
+   1.66,
+   1.29,
+   "landscape"
+  ],
+  "q": "Q17319927",
+  "title": "Wolfgang Wilhelm (1578-1653), paltsgraaf van Neuburg, hertog van Gulik en Berg",
+  "maker": "Willem Bartel van der Kooi",
+  "year": 1804,
+  "w": 117.0,
+  "h": 147.0,
+  "n": 0,
+  "file": "W.B. van der Kooi - Wolfgang Wilhelm (1578-1653), Paltsgraaf van Neuburg, hertog van Gulik en Berg - B701 - Cultural Heritage Agency of the Netherlands Art Collection.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/W.B._van_der_Kooi_-_Wolfgang_Wilhelm_%281578-1653%29%2C_Paltsgraaf_van_Neuburg%2C_hertog_van_Gulik_en_Berg_-_B701_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg/1920px-thumbnail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:W.B._van_der_Kooi_-_Wolfgang_Wilhelm_(1578-1653),_Paltsgraaf_van_Neuburg,_hertog_van_Gulik_en_Berg_-_B701_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg",
+  "px": [
+   2979,
+   3883
+  ],
+  "hang": false
+ },
+ {
+  "slot": 61,
+  "room": "1800",
+  "pos": [
+   6.85,
+   58.25,
+   -1,
+   0,
+   9.5,
+   2.04,
+   1.57,
+   "landscape"
+  ],
+  "q": "Q17858937",
+  "title": "De inwijding van het gebouw van Felix Meritis (31 oktober 1788)",
+  "maker": "Adriaan de Lelie",
+  "year": 1800,
+  "w": 187.0,
+  "h": 167.5,
+  "n": 0,
+  "file": "SA 7362-De inwijding van het gebouw van Felix Meritis (31 oktober 1788).jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/2a/SA_7362-De_inwijding_van_het_gebouw_van_Felix_Meritis_%2831_oktober_1788%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:SA_7362-De_inwijding_van_het_gebouw_van_Felix_Meritis_(31_oktober_1788).jpg",
+  "px": [
+   1024,
+   906
+  ],
+  "hang": true
+ },
+ {
+  "slot": 62,
+  "room": "1800",
+  "pos": [
+   6.85,
+   61.25,
+   -1,
+   0,
+   9.5,
+   1.77,
+   1.48,
+   "landscape"
+  ],
+  "q": "Q17323736",
+  "title": "Het gestoorde pianospel",
+  "maker": "Willem Bartel van der Kooi",
+  "year": 1813,
+  "w": 121.0,
+  "h": 147.0,
+  "n": 0,
+  "file": "Het gestoorde pianospel Rijksmuseum SK-A-1065.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Het_gestoorde_pianospel_Rijksmuseum_SK-A-1065.jpeg/1920px-Het_gestoorde_pianospel_Rijksmuseum_SK-A-1065.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_gestoorde_pianospel_Rijksmuseum_SK-A-1065.jpeg",
+  "px": [
+   5570,
+   6920
+  ],
+  "hang": true
+ },
+ {
+  "slot": 63,
+  "room": "1800",
+  "pos": [
+   7.15,
+   58.25,
+   1,
+   0,
+   9.5,
+   1.58,
+   1.19,
+   "landscape"
+  ],
+  "q": "Q17323780",
+  "title": "Stilleven met jachtbuit en Griekse stèle: allegorie op de Herfst",
+  "maker": "Georgius Jacobus Johannes van Os",
+  "year": 1818,
+  "w": 116.0,
+  "h": 146.0,
+  "n": 0,
+  "file": "Stilleven met jachtbuit en Griekse stèle; allegorie op de Herfst Rijksmuseum SK-A-1104.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Stilleven_met_jachtbuit_en_Griekse_st%C3%A8le%3B_allegorie_op_de_Herfst_Rijksmuseum_SK-A-1104.jpeg/1920px-Stilleven_met_jachtbuit_en_Griekse_st%C3%A8le%3B_allegorie_op_de_Herfst_Rijksmuseum_SK-A-1104.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_met_jachtbuit_en_Griekse_st%C3%A8le;_allegorie_op_de_Herfst_Rijksmuseum_SK-A-1104.jpeg",
+  "px": [
+   2001,
+   2595
+  ],
+  "hang": true
+ },
+ {
+  "slot": 64,
+  "room": "1800",
+  "pos": [
+   7.15,
+   61.25,
+   1,
+   0,
+   9.5,
+   2.07,
+   1.4,
+   "landscape"
+  ],
+  "q": "Q16594979",
+  "title": "Portret van Don Ramón Satué",
+  "maker": "Francisco Goya",
+  "year": 1823,
+  "w": 81.3,
+  "h": 104.0,
+  "n": 8,
+  "file": "Portret van Don Ramón Satué Rijksmuseum SK-A-2963.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Portret_van_Don_Ram%C3%B3n_Satu%C3%A9_Rijksmuseum_SK-A-2963.jpeg/1920px-Portret_van_Don_Ram%C3%B3n_Satu%C3%A9_Rijksmuseum_SK-A-2963.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Don_Ram%C3%B3n_Satu%C3%A9_Rijksmuseum_SK-A-2963.jpeg",
+  "px": [
+   4652,
+   5912
+  ],
+  "hang": true
+ },
+ {
+  "slot": 65,
+  "room": "1700",
+  "pos": [
+   2.65,
+   49.9,
+   0,
+   -1,
+   9.8,
+   1.69,
+   1.63,
+   "landscape"
+  ],
+  "q": "Q17320370",
+  "title": "Eugenius (1663-1736), prins van Savoye",
+  "maker": "Jacob van Schuppen",
+  "year": 1718,
+  "w": 119.0,
+  "h": 146.0,
+  "n": 2,
+  "file": "Eugenius (1663-1736), prins van Savoye Rijksmuseum SK-A-373.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Eugenius_%281663-1736%29%2C_prins_van_Savoye_Rijksmuseum_SK-A-373.jpeg/1920px-Eugenius_%281663-1736%29%2C_prins_van_Savoye_Rijksmuseum_SK-A-373.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Eugenius_(1663-1736),_prins_van_Savoye_Rijksmuseum_SK-A-373.jpeg",
+  "px": [
+   2782,
+   3404
+  ],
+  "hang": true
+ },
+ {
+  "slot": 66,
+  "room": "1700",
+  "pos": [
+   11.35,
+   49.9,
+   0,
+   -1,
+   9.8,
+   1.74,
+   1.57,
+   "landscape"
+  ],
+  "q": "Q17321427",
+  "title": "De slag aan de Boyne (Ierland) tussen Jacobus II en Willem III, 12 juli 1690",
+  "maker": "Jan van Huchtenburg",
+  "year": 1711,
+  "w": 169.0,
+  "h": 110.0,
+  "n": 0,
+  "file": "De slag aan de Boyne (Ierland) tussen Jacobus II en Willem III, 12 juli 1690 Rijksmuseum SK-A-605.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/De_slag_aan_de_Boyne_%28Ierland%29_tussen_Jacobus_II_en_Willem_III%2C_12_juli_1690_Rijksmuseum_SK-A-605.jpeg/1920px-De_slag_aan_de_Boyne_%28Ierland%29_tussen_Jacobus_II_en_Willem_III%2C_12_juli_1690_Rijksmuseum_SK-A-605.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_slag_aan_de_Boyne_(Ierland)_tussen_Jacobus_II_en_Willem_III,_12_juli_1690_Rijksmuseum_SK-A-605.jpeg",
+  "px": [
+   2952,
+   2004
+  ],
+  "hang": true
+ },
+ {
+  "slot": 67,
+  "room": "1800",
+  "pos": [
+   2.65,
+   50.1,
+   0,
+   1,
+   9.8,
+   1.6,
+   1.82,
+   "portrait"
+  ],
+  "q": "Q17347398",
+  "title": "Portret van Alida Christina Assink",
+  "maker": "Jan Adam Kruseman",
+  "year": 1833,
+  "w": 149.0,
+  "h": 206.0,
+  "n": 2,
+  "file": "Alida Christina Assink door Jan Adam Kruseman.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Alida_Christina_Assink_door_Jan_Adam_Kruseman.jpg/1920px-Alida_Christina_Assink_door_Jan_Adam_Kruseman.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Alida_Christina_Assink_door_Jan_Adam_Kruseman.jpg",
+  "px": [
+   5320,
+   7426
+  ],
+  "hang": true
+ },
+ {
+  "slot": 68,
+  "room": "1800",
+  "pos": [
+   11.35,
+   50.1,
+   0,
+   1,
+   9.8,
+   1.71,
+   1.64,
+   "landscape"
+  ],
+  "q": "Q17344256",
+  "title": "Carolina Ferdinanda Louisa van Sicilië (1798-1870). Echtgenote van Karel Ferdinand, hertog van Berry, in het park van Bagatelle in het Bois de Boulogne bij Parijs",
+  "maker": "François Gérard",
+  "year": 1815,
+  "w": 142.5,
+  "h": 194.5,
+  "n": 0,
+  "file": "Carolina Ferdinanda Louisa van Sicilië (1798-1870). Echtgenote van Karel Ferdinand, hertog van Berry, in het park van Bagatelle in het Bois de Boulogne bij Parijs Rijksmuseum SK-C-1525.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/d/dd/Carolina_Ferdinanda_Louisa_van_Sicili%C3%AB_%281798-1870%29._Echtgenote_van_Karel_Ferdinand%2C_hertog_van_Berry%2C_in_het_park_van_Bagatelle_in_het_Bois_de_Boulogne_bij_Parijs_Rijksmuseum_SK-C-1525.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Carolina_Ferdinanda_Louisa_van_Sicili%C3%AB_(1798-1870)._Echtgenote_van_Karel_Ferdinand,_hertog_van_Berry,_in_het_park_van_Bagatelle_in_het_Bois_de_Boulogne_bij_Parijs_Rijksmuseum_SK-C-1525.jpeg",
+  "px": [
+   1888,
+   2544
+  ],
+  "hang": true
+ },
+ {
+  "slot": 69,
+  "room": "1800",
+  "pos": [
+   2.65,
+   69.4,
+   0,
+   -1,
+   9.8,
+   1.68,
+   1.51,
+   "landscape"
+  ],
+  "q": "Q17320033",
+  "title": "Margaretha van Raephorst (gest 1690). Echtgenote van Cornelis Tromp",
+  "maker": "Johannes Mijtens",
+  "year": 1668,
+  "w": 105.0,
+  "h": 135.0,
+  "n": 0,
+  "file": "Johannes Mijtens 002.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Johannes_Mijtens_002.jpg/1920px-Johannes_Mijtens_002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Johannes_Mijtens_002.jpg",
+  "px": [
+   4472,
+   5811
+  ],
+  "hang": false
+ },
+ {
+  "slot": 70,
+  "room": "1800",
+  "pos": [
+   11.35,
+   69.4,
+   0,
+   -1,
+   9.8,
+   2.21,
+   1.44,
+   "landscape"
+  ],
+  "q": "Q17341925",
+  "title": "Siberische windhond",
+  "maker": "Jan Dasveldt",
+  "year": 1825,
+  "w": 177.0,
+  "h": 142.5,
+  "n": 0,
+  "file": "Siberische windhond Rijksmuseum SK-C-125.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Siberische_windhond_Rijksmuseum_SK-C-125.jpeg/1920px-Siberische_windhond_Rijksmuseum_SK-C-125.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Siberische_windhond_Rijksmuseum_SK-C-125.jpeg",
+  "px": [
+   4932,
+   3876
+  ],
+  "hang": false
+ },
+ {
+  "slot": 71,
+  "room": "modern",
+  "pos": [
+   2.65,
+   69.6,
+   0,
+   1,
+   9.8,
+   2.32,
+   1.52,
+   "landscape"
+  ],
+  "q": "Q17334916",
+  "title": "Johannes Benedictus van Heutsz (1851-1924). Gouverneur-generaal (1904-09)",
+  "maker": "Hannké",
+  "year": 1909,
+  "w": 101.0,
+  "h": 140.5,
+  "n": 0,
+  "file": "Johannes Benedictus van Heutsz (1851-1924). Gouverneur-generaal (1904-09) Rijksmuseum SK-A-3814.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/9e/Johannes_Benedictus_van_Heutsz_%281851-1924%29._Gouverneur-generaal_%281904-09%29_Rijksmuseum_SK-A-3814.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Johannes_Benedictus_van_Heutsz_(1851-1924)._Gouverneur-generaal_(1904-09)_Rijksmuseum_SK-A-3814.jpeg",
+  "px": [
+   1836,
+   2622
+  ],
+  "hang": false
+ },
+ {
+  "slot": 72,
+  "room": "modern",
+  "pos": [
+   11.35,
+   69.6,
+   0,
+   1,
+   9.8,
+   1.91,
+   1.98,
+   "landscape"
+  ],
+  "q": "Q17330151",
+  "title": "Joodse bruiloft",
+  "maker": "Jozef Israëls",
+  "year": 1903,
+  "w": 148.0,
+  "h": 137.0,
+  "n": 4,
+  "file": "Joodse bruiloft Rijksmuseum SK-A-2598.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Joodse_bruiloft_Rijksmuseum_SK-A-2598.jpeg/1920px-Joodse_bruiloft_Rijksmuseum_SK-A-2598.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Joodse_bruiloft_Rijksmuseum_SK-A-2598.jpeg",
+  "px": [
+   14222,
+   13202
+  ],
+  "hang": true
+ },
+ {
+  "slot": 73,
+  "room": "modern",
+  "pos": [
+   6.85,
+   76.47,
+   -1,
+   0,
+   9.5,
+   1.21,
+   1.12,
+   "landscape"
+  ],
+  "q": "Q7930704",
+  "title": "Boerendorp in de avond",
+  "maker": "Vincent van Gogh",
+  "year": 1884,
+  "w": 82.0,
+  "h": 57.0,
+  "n": 5,
+  "file": "Boerendorp in de avond Rijksmuseum SK-A-3307.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Boerendorp_in_de_avond_Rijksmuseum_SK-A-3307.jpeg/1920px-Boerendorp_in_de_avond_Rijksmuseum_SK-A-3307.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Boerendorp_in_de_avond_Rijksmuseum_SK-A-3307.jpeg",
+  "px": [
+   5706,
+   3968
+  ],
+  "hang": true
+ },
+ {
+  "slot": 74,
+  "room": "modern",
+  "pos": [
+   6.85,
+   79.47,
+   -1,
+   0,
+   9.5,
+   1.58,
+   0.93,
+   "landscape"
+  ],
+  "q": "Q18607746",
+  "title": "Apen in een kooi, genaamd 'Heimwee'",
+  "maker": "Gerrit Jacobus van Soeren",
+  "year": 1884,
+  "w": 83.0,
+  "h": 111.5,
+  "n": 0,
+  "file": "G.J. van Soeren - Apen in een kooi, genaamd Heimwee - B564 - Cultural Heritage Agency of the Netherlands Art Collection.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/3c/G.J._van_Soeren_-_Apen_in_een_kooi%2C_genaamd_Heimwee_-_B564_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:G.J._van_Soeren_-_Apen_in_een_kooi,_genaamd_Heimwee_-_B564_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg",
+  "px": [
+   1309,
+   1772
+  ],
+  "hang": true
+ },
+ {
+  "slot": 75,
+  "room": "modern",
+  "pos": [
+   7.15,
+   76.47,
+   1,
+   0,
+   9.5,
+   1.91,
+   1.43,
+   "landscape"
+  ],
+  "q": "Q18607863",
+  "title": "Portret van James Loudon",
+  "maker": "Andries van den Berg",
+  "year": 1878,
+  "w": 97.5,
+  "h": 134.5,
+  "n": 1,
+  "file": "Portrait of James Loudon by Andries van den Berg Rijksmuseum Amsterdam SK-A-3807.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/76/Portrait_of_James_Loudon_by_Andries_van_den_Berg_Rijksmuseum_Amsterdam_SK-A-3807.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_James_Loudon_by_Andries_van_den_Berg_Rijksmuseum_Amsterdam_SK-A-3807.jpg",
+  "px": [
+   1896,
+   2604
+  ],
+  "hang": true
+ },
+ {
+  "slot": 76,
+  "room": "modern",
+  "pos": [
+   7.15,
+   79.47,
+   1,
+   0,
+   9.5,
+   1.41,
+   0.92,
+   "landscape"
+  ],
+  "q": "Q13571245",
+  "title": "De Gele Rijders",
+  "maker": "George Hendrik Breitner",
+  "year": 1885,
+  "w": 77.5,
+  "h": 115.0,
+  "n": 1,
+  "file": "George Hendrik Breitner - Rijdende Artillerie.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/George_Hendrik_Breitner_-_Rijdende_Artillerie.jpg/1920px-George_Hendrik_Breitner_-_Rijdende_Artillerie.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:George_Hendrik_Breitner_-_Rijdende_Artillerie.jpg",
+  "px": [
+   2253,
+   3330
+  ],
+  "hang": true
+ },
+ {
+  "slot": 77,
+  "room": "1800",
+  "pos": [
+   2.65,
+   69.4,
+   0,
+   -1,
+   9.8,
+   2.34,
+   1.74,
+   "landscape"
+  ],
+  "q": "Q17813861",
+  "title": "De Muiderkring",
+  "maker": "Jan Adam Kruseman",
+  "year": 1852,
+  "w": 260.0,
+  "h": 173.0,
+  "n": 0,
+  "file": "De muiderkring.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/65/De_muiderkring.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:De_muiderkring.jpg",
+  "px": [
+   1536,
+   990
+  ],
+  "hang": true
+ },
+ {
+  "slot": 78,
+  "room": "1800",
+  "pos": [
+   11.35,
+   69.4,
+   0,
+   -1,
+   9.8,
+   2.05,
+   1.86,
+   "landscape"
+  ],
+  "q": "Q17812813",
+  "title": "De regenten van het Oudezijds Huiszittenhuis",
+  "maker": "Adriaan de Lelie",
+  "year": 1806,
+  "w": 200.0,
+  "h": 176.0,
+  "n": 0,
+  "file": "The Regents of the Oudezijds Huiszittenhuis by Adriaan de Lelie Amsterdam Museum SA 7366.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/6d/The_Regents_of_the_Oudezijds_Huiszittenhuis_by_Adriaan_de_Lelie_Amsterdam_Museum_SA_7366.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Regents_of_the_Oudezijds_Huiszittenhuis_by_Adriaan_de_Lelie_Amsterdam_Museum_SA_7366.jpg",
+  "px": [
+   1500,
+   1316
+  ],
+  "hang": true
+ },
+ {
+  "slot": 79,
+  "room": "modern",
+  "pos": [
+   2.65,
+   69.6,
+   0,
+   1,
+   9.8,
+   1.98,
+   1.34,
+   "landscape"
+  ],
+  "q": "Q14627564",
+  "title": "Ezeltje rijden langs het strand",
+  "maker": "Isaac Israëls",
+  "year": 1898,
+  "w": 70.0,
+  "h": 51.0,
+  "n": 7,
+  "file": "Isaac Israels - Donkeyride.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/77/Isaac_Israels_-_Donkeyride.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Isaac_Israels_-_Donkeyride.jpg",
+  "px": [
+   1600,
+   1136
+  ],
+  "hang": true
+ },
+ {
+  "slot": 80,
+  "room": "modern",
+  "pos": [
+   11.35,
+   69.6,
+   0,
+   1,
+   9.8,
+   1.96,
+   1.58,
+   "landscape"
+  ],
+  "q": "Q17342968",
+  "title": "Piet J. Joubert (1831-1900). Commandant-generaal van de Zuidafrikaanse Republiek",
+  "maker": "Thérèse Schwartze",
+  "year": 1890,
+  "w": 89.0,
+  "h": 125.0,
+  "n": 0,
+  "file": "Piet J. Joubert (1831-1900) commandant-generaal van de Zuid-Afrikaanse Republiek Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/72/Piet_J._Joubert_%281831-1900%29_commandant-generaal_van_de_Zuid-Afrikaanse_Republiek_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Piet_J._Joubert_(1831-1900)_commandant-generaal_van_de_Zuid-Afrikaanse_Republiek_Rijksmuseum.jpg",
+  "px": [
+   1818,
+   2574
+  ],
+  "hang": false
+ },
+ {
+  "slot": 81,
+  "room": "modern",
+  "pos": [
+   2.65,
+   86.35,
+   0,
+   -1,
+   9.8,
+   1.86,
+   1.86,
+   "landscape"
+  ],
+  "q": "Q13107541",
+  "title": "De Singelbrug bij de Paleisstraat in Amsterdam",
+  "maker": "George Hendrik Breitner",
+  "year": 1896,
+  "w": 152.0,
+  "h": 100.0,
+  "n": 5,
+  "file": "De Singelbrug bij de Paleisstraat in Amsterdam De Singelbrug bij de Paleisstraat te Amsterdam, SK-A-3580.jpg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/De_Singelbrug_bij_de_Paleisstraat_in_Amsterdam_De_Singelbrug_bij_de_Paleisstraat_te_Amsterdam%2C_SK-A-3580.jpg/1920px-De_Singelbrug_bij_de_Paleisstraat_in_Amsterdam_De_Singelbrug_bij_de_Paleisstraat_te_Amsterdam%2C_SK-A-3580.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_Singelbrug_bij_de_Paleisstraat_in_Amsterdam_De_Singelbrug_bij_de_Paleisstraat_te_Amsterdam,_SK-A-3580.jpg",
+  "px": [
+   5864,
+   3862
+  ],
+  "hang": true
+ },
+ {
+  "slot": 82,
+  "room": "modern",
+  "pos": [
+   11.35,
+   86.35,
+   0,
+   -1,
+   9.8,
+   2.0,
+   1.24,
+   "landscape"
+  ],
+  "q": "Q17327842",
+  "title": "Portret van Isaac Dignus Fransen van de Putte (1822-1902), 1879 gedateerd",
+  "maker": "Léon Bonnat",
+  "year": 1879,
+  "w": 105.0,
+  "h": 144.5,
+  "n": 0,
+  "file": "Portrait of Isaac Dignus Fransen van de Putte by Léon Bonnat Rijksdienst voor het Cultureel Erfgoed B298.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/0/03/Portrait_of_Isaac_Dignus_Fransen_van_de_Putte_by_L%C3%A9on_Bonnat_Rijksdienst_voor_het_Cultureel_Erfgoed_B298.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_Isaac_Dignus_Fransen_van_de_Putte_by_L%C3%A9on_Bonnat_Rijksdienst_voor_het_Cultureel_Erfgoed_B298.jpg",
+  "px": [
+   1826,
+   2608
+  ],
+  "hang": false
+ },
+ {
+  "slot": 83,
+  "room": "meester",
+  "pos": [
+   63.53,
+   14.9,
+   -1,
+   0,
+   9.9,
+   1.53,
+   1.49,
+   "landscape"
+  ],
+  "q": "Q167605",
+  "title": "Het melkmeisje",
+  "maker": "Johannes Vermeer",
+  "year": 1660,
+  "w": 41.0,
+  "h": 45.5,
+  "n": 44,
+  "file": "Johannes Vermeer - Het melkmeisje - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg/1920px-Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Het_melkmeisje_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4485
+  ],
+  "hang": true
+ },
+ {
+  "slot": 84,
+  "room": "meester",
+  "pos": [
+   63.53,
+   18.8,
+   -1,
+   0,
+   9.9,
+   1.57,
+   1.32,
+   "landscape"
+  ],
+  "q": "Q4373336",
+  "title": "Portret van Maria Trip",
+  "maker": "Rembrandt van Rijn",
+  "year": 1639,
+  "w": 82.0,
+  "h": 107.0,
+  "n": 10,
+  "file": "Portret van een vrouw, mogelijk Maria Trip Rijksmuseum SK-C-597.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Portret_van_een_vrouw%2C_mogelijk_Maria_Trip_Rijksmuseum_SK-C-597.jpeg/1920px-Portret_van_een_vrouw%2C_mogelijk_Maria_Trip_Rijksmuseum_SK-C-597.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_een_vrouw,_mogelijk_Maria_Trip_Rijksmuseum_SK-C-597.jpeg",
+  "px": [
+   4416,
+   5818
+  ],
+  "hang": true
+ },
+ {
+  "slot": 85,
+  "room": "meester",
+  "pos": [
+   63.53,
+   22.7,
+   -1,
+   0,
+   9.9,
+   1.59,
+   0.9,
+   "landscape"
+  ],
+  "q": "Q17337916",
+  "title": "Stilleven met boeken",
+  "maker": "Jan Lievens",
+  "year": 1620,
+  "w": 120.0,
+  "h": 91.0,
+  "n": 4,
+  "file": "Stilleven met boeken Rijksmuseum SK-A-4090.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Stilleven_met_boeken_Rijksmuseum_SK-A-4090.jpeg/1920px-Stilleven_met_boeken_Rijksmuseum_SK-A-4090.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_met_boeken_Rijksmuseum_SK-A-4090.jpeg",
+  "px": [
+   5988,
+   4494
+  ],
+  "hang": true
+ },
+ {
+  "slot": 86,
+  "room": "meester",
+  "pos": [
+   63.53,
+   26.6,
+   -1,
+   0,
+   9.9,
+   1.6,
+   1.34,
+   "landscape"
+  ],
+  "q": "Q166937",
+  "title": "Brieflezende vrouw in het blauw",
+  "maker": "Johannes Vermeer",
+  "year": 1664,
+  "w": 39.1,
+  "h": 46.6,
+  "n": 25,
+  "file": "Vermeer, Johannes - Woman reading a letter - ca. 1662-1663.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Vermeer%2C_Johannes_-_Woman_reading_a_letter_-_ca._1662-1663.jpg/1920px-Vermeer%2C_Johannes_-_Woman_reading_a_letter_-_ca._1662-1663.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Vermeer,_Johannes_-_Woman_reading_a_letter_-_ca._1662-1663.jpg",
+  "px": [
+   4457,
+   5341
+  ],
+  "hang": true
+ },
+ {
+  "slot": 87,
+  "room": "top",
+  "pos": [
+   63.53,
+   34.4,
+   -1,
+   0,
+   9.9,
+   1.6,
+   1.34,
+   "landscape"
+  ],
+  "q": "Q3373691",
+  "title": "Winterlandschap met ijsvermaak",
+  "maker": "Hendrick Avercamp",
+  "year": 1608,
+  "w": 131.9,
+  "h": 77.3,
+  "n": 16,
+  "file": "Hendrick Avercamp - Winterlandschap met ijsvermaak.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Hendrick_Avercamp_-_Winterlandschap_met_ijsvermaak.jpg/1920px-Hendrick_Avercamp_-_Winterlandschap_met_ijsvermaak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Hendrick_Avercamp_-_Winterlandschap_met_ijsvermaak.jpg",
+  "px": [
+   6278,
+   3626
+  ],
+  "hang": true
+ },
+ {
+  "slot": 88,
+  "room": "top",
+  "pos": [
+   63.53,
+   38.3,
+   -1,
+   0,
+   9.9,
+   1.4,
+   1.49,
+   "landscape"
+  ],
+  "q": "Q13107392",
+  "title": "Isaak zegent Jakob",
+  "maker": "Govert Flinck",
+  "year": 1638,
+  "w": 141.0,
+  "h": 117.0,
+  "n": 7,
+  "file": "Isaak zegent Jakob Rijksmuseum SK-A-110.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Isaak_zegent_Jakob_Rijksmuseum_SK-A-110.jpeg/1920px-Isaak_zegent_Jakob_Rijksmuseum_SK-A-110.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Isaak_zegent_Jakob_Rijksmuseum_SK-A-110.jpeg",
+  "px": [
+   5722,
+   4720
+  ],
+  "hang": true
+ },
+ {
+  "slot": 89,
+  "room": "top",
+  "pos": [
+   63.53,
+   42.2,
+   -1,
+   0,
+   9.9,
+   0.98,
+   1.34,
+   "portrait"
+  ],
+  "q": "Q764831",
+  "title": "Het Sint Nicolaasfeest",
+  "maker": "Jan Steen",
+  "year": 1665,
+  "w": 70.5,
+  "h": 82.0,
+  "n": 12,
+  "file": "Jan Havicksz. Steen – Het Sint-Nicolaasfeest – Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Jan_Havicksz._Steen_%E2%80%93_Het_Sint-Nicolaasfeest_%E2%80%93_Google_Art_Project.jpg/1920px-Jan_Havicksz._Steen_%E2%80%93_Het_Sint-Nicolaasfeest_%E2%80%93_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Havicksz._Steen_%E2%80%93_Het_Sint-Nicolaasfeest_%E2%80%93_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4690
+  ],
+  "hang": true
+ },
+ {
+  "slot": 90,
+  "room": "top",
+  "pos": [
+   63.53,
+   46.1,
+   -1,
+   0,
+   9.9,
+   1.66,
+   0.89,
+   "landscape"
+  ],
+  "q": "Q2881603",
+  "title": "De Molen bij Wijk bij Duurstede",
+  "maker": "Jacob Isaacksz. van Ruisdael",
+  "year": 1670,
+  "w": 101.0,
+  "h": 83.0,
+  "n": 14,
+  "file": "De molen bij Wijk bij Duurstede Rijksmuseum SK-C-211.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/De_molen_bij_Wijk_bij_Duurstede_Rijksmuseum_SK-C-211.jpeg/1920px-De_molen_bij_Wijk_bij_Duurstede_Rijksmuseum_SK-C-211.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_molen_bij_Wijk_bij_Duurstede_Rijksmuseum_SK-C-211.jpeg",
+  "px": [
+   2880,
+   2376
+  ],
+  "hang": true
+ },
+ {
+  "slot": 91,
+  "room": "portret",
+  "pos": [
+   63.53,
+   53.9,
+   -1,
+   0,
+   9.9,
+   1.24,
+   1.34,
+   "landscape"
+  ],
+  "q": "Q17323607",
+  "title": "Johanna le Gillon, echtgenote van Hieronymus van Beverningk",
+  "maker": "Jan de Baen",
+  "year": 1670,
+  "w": 121.5,
+  "h": 156.5,
+  "n": 0,
+  "file": "Jan de Baen 003.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/36/Jan_de_Baen_003.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_de_Baen_003.jpg",
+  "px": [
+   1308,
+   1682
+  ],
+  "hang": true
+ },
+ {
+  "slot": 92,
+  "room": "portret",
+  "pos": [
+   63.53,
+   57.8,
+   -1,
+   0,
+   9.9,
+   1.67,
+   1.44,
+   "landscape"
+  ],
+  "q": "Q17319718",
+  "title": "De overlieden van het Sint Lucasgilde te Haarlem, 1675",
+  "maker": "Jan de Bray",
+  "year": 1675,
+  "w": 184.0,
+  "h": 130.0,
+  "n": 1,
+  "file": "Jan de Bray 002.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Jan_de_Bray_002.jpg/1920px-Jan_de_Bray_002.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_de_Bray_002.jpg",
+  "px": [
+   7392,
+   5218
+  ],
+  "hang": true
+ },
+ {
+  "slot": 93,
+  "room": "portret",
+  "pos": [
+   63.53,
+   61.7,
+   -1,
+   0,
+   9.9,
+   1.43,
+   1.02,
+   "landscape"
+  ],
+  "q": "Q17335357",
+  "title": "Portret van Ottavio Strada",
+  "maker": "Tintoretto",
+  "year": 1567,
+  "w": 101.0,
+  "h": 128.0,
+  "n": 3,
+  "file": "Portret van Ottavio Strada, SK-A-3902.jpg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Portret_van_Ottavio_Strada%2C_SK-A-3902.jpg/1920px-Portret_van_Ottavio_Strada%2C_SK-A-3902.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Ottavio_Strada,_SK-A-3902.jpg",
+  "px": [
+   4588,
+   5728
+  ],
+  "hang": true
+ },
+ {
+  "slot": 94,
+  "room": "portret",
+  "pos": [
+   63.53,
+   65.6,
+   -1,
+   0,
+   9.9,
+   0.93,
+   0.99,
+   "landscape"
+  ],
+  "q": "Q2267759",
+  "title": "Zelfportret als de apostel Paulus",
+  "maker": "Rembrandt van Rijn",
+  "year": 1661,
+  "w": 77.0,
+  "h": 91.0,
+  "n": 9,
+  "file": "Rembrandt Harmensz. van Rijn - Zelfportret als de apostel Paulus - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Rembrandt_Harmensz._van_Rijn_-_Zelfportret_als_de_apostel_Paulus_-_Google_Art_Project.jpg/1920px-Rembrandt_Harmensz._van_Rijn_-_Zelfportret_als_de_apostel_Paulus_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz._van_Rijn_-_Zelfportret_als_de_apostel_Paulus_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4765
+  ],
+  "hang": true
+ },
+ {
+  "slot": 95,
+  "room": "land",
+  "pos": [
+   63.53,
+   73.4,
+   -1,
+   0,
+   9.9,
+   0.98,
+   1.21,
+   "portrait"
+  ],
+  "q": "Q17319743",
+  "title": "Landschap met herders en vee",
+  "maker": "Albert Cuyp",
+  "year": 1650,
+  "w": 103.0,
+  "h": 105.0,
+  "n": 0,
+  "file": "Cuyp, Aelbert - Landscape with herdsman and cattle - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Cuyp%2C_Aelbert_-_Landscape_with_herdsman_and_cattle_-_Rijksmuseum.jpg/1920px-Cuyp%2C_Aelbert_-_Landscape_with_herdsman_and_cattle_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Cuyp,_Aelbert_-_Landscape_with_herdsman_and_cattle_-_Rijksmuseum.jpg",
+  "px": [
+   5480,
+   5634
+  ],
+  "hang": true
+ },
+ {
+  "slot": 96,
+  "room": "land",
+  "pos": [
+   63.53,
+   77.3,
+   -1,
+   0,
+   9.9,
+   1.07,
+   1.3,
+   "portrait"
+  ],
+  "q": "Q17320343",
+  "title": "Berglandschap met waterval",
+  "maker": "Jacob Isaacksz. van Ruisdael",
+  "year": 1660,
+  "w": 99.0,
+  "h": 111.0,
+  "n": 0,
+  "file": "Berglandschap met waterval Rijksmuseum SK-A-348.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Berglandschap_met_waterval_Rijksmuseum_SK-A-348.jpeg/1920px-Berglandschap_met_waterval_Rijksmuseum_SK-A-348.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Berglandschap_met_waterval_Rijksmuseum_SK-A-348.jpeg",
+  "px": [
+   2794,
+   3122
+  ],
+  "hang": true
+ },
+ {
+  "slot": 97,
+  "room": "land",
+  "pos": [
+   63.53,
+   81.2,
+   -1,
+   0,
+   9.9,
+   1.53,
+   1.02,
+   "landscape"
+  ],
+  "q": "Q17319672",
+  "title": "De puinhopen van het Oude Stadhuis te Amsterdam na de brand van 7 juli 1652.",
+  "maker": "Jan Abrahamsz. van Beerstraten",
+  "year": 1659,
+  "w": 145.0,
+  "h": 110.0,
+  "n": 1,
+  "file": "Jan Abrahamsz. Beerstraaten 001.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Jan_Abrahamsz._Beerstraaten_001.jpg/1920px-Jan_Abrahamsz._Beerstraaten_001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Abrahamsz._Beerstraaten_001.jpg",
+  "px": [
+   5966,
+   4572
+  ],
+  "hang": true
+ },
+ {
+  "slot": 98,
+  "room": "land",
+  "pos": [
+   63.53,
+   85.1,
+   -1,
+   0,
+   9.9,
+   1.11,
+   1.28,
+   "portrait"
+  ],
+  "q": "Q586035",
+  "title": "Gezicht op huizen in Delft, bekend als ‘Het straatje’",
+  "maker": "Johannes Vermeer",
+  "year": 1658,
+  "w": 44.0,
+  "h": 54.3,
+  "n": 31,
+  "file": "Johannes Vermeer - Gezicht op huizen in Delft, bekend als 'Het straatje' - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Johannes_Vermeer_-_Gezicht_op_huizen_in_Delft%2C_bekend_als_%27Het_straatje%27_-_Google_Art_Project.jpg/1920px-Johannes_Vermeer_-_Gezicht_op_huizen_in_Delft%2C_bekend_als_%27Het_straatje%27_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_Gezicht_op_huizen_in_Delft,_bekend_als_%27Het_straatje%27_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4954
+  ],
+  "hang": true
+ },
+ {
+  "slot": 99,
+  "room": "meester",
+  "pos": [
+   53.17,
+   16.55,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q735061",
+  "title": "De liefdesbrief",
+  "maker": "Johannes Vermeer",
+  "year": 1668,
+  "w": 38.5,
+  "h": 44.0,
+  "n": 20,
+  "file": "Johannes Vermeer - 'De liefdesbrief' - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Johannes_Vermeer_-_%27De_liefdesbrief%27_-_Google_Art_Project.jpg/1920px-Johannes_Vermeer_-_%27De_liefdesbrief%27_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_%27De_liefdesbrief%27_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4638
+  ],
+  "hang": true
+ },
+ {
+  "slot": 100,
+  "room": "meester",
+  "pos": [
+   53.17,
+   27.5,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17319703",
+  "title": "Margarita Trip die als Minerva haar zuster Anna Maria Trip onderwijst",
+  "maker": "Ferdinand Bol",
+  "year": 1663,
+  "w": 179.0,
+  "h": 208.0,
+  "n": 3,
+  "file": "Margarita Trip die als Minerva haar zuster Anna Maria Trip onderwijst Rijksmuseum SK-A-46.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Margarita_Trip_die_als_Minerva_haar_zuster_Anna_Maria_Trip_onderwijst_Rijksmuseum_SK-A-46.jpeg/1920px-Margarita_Trip_die_als_Minerva_haar_zuster_Anna_Maria_Trip_onderwijst_Rijksmuseum_SK-A-46.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Margarita_Trip_die_als_Minerva_haar_zuster_Anna_Maria_Trip_onderwijst_Rijksmuseum_SK-A-46.jpeg",
+  "px": [
+   4766,
+   5522
+  ],
+  "hang": true
+ },
+ {
+  "slot": 101,
+  "room": "meester",
+  "pos": [
+   61.15,
+   13.65,
+   0,
+   1,
+   9.8,
+   1.67,
+   1.12,
+   "landscape"
+  ],
+  "q": "Q20177276",
+  "title": "Rivier landschap met veerpont",
+  "maker": "Salomon van Ruysdael",
+  "year": 1649,
+  "w": 133.5,
+  "h": 99.5,
+  "n": 4,
+  "file": "Salomon van Ruysdael - Rivierlandschap met veerpont (1649).jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Salomon_van_Ruysdael_-_Rivierlandschap_met_veerpont_%281649%29.jpg/1920px-Salomon_van_Ruysdael_-_Rivierlandschap_met_veerpont_%281649%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Salomon_van_Ruysdael_-_Rivierlandschap_met_veerpont_(1649).jpg",
+  "px": [
+   18587,
+   13915
+  ],
+  "hang": true
+ },
+ {
+  "slot": 102,
+  "room": "meester",
+  "pos": [
+   61.15,
+   30.4,
+   0,
+   -1,
+   9.8,
+   1.77,
+   1.48,
+   "landscape"
+  ],
+  "q": "Q6057345",
+  "title": "Rivierlandschap met everzwijnjacht",
+  "maker": "Joos de Momper",
+  "year": 1600,
+  "w": 196.5,
+  "h": 121.0,
+  "n": 6,
+  "file": "Rivierlandschap met everzwijnjacht Rijksmuseum SK-A-3949.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Rivierlandschap_met_everzwijnjacht_Rijksmuseum_SK-A-3949.jpeg/1920px-Rivierlandschap_met_everzwijnjacht_Rijksmuseum_SK-A-3949.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rivierlandschap_met_everzwijnjacht_Rijksmuseum_SK-A-3949.jpeg",
+  "px": [
+   7786,
+   4756
+  ],
+  "hang": true
+ },
+ {
+  "slot": 103,
+  "room": "top",
+  "pos": [
+   61.15,
+   30.6,
+   0,
+   1,
+   9.8,
+   1.58,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q3633621",
+  "title": "Stilleven met pauwen",
+  "maker": "Rembrandt van Rijn",
+  "year": 1636,
+  "w": 135.5,
+  "h": 145.0,
+  "n": 8,
+  "file": "Stilleven met pauwen Rijksmuseum SK-A-3981.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Stilleven_met_pauwen_Rijksmuseum_SK-A-3981.jpeg/1920px-Stilleven_met_pauwen_Rijksmuseum_SK-A-3981.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_met_pauwen_Rijksmuseum_SK-A-3981.jpeg",
+  "px": [
+   4556,
+   4768
+  ],
+  "hang": true
+ },
+ {
+  "slot": 104,
+  "room": "top",
+  "pos": [
+   53.17,
+   33.5,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q3874247",
+  "title": "De verloochening van Petrus",
+  "maker": "Rembrandt van Rijn",
+  "year": 1660,
+  "w": 169.0,
+  "h": 154.0,
+  "n": 14,
+  "file": "Rembrandt Harmensz. van Rijn 012.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Rembrandt_Harmensz._van_Rijn_012.jpg/1920px-Rembrandt_Harmensz._van_Rijn_012.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz._van_Rijn_012.jpg",
+  "px": [
+   5050,
+   4620
+  ],
+  "hang": true
+ },
+ {
+  "slot": 105,
+  "room": "top",
+  "pos": [
+   53.17,
+   47.0,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17319634",
+  "title": "De bedreigde zwaan",
+  "maker": "Jan Asselijn",
+  "year": 1650,
+  "w": 171.0,
+  "h": 144.0,
+  "n": 13,
+  "file": "De bedreigde zwaan Rijksmuseum SK-A-4.jpeg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/De_bedreigde_zwaan_Rijksmuseum_SK-A-4.jpeg/1920px-De_bedreigde_zwaan_Rijksmuseum_SK-A-4.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_bedreigde_zwaan_Rijksmuseum_SK-A-4.jpeg",
+  "px": [
+   5728,
+   4830
+  ],
+  "hang": true
+ },
+ {
+  "slot": 106,
+  "room": "top",
+  "pos": [
+   58.15,
+   40.25,
+   -1,
+   0,
+   9.7,
+   2.2,
+   1.6,
+   "portrait"
+  ],
+  "q": "Q766782",
+  "title": "Het Joodse Bruidje",
+  "maker": "Rembrandt van Rijn",
+  "year": 1667,
+  "w": 166.5,
+  "h": 121.5,
+  "n": 33,
+  "file": "Rembrandt Harmensz. van Rijn - Portret van een paar als oudtestamentische figuren, genaamd 'Het Joodse bruidje' - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Rembrandt_Harmensz._van_Rijn_-_Portret_van_een_paar_als_oudtestamentische_figuren%2C_genaamd_%27Het_Joodse_bruidje%27_-_Google_Art_Project.jpg/1920px-Rembrandt_Harmensz._van_Rijn_-_Portret_van_een_paar_als_oudtestamentische_figuren%2C_genaamd_%27Het_Joodse_bruidje%27_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz._van_Rijn_-_Portret_van_een_paar_als_oudtestamentische_figuren,_genaamd_%27Het_Joodse_bruidje%27_-_Google_Art_Project.jpg",
+  "px": [
+   5486,
+   4000
+  ],
+  "hang": true
+ },
+ {
+  "slot": 107,
+  "room": "top",
+  "pos": [
+   58.55,
+   40.25,
+   1,
+   0,
+   9.7,
+   1.6,
+   1.1,
+   "landscape"
+  ],
+  "q": "Q17342363",
+  "title": "Een hond bij een dode gans en een pauw",
+  "maker": "Jan Weenix",
+  "year": 1700,
+  "w": 170.0,
+  "h": 139.0,
+  "n": 0,
+  "file": "Een hond bij een dode gans en een pauw Rijksmuseum SK-C-264.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Een_hond_bij_een_dode_gans_en_een_pauw_Rijksmuseum_SK-C-264.jpeg/1920px-Een_hond_bij_een_dode_gans_en_een_pauw_Rijksmuseum_SK-C-264.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Een_hond_bij_een_dode_gans_en_een_pauw_Rijksmuseum_SK-C-264.jpeg",
+  "px": [
+   2912,
+   2348
+  ],
+  "hang": true
+ },
+ {
+  "slot": 108,
+  "room": "meester",
+  "pos": [
+   55.55,
+   30.4,
+   0,
+   -1,
+   9.8,
+   1.41,
+   1.8,
+   "portrait"
+  ],
+  "q": "Q19421105",
+  "title": "Portret van Maerten Soolmans",
+  "maker": "Rembrandt van Rijn",
+  "year": 1634,
+  "w": 132.5,
+  "h": 207.0,
+  "n": 3,
+  "file": "Marten Soolmans (1613-1641), by Rembrandt.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Marten_Soolmans_%281613-1641%29%2C_by_Rembrandt.jpg/1920px-Marten_Soolmans_%281613-1641%29%2C_by_Rembrandt.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Marten_Soolmans_(1613-1641),_by_Rembrandt.jpg",
+  "px": [
+   5687,
+   8929
+  ],
+  "hang": true
+ },
+ {
+  "slot": 109,
+  "room": "top",
+  "pos": [
+   55.55,
+   30.6,
+   0,
+   1,
+   9.8,
+   1.71,
+   1.6,
+   "landscape"
+  ],
+  "q": "Q1219357",
+  "title": "Het drijvend veertje",
+  "maker": "Melchior de Hondecoeter",
+  "year": 1680,
+  "w": 144.0,
+  "h": 159.0,
+  "n": 7,
+  "file": "Melchior d'Hondecoeter - Een pelikaan en ander gevogelte bij een waterbassin, bekend als 'Het drijvend veertje' - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Melchior_d%27Hondecoeter_-_Een_pelikaan_en_ander_gevogelte_bij_een_waterbassin%2C_bekend_als_%27Het_drijvend_veertje%27_-_Google_Art_Project.jpg/1920px-Melchior_d%27Hondecoeter_-_Een_pelikaan_en_ander_gevogelte_bij_een_waterbassin%2C_bekend_als_%27Het_drijvend_veertje%27_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Melchior_d%27Hondecoeter_-_Een_pelikaan_en_ander_gevogelte_bij_een_waterbassin,_bekend_als_%27Het_drijvend_veertje%27_-_Google_Art_Project.jpg",
+  "px": [
+   4000,
+   4397
+  ],
+  "hang": true
+ },
+ {
+  "slot": 110,
+  "room": "top",
+  "pos": [
+   61.15,
+   49.9,
+   0,
+   -1,
+   9.8,
+   1.96,
+   1.68,
+   "landscape"
+  ],
+  "q": "Q17338070",
+  "title": "Rivierlandschap met ruiters",
+  "maker": "Albert Cuyp",
+  "year": 1653,
+  "w": 227.8,
+  "h": 128.7,
+  "n": 6,
+  "file": "Rivierlandschap met ruiters Rijksmuseum SK-A-4118.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Rivierlandschap_met_ruiters_Rijksmuseum_SK-A-4118.jpeg/1920px-Rivierlandschap_met_ruiters_Rijksmuseum_SK-A-4118.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rivierlandschap_met_ruiters_Rijksmuseum_SK-A-4118.jpeg",
+  "px": [
+   6476,
+   3632
+  ],
+  "hang": true
+ },
+ {
+  "slot": 111,
+  "room": "portret",
+  "pos": [
+   55.55,
+   50.1,
+   0,
+   1,
+   9.8,
+   1.49,
+   1.7,
+   "portrait"
+  ],
+  "q": "Q17319788",
+  "title": "Portret van Nicolaes van der Borght, koopman te Antwerpen",
+  "maker": "Antoon van Dyck",
+  "year": 1630,
+  "w": 141.0,
+  "h": 201.0,
+  "n": 1,
+  "file": "A. van Dyck Portrait of Nicolaes van der Borght 1625-1635.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/A._van_Dyck_Portrait_of_Nicolaes_van_der_Borght_1625-1635.jpg/1920px-A._van_Dyck_Portrait_of_Nicolaes_van_der_Borght_1625-1635.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:A._van_Dyck_Portrait_of_Nicolaes_van_der_Borght_1625-1635.jpg",
+  "px": [
+   2764,
+   4056
+  ],
+  "hang": false
+ },
+ {
+  "slot": 112,
+  "room": "portret",
+  "pos": [
+   53.17,
+   53.0,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17342535",
+  "title": "Portretten van drie regentessen van het leprozenhuis in Amsterdam",
+  "maker": "Ferdinand Bol",
+  "year": 1668,
+  "w": 208.0,
+  "h": 170.0,
+  "n": 2,
+  "file": "Portretten van drie regentessen van het leprozenhuis in Amsterdam Drie regentessen van het Leprozenhuis te Amsterdam, 1668, SK-C-367.jpg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Portretten_van_drie_regentessen_van_het_leprozenhuis_in_Amsterdam_Drie_regentessen_van_het_Leprozenhuis_te_Amsterdam%2C_1668%2C_SK-C-367.jpg/1920px-Portretten_van_drie_regentessen_van_het_leprozenhuis_in_Amsterdam_Drie_regentessen_van_het_Leprozenhuis_te_Amsterdam%2C_1668%2C_SK-C-367.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portretten_van_drie_regentessen_van_het_leprozenhuis_in_Amsterdam_Drie_regentessen_van_het_Leprozenhuis_te_Amsterdam,_1668,_SK-C-367.jpg",
+  "px": [
+   6998,
+   5596
+  ],
+  "hang": true
+ },
+ {
+  "slot": 113,
+  "room": "portret",
+  "pos": [
+   53.17,
+   66.5,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17541840",
+  "title": "Schutters op de schietbaan",
+  "maker": "Cornelis van der Voort",
+  "year": 1612,
+  "w": 233.0,
+  "h": 172.0,
+  "n": 0,
+  "file": "Schuttersstuk met elf personen Amsterdam Museum SA 7434.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Schuttersstuk_met_elf_personen_Amsterdam_Museum_SA_7434.jpg/1920px-Schuttersstuk_met_elf_personen_Amsterdam_Museum_SA_7434.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Schuttersstuk_met_elf_personen_Amsterdam_Museum_SA_7434.jpg",
+  "px": [
+   2602,
+   1857
+  ],
+  "hang": true
+ },
+ {
+  "slot": 114,
+  "room": "top",
+  "pos": [
+   55.55,
+   49.9,
+   0,
+   -1,
+   9.8,
+   2.14,
+   1.17,
+   "landscape"
+  ],
+  "q": "Q11747757",
+  "title": "Landschap met waterval",
+  "maker": "Jacob Isaacksz. van Ruisdael",
+  "year": 1668,
+  "w": 196.0,
+  "h": 142.5,
+  "n": 6,
+  "file": "Jacob Isaacksz. van Ruisdael - Landschap met waterval - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Jacob_Isaacksz._van_Ruisdael_-_Landschap_met_waterval_-_Google_Art_Project.jpg/1920px-Jacob_Isaacksz._van_Ruisdael_-_Landschap_met_waterval_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jacob_Isaacksz._van_Ruisdael_-_Landschap_met_waterval_-_Google_Art_Project.jpg",
+  "px": [
+   5547,
+   4000
+  ],
+  "hang": true
+ },
+ {
+  "slot": 115,
+  "room": "portret",
+  "pos": [
+   55.55,
+   50.1,
+   0,
+   1,
+   9.8,
+   1.41,
+   1.19,
+   "landscape"
+  ],
+  "q": "Q768333",
+  "title": "Titus in een habijt",
+  "maker": "Rembrandt van Rijn",
+  "year": 1660,
+  "w": 67.7,
+  "h": 79.5,
+  "n": 12,
+  "file": "Rembrandt Harmensz. van Rijn 103.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/87/Rembrandt_Harmensz._van_Rijn_103.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz._van_Rijn_103.jpg",
+  "px": [
+   1578,
+   1866
+  ],
+  "hang": true
+ },
+ {
+  "slot": 116,
+  "room": "portret",
+  "pos": [
+   61.15,
+   69.4,
+   0,
+   -1,
+   9.8,
+   1.93,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17319846",
+  "title": "Maria Stuart als weduwe van Willem II",
+  "maker": "Bartholomeus van der Helst",
+  "year": 1652,
+  "w": 170.0,
+  "h": 199.5,
+  "n": 1,
+  "file": "Maria Stuart als weduwe van Willem II Rijksmuseum SK-A-142.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Maria_Stuart_als_weduwe_van_Willem_II_Rijksmuseum_SK-A-142.jpeg/1920px-Maria_Stuart_als_weduwe_van_Willem_II_Rijksmuseum_SK-A-142.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Maria_Stuart_als_weduwe_van_Willem_II_Rijksmuseum_SK-A-142.jpeg",
+  "px": [
+   2115,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 117,
+  "room": "land",
+  "pos": [
+   61.15,
+   69.6,
+   0,
+   1,
+   9.8,
+   1.79,
+   1.46,
+   "landscape"
+  ],
+  "q": "Q17855929",
+  "title": "Een vloot bij Den Helder",
+  "maker": "Hendrick Dubbels",
+  "year": 1667,
+  "w": 196.0,
+  "h": 140.0,
+  "n": 1,
+  "file": "SA 7486-Een vloot bij Den Helder-Zeegezicht-De vloot van Wassenaar, Opdam verlaat Tessel in de lente van 1665, tijdens de tweede Engelse oorlog.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/c/c3/SA_7486-Een_vloot_bij_Den_Helder-Zeegezicht-De_vloot_van_Wassenaar%2C_Opdam_verlaat_Tessel_in_de_lente_van_1665%2C_tijdens_de_tweede_Engelse_oorlog.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:SA_7486-Een_vloot_bij_Den_Helder-Zeegezicht-De_vloot_van_Wassenaar,_Opdam_verlaat_Tessel_in_de_lente_van_1665,_tijdens_de_tweede_Engelse_oorlog.jpg",
+  "px": [
+   1024,
+   720
+  ],
+  "hang": true
+ },
+ {
+  "slot": 118,
+  "room": "land",
+  "pos": [
+   53.17,
+   72.5,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17324251",
+  "title": "De geschutgieterij van Hendrik Trip in Julita Bruk in Zweden",
+  "maker": "Allaert van Everdingen",
+  "year": 1662,
+  "w": 254.5,
+  "h": 192.0,
+  "n": 0,
+  "file": "Allaert van Everdingen - De geschutgieterij van Hendrik Trip in Julita Bruk in Zweden - SK-A-1510 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Allaert_van_Everdingen_-_De_geschutgieterij_van_Hendrik_Trip_in_Julita_Bruk_in_Zweden_-_SK-A-1510_-_Rijksmuseum.jpg/1920px-Allaert_van_Everdingen_-_De_geschutgieterij_van_Hendrik_Trip_in_Julita_Bruk_in_Zweden_-_SK-A-1510_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Allaert_van_Everdingen_-_De_geschutgieterij_van_Hendrik_Trip_in_Julita_Bruk_in_Zweden_-_SK-A-1510_-_Rijksmuseum.jpg",
+  "px": [
+   7396,
+   5600
+  ],
+  "hang": true
+ },
+ {
+  "slot": 119,
+  "room": "land",
+  "pos": [
+   53.17,
+   83.45,
+   1,
+   0,
+   10.0,
+   2.4,
+   1.8,
+   "landscape"
+  ],
+  "q": "Q17341648",
+  "title": "Landschap met een episode uit de verovering van Amerika",
+  "maker": "Jan Mostaert",
+  "year": 1535,
+  "w": 152.5,
+  "h": 86.5,
+  "n": 1,
+  "file": "Jan Mostaert - Landscape with a Scene of the Conquest of America.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Jan_Mostaert_-_Landscape_with_a_Scene_of_the_Conquest_of_America.jpg/1920px-Jan_Mostaert_-_Landscape_with_a_Scene_of_the_Conquest_of_America.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Mostaert_-_Landscape_with_a_Scene_of_the_Conquest_of_America.jpg",
+  "px": [
+   10690,
+   5964
+  ],
+  "hang": true
+ },
+ {
+  "slot": 120,
+  "room": "portret",
+  "pos": [
+   61.15,
+   69.4,
+   0,
+   -1,
+   9.8,
+   2.13,
+   1.37,
+   "landscape"
+  ],
+  "q": "Q17342603",
+  "title": "Vier regenten en de binnenvader van het leprozenhuis te Amsterdam",
+  "maker": "Werner van den Valckert",
+  "year": 1624,
+  "w": 209.0,
+  "h": 134.0,
+  "n": 1,
+  "file": "Werner van den Valckert - Vier regenten en de binnenvader van het leprozenhuis te Amsterdam - SK-C-417 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Werner_van_den_Valckert_-_Vier_regenten_en_de_binnenvader_van_het_leprozenhuis_te_Amsterdam_-_SK-C-417_-_Rijksmuseum.jpg/1920px-Werner_van_den_Valckert_-_Vier_regenten_en_de_binnenvader_van_het_leprozenhuis_te_Amsterdam_-_SK-C-417_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Werner_van_den_Valckert_-_Vier_regenten_en_de_binnenvader_van_het_leprozenhuis_te_Amsterdam_-_SK-C-417_-_Rijksmuseum.jpg",
+  "px": [
+   3000,
+   1901
+  ],
+  "hang": false
+ },
+ {
+  "slot": 121,
+  "room": "land",
+  "pos": [
+   55.55,
+   69.6,
+   0,
+   1,
+   9.8,
+   2.16,
+   1.58,
+   "landscape"
+  ],
+  "q": "Q18608297",
+  "title": "Tocht naar Chatham, 1667: de Nederlandse vloot in de monding van de Medway",
+  "maker": "Willem Schellinks",
+  "year": 1668,
+  "w": 209.0,
+  "h": 153.0,
+  "n": 0,
+  "file": "The Raid on the Medway by Willem Schellinks Rijksmuseum Amsterdam SK-C-1737.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/The_Raid_on_the_Medway_by_Willem_Schellinks_Rijksmuseum_Amsterdam_SK-C-1737.jpg/1920px-The_Raid_on_the_Medway_by_Willem_Schellinks_Rijksmuseum_Amsterdam_SK-C-1737.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Raid_on_the_Medway_by_Willem_Schellinks_Rijksmuseum_Amsterdam_SK-C-1737.jpg",
+  "px": [
+   4216,
+   3132
+  ],
+  "hang": true
+ },
+ {
+  "slot": 122,
+  "room": "land",
+  "pos": [
+   55.55,
+   86.35,
+   0,
+   -1,
+   9.8,
+   1.75,
+   1.14,
+   "landscape"
+  ],
+  "q": "Q17341991",
+  "title": "Een hen met pauwen en een kalkoen",
+  "maker": "Melchior de Hondecoeter",
+  "year": 1680,
+  "w": 174.5,
+  "h": 134.0,
+  "n": 1,
+  "file": "Een hen met pauwen en een kalkoen Rijksmuseum SK-C-146.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Een_hen_met_pauwen_en_een_kalkoen_Rijksmuseum_SK-C-146.jpeg/1920px-Een_hen_met_pauwen_en_een_kalkoen_Rijksmuseum_SK-C-146.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Een_hen_met_pauwen_en_een_kalkoen_Rijksmuseum_SK-C-146.jpeg",
+  "px": [
+   5830,
+   4446
+  ],
+  "hang": true
+ },
+ {
+  "slot": 123,
+  "room": "wissel",
+  "pos": [
+   17.75,
+   5.35,
+   0,
+   -1,
+   9.5,
+   1.6,
+   1.33,
+   "landscape"
+  ],
+  "q": "Q17320931",
+  "title": "Het kielhalen van de scheepschirurgijn van admiraal Jan van Nes",
+  "maker": "Lieve Verschuier",
+  "year": 1673,
+  "w": 159.0,
+  "h": 106.0,
+  "n": 0,
+  "file": "Het kielhalen van de scheepschirurgijn van admiraal Jan van Nes Rijksmuseum SK-A-449.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Het_kielhalen_van_de_scheepschirurgijn_van_admiraal_Jan_van_Nes_Rijksmuseum_SK-A-449.jpeg/1920px-Het_kielhalen_van_de_scheepschirurgijn_van_admiraal_Jan_van_Nes_Rijksmuseum_SK-A-449.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_kielhalen_van_de_scheepschirurgijn_van_admiraal_Jan_van_Nes_Rijksmuseum_SK-A-449.jpeg",
+  "px": [
+   2906,
+   1890
+  ],
+  "hang": true
+ },
+ {
+  "slot": 124,
+  "room": "wissel",
+  "pos": [
+   20.25,
+   5.35,
+   0,
+   -1,
+   9.5,
+   1.83,
+   0.92,
+   "landscape"
+  ],
+  "q": "Q17319818",
+  "title": "Het Valkhof in Nijmegen",
+  "maker": "Jan van Goyen",
+  "year": 1641,
+  "w": 130.0,
+  "h": 91.5,
+  "n": 0,
+  "file": "Het Valkhof in Nijmegen Rijksmuseum SK-A-122.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Het_Valkhof_in_Nijmegen_Rijksmuseum_SK-A-122.jpeg/1920px-Het_Valkhof_in_Nijmegen_Rijksmuseum_SK-A-122.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_Valkhof_in_Nijmegen_Rijksmuseum_SK-A-122.jpeg",
+  "px": [
+   2934,
+   2094
+  ],
+  "hang": true
+ },
+ {
+  "slot": 125,
+  "room": "wissel",
+  "pos": [
+   17.75,
+   5.65,
+   0,
+   1,
+   9.5,
+   1.9,
+   1.54,
+   "landscape"
+  ],
+  "q": "Q17329965",
+  "title": "Het oorlogsschip Brielle op de Maas voor Rotterdam",
+  "maker": "Ludolf Bakhuizen",
+  "year": 1689,
+  "w": 197.0,
+  "h": 130.0,
+  "n": 0,
+  "file": "Het oorlogsschip 'Brielle' op de Maas voor Rotterdam - The warship 'Brielle' on the Maas before Rotterdam (Ludolf Backhuysen, 1689).jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Het_oorlogsschip_%27Brielle%27_op_de_Maas_voor_Rotterdam_-_The_warship_%27Brielle%27_on_the_Maas_before_Rotterdam_%28Ludolf_Backhuysen%2C_1689%29.jpg/1920px-Het_oorlogsschip_%27Brielle%27_op_de_Maas_voor_Rotterdam_-_The_warship_%27Brielle%27_on_the_Maas_before_Rotterdam_%28Ludolf_Backhuysen%2C_1689%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_oorlogsschip_%27Brielle%27_op_de_Maas_voor_Rotterdam_-_The_warship_%27Brielle%27_on_the_Maas_before_Rotterdam_(Ludolf_Backhuysen,_1689).jpg",
+  "px": [
+   1926,
+   1265
+  ],
+  "hang": true
+ },
+ {
+  "slot": 126,
+  "room": "wissel",
+  "pos": [
+   20.25,
+   5.65,
+   0,
+   1,
+   9.5,
+   1.29,
+   0.93,
+   "landscape"
+  ],
+  "q": "Q17319655",
+  "title": "Nederlandse schepen op de rede van Texel; in het midden de 'Gouden Leeuw', het vlaggeschip van Cornelis Tromp",
+  "maker": "Ludolf Bakhuizen",
+  "year": 1671,
+  "w": 140.0,
+  "h": 92.0,
+  "n": 1,
+  "file": "Nederlandse schepen op de rede van Texel; in het midden de 'Gouden Leeuw', het vlaggeschip van Cornelis Tromp Rijksmuseum SK-A-8.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Nederlandse_schepen_op_de_rede_van_Texel%3B_in_het_midden_de_%27Gouden_Leeuw%27%2C_het_vlaggeschip_van_Cornelis_Tromp_Rijksmuseum_SK-A-8.jpeg/1920px-Nederlandse_schepen_op_de_rede_van_Texel%3B_in_het_midden_de_%27Gouden_Leeuw%27%2C_het_vlaggeschip_van_Cornelis_Tromp_Rijksmuseum_SK-A-8.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Nederlandse_schepen_op_de_rede_van_Texel;_in_het_midden_de_%27Gouden_Leeuw%27,_het_vlaggeschip_van_Cornelis_Tromp_Rijksmuseum_SK-A-8.jpeg",
+  "px": [
+   7270,
+   4774
+  ],
+  "hang": true
+ },
+ {
+  "slot": 127,
+  "room": "wissel",
+  "pos": [
+   43.75,
+   5.35,
+   0,
+   -1,
+   9.5,
+   1.27,
+   1.55,
+   "portrait"
+  ],
+  "q": "Q17275721",
+  "title": "Het dok van de Verenigde Oost-Indische Compagnie in Amsterdam",
+  "maker": "Ludolf Bakhuizen",
+  "year": 1696,
+  "w": 140.0,
+  "h": 126.0,
+  "n": 0,
+  "file": "The dock of the Dutch East India Company at Amsterdam.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/The_dock_of_the_Dutch_East_India_Company_at_Amsterdam.jpg/1920px-The_dock_of_the_Dutch_East_India_Company_at_Amsterdam.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:The_dock_of_the_Dutch_East_India_Company_at_Amsterdam.jpg",
+  "px": [
+   2598,
+   2290
+  ],
+  "hang": true
+ },
+ {
+  "slot": 128,
+  "room": "wissel",
+  "pos": [
+   46.25,
+   5.35,
+   0,
+   -1,
+   9.5,
+   1.9,
+   1.54,
+   "landscape"
+  ],
+  "q": "Q17324046",
+  "title": "De zeeslag tegen de Spaanse Armada bij Duins",
+  "maker": "Willem van de Velde",
+  "year": 1659,
+  "w": 190.0,
+  "h": 124.0,
+  "n": 0,
+  "file": "De zeeslag tegen de Spaanse Armada bij Duins Rijksmuseum SK-A-1363.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/De_zeeslag_tegen_de_Spaanse_Armada_bij_Duins_Rijksmuseum_SK-A-1363.jpeg/1920px-De_zeeslag_tegen_de_Spaanse_Armada_bij_Duins_Rijksmuseum_SK-A-1363.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_zeeslag_tegen_de_Spaanse_Armada_bij_Duins_Rijksmuseum_SK-A-1363.jpeg",
+  "px": [
+   2908,
+   1872
+  ],
+  "hang": true
+ },
+ {
+  "slot": 129,
+  "room": "wissel",
+  "pos": [
+   43.75,
+   5.65,
+   0,
+   1,
+   9.5,
+   1.9,
+   1.55,
+   "landscape"
+  ],
+  "q": "Q17327521",
+  "title": "Het ontploffen van het Spaanse admiraalsschip tijdens de zeeslag bij Gibraltar",
+  "maker": "Cornelis Claesz. van Wieringen",
+  "year": 1621,
+  "w": 187.0,
+  "h": 136.8,
+  "n": 1,
+  "file": "Battle of Gibraltar 1607.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Battle_of_Gibraltar_1607.jpg/1920px-Battle_of_Gibraltar_1607.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Battle_of_Gibraltar_1607.jpg",
+  "px": [
+   6292,
+   4552
+  ],
+  "hang": true
+ },
+ {
+  "slot": 130,
+  "room": "wissel",
+  "pos": [
+   46.25,
+   5.65,
+   0,
+   1,
+   9.5,
+   1.74,
+   1.39,
+   "landscape"
+  ],
+  "q": "Q17324045",
+  "title": "De zeeslag tegen de Spanjaarden bij Duinkerken",
+  "maker": "Willem van de Velde",
+  "year": 1659,
+  "w": 185.0,
+  "h": 123.0,
+  "n": 0,
+  "file": "De zeeslag tegen de Spanjaarden bij Duinkerken Rijksmuseum SK-A-1362.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/De_zeeslag_tegen_de_Spanjaarden_bij_Duinkerken_Rijksmuseum_SK-A-1362.jpeg/1920px-De_zeeslag_tegen_de_Spanjaarden_bij_Duinkerken_Rijksmuseum_SK-A-1362.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_zeeslag_tegen_de_Spanjaarden_bij_Duinkerken_Rijksmuseum_SK-A-1362.jpeg",
+  "px": [
+   2500,
+   1614
+  ],
+  "hang": true
+ },
+ {
+  "slot": 131,
+  "room": "wissel",
+  "pos": [
+   27.5,
+   -1.03,
+   0,
+   1,
+   9.9,
+   1.8,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q17320945",
+  "title": "Hollandse schepen overzeilen Spaanse galeien onder de Engelse kust, 3 oktober 1602",
+  "maker": "Hendrik Cornelisz. Vroom",
+  "year": 1617,
+  "w": 151.0,
+  "h": 118.0,
+  "n": 1,
+  "file": "Vroom Hendrick Cornelisz Dutch Ships Ramming Spanish Galleys off the Flemish Coast in October 1602.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Vroom_Hendrick_Cornelisz_Dutch_Ships_Ramming_Spanish_Galleys_off_the_Flemish_Coast_in_October_1602.jpg/1920px-Vroom_Hendrick_Cornelisz_Dutch_Ships_Ramming_Spanish_Galleys_off_the_Flemish_Coast_in_October_1602.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Vroom_Hendrick_Cornelisz_Dutch_Ships_Ramming_Spanish_Galleys_off_the_Flemish_Coast_in_October_1602.jpg",
+  "px": [
+   6986,
+   5390
+  ],
+  "hang": true
+ },
+ {
+  "slot": 132,
+  "room": "wissel",
+  "pos": [
+   36.5,
+   -1.03,
+   0,
+   1,
+   9.9,
+   1.8,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q28060297",
+  "title": "Haven met zeilschepen en ponteveer",
+  "maker": "Hendrick Dubbels",
+  "year": 1662,
+  "w": 171.5,
+  "h": 107.0,
+  "n": 0,
+  "file": "H.J. Dubbels - Haven met zeilschepen en ponteveer - NK2766 - Cultural Heritage Agency of the Netherlands Art Collection.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/a/a7/H.J._Dubbels_-_Haven_met_zeilschepen_en_ponteveer_-_NK2766_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:H.J._Dubbels_-_Haven_met_zeilschepen_en_ponteveer_-_NK2766_-_Cultural_Heritage_Agency_of_the_Netherlands_Art_Collection.jpg",
+  "px": [
+   1772,
+   1108
+  ],
+  "hang": true
+ },
+ {
+  "slot": 133,
+  "room": "wissel",
+  "pos": [
+   30.25,
+   6.35,
+   0,
+   -1,
+   9.5,
+   1.73,
+   1.09,
+   "landscape"
+  ],
+  "q": "Q17324073",
+  "title": "De overwinning op de Spanjaarden bij Gibraltar door een vloot onder bevel van admiraal Jacob van Heemskerck, 25 april 1607",
+  "maker": "Adam Willaerts",
+  "year": 1617,
+  "w": 187.3,
+  "h": 94.5,
+  "n": 0,
+  "file": "De overwinning op de Spanjaarden bij Gibraltar door een vloot onder bevel van admiraal Jacob van Heemskerck, 25 april 1607 Rijksmuseum SK-A-1387.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/De_overwinning_op_de_Spanjaarden_bij_Gibraltar_door_een_vloot_onder_bevel_van_admiraal_Jacob_van_Heemskerck%2C_25_april_1607_Rijksmuseum_SK-A-1387.jpeg/1920px-De_overwinning_op_de_Spanjaarden_bij_Gibraltar_door_een_vloot_onder_bevel_van_admiraal_Jacob_van_Heemskerck%2C_25_april_1607_Rijksmuseum_SK-A-1387.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_overwinning_op_de_Spanjaarden_bij_Gibraltar_door_een_vloot_onder_bevel_van_admiraal_Jacob_van_Heemskerck,_25_april_1607_Rijksmuseum_SK-A-1387.jpeg",
+  "px": [
+   2500,
+   1246
+  ],
+  "hang": true
+ },
+ {
+  "slot": 134,
+  "room": "wissel",
+  "pos": [
+   33.75,
+   6.35,
+   0,
+   -1,
+   9.5,
+   2.13,
+   1.32,
+   "landscape"
+  ],
+  "q": "Q17320043",
+  "title": "Slag bij Livorno",
+  "maker": "Reinier Nooms",
+  "year": 1658,
+  "w": 225.0,
+  "h": 142.0,
+  "n": 0,
+  "file": "Slag bij Livorno Rijksmuseum SK-A-294.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Slag_bij_Livorno_Rijksmuseum_SK-A-294.jpeg/1920px-Slag_bij_Livorno_Rijksmuseum_SK-A-294.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Slag_bij_Livorno_Rijksmuseum_SK-A-294.jpeg",
+  "px": [
+   6342,
+   3942
+  ],
+  "hang": true
+ },
+ {
+  "slot": 135,
+  "room": "wissel",
+  "pos": [
+   30.25,
+   6.65,
+   0,
+   1,
+   9.5,
+   1.41,
+   1.32,
+   "landscape"
+  ],
+  "q": "Q17342294",
+  "title": "Het kanonschot",
+  "maker": "Willem van de Velde",
+  "year": 1680,
+  "w": 67.0,
+  "h": 78.5,
+  "n": 8,
+  "file": "Het kanonschot Rijksmuseum SK-C-244.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Het_kanonschot_Rijksmuseum_SK-C-244.jpeg/1920px-Het_kanonschot_Rijksmuseum_SK-C-244.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_kanonschot_Rijksmuseum_SK-C-244.jpeg",
+  "px": [
+   4556,
+   5414
+  ],
+  "hang": true
+ },
+ {
+  "slot": 136,
+  "room": "wissel",
+  "pos": [
+   33.75,
+   6.65,
+   0,
+   1,
+   9.5,
+   1.94,
+   0.93,
+   "landscape"
+  ],
+  "q": "Q17347620",
+  "title": "Rivierlandschap met een veerboot",
+  "maker": "Salomon van Ruysdael",
+  "year": 1649,
+  "w": 126.0,
+  "h": 91.0,
+  "n": 1,
+  "file": "Rivierlandschap met een veerboot Rijksmuseum SK-C-1698.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Rivierlandschap_met_een_veerboot_Rijksmuseum_SK-C-1698.jpeg/1920px-Rivierlandschap_met_een_veerboot_Rijksmuseum_SK-C-1698.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rivierlandschap_met_een_veerboot_Rijksmuseum_SK-C-1698.jpeg",
+  "px": [
+   6108,
+   4338
+  ],
+  "hang": true
+ },
+ {
+  "slot": 137,
+  "room": "kantoor",
+  "pos": [
+   37.9,
+   94.0,
+   -1,
+   0,
+   9.8,
+   1.6,
+   1.2,
+   "landscape"
+  ],
+  "q": "Q17338181",
+  "title": "Vergezicht met hutten aan een weg",
+  "maker": "Philips Koninck",
+  "year": 1655,
+  "w": 167.5,
+  "h": 134.0,
+  "n": 0,
+  "file": "Philips Koninck - Vergezicht met hutten aan een weg - SK-A-4133 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Philips_Koninck_-_Vergezicht_met_hutten_aan_een_weg_-_SK-A-4133_-_Rijksmuseum.jpg/1920px-Philips_Koninck_-_Vergezicht_met_hutten_aan_een_weg_-_SK-A-4133_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Philips_Koninck_-_Vergezicht_met_hutten_aan_een_weg_-_SK-A-4133_-_Rijksmuseum.jpg",
+  "px": [
+   3000,
+   2402
+  ],
+  "hang": true
+ },
+ {
+  "slot": 138,
+  "room": "kantoor",
+  "pos": [
+   33.5,
+   89.17,
+   0,
+   1,
+   9.8,
+   1.4,
+   1.0,
+   "landscape"
+  ],
+  "q": "Q17319928",
+  "title": "Sebastiaan Leerse, koopman te Antwerpen",
+  "maker": "Willem Bartel van der Kooi",
+  "year": null,
+  "w": 100.5,
+  "h": 132.0,
+  "n": 0,
+  "file": "Sebastiaan Leerse, koopman te Antwerpen Rijksmuseum SK-A-209.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Sebastiaan_Leerse%2C_koopman_te_Antwerpen_Rijksmuseum_SK-A-209.jpeg/1920px-Sebastiaan_Leerse%2C_koopman_te_Antwerpen_Rijksmuseum_SK-A-209.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Sebastiaan_Leerse,_koopman_te_Antwerpen_Rijksmuseum_SK-A-209.jpeg",
+  "px": [
+   2844,
+   3740
+  ],
+  "hang": true
+ },
+ {
+  "slot": 139,
+  "room": "kantoor",
+  "pos": [
+   40.0,
+   97.7,
+   0,
+   -1,
+   9.1,
+   1.0,
+   0.8,
+   "landscape"
+  ],
+  "q": "Q17319819",
+  "title": "Landschap met twee eiken",
+  "maker": "Jan van Goyen",
+  "year": 1641,
+  "w": 110.5,
+  "h": 88.5,
+  "n": 1,
+  "file": "Landschap met twee eiken Rijksmuseum SK-A-123.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Landschap_met_twee_eiken_Rijksmuseum_SK-A-123.jpeg/1920px-Landschap_met_twee_eiken_Rijksmuseum_SK-A-123.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Landschap_met_twee_eiken_Rijksmuseum_SK-A-123.jpeg",
+  "px": [
+   5762,
+   4602
+  ],
+  "hang": true
+ },
+ {
+  "slot": 140,
+  "room": "kantoor",
+  "pos": [
+   44.0,
+   97.7,
+   0,
+   -1,
+   9.1,
+   1.0,
+   0.8,
+   "landscape"
+  ],
+  "q": "Q17319684",
+  "title": "Het ponteveer",
+  "maker": "Nicolaes Berchem",
+  "year": 1655,
+  "w": 105.5,
+  "h": 82.5,
+  "n": 1,
+  "file": "Het ponteveer Rijksmuseum SK-A-31.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Het_ponteveer_Rijksmuseum_SK-A-31.jpeg/1920px-Het_ponteveer_Rijksmuseum_SK-A-31.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_ponteveer_Rijksmuseum_SK-A-31.jpeg",
+  "px": [
+   5838,
+   4530
+  ],
+  "hang": true
+ },
+ {
+  "slot": 141,
+  "room": "kantoor",
+  "pos": [
+   48.0,
+   97.7,
+   0,
+   -1,
+   9.1,
+   1.0,
+   0.8,
+   "landscape"
+  ],
+  "q": "Q17319707",
+  "title": "Italiaans landschap met gezicht op een haven.",
+  "maker": "Jan Both",
+  "year": 1646,
+  "w": 102.5,
+  "h": 80.5,
+  "n": 1,
+  "file": "Italian Landscape with a View of a Harbor by Jan Both Rijksmuseum Amsterdam SK-A-49.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Italian_Landscape_with_a_View_of_a_Harbor_by_Jan_Both_Rijksmuseum_Amsterdam_SK-A-49.jpg/1920px-Italian_Landscape_with_a_View_of_a_Harbor_by_Jan_Both_Rijksmuseum_Amsterdam_SK-A-49.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Italian_Landscape_with_a_View_of_a_Harbor_by_Jan_Both_Rijksmuseum_Amsterdam_SK-A-49.jpg",
+  "px": [
+   6590,
+   5056
+  ],
+  "hang": true
+ },
+ {
+  "slot": 142,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   20.0,
+   1,
+   0,
+   10.0,
+   1.31,
+   1.01,
+   "landscape"
+  ],
+  "q": "Q17319887",
+  "title": "Portret van Frederik Hendrik (1584-1647), prins van Oranje",
+  "maker": "Gerard van Honthorst",
+  "year": 1650,
+  "w": 102.0,
+  "h": 125.0,
+  "n": 1,
+  "file": "Portret van Frederik Hendrik (1584-1647), prins van Oranje Rijksmuseum SK-A-178.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Portret_van_Frederik_Hendrik_%281584-1647%29%2C_prins_van_Oranje_Rijksmuseum_SK-A-178.jpeg/1920px-Portret_van_Frederik_Hendrik_%281584-1647%29%2C_prins_van_Oranje_Rijksmuseum_SK-A-178.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Frederik_Hendrik_(1584-1647),_prins_van_Oranje_Rijksmuseum_SK-A-178.jpeg",
+  "px": [
+   2100,
+   2562
+  ],
+  "hang": true
+ },
+ {
+  "slot": 143,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   20.0,
+   -1,
+   0,
+   10.0,
+   1.16,
+   1.35,
+   "portrait"
+  ],
+  "q": "Q17320018",
+  "title": "Mooy-Aal en haar aanbidders",
+  "maker": "Nicolaes Moeyaert",
+  "year": 1635,
+  "w": 126.7,
+  "h": 113.0,
+  "n": 1,
+  "file": "Mooy-Aal en haar aanbidders Rijksmuseum SK-A-270.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Mooy-Aal_en_haar_aanbidders_Rijksmuseum_SK-A-270.jpeg/1920px-Mooy-Aal_en_haar_aanbidders_Rijksmuseum_SK-A-270.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Mooy-Aal_en_haar_aanbidders_Rijksmuseum_SK-A-270.jpeg",
+  "px": [
+   2692,
+   2404
+  ],
+  "hang": true
+ },
+ {
+  "slot": 144,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   24.0,
+   1,
+   0,
+   10.0,
+   1.07,
+   1.28,
+   "portrait"
+  ],
+  "q": "Q17323733",
+  "title": "De minnebrief",
+  "maker": "Willem Bartel van der Kooi",
+  "year": 1808,
+  "w": 108.0,
+  "h": 131.0,
+  "n": 0,
+  "file": "De minnebrief Rijksmuseum SK-A-1064.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/De_minnebrief_Rijksmuseum_SK-A-1064.jpeg/1920px-De_minnebrief_Rijksmuseum_SK-A-1064.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_minnebrief_Rijksmuseum_SK-A-1064.jpeg",
+  "px": [
+   5708,
+   6934
+  ],
+  "hang": true
+ },
+ {
+  "slot": 145,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   24.0,
+   -1,
+   0,
+   10.0,
+   1.54,
+   1.31,
+   "landscape"
+  ],
+  "q": "Q17330039",
+  "title": "Stilleven",
+  "maker": "Johann Friedrich Gruber",
+  "year": 1661,
+  "w": 166.0,
+  "h": 153.0,
+  "n": 0,
+  "file": "Stilleven Rijksmuseum SK-A-2564.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Stilleven_Rijksmuseum_SK-A-2564.jpeg/1920px-Stilleven_Rijksmuseum_SK-A-2564.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_Rijksmuseum_SK-A-2564.jpeg",
+  "px": [
+   5872,
+   5398
+  ],
+  "hang": true
+ },
+ {
+  "slot": 146,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   28.0,
+   1,
+   0,
+   10.0,
+   1.44,
+   0.82,
+   "landscape"
+  ],
+  "q": "Q17331266",
+  "title": "Keukenstuk",
+  "maker": "Meester van de Amsterdamse Bodegón",
+  "year": 1617,
+  "w": 122.0,
+  "h": 100.0,
+  "n": 0,
+  "file": "Kitchen Scene - 1610-25.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Kitchen_Scene_-_1610-25.jpg/1920px-Kitchen_Scene_-_1610-25.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Kitchen_Scene_-_1610-25.jpg",
+  "px": [
+   2933,
+   2434
+  ],
+  "hang": true
+ },
+ {
+  "slot": 147,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   28.0,
+   -1,
+   0,
+   10.0,
+   1.34,
+   0.87,
+   "landscape"
+  ],
+  "q": "Q17339871",
+  "title": "Gezicht op het Hollandse handelskantoor in Lawec in Cambodja",
+  "maker": "Johannes Vingboons",
+  "year": 1662,
+  "w": 140.0,
+  "h": 97.0,
+  "n": 0,
+  "file": "Gezicht op het Hollandse handelskantoor in Lawec in Cambodja Rijksmuseum SK-A-4475.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Gezicht_op_het_Hollandse_handelskantoor_in_Lawec_in_Cambodja_Rijksmuseum_SK-A-4475.jpeg/1920px-Gezicht_op_het_Hollandse_handelskantoor_in_Lawec_in_Cambodja_Rijksmuseum_SK-A-4475.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Gezicht_op_het_Hollandse_handelskantoor_in_Lawec_in_Cambodja_Rijksmuseum_SK-A-4475.jpeg",
+  "px": [
+   2500,
+   1735
+  ],
+  "hang": true
+ },
+ {
+  "slot": 148,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   32.0,
+   1,
+   0,
+   10.0,
+   1.26,
+   1.09,
+   "landscape"
+  ],
+  "q": "Q17319904",
+  "title": "Joan Reynst (1636-95). Heer van Drakenstein en de Vuursche. Kapitein der burgerij te Amsterdam in 1672",
+  "maker": "Karel Dujardin",
+  "year": 1670,
+  "w": 106.0,
+  "h": 131.0,
+  "n": 0,
+  "file": "Joan Reynst (1636-95). Heer van Drakenstein en de Vuursche. Kapitein der burgerij te Amsterdam in 1672 Rijksmuseum SK-A-191.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Joan_Reynst_%281636-95%29._Heer_van_Drakenstein_en_de_Vuursche._Kapitein_der_burgerij_te_Amsterdam_in_1672_Rijksmuseum_SK-A-191.jpeg/1920px-Joan_Reynst_%281636-95%29._Heer_van_Drakenstein_en_de_Vuursche._Kapitein_der_burgerij_te_Amsterdam_in_1672_Rijksmuseum_SK-A-191.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Joan_Reynst_(1636-95)._Heer_van_Drakenstein_en_de_Vuursche._Kapitein_der_burgerij_te_Amsterdam_in_1672_Rijksmuseum_SK-A-191.jpeg",
+  "px": [
+   2030,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 149,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   32.0,
+   -1,
+   0,
+   10.0,
+   1.6,
+   1.03,
+   "landscape"
+  ],
+  "q": "Q20650593",
+  "title": "De offering van Iphigenia",
+  "maker": "Jan Steen",
+  "year": 1671,
+  "w": 173.0,
+  "h": 135.0,
+  "n": 0,
+  "file": "Jan Steen - Sacrifice of Iphigenia - SK-A-3984 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Jan_Steen_-_Sacrifice_of_Iphigenia_-_SK-A-3984_-_Rijksmuseum.jpg/1920px-Jan_Steen_-_Sacrifice_of_Iphigenia_-_SK-A-3984_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Jan_Steen_-_Sacrifice_of_Iphigenia_-_SK-A-3984_-_Rijksmuseum.jpg",
+  "px": [
+   3243,
+   2550
+  ],
+  "hang": true
+ },
+ {
+  "slot": 150,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   36.0,
+   1,
+   0,
+   10.0,
+   1.44,
+   1.21,
+   "landscape"
+  ],
+  "q": "Q17343119",
+  "title": "Prins Balthasar Carlos (1629-46). Zoon van de Spaanse koning Philips IV op ongeveer elfjarige leeftijd",
+  "maker": "Juan Bautista Martínez del Mazo",
+  "year": 1642,
+  "w": 112.5,
+  "h": 148.5,
+  "n": 0,
+  "file": "Prins Balthasar Carlos (1629-46). Zoon van de Spaanse koning Philips IV op ongeveer elfjarige leeftijd Rijksmuseum SK-C-1362.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/Prins_Balthasar_Carlos_%281629-46%29._Zoon_van_de_Spaanse_koning_Philips_IV_op_ongeveer_elfjarige_leeftijd_Rijksmuseum_SK-C-1362.jpeg/1920px-Prins_Balthasar_Carlos_%281629-46%29._Zoon_van_de_Spaanse_koning_Philips_IV_op_ongeveer_elfjarige_leeftijd_Rijksmuseum_SK-C-1362.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Prins_Balthasar_Carlos_(1629-46)._Zoon_van_de_Spaanse_koning_Philips_IV_op_ongeveer_elfjarige_leeftijd_Rijksmuseum_SK-C-1362.jpeg",
+  "px": [
+   3097,
+   4096
+  ],
+  "hang": true
+ },
+ {
+  "slot": 151,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   36.0,
+   -1,
+   0,
+   10.0,
+   1.17,
+   1.08,
+   "landscape"
+  ],
+  "q": "Q17319933",
+  "title": "Mercurius gelast Calypso om Odysseus te laten vertrekken",
+  "maker": "Gerard de Lairesse",
+  "year": 1680,
+  "w": 96.0,
+  "h": 132.0,
+  "n": 0,
+  "file": "Gérard de Lairesse - Mercurius gelast Calypso om Odysseus te laten vertrekken.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/G%C3%A9rard_de_Lairesse_-_Mercurius_gelast_Calypso_om_Odysseus_te_laten_vertrekken.jpg/1920px-G%C3%A9rard_de_Lairesse_-_Mercurius_gelast_Calypso_om_Odysseus_te_laten_vertrekken.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:G%C3%A9rard_de_Lairesse_-_Mercurius_gelast_Calypso_om_Odysseus_te_laten_vertrekken.jpg",
+  "px": [
+   2026,
+   2754
+  ],
+  "hang": false
+ },
+ {
+  "slot": 152,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   40.0,
+   1,
+   0,
+   10.0,
+   1.13,
+   1.15,
+   "landscape"
+  ],
+  "q": "Q17335697",
+  "title": "Portret van Ernest de Beveren, heer van West-IJsselmonde en De Lindt",
+  "maker": "Arent de Gelder",
+  "year": 1685,
+  "w": 105.0,
+  "h": 128.0,
+  "n": 0,
+  "file": "Aert de Gelder 006.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Aert_de_Gelder_006.jpg/1920px-Aert_de_Gelder_006.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Aert_de_Gelder_006.jpg",
+  "px": [
+   2127,
+   2592
+  ],
+  "hang": true
+ },
+ {
+  "slot": 153,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   40.0,
+   -1,
+   0,
+   10.0,
+   1.44,
+   1.01,
+   "landscape"
+  ],
+  "q": "Q26998442",
+  "title": "Stilleven met vruchten en bloemguirlandes",
+  "maker": "Jacob van Campen",
+  "year": 1650,
+  "w": 149.5,
+  "h": 97.0,
+  "n": 0,
+  "file": "Stilleven met vruchten en bloemguirlandes Rijksmuseum SK-A-4254-9.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Stilleven_met_vruchten_en_bloemguirlandes_Rijksmuseum_SK-A-4254-9.jpeg/1920px-Stilleven_met_vruchten_en_bloemguirlandes_Rijksmuseum_SK-A-4254-9.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_met_vruchten_en_bloemguirlandes_Rijksmuseum_SK-A-4254-9.jpeg",
+  "px": [
+   5820,
+   3842
+  ],
+  "hang": true
+ },
+ {
+  "slot": 154,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   44.0,
+   1,
+   0,
+   10.0,
+   1.23,
+   1.22,
+   "landscape"
+  ],
+  "q": "Q17343005",
+  "title": "Jacobus Govaerts (geb. 1635/36). In 1661 benoemd tot ceremoniemeester en notator van het Kapittel te Antwerpen",
+  "maker": "Philippe de Champaigne",
+  "year": 1665,
+  "w": 108.0,
+  "h": 135.0,
+  "n": 0,
+  "file": "Philippe de Champaigne 005.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Philippe_de_Champaigne_005.jpg/1920px-Philippe_de_Champaigne_005.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Philippe_de_Champaigne_005.jpg",
+  "px": [
+   5432,
+   6759
+  ],
+  "hang": true
+ },
+ {
+  "slot": 155,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   44.0,
+   -1,
+   0,
+   10.0,
+   1.24,
+   1.37,
+   "portrait"
+  ],
+  "q": "Q17319865",
+  "title": "Mattheus van den Broucke (1620-85). Raad van Indië, getooid met de gouden keten en penning die hem door de VOC in 1670 werden geschonken",
+  "maker": "Samuel van Hoogstraten",
+  "year": 1670,
+  "w": 111.0,
+  "h": 142.0,
+  "n": 0,
+  "file": "Mattheus van den Broucke (1620-85). Raad van Indië, getooid met de gouden keten en penning die hem door de VOC in 1670 werden geschonken Rijksmuseum SK-A-158.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Mattheus_van_den_Broucke_%281620-85%29._Raad_van_Indi%C3%AB%2C_getooid_met_de_gouden_keten_en_penning_die_hem_door_de_VOC_in_1670_werden_geschonken_Rijksmuseum_SK-A-158.jpeg/1920px-thumbnail.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Mattheus_van_den_Broucke_(1620-85)._Raad_van_Indi%C3%AB,_getooid_met_de_gouden_keten_en_penning_die_hem_door_de_VOC_in_1670_werden_geschonken_Rijksmuseum_SK-A-158.jpeg",
+  "px": [
+   2009,
+   2646
+  ],
+  "hang": true
+ },
+ {
+  "slot": 156,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   56.0,
+   1,
+   0,
+   10.0,
+   1.44,
+   1.4,
+   "landscape"
+  ],
+  "q": "Q17324016",
+  "title": "De tekenles",
+  "maker": "Jan ter Borch",
+  "year": 1634,
+  "w": 159.0,
+  "h": 120.0,
+  "n": 0,
+  "file": "De tekenles Rijksmuseum SK-A-1331.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/De_tekenles_Rijksmuseum_SK-A-1331.jpeg/1920px-De_tekenles_Rijksmuseum_SK-A-1331.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:De_tekenles_Rijksmuseum_SK-A-1331.jpeg",
+  "px": [
+   2968,
+   2205
+  ],
+  "hang": true
+ },
+ {
+  "slot": 157,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   56.0,
+   -1,
+   0,
+   10.0,
+   1.38,
+   0.91,
+   "landscape"
+  ],
+  "q": "Q17319987",
+  "title": "Meisje aan het venster, bekend als 'De peinzende'",
+  "maker": "Nicolaes Maes",
+  "year": 1650,
+  "w": 96.0,
+  "h": 123.0,
+  "n": 1,
+  "file": "Nicolaes Maes - Meisje aan het venster, bekend als 'De peinzende' - Google Art Project.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Nicolaes_Maes_-_Meisje_aan_het_venster%2C_bekend_als_%27De_peinzende%27_-_Google_Art_Project.jpg/1920px-Nicolaes_Maes_-_Meisje_aan_het_venster%2C_bekend_als_%27De_peinzende%27_-_Google_Art_Project.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Nicolaes_Maes_-_Meisje_aan_het_venster,_bekend_als_%27De_peinzende%27_-_Google_Art_Project.jpg",
+  "px": [
+   3800,
+   4981
+  ],
+  "hang": true
+ },
+ {
+  "slot": 158,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   60.0,
+   1,
+   0,
+   10.0,
+   1.05,
+   1.23,
+   "portrait"
+  ],
+  "q": "Q17341703",
+  "title": "Portret van een man",
+  "maker": "Herman Verelst",
+  "year": 1667,
+  "w": 104.0,
+  "h": 127.0,
+  "n": 0,
+  "file": "Portret van een man Rijksmuseum SK-C-24.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Portret_van_een_man_Rijksmuseum_SK-C-24.jpeg/1920px-Portret_van_een_man_Rijksmuseum_SK-C-24.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_een_man_Rijksmuseum_SK-C-24.jpeg",
+  "px": [
+   2922,
+   3606
+  ],
+  "hang": true
+ },
+ {
+  "slot": 159,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   60.0,
+   -1,
+   0,
+   10.0,
+   1.47,
+   0.95,
+   "landscape"
+  ],
+  "q": "Q17323482",
+  "title": "Het middenschip en koor van de Mariakerk te Utrecht, gezien vanuit het westen",
+  "maker": "Pieter Saenredam",
+  "year": 1641,
+  "w": 95.0,
+  "h": 121.5,
+  "n": 1,
+  "file": "Het middenschip en koor van de Mariakerk in Utrecht Rijksmuseum SK-A-851.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Het_middenschip_en_koor_van_de_Mariakerk_in_Utrecht_Rijksmuseum_SK-A-851.jpeg/1920px-Het_middenschip_en_koor_van_de_Mariakerk_in_Utrecht_Rijksmuseum_SK-A-851.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Het_middenschip_en_koor_van_de_Mariakerk_in_Utrecht_Rijksmuseum_SK-A-851.jpeg",
+  "px": [
+   4342,
+   5588
+  ],
+  "hang": true
+ },
+ {
+  "slot": 160,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   64.0,
+   1,
+   0,
+   10.0,
+   1.4,
+   1.37,
+   "landscape"
+  ],
+  "q": "Q17323606",
+  "title": "Hieronymus van Beverningk",
+  "maker": "Jan de Baen",
+  "year": 1670,
+  "w": 121.5,
+  "h": 156.0,
+  "n": 0,
+  "file": "Hieronymus van Beverningk Rijksmuseum SK-A-963.jpeg",
+  "lic": "CC0",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Hieronymus_van_Beverningk_Rijksmuseum_SK-A-963.jpeg/1920px-Hieronymus_van_Beverningk_Rijksmuseum_SK-A-963.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Hieronymus_van_Beverningk_Rijksmuseum_SK-A-963.jpeg",
+  "px": [
+   3012,
+   4008
+  ],
+  "hang": true
+ },
+ {
+  "slot": 161,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   64.0,
+   -1,
+   0,
+   10.0,
+   1.02,
+   0.84,
+   "landscape"
+  ],
+  "q": "Q2349645",
+  "title": "Stilleven met kazen",
+  "maker": "Floris van Dyck",
+  "year": 1615,
+  "w": 111.2,
+  "h": 82.2,
+  "n": 2,
+  "file": "Floris Claesz. van Dijck - Stilleven met kazen - SK-A-4821 - Rijksmuseum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Floris_Claesz._van_Dijck_-_Stilleven_met_kazen_-_SK-A-4821_-_Rijksmuseum.jpg/1920px-Floris_Claesz._van_Dijck_-_Stilleven_met_kazen_-_SK-A-4821_-_Rijksmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Floris_Claesz._van_Dijck_-_Stilleven_met_kazen_-_SK-A-4821_-_Rijksmuseum.jpg",
+  "px": [
+   2500,
+   1846
+  ],
+  "hang": true
+ },
+ {
+  "slot": 162,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   68.0,
+   1,
+   0,
+   10.0,
+   1.14,
+   1.2,
+   "landscape"
+  ],
+  "q": "Q17327831",
+  "title": "Portret van Catharina van der Voort",
+  "maker": "Abraham van den Tempel",
+  "year": 1667,
+  "w": 106.0,
+  "h": 133.0,
+  "n": 0,
+  "file": "Portret van Catharina van der Voort Rijksmuseum SK-A-2244.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Portret_van_Catharina_van_der_Voort_Rijksmuseum_SK-A-2244.jpeg/1920px-Portret_van_Catharina_van_der_Voort_Rijksmuseum_SK-A-2244.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Catharina_van_der_Voort_Rijksmuseum_SK-A-2244.jpeg",
+  "px": [
+   2062,
+   2648
+  ],
+  "hang": true
+ },
+ {
+  "slot": 163,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   68.0,
+   -1,
+   0,
+   10.0,
+   1.17,
+   1.19,
+   "landscape"
+  ],
+  "q": "Q17323781",
+  "title": "Stilleven met bloemen in een Griekse vaas: allegorie op de Lente",
+  "maker": "Georgius Jacobus Johannes van Os",
+  "year": 1817,
+  "w": 116.0,
+  "h": 149.0,
+  "n": 0,
+  "file": "Stilleven met bloemen in een Griekse vaas; allegorie op de Lente Rijksmuseum SK-A-1105.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Stilleven_met_bloemen_in_een_Griekse_vaas%3B_allegorie_op_de_Lente_Rijksmuseum_SK-A-1105.jpeg/1920px-Stilleven_met_bloemen_in_een_Griekse_vaas%3B_allegorie_op_de_Lente_Rijksmuseum_SK-A-1105.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Stilleven_met_bloemen_in_een_Griekse_vaas;_allegorie_op_de_Lente_Rijksmuseum_SK-A-1105.jpeg",
+  "px": [
+   1988,
+   2564
+  ],
+  "hang": true
+ },
+ {
+  "slot": 164,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   72.0,
+   1,
+   0,
+   10.0,
+   1.55,
+   1.04,
+   "landscape"
+  ],
+  "q": "Q17339432",
+  "title": "Odysseus en Nausikaä",
+  "maker": "Joachim von Sandrart",
+  "year": 1630,
+  "w": 168.5,
+  "h": 104.0,
+  "n": 0,
+  "file": "Odysseus en Nausikaä Rijksmuseum SK-A-4278.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Odysseus_en_Nausika%C3%A4_Rijksmuseum_SK-A-4278.jpeg/1920px-Odysseus_en_Nausika%C3%A4_Rijksmuseum_SK-A-4278.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Odysseus_en_Nausika%C3%A4_Rijksmuseum_SK-A-4278.jpeg",
+  "px": [
+   2500,
+   1527
+  ],
+  "hang": true
+ },
+ {
+  "slot": 165,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   72.0,
+   -1,
+   0,
+   10.0,
+   1.4,
+   1.26,
+   "landscape"
+  ],
+  "q": "Q17341971",
+  "title": "Portret van Maritge Claesdr Vooght (….-1644)",
+  "maker": "Frans Hals",
+  "year": 1639,
+  "w": 94.5,
+  "h": 128.0,
+  "n": 1,
+  "file": "Portrait of Maritge Claesdr. Voogt (1577-1644) by Frans Hals 027.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/e/e9/Portrait_of_Maritge_Claesdr._Voogt_%281577-1644%29_by_Frans_Hals_027.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_Maritge_Claesdr._Voogt_(1577-1644)_by_Frans_Hals_027.jpg",
+  "px": [
+   1853,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 166,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   76.0,
+   1,
+   0,
+   10.0,
+   1.32,
+   1.17,
+   "landscape"
+  ],
+  "q": "Q17342203",
+  "title": "Rotsachtig landschap",
+  "maker": "Jacob Isaacksz. van Ruisdael",
+  "year": 1660,
+  "w": 135.0,
+  "h": 108.5,
+  "n": 0,
+  "file": "Rotsachtig landschap Rijksmuseum SK-C-212.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Rotsachtig_landschap_Rijksmuseum_SK-C-212.jpeg/1920px-Rotsachtig_landschap_Rijksmuseum_SK-C-212.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Rotsachtig_landschap_Rijksmuseum_SK-C-212.jpeg",
+  "px": [
+   7054,
+   5632
+  ],
+  "hang": true
+ },
+ {
+  "slot": 167,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   76.0,
+   -1,
+   0,
+   10.0,
+   1.47,
+   1.3,
+   "landscape"
+  ],
+  "q": "Q17322762",
+  "title": "Berglandschap met waterval",
+  "maker": "Roelant Roghman",
+  "year": 1650,
+  "w": 151.0,
+  "h": 123.0,
+  "n": 0,
+  "file": "Berglandschap met waterval Rijksmuseum SK-A-760.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Berglandschap_met_waterval_Rijksmuseum_SK-A-760.jpeg/1920px-Berglandschap_met_waterval_Rijksmuseum_SK-A-760.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Berglandschap_met_waterval_Rijksmuseum_SK-A-760.jpeg",
+  "px": [
+   3408,
+   2808
+  ],
+  "hang": true
+ },
+ {
+  "slot": 168,
+  "room": "galerij",
+  "pos": [
+   14.0,
+   80.0,
+   1,
+   0,
+   10.0,
+   1.06,
+   1.21,
+   "portrait"
+  ],
+  "q": "Q17320000",
+  "title": "Portret van Philips Willem (1554-1618), prins van Oranje",
+  "maker": "Michiel van Mierevelt",
+  "year": 1608,
+  "w": 108.3,
+  "h": 122.3,
+  "n": 0,
+  "file": "Portret van Philips Willem (1554-1618), prins van Oranje Rijksmuseum SK-A-256.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Portret_van_Philips_Willem_%281554-1618%29%2C_prins_van_Oranje_Rijksmuseum_SK-A-256.jpeg/1920px-Portret_van_Philips_Willem_%281554-1618%29%2C_prins_van_Oranje_Rijksmuseum_SK-A-256.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Portret_van_Philips_Willem_(1554-1618),_prins_van_Oranje_Rijksmuseum_SK-A-256.jpeg",
+  "px": [
+   4048,
+   4618
+  ],
+  "hang": true
+ },
+ {
+  "slot": 169,
+  "room": "galerij",
+  "pos": [
+   50.0,
+   80.0,
+   -1,
+   0,
+   10.0,
+   1.54,
+   1.23,
+   "landscape"
+  ],
+  "q": "Q17275769",
+  "title": "Ruiterportret van Hendrik Casimir II (1657-1696), stadhouder van Friesland, Groningen en Drenthe",
+  "maker": "Jan van Huchtenburg",
+  "year": 1692,
+  "w": 165.0,
+  "h": 121.0,
+  "n": 0,
+  "file": "J. van Huchtenburg Henry Casimir II Prince of Nassau-Dietz 1692.jpg",
+  "lic": "Public domain",
+  "thumb": "https://upload.wikimedia.org/wikipedia/commons/b/bb/J._van_Huchtenburg_Henry_Casimir_II_Prince_of_Nassau-Dietz_1692.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+  "page": "https://commons.wikimedia.org/wiki/File:J._van_Huchtenburg_Henry_Casimir_II_Prince_of_Nassau-Dietz_1692.jpg",
+  "px": [
+   1280,
+   933
+  ],
+  "hang": true
+ },
+ {
+  "slot": 170,
+  "room": "galerij",
+  "pos": [
+   20.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.31,
+   1.18,
+   "landscape"
+  ],
+  "q": "Q17335688",
+  "title": "Ariadne op Naxos",
+  "maker": "Josaphat Araldi",
+  "year": 1600,
+  "w": 119.0,
+  "h": 128.0,
+  "n": 0,
+  "file": "Ariadne op Naxos (Vrouw staande aan de waterkant) Rijksmuseum SK-A-3967.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Ariadne_op_Naxos_%28Vrouw_staande_aan_de_waterkant%29_Rijksmuseum_SK-A-3967.jpg/1920px-Ariadne_op_Naxos_%28Vrouw_staande_aan_de_waterkant%29_Rijksmuseum_SK-A-3967.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Ariadne_op_Naxos_(Vrouw_staande_aan_de_waterkant)_Rijksmuseum_SK-A-3967.jpg",
+  "px": [
+   5760,
+   6282
+  ],
+  "hang": true
+ },
+ {
+  "slot": 171,
+  "room": "galerij",
+  "pos": [
+   24.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.46,
+   1.13,
+   "landscape"
+  ],
+  "q": "Q17319884",
+  "title": "Een hen met kuikens bedreigd door twee pauwen, bekend als ‘De bedreigde hen’",
+  "maker": "Melchior de Hondecoeter",
+  "year": 1681,
+  "w": 141.0,
+  "h": 115.5,
+  "n": 0,
+  "file": "Een hen met kuikens bedreigd door twee pauwen, bekend als ‘De bedreigde hen’ Rijksmuseum SK-A-174.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Een_hen_met_kuikens_bedreigd_door_twee_pauwen%2C_bekend_als_%E2%80%98De_bedreigde_hen%E2%80%99_Rijksmuseum_SK-A-174.jpeg/1920px-Een_hen_met_kuikens_bedreigd_door_twee_pauwen%2C_bekend_als_%E2%80%98De_bedreigde_hen%E2%80%99_Rijksmuseum_SK-A-174.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Een_hen_met_kuikens_bedreigd_door_twee_pauwen,_bekend_als_%E2%80%98De_bedreigde_hen%E2%80%99_Rijksmuseum_SK-A-174.jpeg",
+  "px": [
+   2904,
+   2373
+  ],
+  "hang": true
+ },
+ {
+  "slot": 172,
+  "room": "galerij",
+  "pos": [
+   28.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.23,
+   1.03,
+   "landscape"
+  ],
+  "q": "Q17337880",
+  "title": "Patrona Halil",
+  "maker": "Jean-Baptiste van Mour",
+  "year": null,
+  "w": 90.0,
+  "h": 120.0,
+  "n": 0,
+  "file": "Patrona Halil Rijksmuseum SK-A-4082.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Patrona_Halil_Rijksmuseum_SK-A-4082.jpeg/1920px-Patrona_Halil_Rijksmuseum_SK-A-4082.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Patrona_Halil_Rijksmuseum_SK-A-4082.jpeg",
+  "px": [
+   4936,
+   6610
+  ],
+  "hang": true
+ },
+ {
+  "slot": 173,
+  "room": "galerij",
+  "pos": [
+   36.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.3,
+   1.35,
+   "landscape"
+  ],
+  "q": "Q17319844",
+  "title": "Aert van Nes (1626-93). Luitenant-admiraal",
+  "maker": "Bartholomeus van der Helst",
+  "year": 1668,
+  "w": 125.0,
+  "h": 139.0,
+  "n": 0,
+  "file": "Aert van Nes (1626-93). Luitenant-admiraal Rijksmuseum SK-A-140.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Aert_van_Nes_%281626-93%29._Luitenant-admiraal_Rijksmuseum_SK-A-140.jpeg/1920px-Aert_van_Nes_%281626-93%29._Luitenant-admiraal_Rijksmuseum_SK-A-140.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Aert_van_Nes_(1626-93)._Luitenant-admiraal_Rijksmuseum_SK-A-140.jpeg",
+  "px": [
+   2218,
+   2500
+  ],
+  "hang": true
+ },
+ {
+  "slot": 174,
+  "room": "galerij",
+  "pos": [
+   40.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.13,
+   1.01,
+   "landscape"
+  ],
+  "q": "Q17342911",
+  "title": "Portret van Lucas de Clercq",
+  "maker": "Frans Hals",
+  "year": 1635,
+  "w": 93.0,
+  "h": 126.5,
+  "n": 1,
+  "file": "Frans Hals - Portret van Lucas de Clercq - SA 7322 - Amsterdam Museum.jpg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Frans_Hals_-_Portret_van_Lucas_de_Clercq_-_SA_7322_-_Amsterdam_Museum.jpg/1920px-Frans_Hals_-_Portret_van_Lucas_de_Clercq_-_SA_7322_-_Amsterdam_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Frans_Hals_-_Portret_van_Lucas_de_Clercq_-_SA_7322_-_Amsterdam_Museum.jpg",
+  "px": [
+   1955,
+   2580
+  ],
+  "hang": true
+ },
+ {
+  "slot": 175,
+  "room": "galerij",
+  "pos": [
+   44.0,
+   14.0,
+   0,
+   1,
+   10.0,
+   1.51,
+   1.06,
+   "landscape"
+  ],
+  "q": "Q17330013",
+  "title": "Familietafereel",
+  "maker": "Caspar Netscher",
+  "year": 1650,
+  "w": 166.5,
+  "h": 114.0,
+  "n": 0,
+  "file": "Familietafereel Rijksmuseum SK-A-2556.jpeg",
+  "lic": "Public domain",
+  "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Familietafereel_Rijksmuseum_SK-A-2556.jpeg/1920px-Familietafereel_Rijksmuseum_SK-A-2556.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+  "page": "https://commons.wikimedia.org/wiki/File:Familietafereel_Rijksmuseum_SK-A-2556.jpeg",
+  "px": [
+   7254,
+   4930
+  ],
+  "hang": true
+ }
+]

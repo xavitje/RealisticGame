@@ -28,12 +28,15 @@ from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(ROOT / "tools" / "props"))
+import schilderijen  # noqa: E402
 import politie as pol  # noqa: E402  (also puts tools/facade, room, ... on the path)
 from politie import B, F, T, window  # noqa: E402
 
 bs, st, gevel = pol.bs, pol.st, pol.gevel
 
 L, DP, WING = 64.0, 100.0, 14.0
+ART = []                 # (painting or None, wall point, yaw) in the order painting() is called
 PL = 1.6                 # plinth top = bel-etage floor (the kelder is under it)
 F1 = 7.6                 # first floor
 E = 13.8                 # top of the wing walls
@@ -546,6 +549,7 @@ def build(coll, mats, rng):
     facade(b, m, F(0, DP - PAV, 0, -1), 0.0, DP - 2 * PAV, rng, ext=(False, False))
     # back with the loading dock (the back facade runs from x = L - PAV to PAV)
     PUBLIC_DOORS.clear()
+    ART.clear()
     fb = F(L - PAV, DP, -1, 0)
     u0, u1 = L - PAV - DOCK[1], L - PAV - DOCK[0]
     dh, dopen, doors = dock(b, m, fb, u0, u1)
@@ -872,27 +876,10 @@ def facing(x, y, nx, ny):
 
 
 def painting(b, m, x, y, nx, ny, zc, wd, ht, rng, kind=None):
-    """A framed painting on a wall, its front facing (nx, ny): gilt frame, and on the canvas a landscape
-    (sky, land, dark trees) or a portrait (dark ground, face, coat)."""
-    f = facing(x, y, nx, ny)
-    a, c, z0, z1, fr = -wd / 2, wd / 2, zc - ht / 2, zc + ht / 2, 0.09
-    for u0, u1, za, zb in ((a, c, z0, z0 + fr), (a, c, z1 - fr, z1), (a, a + fr, z0, z1), (c - fr, c, z0, z1)):
-        b.fbox("Frame", f, u0, u1, -0.07, 0.0, za, zb, m.gold)
-    a, c, z0, z1 = a + fr, c - fr, z0 + fr, z1 - fr
-    kind = kind or ("portrait" if ht > wd * 1.1 else "landscape")
-    cv = m.canvas
-    if kind == "portrait":
-        b.fbox("Canvas", f, a, c, -0.035, 0.0, z0, z1, cv[4])
-        b.prism("Canvas_coat", f, [(a + 0.15 * (c - a), z0), (c - 0.15 * (c - a), z0), (c - 0.3 * (c - a), z0 + 0.45 * (z1 - z0)),
-                                   (a + 0.3 * (c - a), z0 + 0.45 * (z1 - z0))], -0.04, -0.035, rng.choice((cv[3], cv[6], cv[4])))
-        b.disc("Canvas_face", f, (a + c) / 2, z0 + 0.62 * (z1 - z0), 0.16 * (c - a), -0.04, -0.035, cv[5], segs=16)
-    else:
-        hz = z0 + (z1 - z0) * rng.uniform(0.35, 0.55)
-        b.fbox("Canvas", f, a, c, -0.035, 0.0, hz, z1, rng.choice((cv[0], cv[1], cv[0])))
-        b.fbox("Canvas", f, a, c, -0.035, 0.0, z0, hz, rng.choice((cv[2], cv[3])))
-        for _ in range(rng.randint(1, 3)):
-            u, r = rng.uniform(a + 0.1, c - 0.1), rng.uniform(0.06, 0.18) * (c - a)
-            b.disc("Canvas_tree", f, u, hz + r * 0.6, min(r, (z1 - hz) * 0.45), -0.04, -0.035, cv[4], segs=12)
+    """A real painting on a wall, its front facing (nx, ny): the next one of tools/props/schilderijen.py, at its own size.
+    wd, ht and kind are what the wall had room for when they were chosen."""
+    o = schilderijen.PICKS.get(len(ART))
+    ART.append((o if o and o["hang"] else None, (x, y, zc), math.atan2(nx, -ny)))
 
 
 def sign(b, m, x, y, nx, ny, z, text, size=0.22, mat=None, plate=None):
@@ -2234,6 +2221,8 @@ def export(b, m, extra):
 
     def city(p_):
         return [round(v, 3) for v in (to_city @ Vector(p_))[:3]]
+    # the paintings: own meshes (schilderijen.py), placed by tools/unreal/wereld_schilderijen.py
+    info["art"] = [dict(q=o["q"], pos=city(p_), yaw=round(math.degrees(theta + yaw), 3)) for o, p_, yaw in ART if o]
     # exposure per room for Unreal: the level is a manual EV100 13.3 (sunny street) and lamp-lit rooms were black in
     # -game (Rafi 01-12). The whole building like a daylit interior, the glass-roofed hall nearly like outside.
     info["exposure_rooms"] = []
@@ -2342,6 +2331,11 @@ def main():
                 museum_props.place(sc.collection, n, x, y, z, yaw, height=h)
     except Exception as e:                       # the building renders without them
         print(f"[museum] props skipped: {e}", flush=True)
+    for o, p_, yaw in ART:
+        if o:
+            ob = schilderijen.hang(o)
+            ob.matrix_world = Matrix.Translation(p_) @ Matrix.Rotation(yaw, 4, "Z")
+            sc.collection.objects.link(ob)
     leaves = door_leaves(m, extra["doors"])
     for d in extra["doors"]:
         mw = Matrix.Translation(d["pos"]) @ Matrix.Rotation(math.atan2(d["dir"][1], d["dir"][0]), 4, "Z")
