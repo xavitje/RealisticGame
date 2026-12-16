@@ -1166,7 +1166,10 @@ void ALabGuardController::Tick(float DeltaSeconds)
 	{
 		const float Dt = Now - (NextLook - 0.2f);
 		NextLook = Now + 0.2f;
-		L->SetSampleFlag(TEXT("WantsToStrafe"), true);      // the body turns to what he looks at, standing still too
+		if (!L->GetSampleFlag(TEXT("WantsToStrafe")))
+		{
+			L->SetSampleFlag(TEXT("WantsToStrafe"), true);      // the body turns to what he looks at, standing still too
+		}
 		const FVector Eye = Me->GetPawnViewLocation();
 		const FVector Fwd = Gaze(Me, L);       // where the head you see looks: the focus point turns at once, the body follows
 		TArray<const AActor*> Ignore = {Me, L->GetBody()};

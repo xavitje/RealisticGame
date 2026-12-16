@@ -1798,16 +1798,23 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		// carried on the back, like the rifle: the bag hangs from the upper back
 		USkeletalMeshComponent* M = C->GetMesh();
-		// behind the body you SEE (its root, +90: see SeenYaw; the capsule can face elsewhere, then the bag hung beside him),
-		// long side across the back, its front just touching the jacket (Rafi 16-12: it sat inside his back)
-		const FQuat Q = FRotator(0.f, M->GetSocketRotation(TEXT("root")).Yaw + 90.f, 0.f).Quaternion();
+		// placed in the skeleton's reference pose (upright, facing the mesh's +Y), not in the pose of this moment: bent over
+		// to pick it up it ended low and skewed (16-12). Long side across the back, its front just touching the jacket
+		// (Rafi 16-12: it sat inside his back)
+		const FReferenceSkeleton& R = M->GetSkeletalMeshAsset()->GetRefSkeleton();
+		FTransform Spine = FTransform::Identity;
+		for (int32 i = R.FindBoneIndex(TEXT("spine_03")); i != INDEX_NONE; i = R.GetParentIndex(i))
+		{
+			Spine = Spine * R.GetRefBonePose()[i];
+		}
+		const FQuat Q = FRotator(0.f, 90.f, 0.f).Quaternion();
 		const FBox Box = Best->CalculateComponentsBoundingBoxInLocalSpace(true);
 		const FVector Half = Box.GetExtent();
 		const FQuat Turn = FRotator(0.f, Half.X > Half.Y ? 90.f : 0.f, 0.f).Quaternion();
-		const FVector At = FVector(-15.f - FMath::Min(Half.X, Half.Y), 0.f, -10.f) - Turn.RotateVector(Box.GetCenter());
-		Best->SetActorLocationAndRotation(M->GetSocketLocation(TEXT("spine_03")) + Q.RotateVector(At), Q * Turn);
-		UE_LOG(LogTemp, Warning, TEXT("[lab] bag half size %s"), *Half.ToString());
+		const FVector At = FVector(-14.f - FMath::Min(Half.X, Half.Y), 0.f, 0.f) - Turn.RotateVector(Box.GetCenter());
+		const FTransform Bag(Q * Turn, Spine.GetLocation() + Q.RotateVector(At), Best->GetActorScale3D());
 		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
+		Best->SetActorRelativeTransform(Bag * Spine.Inverse());
 		Carried = Best;
 		ShowBag(Best);
 	}
