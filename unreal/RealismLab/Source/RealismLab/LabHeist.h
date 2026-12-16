@@ -8,6 +8,20 @@
 #include "GameFramework/Actor.h"
 #include "LabHeist.generated.h"
 
+/** Something a player found out about the museum: it hangs on the plan board in the base (ALabPlanBoard). */
+USTRUCT()
+struct FLabNote
+{
+	GENERATED_BODY()
+
+	/** The sticky note: camera, code, pas, beveiliging, briefje, bewaker or ronde_<guard>. */
+	UPROPERTY() FName Sheet;
+	UPROPERTY() TObjectPtr<AActor> What;
+	UPROPERTY() FVector At = FVector::ZeroVector;
+	/** A guard's round. */
+	UPROPERTY() TArray<FVector> Route;
+};
+
 /** One per world (the game mode spawns it): the alarm, replicated so every player's HUD shows it. */
 UCLASS()
 class REALISMLAB_API ALabHeistState : public AActor
@@ -38,6 +52,11 @@ public:
 	UPROPERTY(Replicated) bool bCamerasOff = false;
 	/** Step 3: the alarm panel (same desk, needs a level 2 pass) switched off: cutting a case no longer rings. */
 	UPROPERTY(Replicated) bool bAlarmOff = false;
+	/** Scouting (Rafi 16-12): what the players found out, shared with everyone. */
+	UPROPERTY(Replicated) TArray<FLabNote> Notes;
+	bool HasNote(const AActor* What) const { return Notes.ContainsByPredicate([What](const FLabNote& N) { return N.What == What; }); }
+	/** Server: note it. None when it is nothing to note or already known. */
+	FName AddNote(AActor* What);
 	/** Step 4: the fence's share of the loot's value (plan 15-12: ~40%, a real fence pays well under the price). */
 	UPROPERTY(EditAnywhere, Category = "Heist") float FenceShare = 0.4f;
 	/** Server: what is in each loot bag (the bag actor travels between players, its contents with it). */
@@ -129,6 +148,8 @@ public:
 	void Setup(const ALabGuardPost* Post);
 	ELabGuardState GetState() const { return State; }
 	bool WatchesMonitors() const { return bMonitors; }
+	const TArray<FVector>& GetRoute() const { return Route; }
+	const FString& GetGuardName() const { return GuardName; }
 	/** 0..1 how sure he is about this player (the highest over all guards goes to that player's HUD). */
 	float SuspicionOf(const APawn* Player) const;
 	/** Player behind him and he has not seen him: E knocks him out. */
@@ -155,6 +176,7 @@ private:
 	bool InTrespass(const APawn* Player) const;
 
 	TArray<FVector> Route;
+	FString GuardName;          // "Henk" (post body Henk_Bewaker)
 	TArray<float> Wait;
 	int32 Next = 0;
 	float WaitUntil = 0.f;

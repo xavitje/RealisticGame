@@ -40,6 +40,7 @@ private:
 	UPROPERTY() TObjectPtr<UPointLightComponent> Led[2];
 	UPROPERTY() TObjectPtr<class ULabKeypadInput> Input;
 	TWeakObjectPtr<APlayerController> Player;
+	TWeakObjectPtr<AActor> Before;   // what the player looked through: the pawn, or the first person camera
 	TWeakObjectPtr<AMuseumDoor> Door;
 	TWeakObjectPtr<AActor> Pad;
 	FVector KeyAt[12];

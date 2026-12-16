@@ -3,6 +3,8 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "LabKeypadView.h"
+#include "LabPlanBoard.h"
+#include "LabSettings.h"
 
 TSharedRef<SWidget> ULabKeypadInput::RebuildWidget()
 {
@@ -19,7 +21,7 @@ TSharedRef<SWidget> ULabKeypadInput::RebuildWidget()
 
 FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	if (View.IsValid() && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	if ((View.IsValid() || Board.IsValid()) && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
 		// the click in viewport pixels (the widget fills the viewport; DPI scale removed)
 		const FVector2D Local = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
@@ -29,7 +31,13 @@ FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 		{
 			GEngine->GameViewport->GetViewportSize(VP);
 		}
-		View->ClickAt(FVector2D(Local.X / Size.X * VP.X, Local.Y / Size.Y * VP.Y));
+		const FVector2D At(Local.X / Size.X * VP.X, Local.Y / Size.Y * VP.Y);
+		if (Board.IsValid())
+		{
+			Board->ClickAt(At);
+			return FReply::Handled();
+		}
+		View->ClickAt(At);
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
@@ -37,6 +45,14 @@ FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 
 FReply ULabKeypadInput::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	if (Board.IsValid())
+	{
+		if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == FLabSettings::Key(TEXT("k_use")))
+		{
+			Board->End();
+		}
+		return FReply::Handled();
+	}
 	if (!View.IsValid())
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);

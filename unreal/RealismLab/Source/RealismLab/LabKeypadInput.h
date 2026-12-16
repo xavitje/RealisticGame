@@ -13,6 +13,7 @@ class REALISMLAB_API ULabKeypadInput : public UUserWidget
 
 public:
 	TWeakObjectPtr<ALabKeypadView> View;
+	TWeakObjectPtr<class ALabPlanBoard> Board;      // or the plan board (LabPlanBoard.h)
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

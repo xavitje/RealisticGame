@@ -596,6 +596,7 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ALabHeistState, AlarmWhy);
 	DOREPLIFETIME(ALabHeistState, bCamerasOff);
 	DOREPLIFETIME(ALabHeistState, bAlarmOff);
+	DOREPLIFETIME(ALabHeistState, Notes);
 }
 
 bool ALabHeistState::CamerasWatched() const
@@ -612,6 +613,59 @@ bool ALabHeistState::CamerasWatched() const
 		}
 	}
 	return false;
+}
+
+FName ALabHeistState::AddNote(AActor* What)
+{
+	if (!HasAuthority() || !What || HasNote(What))
+	{
+		return NAME_None;
+	}
+	FLabNote N;
+	N.What = What;
+	N.At = What->GetActorLocation();
+	if (What->IsA<ALabSecurityCamera>())
+	{
+		N.Sheet = TEXT("camera");
+	}
+	else if (What->IsA<ALabCameraRecorder>())
+	{
+		N.Sheet = TEXT("beveiliging");
+	}
+	else if (const AMuseumDoor* D = Cast<AMuseumDoor>(What))
+	{
+		if (!D->NeedsCode() && D->GetCardLevel() == 0)
+		{
+			return NAME_None;
+		}
+		N.Sheet = D->NeedsCode() ? TEXT("code") : TEXT("pas");
+		N.At = D->UsePoint->GetComponentLocation();
+	}
+	else if (What->Tags.Contains(FName("lab_note")))
+	{
+		N.Sheet = TEXT("briefje");
+	}
+	else if (const APawn* P = Cast<APawn>(What))
+	{
+		const ALabGuardController* G = Cast<ALabGuardController>(P->GetController());
+		if (!G)
+		{
+			return NAME_None;
+		}
+		const bool bWalks = G->GetRoute().Num() > 2 && !G->WatchesMonitors();
+		N.Sheet = bWalks ? FName(*(TEXT("ronde_") + G->GetGuardName().ToLower())) : FName("bewaker");
+		if (bWalks)
+		{
+			N.Route = G->GetRoute();
+			N.At = N.Route[0];
+		}
+	}
+	else
+	{
+		return NAME_None;
+	}
+	Notes.Add(N);
+	return N.Sheet;
 }
 
 ALabHeistState* ALabHeistState::Get(const UWorld* World)
@@ -768,6 +822,7 @@ void ALabGuardController::OnPossess(APawn* InPawn)
 void ALabGuardController::Setup(const ALabGuardPost* Post)
 {
 	Route = Post->Route;
+	GuardName = Post->Body.Replace(TEXT("_Bewaker"), TEXT(""));
 	Wait = Post->Wait;
 	bMonitors = Post->bWatchesMonitors;
 	if (ULabPlayerComponent* L = GetPawn() ? GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr)

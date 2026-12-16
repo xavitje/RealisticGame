@@ -6,6 +6,7 @@
 #include "LabSettings.h"
 #include "LabKeypadWidget.h"
 #include "LabKeypadView.h"
+#include "LabPlanBoard.h"
 #include "MuseumDoor.h"
 #include "LabHeist.h"
 #include "ContentStreaming.h"
@@ -230,6 +231,7 @@ void ALabHUD::DrawHUD()
 	}
 	// what E does here, just under the crosshair's height (Rafi 1-12); a notice takes its place while it shows
 	if (const ULabPlayerComponent* LPP = GetOwningPawn() ? GetOwningPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; LPP && !bNotice
+		&& !(GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() && GetOwningPlayerController()->GetViewTarget()->IsA<ALabPlanBoard>())
 		&& !(KeypadView && !KeypadView->IsActorBeingDestroyed() && GetOwningPlayerController() && GetOwningPlayerController()->GetViewTarget() == KeypadView))
 	{
 		// five times a second is plenty (it looks through every actor near you)
@@ -332,7 +334,10 @@ void ALabHUD::DrawHUD()
 	}
 	if (bMapOpen || (Hud == 0 && FLabSettings::GetInt(TEXT("minimap")) == 1))
 	{
-		DrawMap(bMapOpen);
+		if (!GetOwningPlayerController() || !Cast<ALabPlanBoard>(GetOwningPlayerController()->GetViewTarget()))      // not over the plan board
+		{
+			DrawMap(bMapOpen);
+		}
 	}
 	if (bMapOpen)
 	{

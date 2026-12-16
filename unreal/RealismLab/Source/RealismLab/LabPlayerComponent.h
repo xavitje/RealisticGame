@@ -144,6 +144,15 @@ private:
 	UFUNCTION(Client, Reliable) void ClientOpenKeypad(class AMuseumDoor* Door);
 	UFUNCTION(Client, Reliable) void ClientCodeResult(bool bOk);
 	UFUNCTION(Client, Reliable) void ClientNotice(const FString& Text);
+	/** Scouting: two seconds of looking at a camera, a keypad, a guard or the security desk notes it (this machine looks, the server notes). */
+	void Scout(const APlayerController* PC);
+	UFUNCTION(Server, Reliable) void ServerNote(AActor* What);
+	UFUNCTION(Client, Reliable) void ClientNoted(FName Sheet);
+	TWeakObjectPtr<AActor> ScoutAt;
+	double ScoutSince = 0.0;
+	double NextScout = 0.0;
+	/** The plan board, when you stand in front of it and look at it. */
+	class ALabPlanBoard* BoardInView() const;
 	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
 	UFUNCTION() void OnRep_Aiming();
 	bool GetSampleFlag(const TCHAR* Prefix) const;

@@ -180,6 +180,7 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 		UE_LOG(LogTemp, Warning, TEXT("[keypad] mid %s cam %s, mesh scale %s, between: %s"), *Mid.ToString(), *GetActorLocation().ToString(),
 			*T.GetScale3D().ToString(), bHit && H.GetActor() ? *FString::Printf(TEXT("%s at %.0f cm"), *H.GetActor()->GetName(), H.Distance) : TEXT("nothing"));
 	}
+	Before = PC->GetViewTarget();
 	PC->SetViewTargetWithBlend(this, 0.35f, VTBlend_EaseInOut, 2.f);
 	Input = CreateWidget<ULabKeypadInput>(PC, ULabKeypadInput::StaticClass());
 	Input->View = this;
@@ -204,7 +205,7 @@ void ALabKeypadView::End()
 		PC->SetShowMouseCursor(false);
 		if (PC->GetPawn())
 		{
-			PC->SetViewTargetWithBlend(PC->GetPawn(), 0.3f, VTBlend_EaseInOut, 2.f);
+			PC->SetViewTargetWithBlend(Before.IsValid() ? Before.Get() : PC->GetPawn(), 0.3f, VTBlend_EaseInOut, 2.f);
 		}
 	}
 	SetLifeSpan(0.5f);       // the LEDs stay a moment while the view glides back

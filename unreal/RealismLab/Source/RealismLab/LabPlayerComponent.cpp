@@ -4,6 +4,7 @@
 #include "LabCar.h"
 #include "LabCombatComponent.h"
 #include "LabHeist.h"
+#include "LabPlanBoard.h"
 #include "LabHUD.h"
 #include "ContentStreaming.h"
 #include "RHI.h"
@@ -39,6 +40,8 @@
 
 namespace
 {
+	const TCHAR* BoardEn = TEXT("view plan board");
+	const TCHAR* BoardNl = TEXT("planbord bekijken");
 	struct FGearSpec
 	{
 		const TCHAR* Low;      // upper body while in the hand: held forward at the hip (retargeted to Pieter)
@@ -567,6 +570,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (C && Cast<APlayerController>(C->GetController()))
 	{
 		HoldOnFloor(C);
+	}
+	if (const APlayerController* PCS = C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr)
+	{
+		Scout(PCS);
 	}
 	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()))     // enemies aim via SetAimingAI
 	{
@@ -1208,8 +1215,132 @@ void ULabPlayerComponent::ServerSetInHand_Implementation(int32 Index)
 	UpdateStrafe();
 }
 
+ALabPlanBoard* ULabPlayerComponent::BoardInView() const
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	for (TActorIterator<ALabPlanBoard> It(GetWorld()); P && It; ++It)
+	{
+		const FVector To = It->GetActorLocation() - P->GetPawnViewLocation();
+		if (To.Size() < 260.f && FVector::DotProduct(To.GetSafeNormal(), P->GetBaseAimRotation().Vector()) > 0.75f)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+void ULabPlayerComponent::Scout(const APlayerController* PC)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	const APawn* P = PC->GetPawn();
+	if (Now < NextScout || !HS || !P || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	NextScout = Now + 0.1;
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	const FVector Dir = PC->PlayerCameraManager->GetCameraRotation().Vector();
+	AActor* Best = nullptr;
+	float BestDot = 0.f;
+	FCollisionQueryParams Q(TEXT("Scout"), true, P);
+	Q.AddIgnoredActor(Body);
+	auto Look = [&](AActor* A, const FVector& At, float Size)
+	{
+		const FVector To = At - Eye;
+		const float D = To.Size(), Dot = FVector::DotProduct(To / FMath::Max(D, 1.f), Dir);
+		// within 15 m and in the middle of the view: 6 degrees, or on the thing itself when close by
+		if (FVector::Dist(At, P->GetActorLocation()) > 1500.f || Dot < BestDot || Dot < 0.5f
+			|| (Dot < 0.9945f && FMath::Sqrt(1.f - Dot * Dot) * D > Size) || HS->HasNote(A))
+		{
+			return;
+		}
+		FHitResult H;
+		if (GetWorld()->LineTraceSingleByChannel(H, Eye, At, ECC_Visibility, Q) && H.GetActor() != A && FVector::Dist(H.ImpactPoint, At) > Size)
+		{
+			return;      // something in between
+		}
+		Best = A;
+		BestDot = Dot;
+	};
+	for (TActorIterator<ALabSecurityCamera> It(GetWorld()); It; ++It)
+	{
+		Look(*It, It->GetActorLocation(), 40.f);
+	}
+	for (TActorIterator<ALabCameraRecorder> It(GetWorld()); It; ++It)
+	{
+		Look(*It, It->GetActorLocation(), 80.f);
+	}
+	for (TActorIterator<AMuseumDoor> It(GetWorld()); It; ++It)
+	{
+		if (It->NeedsCode() || It->GetCardLevel() > 0)
+		{
+			Look(*It, It->UsePoint->GetComponentLocation() + FVector(0.f, 0.f, 140.f), 90.f);      // the use point is on the floor
+		}
+	}
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		// by body name: the tag lab_guard does not replicate
+		const ULabPlayerComponent* G = It->FindComponentByClass<ULabPlayerComponent>();
+		if (G && G->BodyClass && G->BodyClass->GetName().Contains(TEXT("_Bewaker")))
+		{
+			Look(*It, It->GetActorLocation() + FVector(0.f, 0.f, 30.f), 60.f);
+		}
+	}
+	if (Best != ScoutAt.Get())
+	{
+		ScoutAt = Best;
+		ScoutSince = Now;
+	}
+	else if (Best && Now - ScoutSince >= 2.0)
+	{
+		ScoutSince = Now;       // not asked again before the answer is here
+		UE_LOG(LogTemp, Display, TEXT("[verkennen] looked at %s"), *Best->GetName());
+		ServerNote(Best);
+	}
+}
+
+void ULabPlayerComponent::ServerNote_Implementation(AActor* What)
+{
+	ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	UE_LOG(LogTemp, Display, TEXT("[verkennen] %s noted %s"), *GetOwner()->GetName(), *GetNameSafe(What));
+	if (HS && What && FVector::Dist(What->GetActorLocation(), GetOwner()->GetActorLocation()) < 2000.f)
+	{
+		if (const FName Sheet = HS->AddNote(What); !Sheet.IsNone())
+		{
+			ClientNoted(Sheet);
+		}
+	}
+}
+
+void ULabPlayerComponent::ClientNoted_Implementation(FName Sheet)
+{
+	const FString S = Sheet.ToString();
+	FString T;
+	if (S.StartsWith(TEXT("ronde_")))
+	{
+		const FString Who = S.Mid(6, 1).ToUpper() + S.Mid(7);
+		T = FLabSettings::L(*FString::Printf(TEXT("the round of guard %s"), *Who), *FString::Printf(TEXT("de ronde van bewaker %s"), *Who));
+	}
+	else
+	{
+		T = S == TEXT("camera") ? FLabSettings::L(TEXT("camera"), TEXT("camera"))
+		  : S == TEXT("code") ? FLabSettings::L(TEXT("door with a code lock"), TEXT("deur met cijferslot"))
+		  : S == TEXT("pas") ? FLabSettings::L(TEXT("door that needs a keycard"), TEXT("deur met paslezer"))
+		  : S == TEXT("beveiliging") ? FLabSettings::L(TEXT("security room"), TEXT("beveiligingsruimte"))
+		  : S == TEXT("briefje") ? FLabSettings::L(TEXT("note"), TEXT("briefje")) : FLabSettings::L(TEXT("guard"), TEXT("bewaker"));
+	}
+	ClientNotice_Implementation(FLabSettings::L(TEXT("Noted: "), TEXT("Genoteerd: ")) + T);
+}
+
 void ULabPlayerComponent::Interact()
 {
+	// the plan board is only a view, on this machine; whatever else E would do here goes first
+	if (ALabPlanBoard* B = BoardInView(); B && GetInteractPrompt().EndsWith(FLabSettings::L(BoardEn, BoardNl)))
+	{
+		B->Begin(Cast<APlayerController>(Owner() ? Owner()->GetController() : nullptr));
+		return;
+	}
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
@@ -1239,6 +1370,10 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	if (Mine && Mine->GetHauled())
 	{
 		return E(TEXT("let go"), TEXT("loslaten"));
+	}
+	if (BoardInView())
+	{
+		return E(BoardEn, BoardNl);
 	}
 	const auto F = [](const TCHAR* En, const TCHAR* Nl) { return TEXT("    ") + FLabSettings::KeyText(FLabSettings::Key(TEXT("k_carry"))) + TEXT(": ") + FLabSettings::L(En, Nl); };
 	const ALabHeistState* HSa = ALabHeistState::Get(GetWorld());
@@ -1578,6 +1713,10 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			}
 		}
 		ClientNotice(Near ? FString::Printf(TEXT("Op het briefje staat: %s"), *Near->Code) : FString(TEXT("Een leeg briefje")));
+		if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()))
+		{
+			HS->AddNote(*It);      // the notice above stays: it has the code
+		}
 		return;
 	}
 	// an access card lying somewhere (tag lab_card, its level in a tag lab_card_level_N, else 1): taken at once
