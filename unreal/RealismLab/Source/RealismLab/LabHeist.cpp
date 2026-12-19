@@ -26,7 +26,14 @@
 #include "GameFramework/GameStateBase.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
+#include "CanvasItem.h"
+#include "Engine/Canvas.h"
+#include "Engine/PointLight.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "HAL/FileManager.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Misc/FileHelper.h"
 #include "LabEnemyController.h"
 #include "LabGameMode.h"
@@ -46,6 +53,197 @@ ALabHeistState::ALabHeistState()
 	SetReplicatingMovement(false);
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickInterval = 0.2f;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Flat(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Glow(TEXT("/Engine/EngineMaterials/Widget3DPassThrough_Opaque_OneSided.Widget3DPassThrough_Opaque_OneSided"));
+	SignPlane = Flat.Object;
+	SignGlow = Glow.Object;
+}
+
+// off until Rafi has chosen (19-12: pictures first). shortcut: the 18 lamps with shadows cost 13 ms GPU in a dark room,
+// make them cheaper before it goes on
+static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), false, TEXT("After closing the lamps in half the painting rooms are out"));
+
+namespace
+{
+	// the museum in the Wereld (tools/buildings/museum_heist.py to_city): its corner and its x and y axis, cm
+	const FVector2D MuseumO(-69062.0, -12200.0), MuseumX(0.991658, 0.128898), MuseumY(0.128898, -0.991658);
+	// the dark rooms on the first floor (museum.py rooms_y, metres): two next to each other in either wing, so there is a
+	// dark way through; the masterpieces and the top piece stay lit
+	const FBox2D DarkRoom[] = {
+		FBox2D(FVector2D(0.45, 30.5), FVector2D(13.55, 50.0)),        // paintings 1700
+		FBox2D(FVector2D(0.45, 50.0), FVector2D(13.55, 69.5)),        // paintings 1800
+		FBox2D(FVector2D(53.05, 50.0), FVector2D(63.55, 69.5)),       // portraits
+		FBox2D(FVector2D(53.05, 69.5), FVector2D(63.55, 86.45)),      // landscapes
+	};
+
+	/** The green exit sign: a man running to a door, and the way on. */
+	void DrawExitSign(UObject* World, UTextureRenderTarget2D* To)
+	{
+		UCanvas* C = nullptr;
+		FVector2D Size;
+		FDrawToRenderTargetContext X;
+		UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget(World, To, C, Size, X);
+		if (C)
+		{
+			auto Line = [C](float X0, float Y0, float X1, float Y1, float W)
+			{
+				FCanvasLineItem L(FVector2D(X0, Y0), FVector2D(X1, Y1));
+				L.LineThickness = W;
+				L.SetColor(FLinearColor::White);
+				C->DrawItem(L);
+			};
+			FCanvasNGonItem Head(FVector2D(262.f, 62.f), FVector2D(24.f, 24.f), 24, FLinearColor::White);
+			C->DrawItem(Head);
+			Line(250.f, 92.f, 220.f, 170.f, 40.f);      // body
+			Line(248.f, 100.f, 300.f, 135.f, 18.f);     // arms
+			Line(300.f, 135.f, 335.f, 115.f, 18.f);
+			Line(240.f, 100.f, 185.f, 105.f, 18.f);
+			Line(185.f, 105.f, 165.f, 145.f, 18.f);
+			Line(222.f, 165.f, 278.f, 200.f, 22.f);     // legs
+			Line(278.f, 200.f, 262.f, 262.f, 22.f);
+			Line(218.f, 165.f, 190.f, 222.f, 22.f);
+			Line(190.f, 222.f, 125.f, 228.f, 22.f);
+			Line(395.f, 30.f, 395.f, 270.f, 16.f);      // door
+			Line(387.f, 38.f, 500.f, 38.f, 16.f);
+			Line(492.f, 30.f, 492.f, 270.f, 16.f);
+			Line(720.f, 250.f, 720.f, 70.f, 34.f);      // straight on
+			Line(708.f, 62.f, 790.f, 144.f, 34.f);
+			Line(732.f, 62.f, 650.f, 144.f, 34.f);
+		}
+		UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(World, X);
+		To->UpdateResourceImmediate(false);             // its mips
+	}
+}
+
+void ALabHeistState::DarkRooms(bool bDark)
+{
+	if (!bDark && !bRoomsDark)
+	{
+		return;
+	}
+	bRoomsDark = bDark;
+	if (!ExitSigns && bDark && SignPlane && SignGlow)
+	{
+		FActorSpawnParameters Par;
+		Par.ObjectFlags |= RF_Transient;
+		ExitSigns = GetWorld()->SpawnActor<AActor>(Par);
+		USceneComponent* Root = NewObject<USceneComponent>(ExitSigns);
+		ExitSigns->SetRootComponent(Root);
+		Root->RegisterComponent();
+		UTextureRenderTarget2D* Face = NewObject<UTextureRenderTarget2D>(ExitSigns);
+		Face->RenderTargetFormat = RTF_RGBA8_SRGB;
+		Face->bAutoGenerateMips = true;
+		Face->MipsSamplerFilter = TF_Trilinear;
+		Face->ClearColor = FLinearColor(0.f, 0.25f, 0.085f);
+		Face->InitAutoFormat(900, 300);
+		Face->UpdateResourceImmediate(true);
+		DrawExitSign(this, Face);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(SignGlow, ExitSigns);
+		M->SetTextureParameterValue(TEXT("SlateUI"), Face);
+		M->SetVectorParameterValue(TEXT("TintColorAndOpacity"), FLinearColor(12.f, 12.f, 12.f, 1.f));
+		const FVector Out(MuseumY, 0.f);                // every sign hangs over the doorway towards the front stairs, facing back
+		const FRotator Rot = FRotationMatrix::MakeFromXZ(FVector(Out.Y, -Out.X, 0.f), Out).Rotator();
+		for (const FBox2D& R : DarkRoom)
+		{
+			const FVector2D L = FVector2D(R.GetCenter().X, R.Min.Y + 0.13);       // the wall is 20 cm
+			const FVector At(MuseumO + (MuseumX * L.X + MuseumY * L.Y) * 100.0, R.Min.X < 30.0 ? 1205.0 : 1168.0);
+			UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(ExitSigns);
+			S->SetStaticMesh(SignPlane);
+			S->SetMaterial(0, M);
+			S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			S->SetCastShadow(false);
+			S->SetupAttachment(Root);
+			S->SetWorldTransform(FTransform(Rot, At, FVector(0.6f, 0.2f, 1.f)));
+			S->RegisterComponent();
+			UPointLightComponent* G = NewObject<UPointLightComponent>(ExitSigns);
+			G->SetMobility(EComponentMobility::Movable);
+			G->IntensityUnits = ELightUnits::Lumens;
+			G->Intensity = 60.f;
+			G->LightColor = FLinearColor(0.1f, 1.f, 0.35f).ToFColor(true);
+			G->AttenuationRadius = 1000.f;
+			G->CastShadows = false;
+			G->SetupAttachment(Root);
+			G->SetWorldLocation(At + Out * 30.f - FVector(0.f, 0.f, 15.f));
+			G->RegisterComponent();
+		}
+	}
+	// the museum's lamps have no shadows: left alone the neighbours light a dark room through its walls and floor. Shadows on
+	// all of them (90) crashed the renderer (19-12), so only those right beside a dark room get them
+	int32 Off = 0, Shadowed = 0;
+	for (TActorIterator<APointLight> It(GetWorld()); It; ++It)      // again every scan: World Partition brings them in later
+	{
+		UPointLightComponent* L = It->PointLightComponent;
+		const FVector At = It->GetActorLocation();
+		const FVector2D D = FVector2D(At) - MuseumO, P = FVector2D(FVector2D::DotProduct(D, MuseumX), FVector2D::DotProduct(D, MuseumY)) / 100.f;
+		if (!L || P.X < 0.f || P.X > 64.f || P.Y < 0.f || P.Y > 100.f)
+		{
+			continue;
+		}
+		float Away = 1e9f;          // cm to the nearest dark room
+		for (const FBox2D& R : DarkRoom)
+		{
+			Away = FMath::Min(Away, FMath::Sqrt(FMath::Square(FMath::Max(760.f - (float)At.Z, 0.f)) + (float)R.ComputeSquaredDistanceToPoint(P) * 10000.f));
+		}
+		if (Away < 1.f)
+		{
+			L->SetVisibility(!bDark);
+			++Off;
+		}
+		else if (At.Z < 760.f)
+		{
+			// downstairs: under its shade, so nothing goes up through the floor
+			const FIntVector Key(At);
+			if (bDark && Away < L->AttenuationRadius && ExitSigns && !DarkDown.Contains(Key))
+			{
+				DarkDown.Add(Key);
+				USpotLightComponent* S = NewObject<USpotLightComponent>(ExitSigns);
+				S->SetMobility(EComponentMobility::Movable);
+				S->IntensityUnits = ELightUnits::Candelas;
+				S->Intensity = L->ComputeLightBrightness() / 10000.f;
+				S->bUseTemperature = L->bUseTemperature;
+				S->Temperature = L->Temperature;
+				S->LightColor = L->LightColor;
+				S->AttenuationRadius = L->AttenuationRadius;
+				S->OuterConeAngle = 80.f;
+				S->InnerConeAngle = 65.f;
+				S->CastShadows = false;
+				S->SetupAttachment(ExitSigns->GetRootComponent());
+				S->SetWorldLocationAndRotation(At, FRotator(-90.f, 0.f, 0.f));
+				S->RegisterComponent();
+			}
+			if (DarkDown.Contains(Key))
+			{
+				L->SetVisibility(!bDark);
+			}
+		}
+		else if (Away < 600.f)
+		{
+			L->SetCastShadows(bDark);
+			++Shadowed;
+		}
+		else if (bDark && Away < L->AttenuationRadius)
+		{
+			DarkReach.Add(L, L->AttenuationRadius);
+			L->SetAttenuationRadius(Away);
+		}
+	}
+	if (!bDark)
+	{
+		for (const TPair<TWeakObjectPtr<UPointLightComponent>, float>& R : DarkReach)
+		{
+			if (R.Key.IsValid())
+			{
+				R.Key->SetAttenuationRadius(R.Value);
+			}
+		}
+		DarkReach.Reset();
+	}
+	if (ExitSigns)
+	{
+		ExitSigns->SetActorHiddenInGame(!bDark);
+	}
+	UE_LOG(LogTemp, Display, TEXT("[heist] painting rooms %s: %d lamps, %d neighbours with shadows, %d shorter, %d down only"), bDark ? TEXT("dark") : TEXT("lit"),
+		Off, Shadowed, DarkReach.Num(), DarkDown.Num());
 }
 
 void ALabHeistState::BeginPlay()
@@ -218,6 +416,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				}
 			}
 		}
+		DarkRooms(bNight && CVarDarkRooms.GetValueOnGameThread());
 	}
 	if (!HasAuthority())
 	{

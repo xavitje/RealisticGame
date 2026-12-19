@@ -98,6 +98,14 @@ private:
 	// street), another car every 2 min while someone stays within 300 m (max 4 cars). Everyone down = caught (the loot
 	// is gone); everyone 300 m away and unseen for 2 min = escaped. Both end the alarm.
 	void PoliceTick();
+	/** heist.DarkRooms: after closing the lamps of half the painting rooms are out, only the exit signs glow there. */
+	void DarkRooms(bool bDark);
+	UPROPERTY() TObjectPtr<UStaticMesh> SignPlane;
+	UPROPERTY() TObjectPtr<UMaterialInterface> SignGlow;
+	UPROPERTY() TObjectPtr<AActor> ExitSigns;      // and the downstairs lamps that shine down only
+	TMap<TWeakObjectPtr<class UPointLightComponent>, float> DarkReach;      // lamps with a shorter reach, and what it was
+	TSet<FIntVector> DarkDown;                     // downstairs lamps that have their replacement
+	bool bRoomsDark = false;
 	void GetawayTick();
 	float NextGetaway = 0.f;
 	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);

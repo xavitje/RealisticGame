@@ -249,6 +249,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     iemand. `heist.sightlog` laat zien waar de straal stopt.
 66. **Een render target met mips opnieuw laten rekenen na het tekenen** (19-12): het vluchtautobriefje op het planbord was van een
     stap afstand wit en van dichtbij goed; na `EndDrawCanvasToRenderTarget` moet `UpdateResourceImmediate(false)` de kleinere maten maken.
+67. **Schaduw op veel lampen tegelijk laat de renderer vastlopen** (19-12): 90 museumlampen in één keer schaduw geven crashte D3D12
+    ("No command list slot was available"). De museumlampen hebben geen schaduw en lekken dus door muren en vloer; voor een
+    donkere zaal krijgen alleen de 18 lampen er vlak naast schaduw, de verdere een kortere reikwijdte en die van beneden schijnen
+    alleen omlaag. Kost nog steeds tijd (GPU 9 naar 22 ms in die zaal), dus eerst `stat unit` met en zonder vergelijken.
 
 ## Niveau 0 – Lookdev-testscène
 
