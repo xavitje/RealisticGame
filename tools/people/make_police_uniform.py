@@ -726,4 +726,5 @@ def main():
     print("POLITIE klaar", SHOT, a.shape)
 
 
-main()
+if __name__ == "__main__":
+    main()
