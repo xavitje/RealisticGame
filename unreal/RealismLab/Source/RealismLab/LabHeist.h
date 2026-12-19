@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "AIController.h"
+#include "Engine/StaticMeshActor.h"
 #include "GameFramework/Actor.h"
 #include "LabHeist.generated.h"
 
@@ -61,6 +62,8 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Heist") float FenceShare = 0.4f;
 	/** Server: what is in each loot bag (the bag actor travels between players, its contents with it). */
 	TMap<TObjectKey<AActor>, int32> BagValue;
+	/** Server: how many pieces are in it (a normal bag holds 4, the big one 8). */
+	TMap<TObjectKey<AActor>, int32> BagPieces;
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */
 	bool CamerasWatched() const;
 
@@ -240,6 +243,18 @@ class REALISMLAB_API ALabCameraRecorder : public AActor
 public:
 	ALabCameraRecorder();
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Heist") float Reach = 220.f;
+};
+
+/** The big sports bag from the fence (Rafi 19-12): holds 8 pieces, a normal loot bag 4. Its own class: tags do not replicate,
+ *  so every machine knows it can be picked up. */
+UCLASS()
+class REALISMLAB_API ALabBigBag : public AStaticMeshActor
+{
+	GENERATED_BODY()
+
+public:
+	ALabBigBag();
+	virtual void BeginPlay() override;
 };
 
 /** Step 3: something worth stealing (a jewellery case, the crown, a painting). Hold still E for TakeTime seconds

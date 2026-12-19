@@ -139,6 +139,10 @@ public:
 	int32 GetBagValue() const { return BagValue; }
 	/** Step 4 payout: euros earned (the fence's share of sold loot), saved per player on his own machine. */
 	int32 GetSaldo() const { return Saldo; }
+	/** Bought at the fence (bit = index in LabWares, LabPlayerComponent.cpp), saved with the balance. */
+	bool Owns(int32 Ware) const { return (Owned & (1 << Ware)) != 0; }
+	/** The balaclava is on: cameras take twice as long; by day it is an offence. */
+	bool IsMasked() const { return bMasked; }
 	/** Rafi 1-12 ("je moet E spammen tot de deur opengaat"): what E would do right now, for the line on screen
 	 *  ("E: deur openen", "E: code intypen", "E: pas scannen", ...); empty when nothing is within reach. */
 	FString GetInteractPrompt() const;
@@ -188,6 +192,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> InteractAction;
 	UPROPERTY() TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY() TObjectPtr<UInputAction> MapAction;
+	UPROPERTY() TObjectPtr<UInputAction> MaskAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
@@ -204,8 +209,19 @@ private:
 	UPROPERTY(Replicated) float ActionProgress = -1.f;
 	UPROPERTY(Replicated) int32 BagValue = 0;
 	UPROPERTY(Replicated) int32 Saldo = 0;
-	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved);
-	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo);
+	UPROPERTY(Replicated) int32 Owned = 0;
+	UPROPERTY(Replicated) bool bMasked = false;
+	UPROPERTY(Replicated) int32 BagPieces = 0;
+	/** His own big bag, once it is out this game (one at a time). */
+	UPROPERTY(Replicated) TObjectPtr<AActor> BigBag;
+	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved, int32 SavedOwned);
+	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo, int32 NewOwned);
+	UFUNCTION(Server, Reliable) void ServerToggleMask();
+	void ToggleMask() { ServerToggleMask(); }
+	/** What lies on the fence's table where he looks (actors tagged lab_koop_<ware>), or INDEX_NONE. */
+	int32 WareInView() const;
+	void Buy(int32 Ware);
+	bool IsBagFull() const;
 	TWeakObjectPtr<class ALabLoot> ActionLoot;
 	TWeakObjectPtr<class AMuseumDoor> ActionDoor;      // the lock he is picking (Rafi 13-12)
 	float ActionStart = 0.f;

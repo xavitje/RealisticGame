@@ -27,6 +27,7 @@
 #include "LabEnemyController.h"
 #include "LabGameMode.h"
 #include "LabPlayerComponent.h"
+#include "Engine/StaticMesh.h"
 #include "LabSettings.h"
 #include "MuseumDoor.h"
 #include "Net/UnrealNetwork.h"
@@ -582,6 +583,7 @@ void ALabHeistState::EndPolice(bool bCaught)
 		{
 			B.Value = 0;              // shortcut: the bag stays, empty (the police took the loot back)
 		}
+		BagPieces.Reset();
 	}
 	for (const TWeakObjectPtr<APawn>& P : Police)
 	{
@@ -962,7 +964,7 @@ bool ALabGuardController::IsOffender(const APawn* Player)
 {
 	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
 	const ULabCombatComponent* K = Player->FindComponentByClass<ULabCombatComponent>();
-	return (L && L->GetCarried()) || (K && (K->GetHauled() || K->HurtSomeone(30.f)));
+	return (L && (L->GetCarried() || L->IsMasked())) || (K && (K->GetHauled() || K->HurtSomeone(30.f)));
 }
 
 float ALabGuardController::SuspicionOf(const APawn* Player) const
@@ -1436,7 +1438,9 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 		}
 		float& S = Suspicion.FindOrAdd(TObjectKey<APawn>(P));
 		// nobody at the monitors: the camera films, but no one reacts (the meter stays empty)
-		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
+		const ULabPlayerComponent* PL = P->FindComponentByClass<ULabPlayerComponent>();
+		const float Face = PL && PL->IsMasked() ? 0.5f : 1.f;       // Rafi 19-12: a balaclava: half as fast
+		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * Face * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
 		S = Rate > 0.f ? FMath::Min(1.f, S + Rate * Dt) : FMath::Max(0.f, S - 0.1f * Dt);
 		if (S >= 1.f)
 		{
@@ -1477,6 +1481,22 @@ void ALabLoot::OnRep_Taken()
 	SetActorEnableCollision(!bTaken);
 }
 
+ALabBigBag::ALabBigBag()
+{
+	bReplicates = true;
+	SetReplicatingMovement(true);
+	GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+	GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Tags.Add(FName("lab_pickup"));
+}
+
+void ALabBigBag::BeginPlay()
+{
+	Super::BeginPlay();
+	// not in the constructor: that runs before the asset may exist (imported after Rafi's OK on the renders)
+	GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Heist/Props/sporttas/SM_sporttas.SM_sporttas")));
+}
+
 void ALabLoot::Take(APawn* By, AActor* Bag)
 {
 	if (!HasAuthority() || bTaken)
@@ -1488,6 +1508,7 @@ void ALabLoot::Take(APawn* By, AActor* Bag)
 	if (ALabHeistState* H = ALabHeistState::Get(GetWorld()); H && Bag)
 	{
 		H->BagValue.FindOrAdd(TObjectKey<AActor>(Bag)) += Value;
+		++H->BagPieces.FindOrAdd(TObjectKey<AActor>(Bag));
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] %s took %s (EUR %d)"), *By->GetName(), *NameEn, Value);
 }

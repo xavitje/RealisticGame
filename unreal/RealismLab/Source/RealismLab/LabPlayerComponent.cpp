@@ -113,6 +113,10 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, ActionProgress);
 	DOREPLIFETIME(ULabPlayerComponent, BagValue);
 	DOREPLIFETIME(ULabPlayerComponent, Saldo);
+	DOREPLIFETIME(ULabPlayerComponent, Owned);
+	DOREPLIFETIME(ULabPlayerComponent, bMasked);
+	DOREPLIFETIME(ULabPlayerComponent, BagPieces);
+	DOREPLIFETIME(ULabPlayerComponent, BigBag);
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
@@ -204,9 +208,10 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		BindInput();
 		TestArgs();
 		// what this player earned in earlier games (GameUserSettings.ini [LabSaldo]); shortcut: trusted from his machine (co-op with friends)
-		int32 SavedSaldo = 0;
+		int32 SavedSaldo = 200, SavedOwned = 0;       // a new player can buy one or two things for his first heist (Rafi 19-12)
 		GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
-		ServerSetSaldo(SavedSaldo);
+		GConfig->GetInt(TEXT("LabSaldo"), TEXT("Spullen"), SavedOwned, GGameUserSettingsIni);
+		ServerSetSaldo(SavedSaldo, SavedOwned);
 	}
 }
 
@@ -1384,6 +1389,98 @@ void ULabPlayerComponent::Interact()
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
+/** Rafi 19-12: what the fence sells, and his prices. */
+struct FLabWare
+{
+	const TCHAR* Tag;
+	const TCHAR* En;
+	const TCHAR* Nl;
+	int32 Price;
+};
+enum { WareLockpick, WareMask, WareCutter, WareBigBag };      // saved as bits: keep the order
+static const FLabWare LabWares[] = {
+	{TEXT("lab_koop_lockpick"), TEXT("lockpick set"), TEXT("lockpickset"), 150},
+	{TEXT("lab_koop_bivakmuts"), TEXT("balaclava"), TEXT("bivakmuts"), 40},
+	{TEXT("lab_koop_betonschaar"), TEXT("bolt cutter"), TEXT("betonschaar"), 120},      // for the fence behind the museum, which is not built yet
+	{TEXT("lab_koop_tas"), TEXT("big bag"), TEXT("grote tas"), 200},
+};
+
+int32 ULabPlayerComponent::WareInView() const
+{
+	const ACharacter* C = Cast<ACharacter>(GetOwner());
+	if (!C)
+	{
+		return INDEX_NONE;
+	}
+	const FVector Eye = C->GetPawnViewLocation(), Look = C->GetBaseAimRotation().Vector();
+	int32 Best = INDEX_NONE;
+	float BestDot = 0.85f;         // wide: in third person the camera looks from beside him
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > 250.f)
+		{
+			continue;
+		}
+		const float Dot = FVector::DotProduct((It->GetActorLocation() - Eye).GetSafeNormal(), Look);
+		for (int32 i = 0; i < UE_ARRAY_COUNT(LabWares) && Dot > BestDot; ++i)
+		{
+			if (It->Tags.Contains(FName(LabWares[i].Tag)))
+			{
+				Best = i;
+				BestDot = Dot;
+			}
+		}
+	}
+	// already his: nothing to do here, except taking his big bag along in a new game
+	return Best != INDEX_NONE && Owns(Best) && (Best != WareBigBag || BigBag) ? INDEX_NONE : Best;
+}
+
+void ULabPlayerComponent::Buy(int32 Ware)
+{
+	const FLabWare& W = LabWares[Ware];
+	ACharacter* C = Owner();
+	if (!Owns(Ware))
+	{
+		if (Saldo < W.Price)
+		{
+			ClientNotice(FString::Printf(TEXT("%s: EUR %d (%s EUR %d)"), *FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")), W.Price, *FLabSettings::L(TEXT("you have"), TEXT("je hebt")), Saldo));
+			return;
+		}
+		Saldo -= W.Price;
+		Owned |= 1 << Ware;
+		ClientSaveSaldo(Saldo, Owned);
+		ClientNotice(FString::Printf(TEXT("%s: %s.  %s EUR %d"), *FLabSettings::L(TEXT("Bought"), TEXT("Gekocht")), *FLabSettings::L(W.En, W.Nl), *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), Saldo));
+		UE_LOG(LogTemp, Warning, TEXT("[heist] %s bought %s for EUR %d (balance %d)"), *C->GetName(), W.En, W.Price, Saldo);
+	}
+	if (Ware == WareBigBag && !BigBag)
+	{
+		// in front of his feet, like a bag put down; E picks it up
+		FActorSpawnParameters P;
+		P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		const FVector Feet = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight());
+		BigBag = GetWorld()->SpawnActor<ALabBigBag>(Feet + C->GetActorForwardVector() * 70.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f), P);
+	}
+}
+
+bool ULabPlayerComponent::IsBagFull() const
+{
+	return Carried && BagPieces >= (Carried->IsA<ALabBigBag>() ? 8 : 4);
+}
+
+void ULabPlayerComponent::ServerToggleMask_Implementation()
+{
+	if (!Owns(WareMask))
+	{
+		ClientNotice(FLabSettings::L(TEXT("You have no balaclava. The fence sells them"), TEXT("Je hebt geen bivakmuts. De heler verkoopt ze")));
+		return;
+	}
+	bMasked = !bMasked;
+	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	ClientNotice(!bMasked ? FLabSettings::L(TEXT("Balaclava off"), TEXT("Bivakmuts af"))
+		: HS && !HS->bMuseumClosed ? FLabSettings::L(TEXT("Balaclava on: guards find that suspicious by day"), TEXT("Bivakmuts op: overdag vinden bewakers dat verdacht"))
+		: FLabSettings::L(TEXT("Balaclava on"), TEXT("Bivakmuts op")));
+}
+
 FString ULabPlayerComponent::GetInteractPrompt() const
 {
 	const ACharacter* C = Cast<ACharacter>(GetOwner());
@@ -1467,7 +1564,7 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	{
 		if (!It->IsTaken() && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
 		{
-			return Carried ? E(*FString::Printf(TEXT("take %s"), *It->NameEn), *FString::Printf(TEXT("%s pakken"), *It->NameNl))
+			return IsBagFull() ? FLabSettings::L(TEXT("The bag is full"), TEXT("De tas is vol")) : Carried ? E(*FString::Printf(TEXT("take %s"), *It->NameEn), *FString::Printf(TEXT("%s pakken"), *It->NameNl))
 			               : FLabSettings::L(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig"));
 		}
 	}
@@ -1500,6 +1597,26 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		return D->Kind == EMuseumDoorKind::Roller ? E(TEXT("open shutter"), TEXT("rolluik open")) : E(TEXT("open door"), TEXT("deur openen"));
 	}
+	if (Carried && GetBagValue() > 0)
+	{
+		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+		{
+			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
+			{
+				return E(TEXT("sell the loot"), TEXT("buit verkopen"));
+			}
+		}
+	}
+	if (const int32 W = WareInView(); W != INDEX_NONE)
+	{
+		const FLabWare& Ware = LabWares[W];
+		if (Owns(W))
+		{
+			return E(TEXT("take your big bag"), TEXT("je grote tas pakken"));
+		}
+		return Saldo >= Ware.Price ? E(*FString::Printf(TEXT("buy %s (EUR %d)"), Ware.En, Ware.Price), *FString::Printf(TEXT("%s kopen (EUR %d)"), Ware.Nl, Ware.Price))
+			: FString::Printf(TEXT("%s: EUR %d (%s EUR %d)"), *FLabSettings::L(Ware.En, Ware.Nl), Ware.Price, *FLabSettings::L(TEXT("you have"), TEXT("je hebt")), Saldo);
+	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		if (It->IsHidden() || FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) > Reach)
@@ -1517,16 +1634,6 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		if (!Carried && It->Tags.Contains(FName("lab_pickup")) && !It->GetAttachParentActor())
 		{
 			return E(TEXT("pick up bag"), TEXT("tas oppakken"));
-		}
-	}
-	if (Carried && GetBagValue() > 0)
-	{
-		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
-		{
-			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
-			{
-				return E(TEXT("sell the loot"), TEXT("buit verkopen"));
-			}
 		}
 	}
 	return Carried ? E(TEXT("put bag down"), TEXT("tas neerzetten")) : FString();
@@ -1682,6 +1789,11 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			ClientNotice(FLabSettings::L(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig")));
 			return;
 		}
+		if (IsBagFull())
+		{
+			ClientNotice(FLabSettings::L(TEXT("The bag is full"), TEXT("De tas is vol")));
+			return;
+		}
 		ActionLoot = *It;
 		ActionStart = GetWorld()->GetTimeSeconds();
 		ActionProgress = 0.f;
@@ -1796,14 +1908,20 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			{
 				const int32 Paid = FMath::RoundToInt(*V * HS->FenceShare);
 				Saldo += Paid;
-				ClientSaveSaldo(Saldo);
+				ClientSaveSaldo(Saldo, Owned);
 				ClientNotice(FString::Printf(TEXT("%s EUR %d (%d%% %s EUR %d).  %s EUR %d"), *FLabSettings::L(TEXT("The fence pays"), TEXT("De heler betaalt")), Paid,
 					FMath::RoundToInt(HS->FenceShare * 100.f), *FLabSettings::L(TEXT("of"), TEXT("van")), *V, *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), Saldo));
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s sold loot worth EUR %d for EUR %d (balance %d)"), *C->GetName(), *V, Paid, Saldo);
 				*V = 0;               // the bag stays with you, empty
+				HS->BagPieces.Remove(TObjectKey<AActor>(Carried));
 				return;
 			}
 		}
+	}
+	if (const int32 W = WareInView(); W != INDEX_NONE)
+	{
+		Buy(W);
+		return;
 	}
 	if (Carried)
 	{
@@ -2093,6 +2211,7 @@ void ULabPlayerComponent::BindInput()
 	InteractAction = NewAction(TEXT("IA_LabInteract"));
 	PauseAction = NewAction(TEXT("IA_LabPause"));
 	MapAction = NewAction(TEXT("IA_LabMap"));
+	MaskAction = NewAction(TEXT("IA_LabMask"));
 	for (int32 i = 0; i < Gear.Num() && i < 3; ++i)
 	{
 		UInputAction* A = NewAction(*FString::Printf(TEXT("IA_LabGear%d"), i + 1));
@@ -2104,6 +2223,7 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(InteractAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Interact);
 	In->BindAction(PauseAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Pause);
 	In->BindAction(MapAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMap);
+	In->BindAction(MaskAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMask);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
@@ -2117,6 +2237,7 @@ void ULabPlayerComponent::MapKeys()
 	// Rafi 2-12: the keys of the settings menu (rebindable there); Esc stays the pause menu
 	Context->UnmapAll();
 	Context->MapKey(MapAction, FLabSettings::Key(TEXT("k_map")));
+	Context->MapKey(MaskAction, FLabSettings::Key(TEXT("k_mask")));
 	Context->MapKey(InteractAction, FLabSettings::Key(TEXT("k_use")));
 	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, FLabSettings::Key(TEXT("k_view")));
@@ -2343,6 +2464,8 @@ void ULabPlayerComponent::TickHeist()
 	ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 	const int32* V = HS && Carried ? HS->BagValue.Find(TObjectKey<AActor>(Carried)) : nullptr;
 	BagValue = V ? *V : 0;
+	const int32* N = HS && Carried ? HS->BagPieces.Find(TObjectKey<AActor>(Carried)) : nullptr;
+	BagPieces = N ? *N : 0;
 	if (AMuseumDoor* D = ActionDoor.Get())
 	{
 		const ACharacter* PC = Owner();
@@ -2354,7 +2477,7 @@ void ULabPlayerComponent::TickHeist()
 			ActionProgress = -1.f;
 			return;
 		}
-		ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / D->LockpickTime, 0.f, 1.f);
+		ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / (Owns(WareLockpick) ? 4.f : D->LockpickTime), 0.f, 1.f);
 		if (ActionProgress >= 1.f)
 		{
 			D->Unlock();
@@ -2391,13 +2514,15 @@ void ULabPlayerComponent::TickHeist()
 	}
 }
 
-void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved)
+void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned)
 {
 	Saldo = FMath::Max(0, Saved);
+	Owned = SavedOwned & ((1 << UE_ARRAY_COUNT(LabWares)) - 1);
 }
 
-void ULabPlayerComponent::ClientSaveSaldo_Implementation(int32 NewSaldo)
+void ULabPlayerComponent::ClientSaveSaldo_Implementation(int32 NewSaldo, int32 NewOwned)
 {
+	GConfig->SetInt(TEXT("LabSaldo"), TEXT("Spullen"), NewOwned, GGameUserSettingsIni);
 	GConfig->SetInt(TEXT("LabSaldo"), TEXT("Saldo"), NewSaldo, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
