@@ -1635,6 +1635,11 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	{
 		if (!It->GetDriver() && !It->IsFlooded() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f))
 		{
+			const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+			if (H && H->CanMark(*It))
+			{
+				return E(TEXT("mark as getaway car"), TEXT("markeer als vluchtauto"));
+			}
 			return E(TEXT("get in"), TEXT("instappen"));
 		}
 	}
@@ -1850,7 +1855,18 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	// Rafi 15-12: every car can be taken: right next to one, E gets in behind the wheel
 	for (TActorIterator<ALabCar> It(GetWorld()); It; ++It)
 	{
-		if (!It->GetDriver() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f) && It->Enter(C))
+		if (It->GetDriver() || It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) >= FMath::Square(120.f))
+		{
+			continue;
+		}
+		// one you drove to the base: the first E makes it the getaway car, the next one gets in
+		if (ALabHeistState* H = ALabHeistState::Get(GetWorld()); H && H->CanMark(*It))
+		{
+			H->MarkGetaway(*It);
+			ClientNotice(FLabSettings::L(TEXT("This is the getaway car - it is on the plan board"), TEXT("Dit is de vluchtauto - hij staat op het planbord")));
+			return;
+		}
+		if (It->Enter(C))
 		{
 			return;
 		}

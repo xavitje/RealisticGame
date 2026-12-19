@@ -23,6 +23,19 @@ struct FLabNote
 	UPROPERTY() TArray<FVector> Route;
 };
 
+/** The car the crew flees in (any car a player drove to the base): its model, where it stands, replicated for the plan board. */
+USTRUCT()
+struct FLabGetaway
+{
+	GENERATED_BODY()
+
+	/** The car's model (assets/life/cars), None = no car marked. */
+	UPROPERTY() FName Model;
+	UPROPERTY() FVector_NetQuantize At = FVector::ZeroVector;
+	/** In the canal: useless now. */
+	UPROPERTY() bool bLost = false;
+};
+
 /** One per world (the game mode spawns it): the alarm, replicated so every player's HUD shows it. */
 UCLASS()
 class REALISMLAB_API ALabHeistState : public AActor
@@ -58,12 +71,21 @@ public:
 	bool HasNote(const AActor* What) const { return Notes.ContainsByPredicate([What](const FLabNote& N) { return N.What == What; }); }
 	/** Server: note it. None when it is nothing to note or already known. */
 	FName AddNote(AActor* What);
+	/** Rafi 15-12 "elke auto moet dus vluchtauto kunnen zijn": E at a car you drove to within GetawayReach of the plan board. */
+	UPROPERTY(Replicated) FLabGetaway Getaway;
+	UPROPERTY(Replicated) TObjectPtr<class ALabCar> GetawayCar;
+	/** This car can be marked now (driven by a player, parked near the base, not the one already marked). */
+	bool CanMark(const class ALabCar* Car) const;
+	/** Server. */
+	void MarkGetaway(class ALabCar* Car);
 	/** Step 4: the fence's share of the loot's value (plan 15-12: ~40%, a real fence pays well under the price). */
 	UPROPERTY(EditAnywhere, Category = "Heist") float FenceShare = 0.4f;
 	/** Server: what is in each loot bag (the bag actor travels between players, its contents with it). */
 	TMap<TObjectKey<AActor>, int32> BagValue;
 	/** Server: how many pieces are in it (a normal bag holds 4, the big one 8). */
 	TMap<TObjectKey<AActor>, int32> BagPieces;
+	/** After dark: the night lights are on. */
+	bool IsNight() const { return bNightLights; }
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */
 	bool CamerasWatched() const;
 
@@ -76,6 +98,8 @@ private:
 	// street), another car every 2 min while someone stays within 300 m (max 4 cars). Everyone down = caught (the loot
 	// is gone); everyone 300 m away and unseen for 2 min = escaped. Both end the alarm.
 	void PoliceTick();
+	void GetawayTick();
+	float NextGetaway = 0.f;
 	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
 	void SpawnOfficers(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
 	void EndPolice(bool bCaught);
@@ -163,6 +187,8 @@ public:
 	void TakeDown(APawn* By);
 	/** A player hit him: he fights back (alarm). */
 	void Attacked(APawn* By);
+	/** Tests: stands at At from now on, looking round the direction of LookAt. */
+	void PostAt(const FVector& At, const FVector& LookAt);
 	/** The alarm is over: forgets what he saw and goes back to his round. */
 	void CalmDown();
 	/** Standing again after a car knocked him over. */
@@ -172,6 +198,10 @@ public:
 
 	/** Where the guard's visible head looks, level. */
 	static FVector Gaze(const APawn* Me, const class ULabPlayerComponent* L);
+	/** Lux on the player from the lamps that reach him and the sun or moon. */
+	static float LuxOn(const UWorld* World, const APawn* Player);
+	/** 1 in a lit place, down to 0.35 in a dark room at night: how well the player can be seen there (server, kept 0.5 s). */
+	static float LightOn(const UWorld* World, const APawn* Player);
 	/** How fast one viewer fills its meter on this player (per second, 0 = not seen). Shared with the cameras. */
 	static float SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
 	                     const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch);

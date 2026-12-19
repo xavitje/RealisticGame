@@ -140,6 +140,7 @@ bool ALabCar::Enter(APawn* Who)
 		return false;
 	}
 	Driver = Who;
+	bWasDriven = true;
 	SetOwner(PC);                   // his machine may now send the car its keys (ServerDrive)
 	// he rides along hidden, his bag on his back with him; shortcut: driver only, the 4 seats come with co-op passengers
 	Who->SetActorHiddenInGame(true);
@@ -149,6 +150,14 @@ bool ALabCar::Enter(APawn* Who)
 	SetBlueLights(false);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets into %s"), *Who->GetName(), *GetName());
 	return true;
+}
+
+FName ALabCar::GetModel() const
+{
+	FString N = GetNameSafe(BodyMesh);
+	N.RemoveFromStart(TEXT("SM_"));
+	N.RemoveFromEnd(TEXT("_body"));
+	return *N;
 }
 
 void ALabCar::Exit()
@@ -199,6 +208,7 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabCar, Driver);
 	DOREPLIFETIME(ALabCar, bBlue);
+	DOREPLIFETIME(ALabCar, bWasDriven);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
 	DOREPLIFETIME(ALabCar, bFlooded);
 	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);

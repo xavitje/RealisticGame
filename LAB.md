@@ -247,6 +247,8 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     opzij bekijken (`lab.agent`, `lab.cam`).
 65. **Test of een camera door zijn eigen model heen kijkt** (19-12): alle 12 museumcamera's raakten hun eigen kap en zagen nooit
     iemand. `heist.sightlog` laat zien waar de straal stopt.
+66. **Een render target met mips opnieuw laten rekenen na het tekenen** (19-12): het vluchtautobriefje op het planbord was van een
+    stap afstand wit en van dichtbij goed; na `EndDrawCanvasToRenderTarget` moet `UpdateResourceImmediate(false)` de kleinere maten maken.
 
 ## Niveau 0 – Lookdev-testscène
 

@@ -2,12 +2,21 @@
 
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "CanvasItem.h"
+#include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "LabHeist.h"
 #include "LabKeypadInput.h"
+#include "Kismet/KismetRenderingLibrary.h"
 #include "LabPlayerComponent.h"
+#include "LabSettings.h"
+#include "LabStreets.inl"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -15,6 +24,48 @@ namespace
 	constexpr float Far = 148.f, Near = 46.f;     // cm off the wall: the whole board (120 x 90), and a 53 cm wide part of it
 	constexpr float Paper = 1.9f;                 // the print's highest bulge above the wall
 	constexpr float NoteSize = 4.f;
+	constexpr float CardW = 26.f, CardH = 16.f, CardPx = 40.f;     // cm, and pixels per cm
+
+	/** The street this place is in (the nearest one within 60 m), or nothing. */
+	FString StreetAt(const FVector& At)
+	{
+		const FVector2D P = FVector2D(At) / 100.f;
+		float Best = FMath::Square(60.f);
+		int32 Name = INDEX_NONE;
+		for (const int16 (&S)[5] : LabStreetPieces)
+		{
+			const float D = FVector2D::DistSquared(P, FMath::ClosestPointOnSegment2D(P, FVector2D(S[1], S[2]), FVector2D(S[3], S[4])));
+			if (D < Best)
+			{
+				Best = D;
+				Name = S[0];
+			}
+		}
+		return Name == INDEX_NONE ? FString() : FString(LabStreetNames[Name]);
+	}
+
+	/** Make and colour of a car model (assets/life/cars). */
+	FString CarName(FName Model)
+	{
+		struct FCar { const TCHAR* Model; const TCHAR* En; const TCHAR* Nl; };
+		static const FCar Cars[] = {
+			{TEXT("vlucht_octavia"), TEXT("Skoda Octavia, dark grey"), TEXT("Skoda Octavia, donkergrijs")},
+			{TEXT("politie_touran"), TEXT("Volkswagen Touran, police"), TEXT("Volkswagen Touran, politie")},
+			{TEXT("volvo_s90"), TEXT("Volvo S90"), TEXT("Volvo S90")},
+			{TEXT("audi_q8"), TEXT("Audi RS Q8"), TEXT("Audi RS Q8")},
+			{TEXT("kever"), TEXT("Volkswagen Beetle"), TEXT("Volkswagen Kever")},
+			{TEXT("vwbus"), TEXT("Volkswagen camper van"), TEXT("Volkswagenbusje")},
+			{TEXT("busje"), TEXT("Delivery van"), TEXT("Bestelbus")},
+		};
+		for (const FCar& C : Cars)
+		{
+			if (Model == C.Model)
+			{
+				return FLabSettings::L(C.En, C.Nl);
+			}
+		}
+		return Model.ToString().Replace(TEXT("_"), TEXT(" "));      // a new model: its own name until it is in the list
+	}
 }
 
 ALabPlanBoard::ALabPlanBoard()
@@ -23,6 +74,8 @@ ALabPlanBoard::ALabPlanBoard()
 	PrimaryActorTick.TickInterval = 0.25f;
 	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
 	SetRootComponent(Mesh);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Flat(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	Plane = Flat.Object;
 	Cam = CreateDefaultSubobject<UCameraComponent>(TEXT("Cam"));
 	Cam->SetupAttachment(Mesh);
 	Cam->SetFieldOfView(Fov);
@@ -121,6 +174,104 @@ void ALabPlanBoard::Hang(const FLabNote& N)
 	const float Tilt = ((Taken.Num() * 37) % 11) - 5.f;       // stuck on by hand: never quite straight, the same for everyone
 	Put(S ? S->Get() : nullptr, FVector(Best.X, Paper + 0.5f + 0.02f * Taken.Num(), Best.Y), FRotator(Tilt, 0.f, 0.f));
 	UE_LOG(LogTemp, Display, TEXT("[planbord] %s at %.1f, %.1f; note at %.1f, %.1f%s"), *N.Sheet.ToString(), At.X, At.Y, Best.X, Best.Y, S ? TEXT("") : TEXT(" (no sheet mesh)"));
+}
+
+void ALabPlanBoard::DrawGetaway(const ALabHeistState* HS)
+{
+	const FLabGetaway& G = HS->Getaway;
+	TArray<FString> Lines;      // the car, where, how far
+	if (G.Model.IsNone())
+	{
+		const FString Key = FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use")));
+		Lines = {FLabSettings::L(TEXT("None yet"), TEXT("Nog geen")), FLabSettings::L(TEXT("Drive a car to the base"), TEXT("Rijd een auto naar de basis")),
+			FString::Printf(TEXT("%s %s"), *FLabSettings::L(TEXT("and mark it with"), TEXT("en markeer hem met")), *Key)};
+	}
+	else if (G.bLost)
+	{
+		Lines = {CarName(G.Model), FLabSettings::L(TEXT("Gone - find another one"), TEXT("Weg - zoek een andere")), FString()};
+	}
+	else
+	{
+		const FVector2D D = (FVector2D(FVector(G.At)) - Museum) / 100.f;      // x east, y south
+		static const TCHAR* En[] = {TEXT("east"), TEXT("south-east"), TEXT("south"), TEXT("south-west"), TEXT("west"), TEXT("north-west"), TEXT("north"), TEXT("north-east")};
+		static const TCHAR* Nl[] = {TEXT("oosten"), TEXT("zuidoosten"), TEXT("zuiden"), TEXT("zuidwesten"), TEXT("westen"), TEXT("noordwesten"), TEXT("noorden"), TEXT("noordoosten")};
+		const int32 Dir = (FMath::RoundToInt(FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)) / 45.f) + 8) % 8;
+		Lines = {CarName(G.Model), StreetAt(G.At), FString::Printf(TEXT("%d m %s %s %s"), FMath::RoundToInt(D.Size() / 10.f) * 10,
+			*FLabSettings::L(TEXT(""), TEXT("ten")), *FLabSettings::L(En[Dir], Nl[Dir]), *FLabSettings::L(TEXT("of the museum"), TEXT("van het museum"))).Replace(TEXT("  "), TEXT(" "))};
+	}
+	const FString Head = FLabSettings::L(TEXT("GETAWAY CAR"), TEXT("VLUCHTAUTO"));
+	const FString All = Head + FString::Join(Lines, TEXT("|"));
+	if (All == CardText)
+	{
+		return;
+	}
+	if (!Card)
+	{
+		// the paper of the sticky notes with a drawing of our own on it, on the free cork under the plan
+		const TObjectPtr<UStaticMesh>* Note = Sheets.Find(TEXT("camera"));
+		UMaterialInterface* Paint = Note && *Note ? (*Note)->GetMaterial(0) : nullptr;
+		if (!Paint || !Plane)
+		{
+			return;
+		}
+		CardPaper = NewObject<UTextureRenderTarget2D>(this);
+		CardPaper->RenderTargetFormat = RTF_RGBA8_SRGB;
+		CardPaper->bAutoGenerateMips = true;
+		CardPaper->MipsSamplerFilter = TF_Trilinear;
+		CardPaper->ClearColor = FLinearColor::White;
+		CardPaper->InitAutoFormat(FMath::RoundToInt(CardW * CardPx), FMath::RoundToInt(CardH * CardPx));
+		CardPaper->UpdateResourceImmediate(true);
+		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(Paint, this);
+		TArray<FMaterialParameterInfo> Params;
+		TArray<FGuid> Ids;
+		Paint->GetAllTextureParameterInfo(Params, Ids);
+		for (const FMaterialParameterInfo& I : Params)
+		{
+			if (I.Name.ToString().Contains(TEXT("BaseColor")))
+			{
+				M->SetTextureParameterValueByInfo(I, CardPaper);
+			}
+		}
+		// the plane's texture runs right and down: right is the board's x, down its -z, its face the board's +y
+		const FRotator Face = FRotationMatrix::MakeFromXZ(FVector::XAxisVector, FVector::YAxisVector).Rotator();
+		Card = Put(Plane, FVector(22.f, Paper + 0.05f, -31.5f), Face, FVector(CardW / 100.f, CardH / 100.f, 1.f));
+		Card->SetMaterial(0, M);
+		UStaticMeshComponent* P = Put(Pin, FVector(22.f, Paper - 0.3f, -31.5f + CardH * 0.5f - 0.9f), FRotator::ZeroRotator);
+		Hung.Remove(Card);          // they stay when the notes are hung again
+		Hung.Remove(P);
+	}
+	static UFont* Font = nullptr;      // a canvas wants one beside the Slate font
+	if (!Font)
+	{
+		Font = NewObject<UFont>(GetTransientPackage());
+		Font->FontCacheType = EFontCacheType::Runtime;
+		Font->AddToRoot();
+	}
+	UCanvas* C = nullptr;
+	FVector2D Size;
+	FDrawToRenderTargetContext X;
+	UKismetRenderingLibrary::ClearRenderTarget2D(this, CardPaper, FLinearColor(0.85f, 0.83f, 0.76f));
+	UKismetRenderingLibrary::BeginDrawCanvasToRenderTarget(this, CardPaper, C, Size, X);
+	if (C)
+	{
+		const FLinearColor Ink(0.02f, 0.02f, 0.025f), Red(0.45f, 0.02f, 0.02f);
+		auto Write = [&](const FString& T, float Y, LabStyle::EWeight W, float Px, const FLinearColor& Col)
+		{
+			FCanvasTextItem I(FVector2D(1.2f * CardPx, Y * CardPx), FText::FromString(T), LabStyle::Font(W, Px * 0.75f), Col);
+			I.Font = Font;
+			C->DrawItem(I);
+		};
+		Write(Head, 1.2f, LabStyle::Condensed, 120.f, Red);
+		FCanvasTileItem Rule(FVector2D(1.2f, 4.7f) * CardPx, FVector2D(CardW - 2.4f, 0.12f) * CardPx, Red);
+		C->DrawItem(Rule);
+		Write(Lines[0], 5.4f, LabStyle::SemiBold, 78.f, Ink);
+		Write(Lines[1], 8.9f, LabStyle::Medium, 72.f, Ink);
+		Write(Lines[2], 12.2f, LabStyle::Medium, 54.f, Ink);
+	}
+	UKismetRenderingLibrary::EndDrawCanvasToRenderTarget(this, X);
+	CardPaper->UpdateResourceImmediate(false);      // the smaller sizes of the drawing: without them the card is white from a step away
+	CardText = All;
+	UE_LOG(LogTemp, Display, TEXT("[planbord] getaway card: %s"), *All);
 }
 
 void ALabPlanBoard::Begin(APlayerController* PC)
@@ -249,5 +400,10 @@ void ALabPlanBoard::Tick(float DeltaSeconds)
 	for (; Shown < Num; ++Shown)
 	{
 		Hang(HS->Notes[Shown]);
+	}
+	if (HS && GetWorld()->GetTimeSeconds() > NextCard)
+	{
+		NextCard = GetWorld()->GetTimeSeconds() + 0.5f;
+		DrawGetaway(HS);
 	}
 }

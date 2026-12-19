@@ -12,6 +12,8 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "EngineUtils.h"
 #include "Algo/Reverse.h"
 #include "Camera/CameraActor.h"
@@ -28,6 +30,7 @@
 #include "Misc/FileHelper.h"
 #include "LabEnemyController.h"
 #include "LabGameMode.h"
+#include "LabPlanBoard.h"
 #include "LabPlayerComponent.h"
 #include "Engine/StaticMesh.h"
 #include "LabSettings.h"
@@ -264,6 +267,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		L->SetSeen(S, bCamera);
 	}
 	PoliceTick();
+	GetawayTick();
 }
 
 FVector ALabHeistState::MuseumCentre()
@@ -624,6 +628,49 @@ void ALabHeistState::EndPolice(bool bCaught)
 	}
 }
 
+// ---- the getaway car
+
+bool ALabHeistState::CanMark(const ALabCar* Car) const
+{
+	constexpr float GetawayReach = 5000.f;
+	if (!Car || Car == GetawayCar || !Car->WasDriven() || Car->GetDriver() || Car->IsFlooded())
+	{
+		return false;
+	}
+	for (TActorIterator<ALabPlanBoard> It(GetWorld()); It; ++It)      // the base is where the plan board hangs
+	{
+		if (FVector::Dist2D(It->GetActorLocation(), Car->GetActorLocation()) < GetawayReach)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ALabHeistState::MarkGetaway(ALabCar* Car)
+{
+	GetawayCar = Car;
+	Getaway = FLabGetaway();
+	Getaway.Model = Car->GetModel();
+	Getaway.At = Car->GetActorLocation();
+	UE_LOG(LogTemp, Warning, TEXT("[heist] getaway car: %s (%s) at %s"), *Car->GetName(), *Getaway.Model.ToString(), *Car->GetActorLocation().ToCompactString());
+}
+
+void ALabHeistState::GetawayTick()
+{
+	// the board follows the car: where it stands, or that it is gone (into the canal)
+	if (Getaway.Model.IsNone() || GetWorld()->GetTimeSeconds() < NextGetaway)
+	{
+		return;
+	}
+	NextGetaway = GetWorld()->GetTimeSeconds() + 1.f;
+	Getaway.bLost = !IsValid(GetawayCar) || GetawayCar->IsFlooded();
+	if (IsValid(GetawayCar) && FVector::Dist(GetawayCar->GetActorLocation(), Getaway.At) > 200.f)
+	{
+		Getaway.At = GetawayCar->GetActorLocation();
+	}
+}
+
 void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -635,6 +682,8 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(ALabHeistState, bCamerasOff);
 	DOREPLIFETIME(ALabHeistState, bAlarmOff);
 	DOREPLIFETIME(ALabHeistState, Notes);
+	DOREPLIFETIME(ALabHeistState, Getaway);
+	DOREPLIFETIME(ALabHeistState, GetawayCar);
 	DOREPLIFETIME(ALabHeistState, NoteSpot);
 }
 
@@ -895,6 +944,123 @@ FVector ALabGuardController::Gaze(const APawn* Me, const ULabPlayerComponent* L)
 	return V->GetSocketQuaternion(TEXT("head")).RotateVector(Ref.UnrotateVector(FVector::YAxisVector)).GetSafeNormal2D();
 }
 
+// 0.35 at LightLow lux on his chest, 1 from LightHigh on (on a log scale, as eyes work)
+static TAutoConsoleVariable<float> CVarLightLow(TEXT("heist.LightLow"), 0.1f, TEXT("Lux on the player that counts as a dark room"));
+static TAutoConsoleVariable<float> CVarLightHigh(TEXT("heist.LightHigh"), 3.f, TEXT("Lux on the player that counts as a lit room"));
+
+namespace
+{
+	/** Nothing but glass between two points. */
+	bool LightReaches(const UWorld* World, const FVector& From, const FVector& To, FCollisionQueryParams Q)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			FHitResult H;
+			if (!World->LineTraceSingleByChannel(H, From, To, ECC_Visibility, Q))
+			{
+				return true;
+			}
+			const UMaterialInterface* M = H.GetComponent() ? H.GetComponent()->GetMaterial(0) : nullptr;
+			if (!M || !IsTranslucentBlendMode(*M))
+			{
+				return false;
+			}
+			Q.AddIgnoredComponent(H.GetComponent());
+		}
+		return false;
+	}
+
+	/** Lux on a point from the lamps that reach it, and the moon. */
+	float LuxAt(const UWorld* World, const FVector& At, const FCollisionQueryParams& Q)
+	{
+		float Lux = 0.f;
+		for (TObjectIterator<ULightComponent> It; It; ++It)
+		{
+			const ULightComponent* L = *It;
+			if (L->GetWorld() != World || !L->IsRegistered() || !L->IsVisible() || L->bHiddenInGame || !L->GetOwner() || L->GetOwner()->IsHidden() || !L->bAffectsWorld)
+			{
+				continue;
+			}
+			if (L->GetLightType() == LightType_Directional)
+			{
+				const FVector Dir = L->GetForwardVector();
+				if (Dir.Z < 0.f && LightReaches(World, At, At - Dir * 20000.f, Q))
+				{
+					Lux += L->Intensity;
+				}
+				continue;
+			}
+			const ULocalLightComponent* P = Cast<ULocalLightComponent>(L);
+			const FVector To = At - L->GetComponentLocation();
+			const float D = FMath::Max(To.Size(), 50.f);
+			if (!P || D > P->AttenuationRadius)
+			{
+				continue;
+			}
+			// brightness over distance squared (cm) is lux, faded out to the radius like the renderer does
+			float E = P->ComputeLightBrightness() / (D * D) * FMath::Square(FMath::Max(0.f, 1.f - FMath::Pow(D / P->AttenuationRadius, 4.f)));
+			const float Cos = FVector::DotProduct(P->GetForwardVector(), To / D);
+			if (const USpotLightComponent* S = Cast<USpotLightComponent>(P))
+			{
+				const float Out = FMath::Cos(FMath::DegreesToRadians(S->OuterConeAngle)), In = FMath::Cos(FMath::DegreesToRadians(FMath::Min(S->InnerConeAngle, S->OuterConeAngle - 0.1f)));
+				E *= FMath::Square(FMath::Clamp((Cos - Out) / (In - Out), 0.f, 1.f));
+			}
+			else if (P->IsA<URectLightComponent>())
+			{
+				E *= FMath::Max(0.f, Cos);
+			}
+			// up to 40 cm before the lamp: its own shade is round it (the cameras' lesson); a lamp without shadows shines
+			// through walls on screen too, so no trace for it
+			if (E > 0.01f && (!P->CastShadows || LightReaches(World, At, At - To * FMath::Max(0.f, 1.f - 40.f / D), Q)))
+			{
+				Lux += E;
+			}
+		}
+		return Lux;
+	}
+}
+
+float ALabGuardController::LuxOn(const UWorld* World, const APawn* Player)
+{
+	FCollisionQueryParams Q(TEXT("LabLightOn"), false, Player);
+	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
+	if (L && L->GetBody())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+	}
+	TArray<AActor*> On;
+	Player->GetAttachedActors(On, true, true);
+	Q.AddIgnoredActors(On);
+	return LuxAt(World, Player->GetActorLocation() + FVector(0.f, 0.f, 25.f), Q);
+}
+
+float ALabGuardController::LightOn(const UWorld* World, const APawn* Player)
+{
+	const ALabHeistState* H = ALabHeistState::Get(World);
+	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
+	if (!H || !H->IsNight() || (L && L->IsLampOn() && L->GetGearInHand() == 2))
+	{
+		return 1.f;          // by day, and with your own torch on, you are lit
+	}
+	struct FLit { float At = -1.f, Rate = 1.f; };
+	static TMap<TWeakObjectPtr<const APawn>, FLit> Known;
+	const float Now = World->GetTimeSeconds();
+	FLit& K = Known.FindOrAdd(Player);
+	if (K.At >= 0.f && Now >= K.At && Now - K.At < 0.5f)
+	{
+		return K.Rate;
+	}
+	const float Lux = LuxOn(World, Player);
+	const float Low = FMath::Max(CVarLightLow.GetValueOnGameThread(), 0.001f), High = FMath::Max(CVarLightHigh.GetValueOnGameThread(), Low * 1.01f);
+	K.At = Now;
+	K.Rate = FMath::Lerp(0.35f, 1.f, FMath::Clamp(FMath::Loge(FMath::Max(Lux, Low) / Low) / FMath::Loge(High / Low), 0.f, 1.f));
+	if (CVarSightLog.GetValueOnGameThread())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[licht] %s at %s: %.2f lux, seen x%.2f"), *Player->GetName(), *Player->GetActorLocation().ToCompactString(), Lux, K.Rate);
+	}
+	return K.Rate;
+}
+
 float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
                                    const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch)
 {
@@ -946,6 +1112,10 @@ float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, cons
 	if (bTorch && Cos > FMath::Cos(FMath::DegreesToRadians(20.f)) && D < 2500.f)
 	{
 		Rate *= 2.f;            // in the beam of his torch
+	}
+	else if (D > 300.f)
+	{
+		Rate *= LightOn(World, Player);      // closer than 3 m he always sees you
 	}
 	return Rate;
 }
@@ -1012,6 +1182,17 @@ void ALabGuardController::TakeDown(APawn* By)
 	ClearFocus(EAIFocusPriority::Gameplay);
 	BK->StartTakedown(Me);
 	UE_LOG(LogTemp, Warning, TEXT("[heist] %s taken down by %s"), *Me->GetName(), *By->GetName());
+}
+
+void ALabGuardController::PostAt(const FVector& At, const FVector& LookAt)
+{
+	Route = {At, LookAt};
+	Next = 1;
+	WaitUntil = GetWorld()->GetTimeSeconds() + 1e6f;
+	Suspicion.Empty();
+	FocusPawn = nullptr;
+	State = ELabGuardState::Patrol;
+	GetPawn()->SetActorLocationAndRotation(At, (LookAt - At).GetSafeNormal2D().Rotation(), false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void ALabGuardController::CalmDown()
@@ -1590,5 +1771,43 @@ static FAutoConsoleCommandWithWorldAndArgs GHeistAlarm(
 		if (ALabHeistState* H = ALabHeistState::Get(World))
 		{
 			H->RaiseAlarm(TEXT("test"));
+		}
+	}));
+
+// heist.light: how much light falls on the player and how well that lets him be seen (tests of the dark rooms)
+static FAutoConsoleCommandWithWorldAndArgs GHeistLight(
+	TEXT("heist.light"), TEXT("Log the light on the player"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (const APawn* P = UGameplayStatics::GetPlayerPawn(World, 0))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[licht] %s: %.3f lux, seen x%.2f"), *P->GetActorLocation().ToCompactString(),
+				ALabGuardController::LuxOn(World, P), ALabGuardController::LightOn(World, P));
+		}
+	}));
+
+// lab.guard <cm> [torch 0/1]: the nearest museum guard stands that far ahead of the player and looks his way (tests of how fast he sees)
+static FAutoConsoleCommandWithWorldAndArgs GLabGuard(
+	TEXT("lab.guard"), TEXT("Test: the nearest guard stands ahead of the player and faces him: lab.guard <cm> [torch 0/1]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const APawn* P = UGameplayStatics::GetPlayerPawn(World, 0);
+		ALabGuardController* Best = nullptr;
+		for (TActorIterator<ALabGuardController> It(World); P && It; ++It)
+		{
+			if (It->GetPawn() && !It->WatchesMonitors() && It->GetState() != ELabGuardState::Out
+				&& (!Best || FVector::Dist(It->GetPawn()->GetActorLocation(), P->GetActorLocation()) < FVector::Dist(Best->GetPawn()->GetActorLocation(), P->GetActorLocation())))
+			{
+				Best = *It;
+			}
+		}
+		if (Best && Args.Num() > 0)
+		{
+			Best->PostAt(P->GetActorLocation() + P->GetActorForwardVector().GetSafeNormal2D() * FCString::Atof(*Args[0]), P->GetActorLocation());
+			if (ULabPlayerComponent* L = Args.Num() > 1 ? Best->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+			{
+				L->SetLamp(Args[1] == TEXT("1"));
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s stands %s cm ahead"), *Best->GetPawn()->GetName(), *Args[0]);
 		}
 	}));

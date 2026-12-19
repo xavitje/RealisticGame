@@ -49,6 +49,13 @@ public:
 
 private:
 	void Hang(const struct FLabNote& N);
+	/** The card "getaway car" on the cork under the plan: make, colour and where it stands, drawn again when that changes. */
+	void DrawGetaway(const class ALabHeistState* HS);
+	UPROPERTY() TObjectPtr<UStaticMesh> Plane;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Card;
+	UPROPERTY() TObjectPtr<class UTextureRenderTarget2D> CardPaper;
+	FString CardText;
+	float NextCard = 0.f;
 	UStaticMeshComponent* Put(UStaticMesh* M, const FVector& At, const FRotator& Rot, const FVector& Scale = FVector::OneVector);
 	UPROPERTY() TObjectPtr<UCameraComponent> Cam;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Hung;

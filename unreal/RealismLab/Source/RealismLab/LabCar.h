@@ -31,6 +31,10 @@ public:
 	bool Enter(APawn* Who);
 	void Exit();
 	APawn* GetDriver() const { return Driver; }
+	/** A player has driven it (it can become the getaway car). */
+	bool WasDriven() const { return bWasDriven; }
+	/** vlucht_octavia, kever ...: from the name of its body mesh (SM_<model>_body). */
+	FName GetModel() const;
 	/** It went into the water: engine, lights and siren dead, nobody gets in any more. */
 	bool IsFlooded() const { return bFlooded; }
 	/** Builds the components from BodyMesh/WheelMesh/WheelAt (call after setting them on a spawned car). */
@@ -56,6 +60,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
+	UPROPERTY(Replicated) bool bWasDriven = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bSelfDriving = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bFlooded = false;
