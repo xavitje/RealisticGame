@@ -7,7 +7,9 @@ GAP to the skin is pushed out, and that push is spread over its neighbours so th
 
 Needs unreal/export/mensen (tools/people/export_people_blender.py).
 Run: blender -b --factory-startup -P tools/props/heler_spullen.py -- <out dir> [shots,comma] [name] [samples]
+     name: a guard (Bram) or a whole set (Pieter_Heist); shot "export": the models for tools/unreal/import_heler.py
 """
+import json
 import math
 import pathlib
 import sys
@@ -101,13 +103,13 @@ def recolour(o, fn, out, bump=0.0, scale=900, rough=None):
 def sports_bag():
     o = one(glb(EXT / "sporttas" / "sports_bag.glb"), "sporttas")
     # the white cloth to charcoal, the straps and piping to black: they stay apart
-    recolour(o, lambda v: np.where(v > 0.5, 0.17 * v / 0.82, v * 0.42), EXT / "sporttas" / "sporttas_zwart_BC.png", bump=0.5, rough=0.82)
+    recolour(o, lambda v: np.where(v > 0.5, 0.17 * v / 0.82, v * 0.42), EXT / "sporttas" / "sporttas_zwart_BC.png", bump=0.0 if "export" in SHOTS else 0.5, rough=0.82)
     o.data.transform(Matrix.Scale(BAG, 4))
     return o
 
 
 def man(name):
-    n = f"{name}_Bewaker"
+    n = name if "_" in name else f"{name}_Bewaker"
     tx, ged = P.SRC / n / "textures", P.SRC / "gedeeld" / "textures"
     parts = {}
     for k in P.DATA["people"][n]:
@@ -115,12 +117,14 @@ def man(name):
         bpy.ops.import_scene.fbx(filepath=str(P.SRC / n / f"{k}.fbx"))
         o = next(x for x in bpy.data.objects if x not in before and x.type == "MESH")
         o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
-        parts["boots" if k.endswith("Outfits") else "trousers" if k.endswith("_2") else "shirt" if k.endswith("_3") else "face" if "Face" in k else "body"] = o
+        parts["shirt" if n.endswith("_Heist") and k.endswith("Outfits") else "boots" if k.endswith("Outfits") else "trousers" if k.endswith("_2") else "shirt" if k.endswith("_3") else "face" if "Face" in k else "body"] = o
     bpy.context.view_layer.update()
     face = parts["face"]
     for k, m in dict(shirt=P.material("c_shirt", (38, 40, 44), rough=0.8, bump=0.35),
                      trousers=P.material("c_trousers", (30, 31, 34), nrm=ged / "btm_cargopants_nrm_N.png", rough=0.8, bump=0.3),
                      boots=P.material("c_boots", (14, 14, 15), nrm=ged / "shs_boots_N.png", rough=0.42)).items():
+        if k not in parts:
+            continue                                            # a player's set is one mesh
         parts[k].data.materials.clear()
         parts[k].data.materials.append(m)
     skin = P.material("skin", tex=next(p for p in (tx / f"T_Head_LOD{k}_BC_VT.png" for k in (3, 1)) if p.exists()),
@@ -128,6 +132,8 @@ def man(name):
     parts["body"].data.materials[0] = P.material("hands", tex=tx / "T_Body_BC_VT.png", nrm=tx / "T_Body_N_VT.png", rough=0.5, sss=0.12)
     for lo in parts["body"].data.uv_layers[0].data:            # UDIM 1002
         lo.uv.x -= 1.0
+    if n.endswith("_Heist"):                                    # the set has its own hands, as in the game: no second pair
+        parts.pop("body").hide_render = True
     hide = bpy.data.materials.new("hide")
     hide.use_nodes = True
     t = hide.node_tree.nodes.new("ShaderNodeBsdfTransparent")
@@ -322,6 +328,54 @@ def low(obs):
     return min(float(world(o)[:, 2].min()) for o in obs)
 
 
+def save(inp, path):
+    """The image behind a material input as PNG for Unreal; False when there is none."""
+    n = inp
+    while True:
+        if not n.links:
+            return False
+        n = n.links[0].from_node
+        if n.type == "TEX_IMAGE":
+            break
+        n = n.inputs["Color"] if "Color" in n.inputs else next(i for i in n.inputs if i.is_linked)
+    src = n.image                                              # copy() loses the pixels of an image made here
+    px = np.empty(len(src.pixels), np.float32)
+    src.pixels.foreach_get(px)
+    im = bpy.data.images.new(path.stem if hasattr(path, "stem") else "x", *src.size, is_data=src.colorspace_settings.name != "sRGB")
+    im.pixels.foreach_set(px)
+    im.filepath_raw, im.file_format = str(path), "PNG"
+    if max(im.size) > 2048:
+        im.scale(2048, 2048)
+    im.save()
+    return True
+
+
+def export(o, name):
+    out = ROOT / "unreal" / "export" / "heler"
+    out.mkdir(parents=True, exist_ok=True)
+    rep = []
+    for i, m in enumerate(o.data.materials):
+        b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        s = out / f"T_{name}_{i}"
+        has = bool(b.inputs["Roughness"].links)
+        rep.append(dict(tex={k: f"{s.name}_{k}.png" for k, q in (("BC", "Base Color"), ("N", "Normal"), ("ORM", "Roughness"))
+                             if save(b.inputs[q], f"{s}_{k}.png")},
+                        rough=1.0 if has else b.inputs["Roughness"].default_value, metal=1.0 if has else 0.0))
+        if not has:                                             # white: the material multiplies it with the numbers above
+            im = bpy.data.images.new("wit", 8, 8, is_data=True)
+            im.pixels.foreach_set(np.ones(256, np.float32))
+            im.filepath_raw, im.file_format = f"{s}_ORM.png", "PNG"
+            im.save()
+            rep[-1]["tex"]["ORM"] = f"{s.name}_ORM.png"
+    bpy.ops.object.select_all(action="DESELECT")
+    o.hide_render = False
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.export_scene.fbx(filepath=str(out / f"SM_{name}.fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", mesh_smooth_type="FACE")
+    (out / f"{name}.json").write_text(json.dumps(rep, indent=1))
+    print("EXPORT", name, len(o.data.polygons), rep)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -341,11 +395,13 @@ def main():
             print("TAS", o.name, [round(float(x), 3) for x in v.max(0) - v.min(0)])
             o.data.transform(Matrix.Translation((-(v[:, 0].max() + v[:, 0].min()) / 2, -(v[:, 1].max() + v[:, 1].min()) / 2, -v[:, 2].min())))
     if "tassen" in SHOTS:
+        if "export" in SHOTS:
+            export(bag, "sporttas")
         bag.location, old.location = (0.42, 0, 0), (-0.40, 0, 0)
         bpy.context.view_layer.update()
         shot("tassen_naast_elkaar", (0.03, 0, 0.17), (-0.15, -1, 0.35), 1.85, [bag, old])
         shot("tas_schuin", (0.42, 0, 0.20), (-0.6, -0.8, 0.6), 1.15, [bag])
-    body = man(NAME) if {"rug", "muts", "schaar"} & set(SHOTS) else {}
+    body = man(NAME) if {"rug", "muts", "schaar"} & set(SHOTS) and SHOTS != ["export", "schaar"] else {}
     people = list(body.values())
     if "rug" in SHOTS:
         S = np.vstack([world(body["shirt"])])
@@ -368,15 +424,36 @@ def main():
         np.maximum.at(ring, k, S[:, 2])
         ring = np.mean([np.roll(ring, j) for j in (-2, -1, 0, 1, 2)], axis=0)
         ang = np.arange(36) * 10 + 5
+        # under the collar the knit goes inside the cloth: from the neck's axis outwards, stop 4 mm before the first cloth
+        sh = body["shirt"]
+        cloth = BVHTree.FromPolygons([Vector(v) for v in world(sh)], [list(p.vertices) for p in sh.data.polygons])
+        for v in m.data.vertices:
+            d = Vector((v.co.x, v.co.y - mid[1], 0))
+            if v.co.z < np.interp(math.degrees(math.atan2(d.y, d.x)) % 360, ang, ring, period=360) + 0.004:
+                hit = cloth.ray_cast(Vector((0, mid[1], v.co.z)), d.normalized(), 0.2)
+                if hit[0] and hit[3] - 0.004 < d.length:
+                    v.co.x, v.co.y = d.normalized().x * (hit[3] - 0.004), mid[1] + d.normalized().y * (hit[3] - 0.004)
         P.cut(m, lambda c: c.z < np.interp(math.degrees(math.atan2(c.y - mid[1], c.x)) % 360, ang, ring, period=360) - 0.025)
         c = world(m)
         at = tuple((c.max(0) + c.min(0)) / 2)
+        if "export" in SHOTS:
+            export(m, f"Bivakmuts_{NAME}")
+            if NAME == "Pieter_Heist":                          # the one on the table: empty, lying on its back
+                flat = bpy.data.objects.new("plat", m.data.copy())
+                sc.collection.objects.link(flat)
+                q = (world(m).max(0) + world(m).min(0)) / 2
+                flat.data.transform(Matrix.Scale(0.2, 4, (0, 0, 1)) @ Matrix.Rotation(-math.pi / 2, 4, "X") @ Matrix.Translation(-Vector(q)))
+                flat.data.transform(Matrix.Translation((0, 0, -world(flat)[:, 2].min())))
+                export(flat, "bivakmuts_tafel")
+                flat.hide_render = True
         for n, d in (("voor", (0, -1, 0.02)), ("opzij", (1, -0.05, 0.02)), ("schuin", (-0.6, -0.8, 0.1)), ("achter", (0.3, 1, 0.1))):
             shot(f"bivakmuts_{n}", at, d, 0.75, people + [m], floor=low(people))
     if "lockpick" in SHOTS:
         o = one(glb(EXT / "lockpickset" / "lockpick_set.glb"), "lockpickset")
         o.data.transform(Matrix.Scale(0.075, 4))                     # 2 units -> 15 cm, a pocket case
         o.data.transform(Matrix.Translation((0, 0, -world(o)[:, 2].min())))
+        if "export" in SHOTS:
+            export(o, "lockpickset")
         shot("lockpicketui", (0, 0, 0.02), (-0.45, -0.75, 0.75), 0.26, [o])
         o.hide_render = True
     if "schaar" in SHOTS:
@@ -406,6 +483,25 @@ def main():
         sc.collection.objects.link(o)
         v = world(o)
         print("SCHAAR", v.min(0), v.max(0))
+        if "export" in SHOTS:                   # roughness and metal in one texture, as glTF does it: R free, G rough, B metal
+            px = []
+            for f in ("rough", "metal"):
+                im = P.image(t / f"bolt_cutters_01_{f}_2k.exr", True)
+                a = np.empty(len(im.pixels), np.float32)
+                im.pixels.foreach_get(a)
+                px.append(a.reshape(-1, 4)[:, 0])
+            orm = bpy.data.images.new("schaar_ORM", *im.size, is_data=True)
+            orm.pixels.foreach_set(np.stack([np.ones_like(px[0]), px[0], px[1], np.ones_like(px[0])], 1).ravel())
+            i = nt.nodes.new("ShaderNodeTexImage")
+            i.image = orm
+            nt.links.new(i.outputs[0], b.inputs["Roughness"])
+            flat = bpy.data.objects.new("schaar_plat", me.copy())       # lying on its side on the table, middle at the origin
+            sc.collection.objects.link(flat)
+            flat.data.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
+            q = world(flat)
+            flat.data.transform(Matrix.Translation((0, -(q[:, 1].max() + q[:, 1].min()) / 2, -q[:, 2].min())))
+            export(flat, "betonschaar")
+            return
         h = world(body["body"])
         h = h[h[:, 0] < -0.3]
         h = h[h[:, 2] < h[:, 2].min() + 0.17]

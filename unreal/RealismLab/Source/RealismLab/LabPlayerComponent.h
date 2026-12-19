@@ -112,6 +112,7 @@ private:
 	void BindInput();
 	void MapKeys();
 	void ApplyView();
+	void HideBody();             // hides the body in first person, and the hair under the balaclava
 	/** Eye = null: first person, held by the camera; else third person, held in front of the body's eyes (world). */
 	void PlaceViewModel(FLabGear& G, const FTransform* Eye = nullptr);
 	void BuildFirstPersonArms();
@@ -210,7 +211,9 @@ private:
 	UPROPERTY(Replicated) int32 BagValue = 0;
 	UPROPERTY(Replicated) int32 Saldo = 0;
 	UPROPERTY(Replicated) int32 Owned = 0;
-	UPROPERTY(Replicated) bool bMasked = false;
+	UPROPERTY(ReplicatedUsing = OnRep_Masked) bool bMasked = false;
+	UFUNCTION() void OnRep_Masked();       // puts it on his head, hair away
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mask;
 	UPROPERTY(Replicated) int32 BagPieces = 0;
 	/** His own big bag, once it is out this game (one at a time). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> BigBag;

@@ -23,8 +23,11 @@ def export(obj, exporter, path):
     return unreal.Exporter.run_asset_export_task(t)
 
 
-rep, done = {}, {}
+old = OUT / "people.json"
+old = json.loads(old.read_text()) if old.exists() else {}
+rep, done = old.get("people", {}), old.get("textures", {})
 for n in NAMES:
+    rep.pop(n, None)
     (OUT / n / "textures").mkdir(parents=True, exist_ok=True)
     reg.scan_paths_synchronous([f"/Game/MetaHumans/{n}"], True)
     for ad in reg.get_assets_by_path(f"/Game/MetaHumans/{n}", recursive=True):

@@ -1475,10 +1475,58 @@ void ULabPlayerComponent::ServerToggleMask_Implementation()
 		return;
 	}
 	bMasked = !bMasked;
+	OnRep_Masked();
 	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 	ClientNotice(!bMasked ? FLabSettings::L(TEXT("Balaclava off"), TEXT("Bivakmuts af"))
 		: HS && !HS->bMuseumClosed ? FLabSettings::L(TEXT("Balaclava on: guards find that suspicious by day"), TEXT("Bivakmuts op: overdag vinden bewakers dat verdacht"))
 		: FLabSettings::L(TEXT("Balaclava on"), TEXT("Bivakmuts op")));
+}
+
+void ULabPlayerComponent::OnRep_Masked()
+{
+	FString Man = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_C
+	if (!Body || !Visible || !Man.RemoveFromStart(TEXT("BP_")) || !Man.RemoveFromEnd(TEXT("_C")))
+	{
+		return;
+	}
+	if (!Mask && bMasked)
+	{
+		// fitted to this head in the reference pose (tools/props/heler_spullen.py), so it sits right when it undoes the
+		// head's reference transform, like the police cap
+		const FString N = TEXT("SM_Bivakmuts_") + Man;
+		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/Heist/Props/bivakmuts/") + N + TEXT(".") + N));
+		const FReferenceSkeleton& Ref = Visible->GetSkeletalMeshAsset()->GetRefSkeleton();
+		const int32 Bone = Ref.FindBoneIndex(TEXT("head"));
+		if (!SM || Bone == INDEX_NONE)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[heist] no balaclava for %s"), *Man);
+			return;
+		}
+		Mask = NewObject<UStaticMeshComponent>(Body);
+		Mask->SetStaticMesh(SM);
+		Mask->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mask->SetupAttachment(Visible, TEXT("head"));
+		Mask->SetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone).Inverse());
+		Mask->RegisterComponent();
+		Mask->SetVisibility(!bFirstPerson);
+		HeadParts.Add(Mask);
+	}
+	HideBody();
+}
+
+void ULabPlayerComponent::HideBody()
+{
+	const bool bArms = bFirstPerson && FPArms;
+	for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Body))
+	{
+		// hidden-in-game, not visibility: the passer-by budget switches hair on and off by distance with visibility
+		// (Rafi 30-11: the hair came back in first person)
+		// under the balaclava: what would stick through the knit; brows and lashes show in the opening and stay
+		const FString N = P->GetName();
+		const bool bGone = P == Mask ? !bMasked : bMasked && (N == TEXT("Hair") || N == TEXT("Beard") || N == TEXT("Mustache"));
+		P->SetCastHiddenShadow(!bGone);
+		P->SetHiddenInGame(bArms || bGone);
+	}
 }
 
 FString ULabPlayerComponent::GetInteractPrompt() const
@@ -2157,13 +2205,7 @@ void ULabPlayerComponent::ApplyView()
 	const bool bArms = bFirstPerson && FPArms;
 	if (Body)
 	{
-		for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Body))
-		{
-			// hidden-in-game, not visibility: the passer-by budget switches hair on and off by distance with visibility
-			// (Rafi 30-11: the hair came back in first person)
-			P->SetCastHiddenShadow(true);
-			P->SetHiddenInGame(bArms);
-		}
+		HideBody();
 	}
 	for (UPrimitiveComponent* P : HeadParts)
 	{

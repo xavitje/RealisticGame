@@ -1424,7 +1424,8 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 	}
 	const float Dt = 0.25f;
 	NextLook = Now + Dt;
-	const FVector Eye = GetActorLocation();
+	// from in front of its lens: this actor sits inside the camera's model, which blocked every look (19-12: no camera ever saw anyone)
+	const FVector Eye = GetActorLocation() + (Target - GetActorLocation()).GetSafeNormal() * 40.f;
 	const FRotator Base = (Target - Eye).Rotation();
 	const FVector Fwd = FRotator(Base.Pitch, Base.Yaw + Pan * FMath::Sin(Now * 2.f * PI / PanPeriod), 0.f).Vector();
 	const bool bWatched = H->CamerasWatched();
@@ -1442,6 +1443,16 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 		const float Face = PL && PL->IsMasked() ? 0.5f : 1.f;       // Rafi 19-12: a balaclava: half as fast
 		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * Face * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
 		S = Rate > 0.f ? FMath::Min(1.f, S + Rate * Dt) : FMath::Max(0.f, S - 0.1f * Dt);
+		if (const FVector To = P->GetActorLocation() - Eye; CVarSightLog.GetValueOnGameThread() && To.Size() < 1000.f)
+		{
+			FHitResult Hit;
+			FCollisionQueryParams Q(TEXT("LabCameraLog"), false, this);
+			Q.AddIgnoredActor(P);
+			GetWorld()->LineTraceSingleByChannel(Hit, Eye, P->GetActorLocation(), ECC_Visibility, Q);
+			UE_LOG(LogTemp, Warning, TEXT("[camera] %s d %.0f angle %.0f rate %.2f meter %.2f watched %d, first hit %s %s at %.0f"), *GetName(), To.Size(),
+				FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Fwd, To.GetSafeNormal()))), Rate, S, bWatched, *GetNameSafe(Hit.GetActor()),
+				Hit.GetActor() ? *GetNameSafe(Hit.GetComponent()) : TEXT(""), Hit.Distance);
+		}
 		if (S >= 1.f)
 		{
 			H->RaiseAlarm(FLabSettings::L(TEXT("A camera filmed you"), TEXT("Een camera heeft je gefilmd")));
