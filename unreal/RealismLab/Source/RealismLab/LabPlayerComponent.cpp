@@ -78,6 +78,19 @@ namespace
 	// their shirt hangs over the trousers: the belt a little wider and higher, so it sits over the hem
 	const FVector GuardBeltOffset(0.f, 0.f, -13.f);
 	constexpr float GuardBeltScale = 1.32f;
+	/** Where something hangs on a bone, given as an offset in "he stands upright, X is ahead" axes. From the skeleton's reference
+	 *  pose and not from the pose of this moment: bent over or mid-turn it ended low and skewed (16-12). Meshes face +Y. */
+	FTransform OnUprightBone(const USkeletalMeshComponent* M, FName Bone, const FTransform& Offset)
+	{
+		const FReferenceSkeleton& R = M->GetSkeletalMeshAsset()->GetRefSkeleton();
+		FTransform B = FTransform::Identity;
+		for (int32 i = R.FindBoneIndex(Bone); i != INDEX_NONE; i = R.GetParentIndex(i))
+		{
+			B = B * R.GetRefBonePose()[i];
+		}
+		const FQuat Q = FRotator(0.f, 90.f, 0.f).Quaternion();
+		return FTransform(Q * Offset.GetRotation(), B.GetLocation() + Q.RotateVector(Offset.GetLocation()), Offset.GetScale3D()) * B.Inverse();
+	}
 }
 
 ULabPlayerComponent::ULabPlayerComponent()
@@ -506,12 +519,30 @@ void ULabPlayerComponent::PlaceGear()
 		FVector At = M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation());
 		if (!bHand && i == 0 && G.Mesh->GetStaticMesh())
 		{
-			// the rifle's offset is for its middle (the mesh origin sits at the grip)
-			At -= (Q * O.GetRotation()).RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * G.Mesh->GetRelativeScale3D());
+			SlingRifle();
+			continue;
 		}
 		G.Mesh->SetWorldLocationAndRotation(At, Q * O.GetRotation());
 		G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
 	}
+}
+
+void ULabPlayerComponent::SlingRifle()
+{
+	USkeletalMeshComponent* M = Visible ? Visible.Get() : Owner() ? Owner()->GetMesh() : nullptr;
+	if (!M || !Gear.IsValidIndex(0) || InHand == 0 || !Gear[0].Mesh || !Gear[0].Mesh->GetStaticMesh())
+	{
+		return;
+	}
+	FLabGear& G = Gear[0];
+	// next to a bag on his back: upright behind the right shoulder, the magazine away from him, so the two do not go through
+	// each other (19-12)
+	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXZ(FVector(0.f, 0.12f, 1.f), FVector::ForwardVector).ToQuat(), FVector(-24.f, 20.f, -6.f)) : G.HolsterOffset;
+	const FVector Scale = G.Mesh->GetRelativeScale3D();
+	// the offset is for the rifle's middle (the mesh origin sits at the grip)
+	const FVector At = O.GetLocation() - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
+	G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, G.HolsterBone);
+	G.Mesh->SetRelativeTransform(OnUprightBone(M, G.HolsterBone, FTransform(O.GetRotation(), At, Scale)));
 }
 
 void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
@@ -1158,7 +1189,9 @@ void ULabPlayerComponent::OnRep_Lamp()
 		const FBox B = Gear[2].Mesh->GetStaticMesh() ? Gear[2].Mesh->GetStaticMesh()->GetBoundingBox() : FBox(FVector(-7.f), FVector(7.f));
 		Beam->SetRelativeLocationAndRotation(FVector(B.Max.X + 1.f, B.GetCenter().Y, B.GetCenter().Z), FRotator::ZeroRotator);   // the lens: +X
 	}
-	Beam->SetVisibility(bLampOn && InHand == 2);
+	// hidden, not invisible: changing the view turns the visibility of all gear and what hangs on it back on, and then the
+	// torch on his belt lit his leg (19-12)
+	Beam->SetHiddenInGame(!(bLampOn && InHand == 2));
 }
 
 void ULabPlayerComponent::ApplyLoadout()
@@ -1781,6 +1814,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		AActor* Bag = Carried;
 		Carried = nullptr;
 		ShowBag(Bag);
+		SlingRifle();
 		return;
 	}
 	AActor* Best = nullptr;
@@ -1798,25 +1832,18 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		// carried on the back, like the rifle: the bag hangs from the upper back
 		USkeletalMeshComponent* M = C->GetMesh();
-		// placed in the skeleton's reference pose (upright, facing the mesh's +Y), not in the pose of this moment: bent over
-		// to pick it up it ended low and skewed (16-12). Long side across the back, its front just touching the jacket
-		// (Rafi 16-12: it sat inside his back)
-		const FReferenceSkeleton& R = M->GetSkeletalMeshAsset()->GetRefSkeleton();
-		FTransform Spine = FTransform::Identity;
-		for (int32 i = R.FindBoneIndex(TEXT("spine_03")); i != INDEX_NONE; i = R.GetParentIndex(i))
-		{
-			Spine = Spine * R.GetRefBonePose()[i];
-		}
-		const FQuat Q = FRotator(0.f, 90.f, 0.f).Quaternion();
+		// worn like a duffel with shoulder straps: upright along the spine, its base against the jacket, handles out
+		// (Rafi 16-12: it sat inside his back; 19-12: not skewed)
 		const FBox Box = Best->CalculateComponentsBoundingBoxInLocalSpace(true);
 		const FVector Half = Box.GetExtent();
-		const FQuat Turn = FRotator(0.f, Half.X > Half.Y ? 90.f : 0.f, 0.f).Quaternion();
-		const FVector At = FVector(-14.f - FMath::Min(Half.X, Half.Y), 0.f, 0.f) - Turn.RotateVector(Box.GetCenter());
-		const FTransform Bag(Q * Turn, Spine.GetLocation() + Q.RotateVector(At), Best->GetActorScale3D());
+		const FQuat Up = (Half.X > Half.Y ? FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector)
+			: FRotationMatrix::MakeFromYZ(FVector::UpVector, FVector::BackwardVector)).ToQuat();
+		const FVector At = FVector(-14.f - Half.Z, -3.f, -3.f) - Up.RotateVector(Box.GetCenter());
 		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
-		Best->SetActorRelativeTransform(Bag * Spine.Inverse());
+		Best->SetActorRelativeTransform(OnUprightBone(M, TEXT("spine_03"), FTransform(Up, At, Best->GetActorScale3D())));
 		Carried = Best;
 		ShowBag(Best);
+		SlingRifle();
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] interact: carrying %s"), Carried ? *Carried->GetName() : TEXT("nothing"));
 }
@@ -1960,6 +1987,9 @@ void ULabPlayerComponent::ShowBag(AActor* Bag)
 	{
 		return;
 	}
+	// on his back the bag must not block anything: the sample's foot and body traces hit it, and he stood bent over and
+	// beside his own capsule for as long as he carried it (Rafi 19-12)
+	Bag->SetActorEnableCollision(Bag != Carried);
 	const ACharacter* C = Owner();
 	const bool bHide = Bag == Carried && bFirstPerson && FPArms && C && C->IsLocallyControlled();
 	for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Bag))
@@ -1973,6 +2003,7 @@ void ULabPlayerComponent::OnRep_Carried(AActor* Before)
 {
 	ShowBag(Before);
 	ShowBag(Carried);
+	SlingRifle();
 }
 
 void ULabPlayerComponent::ApplyView()

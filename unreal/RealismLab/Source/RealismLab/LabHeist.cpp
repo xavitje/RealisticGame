@@ -971,6 +971,13 @@ float ALabGuardController::SuspicionOf(const APawn* Player) const
 	{
 		return 0.f;
 	}
+	// during an alarm the meter stays full; on the HUD that only counts while he really has the player in sight (16-12: the
+	// line "a guard sees your bag" stayed up out on the quay)
+	const float* Last = SeenAt.Find(TObjectKey<APawn>(Player));
+	if (State == ELabGuardState::Alarm && (!Last || GetWorld()->GetTimeSeconds() - *Last > 1.f))
+	{
+		return 0.f;
+	}
 	const float* S = Suspicion.Find(TObjectKey<APawn>(Player));
 	return S ? *S : 0.f;
 }
@@ -1218,6 +1225,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			}
 			if (Rate > 0.f)
 			{
+				SeenAt.Add(TObjectKey<APawn>(P), Now);
 				S = FMath::Min(1.f, S + Rate * Dt);
 				if (S > BestS || FocusPawn.Get() == P)
 				{
