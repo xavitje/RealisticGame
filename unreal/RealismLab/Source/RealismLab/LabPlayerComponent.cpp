@@ -883,6 +883,11 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		PlaceViewModel(G);
 	}
+	else if (InHand == 1)
+	{
+		HoldPistol(G);
+		return;
+	}
 	else
 	{
 		// third person the same hold as first person (Rafi 30-11: "in first person kloppen de wapens wel, in third person
@@ -900,6 +905,31 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		PlaceViewModel(G, &Eye);
 	}
 	PlaceHands(G, bView);
+}
+
+void ULabPlayerComponent::HoldPistol(FLabGear& G)
+{
+	// Rafi 19-12 ("de politieagenten zijn geglitcht"): the pistol hung in front of the eyes at the first-person distance and
+	// the hands were pulled to it: elbows behind the back, open hands beside the gun. The clips already hold a pistol with two
+	// hands, so it sits in the right hand and goes wherever that goes. Place measured from MF_Pistol_Idle_ADS (hand_r's axes).
+	const FName Hand(TEXT("hand_r"));
+	if (G.Mesh->GetAttachParent() != Visible || G.Mesh->GetAttachSocketName() != Hand)
+	{
+		G.Mesh->AttachToComponent(Visible, FAttachmentTransformRules::KeepWorldTransform, Hand);
+		G.Mesh->SetVisibility(true, true);
+	}
+	G.Mesh->SetRelativeTransform(FTransform(FQuat(-0.0697f, 0.1758f, 0.981f, 0.0448f).GetNormalized(), FVector(-12.56f, 1.81f, -0.23f), G.Mesh->GetRelativeScale3D()));
+	if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
+	{
+		const ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
+		const bool bFree = K && (K->IsDown() || K->IsReloading() || K->IsPlayingBodyClip());
+		const ACharacter* C = Owner();
+		// the low clip looks at the ground: 18 degrees up makes that straight ahead. An officer does look down at who lies in front
+		// of him (ALabEnemyController focuses on him)
+		const float Look = C->IsPlayerControlled() ? 18.f
+			: FMath::GetMappedRangeValueClamped(FVector2f(-30.f, 0.f), FVector2f(-18.f, 18.f), float(FRotator::NormalizeAxis(C->GetBaseAimRotation().Pitch)));
+		A->SetGunInHand(bFree ? 0.f : 1.f, -35.f, Look);
+	}
 }
 
 void ULabPlayerComponent::PlaceHands(FLabGear& G, bool bViewModel)

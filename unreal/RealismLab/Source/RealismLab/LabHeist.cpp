@@ -14,6 +14,8 @@
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
 #include "Algo/Reverse.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "GameFramework/Character.h"
@@ -1534,6 +1536,49 @@ static FAutoConsoleCommandWithWorldAndArgs GHeistHour(
 		if (ALabHeistState* H = ALabHeistState::Get(World); H && Args.Num() > 0)
 		{
 			H->Hour = FMath::Fmod(FCString::Atof(*Args[0]), 24.f);
+		}
+	}));
+
+// lab.agent <name> <cm> [react s]: an armed officer that far ahead of the player (tests of how he stands and aims)
+static FAutoConsoleCommandWithWorldAndArgs GLabAgent(
+	TEXT("lab.agent"), TEXT("Test: an armed officer ahead of the player: lab.agent <name> <cm> [seconds before he shoots]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		ALabGameMode* GM = World->GetAuthGameMode<ALabGameMode>();
+		const APawn* P = UGameplayStatics::GetPlayerPawn(World, 0);
+		if (GM && P && Args.Num() > 1)
+		{
+			const FVector Fwd = P->GetActorForwardVector().GetSafeNormal2D();
+			GM->SpawnArmedAI(FTransform((-Fwd).Rotation(), P->GetActorLocation() + Fwd * FCString::Atof(*Args[1])), Args[0] + TEXT("_Politie"), [&](ALabEnemyController* C)
+			{
+				C->Weapon = 1;
+				C->ReactTime = Args.Num() > 2 ? FCString::Atof(*Args[2]) : 999.f;
+			});
+		}
+	}));
+
+// lab.cam <x y z pitch yaw>: look from there (tests: an officer from the side while he aims at the player); no arguments: back
+static FAutoConsoleCommandWithWorldAndArgs GLabCam(
+	TEXT("lab.cam"), TEXT("Test: view from a fixed spot: lab.cam <x y z pitch yaw>; nothing = the player again"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		static TWeakObjectPtr<ACameraActor> Cam;
+		APlayerController* PC = World->GetFirstPlayerController();
+		if (PC && Args.Num() == 5)
+		{
+			if (!Cam.IsValid())
+			{
+				Cam = World->SpawnActor<ACameraActor>();
+			}
+			Cam->SetActorLocationAndRotation(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2])),
+				FRotator(FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), 0.f));
+			Cam->GetCameraComponent()->SetConstraintAspectRatio(false);
+			Cam->GetCameraComponent()->SetFieldOfView(50.f);
+			PC->SetViewTarget(Cam.Get());
+		}
+		else if (PC)
+		{
+			PC->SetViewTarget(PC->GetPawn());
 		}
 	}));
 

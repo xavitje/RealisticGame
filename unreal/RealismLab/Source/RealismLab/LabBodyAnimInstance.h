@@ -20,6 +20,7 @@ struct FAnimNode_LabRefLengths : public FAnimNode_Base
 
 	FPoseLink Source;
 	float PitchDeg = 0.f, PitchW = 0.f;      // aim up/down: the upper body bends (before the IK, so the hands follow)
+	float ArmsDeg = 0.f, HeadDeg = 0.f, LiftDeg = 0.f;      // pistol in the hand: both arms and the head up/down on top of that
 	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override { Source.Initialize(Context); }
 	virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override { Source.CacheBones(Context); }
 	virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override { Source.Update(Context); }
@@ -67,6 +68,8 @@ struct FLabBodyProxy : public FAnimInstanceProxy
 	bool bRestartAdd = false;
 	float AddTime = 0.f, AddLen = 0.f, AddPeak = 0.f;
 	float AimPitch = 0.f;
+	bool bGunInHand = false;     // the pistol hangs in the right hand (SetGunInHand)
+	float RestDeg = 0.f, HeadRest = 0.f;
 	bool bPitchAlways = false;   // first person: the upper body follows the view up/down also when not aiming
 	// hands onto the gun (Rafi 30-11: "handen houden de wapens niet goed vast"): two-bone IK per arm, targets in world space
 	FAnimNode_LabRefLengths Lengths;
@@ -102,6 +105,9 @@ public:
 	/** Hands on the gun: wrist targets and elbow pole points in world space; Alpha 0 = the animation's own hand. */
 	void SetHandTargets(float AlphaR, const FVector& R, const FVector& PoleR, float AlphaL, const FVector& L, const FVector& PoleL,
 	                    bool bComponentSpace = false);
+	/** The pistol sits in the right hand of the clip itself; the left hand closes round it (AlphaL). At rest the arms hang
+	 *  RestPitch degrees lower than the clip and the head turns HeadPitch (both + up). */
+	void SetGunInHand(float AlphaL, float RestPitch, float HeadPitch);
 	/** Swimming: a looping whole-body clip over the mannequin's pose (crossfades in 0.3 s); nullptr = back to walking. */
 	void SetSwim(UAnimSequenceBase* Clip, bool bLoop = true);
 	/** Play a one-shot upper-body clip (from spine_01 up) over everything, at Weight; again restarts it. */

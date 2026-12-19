@@ -241,6 +241,13 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 
 ---
 
+64. **Wapen in de derde persoon hoort aan de hand, niet aan het oog** (19-12): het pistool hing op de plek voor de eerste persoon
+    (38 cm voor de ogen) en IK trok de polsen ernaartoe; van dichtbij brak dat de armen en boog de agent de verkeerde kant op.
+    Nu hangt het aan `hand_r`, volgt de linkerhand, en buigen rug en armen samen. Altijd op 1,5 m, 5 m en 15 m van voren en
+    opzij bekijken (`lab.agent`, `lab.cam`).
+65. **Test of een camera door zijn eigen model heen kijkt** (19-12): alle 12 museumcamera's raakten hun eigen kap en zagen nooit
+    iemand. `heist.sightlog` laat zien waar de straal stopt.
+
 ## Niveau 0 – Lookdev-testscène
 
 ### Testscène draaien

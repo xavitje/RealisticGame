@@ -116,6 +116,7 @@ private:
 	/** Eye = null: first person, held by the camera; else third person, held in front of the body's eyes (world). */
 	void PlaceViewModel(FLabGear& G, const FTransform* Eye = nullptr);
 	void BuildFirstPersonArms();
+	void HoldPistol(FLabGear& G);
 	void PlaceHands(FLabGear& G, bool bViewModel);
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand

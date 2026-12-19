@@ -65,6 +65,8 @@ void FLabBodyProxy::Initialize(UAnimInstance* InAnimInstance)
 		}
 		IKR.IKBone.BoneName = TEXT("hand_r");
 		IKL.IKBone.BoneName = TEXT("hand_l");
+		IKL.EffectorTarget = FBoneSocketTarget(TEXT("hand_r"));          // only used in bone space (SetGunInHand)
+		IKL.JointTarget = FBoneSocketTarget(TEXT("lowerarm_l"));
 		Low.SetLoopAnimation(true);
 		Low.SetPlayRate(0.f);              // the walk-with-rifle clip, frozen: a steady low-ready pose
 		Aim.SetLoopAnimation(true);
@@ -122,6 +124,16 @@ void FLabBodyProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 	AddTime += DeltaSeconds;
 	Lengths.PitchDeg = AimPitch;
 	Lengths.PitchW = Hold * (bPitchAlways ? 1.f : Aiming);
+	Lengths.ArmsDeg = Lengths.HeadDeg = Lengths.LiftDeg = 0.f;
+	if (bGunInHand)
+	{
+		// looking up or down goes mostly with the arms and the head: with the whole upper body an officer close by stood bent
+		// over his gun (Rafi 19-12)
+		Lengths.ArmsDeg = 0.7f * AimPitch * Lengths.PitchW + RestDeg * Hold * (1.f - Aiming);
+		Lengths.HeadDeg = 0.4f * AimPitch * Lengths.PitchW + HeadRest * Hold * (1.f - Aiming);
+		Lengths.PitchW *= 0.3f;
+		Lengths.LiftDeg = 8.f * Hold * Aiming;       // the sights at eye height (the clip holds them at the chin), the barrel stays level
+	}
 	AddApply.Alpha = Add.GetSequence() && AddTime < AddLen ? AddPeak * FMath::Clamp((AddLen - AddTime) / 0.1f, 0.f, 1.f) : 0.f;
 }
 
@@ -226,6 +238,20 @@ void ULabBodyAnimInstance::SetAimPitch(float Degrees, bool bAlways)
 	Proxy().bPitchAlways = bAlways;
 }
 
+void ULabBodyAnimInstance::SetGunInHand(float AlphaL, float RestPitch, float HeadPitch)
+{
+	FLabBodyProxy& P = Proxy();
+	P.bGunInHand = true;
+	P.RestDeg = RestPitch;
+	P.HeadRest = HeadPitch;
+	P.IKR.Alpha = 0.f;                 // the clip's own right arm, the gun hangs in it
+	P.IKL.Alpha = AlphaL;              // the left wrist where the clip has it, seen from the right hand
+	P.IKL.EffectorLocationSpace = BCS_BoneSpace;
+	P.IKL.EffectorLocation = FVector(-0.6f, 5.8f, -5.9f);
+	P.IKL.JointTargetLocationSpace = BCS_BoneSpace;      // its elbow stays where it is
+	P.IKL.JointTargetLocation = FVector::ZeroVector;
+}
+
 void FAnimNode_LabRefLengths::Evaluate_AnyThread(FPoseContext& Output)
 {
 	Source.Evaluate(Output);
@@ -239,21 +265,28 @@ void FAnimNode_LabRefLengths::Evaluate_AnyThread(FPoseContext& Output)
 	}	// aim up/down (M2: the gun stayed level when looking up or down; first person looked over the sights): turn
 	// spine_03 about the body's left-right axis (component X; MetaHuman faces +Y), arms, head and gun go along
 	// (PitchDeg/PitchW set by the proxy each frame)
-	const int32 SpineMesh = Bones.GetPoseBoneIndexForBoneName(TEXT("spine_03"));
-	if (PitchW > 0.01f && SpineMesh != INDEX_NONE && FMath::Abs(PitchDeg) > 0.5f)
+	auto BendBone = [&Output, &Bones](const TCHAR* Name, float Degrees)
 	{
-		const FCompactPoseBoneIndex Spine = Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(SpineMesh));
-		if (Spine != INDEX_NONE)
+		const int32 Mesh = Bones.GetPoseBoneIndexForBoneName(Name);
+		const FCompactPoseBoneIndex Bone = Mesh != INDEX_NONE ? Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(Mesh)) : FCompactPoseBoneIndex(INDEX_NONE);
+		if (Bone == INDEX_NONE || FMath::Abs(Degrees) < 0.01f)
 		{
-			FQuat Parent = FQuat::Identity;     // component-space rotation of spine_03's parent
-			for (FCompactPoseBoneIndex I = Output.Pose.GetParentBoneIndex(Spine); I != INDEX_NONE; I = Output.Pose.GetParentBoneIndex(I))
-			{
-				Parent = Output.Pose[I].GetRotation() * Parent;
-			}
-			const FQuat Bend(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(-PitchDeg * PitchW));
-			Output.Pose[Spine].SetRotation(Parent.Inverse() * Bend * Parent * Output.Pose[Spine].GetRotation());
+			return;
 		}
-	}
+		FQuat Parent = FQuat::Identity;     // component-space rotation of the bone's parent
+		for (FCompactPoseBoneIndex I = Output.Pose.GetParentBoneIndex(Bone); I != INDEX_NONE; I = Output.Pose.GetParentBoneIndex(I))
+		{
+			Parent = Output.Pose[I].GetRotation() * Parent;
+		}
+		const FQuat Bend(FVector(1.f, 0.f, 0.f), FMath::DegreesToRadians(Degrees));      // + = up (19-12: it was the wrong way round, he bent back to aim down)
+		Output.Pose[Bone].SetRotation(Parent.Inverse() * Bend * Parent * Output.Pose[Bone].GetRotation());
+	};
+	BendBone(TEXT("spine_03"), PitchDeg * PitchW);
+	BendBone(TEXT("upperarm_r"), ArmsDeg + LiftDeg);
+	BendBone(TEXT("upperarm_l"), ArmsDeg + LiftDeg);
+	BendBone(TEXT("hand_r"), -LiftDeg);
+	BendBone(TEXT("hand_l"), -LiftDeg);
+	BendBone(TEXT("neck_01"), HeadDeg);
 }
 
 void ULabBodyAnimInstance::SetHandTargets(float AlphaR, const FVector& R, const FVector& PoleR, float AlphaL, const FVector& L, const FVector& PoleL,
@@ -267,6 +300,7 @@ void ULabBodyAnimInstance::SetHandTargets(float AlphaR, const FVector& R, const 
 		K->EffectorLocationSpace = bComponentSpace ? BCS_ComponentSpace : BCS_WorldSpace;
 		K->JointTargetLocationSpace = bComponentSpace ? BCS_ComponentSpace : BCS_WorldSpace;
 	}
+	P.bGunInHand = false;
 	P.IKR.Alpha = AlphaR;
 	P.IKR.EffectorLocation = R;
 	P.IKR.JointTargetLocation = PoleR;

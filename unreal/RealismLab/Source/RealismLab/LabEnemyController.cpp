@@ -281,6 +281,16 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 	L->SetAimingAI(T != nullptr);
 	if (!T)
 	{
+		// someone he shot lies close by: he stands over him, gun low, looking at him
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			const ULabCombatComponent* V = It->IsPlayerControlled() ? It->FindComponentByClass<ULabCombatComponent>() : nullptr;
+			if (V && V->IsDown() && FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) < 250.f)
+			{
+				SetFocus(*It);
+				return;
+			}
+		}
 		ClearFocus(EAIFocusPriority::Gameplay);
 		if (bHasLastSeen)
 		{
