@@ -59,9 +59,8 @@ ALabHeistState::ALabHeistState()
 	SignGlow = Glow.Object;
 }
 
-// off until Rafi has chosen (19-12: pictures first). shortcut: the 18 lamps with shadows cost 13 ms GPU in a dark room,
-// make them cheaper before it goes on
-static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), false, TEXT("After closing the lamps in half the painting rooms are out"));
+// Rafi 19-12: part of the painting rooms dark at night
+static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), true, TEXT("After closing the lamps in half the painting rooms are out"));
 
 namespace
 {
@@ -167,9 +166,10 @@ void ALabHeistState::DarkRooms(bool bDark)
 			G->RegisterComponent();
 		}
 	}
-	// the museum's lamps have no shadows: left alone the neighbours light a dark room through its walls and floor. Shadows on
-	// all of them (90) crashed the renderer (19-12), so only those right beside a dark room get them
-	int32 Off = 0, Shadowed = 0;
+	// the museum's lamps have no shadows: left alone the neighbours light a dark room through its walls and floor. Point
+	// lights with shadows cost 0.7 ms each and 90 of them crashed the renderer (19-12), so the lamps beside and below a
+	// dark room shine down only, as under a shade (one shadow map, not six), and only those beside it get shadows
+	int32 Off = 0;
 	for (TActorIterator<APointLight> It(GetWorld()); It; ++It)      // again every scan: World Partition brings them in later
 	{
 		UPointLightComponent* L = It->PointLightComponent;
@@ -189,9 +189,8 @@ void ALabHeistState::DarkRooms(bool bDark)
 			L->SetVisibility(!bDark);
 			++Off;
 		}
-		else if (At.Z < 760.f)
+		else if (At.Z < 760.f || Away < 600.f)
 		{
-			// downstairs: under its shade, so nothing goes up through the floor
 			const FIntVector Key(At);
 			if (bDark && Away < L->AttenuationRadius && ExitSigns && !DarkDown.Contains(Key))
 			{
@@ -203,10 +202,11 @@ void ALabHeistState::DarkRooms(bool bDark)
 				S->bUseTemperature = L->bUseTemperature;
 				S->Temperature = L->Temperature;
 				S->LightColor = L->LightColor;
-				S->AttenuationRadius = L->AttenuationRadius;
+				S->AttenuationRadius = At.Z < 760.f ? L->AttenuationRadius : FMath::Min(L->AttenuationRadius, 1000.f);
 				S->OuterConeAngle = 80.f;
 				S->InnerConeAngle = 65.f;
-				S->CastShadows = false;
+				S->CastShadows = At.Z > 760.f;
+				S->ShadowResolutionScale = 0.5f;
 				S->SetupAttachment(ExitSigns->GetRootComponent());
 				S->SetWorldLocationAndRotation(At, FRotator(-90.f, 0.f, 0.f));
 				S->RegisterComponent();
@@ -215,11 +215,6 @@ void ALabHeistState::DarkRooms(bool bDark)
 			{
 				L->SetVisibility(!bDark);
 			}
-		}
-		else if (Away < 600.f)
-		{
-			L->SetCastShadows(bDark);
-			++Shadowed;
 		}
 		else if (bDark && Away < L->AttenuationRadius)
 		{
@@ -242,8 +237,8 @@ void ALabHeistState::DarkRooms(bool bDark)
 	{
 		ExitSigns->SetActorHiddenInGame(!bDark);
 	}
-	UE_LOG(LogTemp, Display, TEXT("[heist] painting rooms %s: %d lamps, %d neighbours with shadows, %d shorter, %d down only"), bDark ? TEXT("dark") : TEXT("lit"),
-		Off, Shadowed, DarkReach.Num(), DarkDown.Num());
+	UE_LOG(LogTemp, Display, TEXT("[heist] painting rooms %s: %d lamps, %d shorter, %d down only"), bDark ? TEXT("dark") : TEXT("lit"),
+		Off, DarkReach.Num(), DarkDown.Num());
 }
 
 void ALabHeistState::BeginPlay()

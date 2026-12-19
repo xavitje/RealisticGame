@@ -102,9 +102,9 @@ private:
 	void DarkRooms(bool bDark);
 	UPROPERTY() TObjectPtr<UStaticMesh> SignPlane;
 	UPROPERTY() TObjectPtr<UMaterialInterface> SignGlow;
-	UPROPERTY() TObjectPtr<AActor> ExitSigns;      // and the downstairs lamps that shine down only
+	UPROPERTY() TObjectPtr<AActor> ExitSigns;      // and the lamps that shine down only
 	TMap<TWeakObjectPtr<class UPointLightComponent>, float> DarkReach;      // lamps with a shorter reach, and what it was
-	TSet<FIntVector> DarkDown;                     // downstairs lamps that have their replacement
+	TSet<FIntVector> DarkDown;                     // lamps that have a replacement shining down
 	bool bRoomsDark = false;
 	void GetawayTick();
 	float NextGetaway = 0.f;
