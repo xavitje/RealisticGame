@@ -277,6 +277,18 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     (2,36 m) 63 cm van de deur ernaartoe dichtzette (`wereld_tvkast.py`, `basis.py`). "E" op afstand alleen werkt door muren heen:
     `NoWallTo` voor planbord, heler en zijn spullen. De tasbanden (SM_tasbanden) passen alleen Pieter; bij Anne steken ze ~10 cm uit
     (`-LabBody=Anne_Heist` om te testen).
+74. **Haperingen tijdens het rijden waren het gras (20-12):** elke grassoort (`polder_pcg.py`) dekt de hele wereld en schoot
+    alle stralen van een cel in één frame (4096-9409 stralen: 38-85 ms), ook in de stad waar niets groeit. Nu eerst een
+    straal per 1,6 m en de fijne stralen alleen rond die treffers, en cellen van 16 m voor de soorten die maar 36-45 m ver
+    reiken (`LAB_PCG_GRAPHS=1` bouwt alleen de grafen opnieuw, de kaart blijft). Dezelfde rijroute: 92 → 14 frames boven
+    50 ms, 1% laagste 12 → 20 fps. Valkuil: een treffer kantelt mee met de helling, zijn zoekvak (±90 m hoog) miste dan de
+    straalstarts 40 m erboven: geen gras op bermen. Rechtop zetten (`absolute_rotation`); gras tellen per variant in de
+    editor (`generate` op losse volumes, niets opslaan) vond het in één ronde. Hoge bermpollen 4% minder, aan smalle randjes.
+75. **Een tweede speler had altijd € 0 (20-12, bestond al sinds de heler):** het saldo ging één keer naar de server, in
+    `OnRestarted`, voordat de server wist van wie de pion was; die RPC viel weg zonder melding. Kopen kon niet en zijn deel
+    van de buit bleef in `Owed` hangen. Nu stuurt de client het elke 2 s tot `bSaldoIn` (alleen naar de eigenaar
+    gerepliceerd) terugkomt. Test met twee spelers alles wat geld kost, niet alleen met de host. Heler (Rafi 20-12: "eerst
+    politie afschudden"): de basis ligt binnen 300 m van het museum, dus thuis wachten schudt niemand af.
 
 ## Niveau 0 – Lookdev-testscène
 

@@ -232,7 +232,11 @@ private:
 	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo, int32 NewOwned);
 	/** Server: his share of the loot. Before his own balance has come in it waits, or it would overwrite his savings. */
 	void Earn(int32 Amount);
-	bool bSaldoIn = false;
+	/** Replicated to the owner: the client sends his balance until the server has it (20-12: sent once from OnRestarted,
+	 *  before the server knew whose pawn it was, the RPC was dropped and a client player stayed at EUR 0). */
+	UPROPERTY(Replicated) bool bSaldoIn = false;
+	double NextSaldoSend = 0.0;
+	void SendSaldo();
 	int32 Owed = 0;
 	UFUNCTION(Server, Reliable) void ServerToggleMask();
 	void ToggleMask() { ServerToggleMask(); }

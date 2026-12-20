@@ -45,6 +45,8 @@ namespace
 {
 	const TCHAR* BoardEn = TEXT("view plan board");
 	const TCHAR* BoardNl = TEXT("planbord bekijken");
+	const TCHAR* NoSaleEn = TEXT("The fence won't buy while the police are after you");
+	const TCHAR* NoSaleNl = TEXT("De heler koopt niets zolang de politie je zoekt");
 	struct FGearSpec
 	{
 		const TCHAR* Low;      // upper body while in the hand: held forward at the hip (retargeted to Pieter)
@@ -125,6 +127,7 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, ActionProgress);
 	DOREPLIFETIME(ULabPlayerComponent, BagValue);
 	DOREPLIFETIME(ULabPlayerComponent, Saldo);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, bSaldoIn, COND_OwnerOnly);
 	DOREPLIFETIME(ULabPlayerComponent, Owned);
 	DOREPLIFETIME(ULabPlayerComponent, bMasked);
 	DOREPLIFETIME(ULabPlayerComponent, BagPieces);
@@ -221,11 +224,7 @@ void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 		ShoulderCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")) - 10.f);
 		BindInput();
 		TestArgs();
-		// what this player earned in earlier games (GameUserSettings.ini [LabSaldo]); shortcut: trusted from his machine (co-op with friends)
-		int32 SavedSaldo = 200, SavedOwned = 0;       // a new player can buy one or two things for his first heist (Rafi 19-12)
-		GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
-		GConfig->GetInt(TEXT("LabSaldo"), TEXT("Spullen"), SavedOwned, GGameUserSettingsIni);
-		ServerSetSaldo(SavedSaldo, SavedOwned);
+		SendSaldo();
 	}
 }
 
@@ -631,6 +630,10 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (C && Cast<APlayerController>(C->GetController()))
 	{
 		HoldOnFloor(C);
+	}
+	if (bLocalSetup && !bSaldoIn && GetWorld()->GetTimeSeconds() >= NextSaldoSend)
+	{
+		SendSaldo();
 	}
 	if (const APlayerController* PCS = C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr)
 	{
@@ -1816,7 +1819,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach
 				&& NoWallTo(*It, It->GetComponentsBoundingBox().GetCenter(), 60.f))
 			{
-				return E(TEXT("sell the loot"), TEXT("buit verkopen"));
+				const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+				return HS && HS->IsAlarm() ? FLabSettings::L(NoSaleEn, NoSaleNl) : E(TEXT("sell the loot"), TEXT("buit verkopen"));
 			}
 		}
 	}
@@ -2141,6 +2145,11 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach
 				&& NoWallTo(*It, It->GetComponentsBoundingBox().GetCenter(), 60.f))
 			{
+				if (HS->IsAlarm())      // Rafi 20-12: lose the police first (the alarm ends when they give up)
+				{
+					ClientNotice(FLabSettings::Both(NoSaleEn, NoSaleNl));
+					return;
+				}
 				// everyone who was in on it gets the same part, wherever he is now (Rafi 20-12)
 				TArray<ULabPlayerComponent*> Sharers = {this};
 				for (const APlayerState* PS : GetWorld()->GetGameState()->PlayerArray)
@@ -2775,8 +2784,23 @@ void ULabPlayerComponent::TickHeist()
 	}
 }
 
+void ULabPlayerComponent::SendSaldo()
+{
+	// what this player earned in earlier games (GameUserSettings.ini [LabSaldo]); shortcut: trusted from his machine (co-op with friends)
+	int32 SavedSaldo = 200, SavedOwned = 0;       // a new player can buy one or two things for his first heist (Rafi 19-12)
+	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
+	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Spullen"), SavedOwned, GGameUserSettingsIni);
+	NextSaldoSend = GetWorld()->GetTimeSeconds() + 2.0;
+	ServerSetSaldo(SavedSaldo, SavedOwned);
+}
+
 void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned)
 {
+	if (bSaldoIn)       // a repeat that crossed the reply: the server's balance may already hold new earnings
+	{
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] %s balance in: EUR %d"), *GetNameSafe(GetOwner()), Saved);
 	Saldo = FMath::Max(0, Saved);
 	bSaldoIn = true;
 	Owned = SavedOwned & ((1 << UE_ARRAY_COUNT(LabWares)) - 1);

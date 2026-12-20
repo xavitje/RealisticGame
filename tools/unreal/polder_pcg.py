@@ -34,14 +34,14 @@ N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coa
 # kind: ground material slots, cull (start, end) cm, hi-gen grid, generation radius cm
 KINDS = dict(
     berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
-    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID32", radius=4500.0, src="grass_field",
+    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID16", radius=4500.0, src="grass_field",
              coarse=33.0),        # 07-12 grass v2: weeds and tufts on top of the blade sward, a quarter of the old density
     # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
     # the ground near the camera; the ground material beyond the cull matches their colour
-    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID32", radius=3600.0, coarse=40.0, patch="gazon", margin=45.0,   # 12-12: patch radius ~33 cm + ~10 cm, see edge_margin
+    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID16", radius=3600.0, coarse=40.0, patch="gazon", margin=45.0,   # 12-12: patch radius ~33 cm + ~10 cm, see edge_margin
                city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass",
                                          "/Game/Stad/Materials/Instances/MI_Zee_Z_zode")),   # 08-12: the sea dike is mown
-    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID32",
+    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID16",
               radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4),
               ),
 )
@@ -53,6 +53,10 @@ if _B == "off":
     del KINDS["berm"]
 elif _B:
     KINDS["berm"].update(grid=_B.split(":")[0], coarse=float(_B.split(":")[1]))
+# 20-12 driving: each kind covers the whole world and shot all rays of a cell in one frame (4096-9409 rays: 38/59/85 ms),
+# also in town where none of it grows. Now a ray every PROBE cm first and the fine rays only around its hits; 16 m cells
+# for the kinds that only reach 36-45 m. LAB_PCG_GRAPHS=1 rebuilds just the graphs in place (no change to the map).
+PROBE = 160.0
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")
 YELLOW = ("dandelion_01", "celandine_01")
@@ -151,12 +155,39 @@ def keep_materials(g, prev, mats, rest=None):
     return mg, None
 
 
+def near_ground(g, fine, half, mats):
+    """The fine ray origins within PROBE of a probe ray that hit one of mats (PROBE: wider strips are always found)."""
+    grid, _ = node(g, unreal.PCGCreatePointsGridSettings, grid_extents=unreal.Vector(half + PROBE, half + PROBE, 0),
+                   cell_size=unreal.Vector(PROBE, PROBE, 100), coordinate_space=unreal.PCGCoordinateSpace.LOCAL_COMPONENT,
+                   cull_points_outside_volume=False, point_position=unreal.PCGPointPosition.CELL_CENTER)
+    up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(0, 0, 4000), offset_max=unreal.Vector(0, 0, 4000))
+    edge(g, grid, up)
+    n, pin = keep_materials(g, (edge(g, up, raycast(g)), None), mats)
+    box, _ = node(g, unreal.PCGBoundsModifierSettings, mode=unreal.PCGBoundsModifierMode.SET, affect_steepness=True, steepness=1.0,
+                  bounds_min=unreal.Vector(-PROBE, -PROBE, -9000), bounds_max=unreal.Vector(PROBE, PROBE, 9000))
+    # a hit leans with the slope: upright again, or its box misses the ray origins 40 m up (no grass on the verges)
+    flat, _ = node(g, unreal.PCGTransformPointsSettings, absolute_rotation=True)
+    edge(g, n, flat, pin)
+    edge(g, flat, box)
+    both, _ = node(g, unreal.PCGInnerIntersectionSettings)
+    edge(g, fine, both)
+    edge(g, box, both)
+    pts, _ = node(g, unreal.PCGConvertToPointDataSettings)
+    return edge(g, both, pts)
+
+
 def build_graph(kind, mats):
     name = f"PG_Gras_{kind}"
     path = f"{PCG_DIR}/{name}"
+    g = None
     if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
-    g = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, PCG_DIR, unreal.PCGGraph, unreal.PCGGraphFactory())
+        if os.environ.get("LAB_PCG_GRAPHS"):         # the volumes in the map keep pointing at this asset
+            g = unreal.load_asset(path)
+            for n in list(g.get_editor_property("nodes")):
+                g.remove_node(n)
+        else:
+            unreal.EditorAssetLibrary.delete_asset(path)
+    g = g or unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, PCG_DIR, unreal.PCGGraph, unreal.PCGGraphFactory())
     g.set_editor_property("use_hierarchical_generation", True)
     g.set_editor_property("hi_gen_grid_size", getattr(unreal.PCGHiGenGrid, KINDS[kind]["grid"]))
     half = int(KINDS[kind]["grid"][4:]) * 50.0
@@ -167,7 +198,7 @@ def build_graph(kind, mats):
     j = coarse / 2 if N_CLUSTER <= 1 else 0.0        # one ray per blade: jitter the grid itself
     up, _ = node(g, unreal.PCGTransformPointsSettings, offset_min=unreal.Vector(-j, -j, 4000), offset_max=unreal.Vector(j, j, 4000))
     edge(g, grid, up)
-    hit = edge(g, up, raycast(g))
+    hit = edge(g, near_ground(g, up, half, mats), raycast(g))
     rest = []
     kept = keep_materials(g, (hit, None), mats, rest)
     if N_CLUSTER <= 1:                   # one ray per blade: no cluster copy
@@ -280,6 +311,12 @@ def volume(g, centre, half, label, runtime):
 
 
 def main():
+    if os.environ.get("LAB_PCG_GRAPHS"):
+        for k in KINDS:
+            g = build_graph(k, ground_materials(k))
+            log(f"[ue] pcg graph {k}: {len(g.get_editor_property('nodes'))} nodes, grid {KINDS[k]['grid']}, saved")
+        unreal.SystemLibrary.quit_editor()
+        return
     assert unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level(MAP), MAP
     wpl = unreal.WorldPartitionBlueprintLibrary
     wpl.load_actors([d.guid for d in wpl.get_actor_descs()])      # only loaded actors are found and hit by rays
