@@ -31,6 +31,8 @@
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
+static TAutoConsoleVariable<bool> CVarGod(TEXT("lab.god"), false, TEXT("Test: players feel hits but do not go down (also -LabGod)"));
+
 namespace
 {
 	struct FGun
@@ -900,7 +902,7 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	{
 		return;
 	}
-	if (FParse::Param(FCommandLine::Get(), TEXT("LabGod")) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+	if ((CVarGod.GetValueOnGameThread() || FParse::Param(FCommandLine::Get(), TEXT("LabGod"))) && Cast<APawn>(GetOwner())->IsPlayerControlled())
 	{
 		ClientHurt(-Dir);       // test: players feel the hit but do not go down (watch the enemies at work)
 		return;

@@ -20,8 +20,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_world_city as bwc  # noqa: E402
 
+ONLY = [n for n in os.environ.get("HELER_ONLY", "").split(",") if n]    # these models again, nothing placed (works as --cmd)
 SRC, BASE, TAG = ROOT / "unreal" / "export" / "heler", "/Game/Heist/Props", "lab_koop"
-MODELS = dict(sporttas="sporttas", lockpickset="lockpickset", betonschaar="betonschaar", bivakmuts_tafel="bivakmuts",
+MODELS = dict(sporttas="sporttas", tasbanden="sporttas", lockpickset="lockpickset", betonschaar="betonschaar", bivakmuts_tafel="bivakmuts",
               Bivakmuts_Pieter_Heist="bivakmuts", Bivakmuts_Anne_Heist="bivakmuts")
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -89,6 +90,8 @@ def models():
     d.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
     parent, out = None, {}
     for name, folder in MODELS.items():
+        if ONLY and name not in ONLY:
+            continue
         where = f"{BASE}/{folder}"
         rep = json.loads((SRC / f"{name}.json").read_text())
         if eal.does_asset_exist(f"{where}/SM_{name}"):
@@ -97,6 +100,9 @@ def models():
         slots = list(sm.get_editor_property("static_materials"))
         assert len(slots) == len(rep), f"{name}: {len(slots)} slots, {len(rep)} materials"
         for i, r in enumerate(rep):
+            if name == "tasbanden":                               # webbing out of the bag's own textures
+                slots[i].set_editor_property("material_interface", unreal.load_asset(f"{where}/MI_sporttas_0"))
+                continue
             tex = {k: texture(SRC / f, where, k) for k, f in r["tex"].items()}
             parent = parent or master(tex)
             mi = unreal.load_asset(f"{where}/MI_{name}_{i}") or tools.create_asset(f"MI_{name}_{i}", where, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
@@ -123,6 +129,8 @@ def main():
         sms = {n: unreal.load_asset(f"{BASE}/{d}/SM_{n}") for n, d in MODELS.items()}
     else:
         sms = models()
+    if ONLY:
+        return
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
     acts = eas.get_all_level_actors()

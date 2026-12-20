@@ -441,6 +441,15 @@ void ULabPlayerComponent::BuildGear()
 			M->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.012f, 0.012f, 0.013f));
 		}
 	}
+	// the shoulder straps of the bag he carries, over the jacket (Rafi 20-12: the bag floated behind him)
+	Straps = NewObject<UStaticMeshComponent>(C);
+	Straps->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Heist/Props/sporttas/SM_tasbanden.SM_tasbanden")));
+	Straps->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Straps->SetCastHiddenShadow(Carried != nullptr);
+	Straps->SetHiddenInGame(!Carried);
+	Straps->SetupAttachment(Visible, TEXT("spine_03"));
+	Straps->SetRelativeTransform(OnUprightBone(Visible, TEXT("spine_03"), FTransform::Identity));
+	Straps->RegisterComponent();
 	FString Officer = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_Politie_C
 	if (Officer.RemoveFromEnd(TEXT("_Politie_C")) && Officer.RemoveFromStart(TEXT("BP_")))
 	{
@@ -554,7 +563,7 @@ void ULabPlayerComponent::SlingRifle()
 	FLabGear& G = Gear[0];
 	// next to a bag on his back: upright behind the right shoulder, the magazine away from him, so the two do not go through
 	// each other (19-12)
-	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXZ(FVector(0.f, 0.12f, 1.f), FVector::ForwardVector).ToQuat(), FVector(-24.f, 20.f, -6.f)) : G.HolsterOffset;
+	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXZ(FVector(0.f, 0.12f, 1.f), FVector::ForwardVector).ToQuat(), FVector(-16.f, 20.f, 4.f)) : G.HolsterOffset;
 	const FVector Scale = G.Mesh->GetRelativeScale3D();
 	// the offset is for the rifle's middle (the mesh origin sits at the grip)
 	const FVector At = O.GetLocation() - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
@@ -741,6 +750,24 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			       Yaw.UnrotateVector(Head - C->GetActorLocation()).Y, Yaw.UnrotateVector(Head - C->GetActorLocation()).Z);
 		}
 	}
+	if (Carried != SeenCarried)
+	{
+		SeenCarried = Carried;
+		CarriedAt = GetWorld()->GetTimeSeconds();
+	}
+	if (HoldSince >= 0.f)
+	{
+		const APlayerController* PCH = C ? Cast<APlayerController>(C->GetController()) : nullptr;
+		const bool bDone = GetWorld()->GetTimeSeconds() - HoldSince >= 0.7f;
+		if (bDone || !Carried || !PCH || !PCH->IsInputKeyDown(FLabSettings::Key(TEXT("k_use"))))
+		{
+			HoldSince = -1.f;
+			if (bDone && Carried)
+			{
+				ServerPutDown();
+			}
+		}
+	}
 	// back against a wall the third person camera ends up inside the big bag: hide it for its owner until there is room (20-12)
 	if (const APlayerController* PCB = C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr; PCB && PCB->PlayerCameraManager)
 	{
@@ -763,6 +790,20 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			UE_LOG(LogTemp, Warning, TEXT("[yaw] fp %d control %.0f actor %.0f driver-root %.0f body-pelvis %.0f"), bFirstPerson,
 			       C->GetControlRotation().Yaw, C->GetActorRotation().Yaw,
 			       C->GetMesh()->GetSocketRotation(TEXT("root")).Yaw, Visible ? Visible->GetSocketRotation(TEXT("pelvis")).Yaw : 0.f);
+		}
+	}
+	// -LabTrack: ten times a second where the player (or his car) is, for a test that walks and drives by itself
+	static const bool bTrack = FParse::Param(FCommandLine::Get(), TEXT("LabTrack"));
+	if (bTrack)
+	{
+		static double NextTrack = 0.0;
+		const APlayerController* PCT = GetWorld()->GetFirstPlayerController();
+		if (const APawn* T = PCT ? PCT->GetPawn() : nullptr; T && FPlatformTime::Seconds() > NextTrack)
+		{
+			NextTrack = FPlatformTime::Seconds() + 0.1;
+			const ULabCombatComponent* K = T->FindComponentByClass<ULabCombatComponent>();
+			UE_LOG(LogTemp, Warning, TEXT("[track] %s %.0f %.0f %.0f yaw %.1f view %.1f speed %.0f down %d"), *T->GetName(), T->GetActorLocation().X, T->GetActorLocation().Y,
+			       T->GetActorLocation().Z, T->GetActorRotation().Yaw, PCT->GetControlRotation().Yaw, T->GetVelocity().Size2D(), K && K->IsDown());
 		}
 	}
 	if (C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && FParse::Param(FCommandLine::Get(), TEXT("LabRun")))
@@ -1439,7 +1480,43 @@ void ULabPlayerComponent::Interact()
 		B->Begin(Cast<APlayerController>(Owner() ? Owner()->GetController() : nullptr));
 		return;
 	}
+	// a short press never puts the bag down (20-12: a step too far from the loot and it lay on the floor): hold the key
+	if (const FString P = GetInteractPrompt(); Carried && (P.IsEmpty() || P == PutDownPrompt()))
+	{
+		HoldSince = GetWorld()->GetTimeSeconds();
+		return;
+	}
 	ServerInteract();     // the server decides, so two players cannot take the same bag
+}
+
+FString ULabPlayerComponent::PutDownPrompt()
+{
+	return FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use"))) + TEXT(": ") + FLabSettings::L(TEXT("hold to put bag down"), TEXT("ingedrukt houden: tas neerzetten"));
+}
+
+float ULabPlayerComponent::GetActionProgress() const
+{
+	const float Held = HoldSince >= 0.f ? GetWorld()->GetTimeSeconds() - HoldSince : 0.f;
+	return Held > 0.25f ? FMath::Min((Held - 0.25f) / 0.45f, 1.f) : ActionProgress;      // a tap shows no ring
+}
+
+void ULabPlayerComponent::ServerPutDown_Implementation()
+{
+	const ACharacter* C = Owner();
+	const ULabCombatComponent* K = C ? C->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	if (!C || !Carried || (K && K->IsDown()) || ActionLoot.IsValid() || ActionDoor.IsValid())
+	{
+		return;
+	}
+	// put it down in front of the feet
+	Carried->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	const FVector Feet = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight());
+	Carried->SetActorLocationAndRotation(Feet + C->GetActorForwardVector() * 70.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f));
+	AActor* Bag = Carried;
+	Carried = nullptr;
+	ShowBag(Bag);
+	SlingRifle();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] put down %s"), *Bag->GetName());
 }
 
 /** Rafi 19-12: what the fence sells, and his prices. */
@@ -1475,6 +1552,11 @@ int32 ULabPlayerComponent::WareInView() const
 			continue;
 		}
 		const float Dot = FVector::DotProduct((It->GetActorLocation() - Eye).GetSafeNormal(), Look);
+		if (!Carried && Dot > BestDot && It->Tags.Contains(FName("lab_pickup")) && !It->GetAttachParentActor())
+		{
+			Best = INDEX_NONE;      // a bag on the floor (just bought) is what he looks at: E picks it up
+			BestDot = Dot;
+		}
 		for (int32 i = 0; i < UE_ARRAY_COUNT(LabWares) && Dot > BestDot; ++i)
 		{
 			// already his: skipped, or it hides what lies beside it (20-12); his big bag he can take along in a new game
@@ -1752,7 +1834,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("pick up bag"), TEXT("tas oppakken"));
 		}
 	}
-	return Carried ? E(TEXT("put bag down"), TEXT("tas neerzetten")) : FString();
+	// only the first seconds (Rafi 16-12: it stayed on screen for as long as you carried the bag), and while you hold the key
+	return Carried && (HoldSince >= 0.f || GetWorld()->GetTimeSeconds() - CarriedAt < 4.f) ? PutDownPrompt() : FString();
 }
 
 void ULabPlayerComponent::ServerEnterCode_Implementation(AMuseumDoor* Door, const FString& Typed)
@@ -2079,15 +2162,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	}
 	if (Carried)
 	{
-		// put it down in front of the feet
-		Carried->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-		const FVector Feet = C->GetActorLocation() - FVector(0.f, 0.f, C->GetSimpleCollisionHalfHeight());
-		Carried->SetActorLocationAndRotation(Feet + C->GetActorForwardVector() * 70.f, FRotator(0.f, C->GetActorRotation().Yaw, 0.f));
-		AActor* Bag = Carried;
-		Carried = nullptr;
-		ShowBag(Bag);
-		SlingRifle();
-		return;
+		return;      // putting it down is holding the key (ServerPutDown)
 	}
 	AActor* Best = nullptr;
 	float BestD = Reach;
@@ -2110,7 +2185,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		const FVector Half = Box.GetExtent();
 		const FQuat Up = (Half.X > Half.Y ? FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector)
 			: FRotationMatrix::MakeFromYZ(FVector::UpVector, FVector::BackwardVector)).ToQuat();
-		const FVector At = FVector(-14.f - Half.Z, -3.f, -3.f) - Up.RotateVector(Box.GetCenter());
+		const FVector At = FVector(-9.f - Half.Z, -1.f, 7.f) - Up.RotateVector(Box.GetCenter());
 		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
 		Best->SetActorRelativeTransform(OnUprightBone(M, TEXT("spine_03"), FTransform(Up, At, Best->GetActorScale3D())));
 		Carried = Best;
@@ -2264,6 +2339,11 @@ void ULabPlayerComponent::ShowBag(AActor* Bag)
 	Bag->SetActorEnableCollision(Bag != Carried);
 	const ACharacter* C = Owner();
 	const bool bHide = Bag == Carried && ((bFirstPerson && FPArms) || bCamInBag) && C && C->IsLocallyControlled();
+	if (Straps)
+	{
+		Straps->SetHiddenInGame(!Carried || bHide);
+		Straps->SetCastHiddenShadow(Carried != nullptr);
+	}
 	for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Bag))
 	{
 		P->SetCastHiddenShadow(true);

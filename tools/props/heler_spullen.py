@@ -33,7 +33,7 @@ SHOTS = A[1].split(",") if len(A) > 1 and A[1] else ["tassen", "rug", "muts", "l
 NAME = A[2] if len(A) > 2 else "Bram"
 SAMPLES = int(A[3]) if len(A) > 3 else 128
 GAP = 0.0035                    # knit to skin
-BAG = 1.25                      # 0.61 -> 0.76 m long; the loot bag is 0.60
+BAG = 1.0                       # 0.63 m long, as the loot bag (Rafi 20-12: 0.79 was too big for his back)
 
 
 def glb(path):
@@ -350,6 +350,53 @@ def save(inp, path):
     return True
 
 
+# the shoulder straps as worn, one side: cm from spine_03 in "stands upright, X ahead, Z up" axes, from the top of the bag over
+# the shoulder, down the chest and under the arm back to the bag (set in the game on the jacket, 20-12)
+STRAP = ((-16, 7.5, 24), (-14, 8, 31), (-11.5, 9.5, 39), (-3, 10.5, 43.5), (6, 11, 40.5), (12, 11, 30), (14, 12, 16), (13, 15, 2), (7, 19, -6),
+         (-3, 19, -9), (-12, 14, -11), (-17, 11, -12))
+PAD = 0.62                      # the padded part ends at this share of the length, then plain webbing
+
+
+def straps(mat):
+    """Both straps as one mesh: a closed band along a smooth line, flat against the body, padded over the shoulder."""
+    P = np.array([STRAP[0], *STRAP, STRAP[-1]], float)
+    line = []
+    for a, b, c, d in zip(P, P[1:], P[2:], P[3:]):
+        for t in np.arange(8) / 8:
+            line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    line = np.array(line + [P[-1]])
+    far = np.concatenate([[0], np.linalg.norm(np.diff(line, axis=0), axis=1).cumsum()])
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    for side in (1, -1):
+        rings = []
+        for i, p in enumerate(line):
+            t = line[min(i + 1, len(line) - 1)] - line[max(i - 1, 0)]
+            t /= np.linalg.norm(t)
+            n = p - (0, 9, 8)                                   # away from the body: the middle of his shoulder and flank
+            n -= t * n.dot(t)
+            n /= np.linalg.norm(n)
+            x = float(np.clip((far[i] / far[-1] - PAD) / 0.04, 0, 1))
+            w, h = np.cross(t, n) * (2.6 - 1.2 * x), n * (0.6 - 0.35 * x)
+            ring = [p - w * 0.86 + h, p + w * 0.86 + h, p + w, p + w * 0.86 - h, p - w * 0.86 - h, p - w]
+            rings.append([bm.verts.new(Vector(q * (1, side, 1)) / 100) for q in ring])
+        for i, (a, b) in enumerate(zip(rings, rings[1:])):
+            for k in range(6):
+                q = (a[k], a[(k + 1) % 6], b[(k + 1) % 6], b[k])
+                f = bm.faces.new(q if side > 0 else q[::-1])
+                f.smooth = True
+                for lo, (u, j) in zip(f.loops if side > 0 else reversed(f.loops), ((k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1))):
+                    v = far[j] / 40 % 2                          # there and back over the webbing in the bag's own texture
+                    lo[uv].uv = (0.575 + 0.05 * abs(1 - u / 3), 0.03 + 0.32 * min(v, 2 - v))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("tasbanden")
+    bm.to_mesh(me)
+    me.materials.append(mat)
+    o = bpy.data.objects.new("tasbanden", me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
 def export(o, name):
     out = ROOT / "unreal" / "export" / "heler"
     out.mkdir(parents=True, exist_ok=True)
@@ -397,6 +444,7 @@ def main():
     if "tassen" in SHOTS:
         if "export" in SHOTS:
             export(bag, "sporttas")
+            export(straps(bag.data.materials[0]), "tasbanden")
         bag.location, old.location = (0.42, 0, 0), (-0.40, 0, 0)
         bpy.context.view_layer.update()
         shot("tassen_naast_elkaar", (0.03, 0, 0.17), (-0.15, -1, 0.35), 1.85, [bag, old])

@@ -21,6 +21,7 @@
 #include "LabPlayerComponent.h"
 #include "LabSwimComponent.h"
 #include "PasserbySubsystem.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Components/CapsuleComponent.h"
 #include "LabSettings.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -76,6 +77,12 @@ void ALabCar::Build()
 		Body->SetStaticMesh(BodyMesh);
 	}
 	Body->SetMassOverrideInKg(NAME_None, MassKg, true);
+	// sheet metal slides: with the default 0.7 a car between a house and a lamp post held itself fast, also in reverse (20-12)
+	UPhysicalMaterial* Metal = NewObject<UPhysicalMaterial>(this);
+	Metal->Friction = Metal->StaticFriction = 0.15f;
+	Metal->bOverrideFrictionCombineMode = true;
+	Metal->FrictionCombineMode = EFrictionCombineMode::Min;
+	Body->SetPhysMaterialOverride(Metal);
 	// low centre of mass: a real car does not roll over in every corner
 	Body->SetCenterOfMass(FVector(0.f, 0.f, -25.f));
 	for (UStaticMeshComponent* W : Wheels)
@@ -460,7 +467,10 @@ void ALabCar::Tick(float Dt)
 	}
 	if (LocalPC.IsValid())
 	{
-		Arm->SetWorldRotation(LocalPC->GetControlRotation());     // mouse look: the player's own look input turns it
+		FRotator Look = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
+		Look.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
+		LocalPC->SetControlRotation(Look);
+		Arm->SetWorldRotation(Look);
 		if (!HasAuthority())
 		{
 			ServerDrive(Throttle, Steer, bHandbrake);              // every frame: a lost packet must not leave the gas stuck

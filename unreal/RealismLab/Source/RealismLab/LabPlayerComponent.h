@@ -131,13 +131,17 @@ private:
 	void ToggleMap();
 	UFUNCTION(Server, Reliable) void ServerSetInHand(int32 Index);
 	UFUNCTION(Server, Reliable) void ServerInteract();
+	UFUNCTION(Server, Reliable) void ServerPutDown();
+	static FString PutDownPrompt();
+	float HoldSince = -1.f, CarriedAt = -100.f;      // this machine only: the use key held to put the bag down
+	TWeakObjectPtr<AActor> SeenCarried;
 public:
 	/** Rafi 1-12: the code typed on a museum door's keypad (ULabKeypadWidget). */
 	UFUNCTION(Server, Reliable) void ServerEnterCode(class AMuseumDoor* Door, const FString& Typed);
 	/** The highest access card the player carries (0 = none); museum staff doors want a level. */
 	int32 GetCardLevel() const { return CardLevel; }
 	/** Heist step 3: 0..1 while taking loot (E held still), -1 otherwise; euros in the bag on his back. */
-	float GetActionProgress() const { return ActionProgress; }
+	float GetActionProgress() const;
 	/** Server: at the chain of the back gate with his bolt cutters now, or less than Secs ago (an offence by day too). */
 	bool CutChain(float Secs) const { return LastCutting >= 0.f && GetWorld()->GetTimeSeconds() - LastCutting < Secs; }
 	int32 GetBagValue() const { return BagValue; }
@@ -173,6 +177,7 @@ private:
 
 	UPROPERTY() TArray<FLabGear> Gear;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Belt;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Straps;
 	UPROPERTY() TObjectPtr<UMaterialInterface> LeatherBase;
 	UPROPERTY() TObjectPtr<AActor> Body;
 	UPROPERTY() TArray<TObjectPtr<UPrimitiveComponent>> HeadParts;

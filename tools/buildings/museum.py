@@ -529,6 +529,8 @@ def staff_door(b, m, f, uc):
     b.fbox("Staff_sign", f, d + 0.25, d + 0.65, -0.02, 0.0, 1.9, 2.2, m.white)
     # the pit behind it: a landing at street level and steps up to the bel-etage (the locker room)
     b.fbox("Staff_floor", f, a - 0.6, d + 0.6, T, T + 3.0, -0.1, 0.02, m.floor)
+    # in the thickness of the wall: without it a 17 cm slot, he fell in and stuck fast on his way out (20-12)
+    b.fbox("Staff_sill", f, a, d, 0.0, T, -0.1, 0.02, m.steel)
     n = 6
     for k in range(n):
         b.fbox("Staff_stair", f, a - 0.6, d + 0.6, T + 1.2 + k * 0.3, T + 3.0, 0.0, PL * (k + 1) / n, m.floor)

@@ -81,6 +81,7 @@ TArray<FVector> ALabEnemyController::FindWay(const UWorld* World, const FVector&
 	Open.HeapPush(TPair<float, int32>(0.f, 0), Less);
 	int32 Best = 0;
 	float BestD = FVector::Dist(Start, Goal);
+	int32 BestAt = 0;             // how far the search was when it last came closer
 	const FCollisionShape Body = FCollisionShape::MakeCapsule(Radius, 60.f);
 	while (Open.Num() > 0 && Nodes.Num() < MaxNodes)
 	{
@@ -98,8 +99,11 @@ TArray<FVector> ALabEnemyController::FindWay(const UWorld* World, const FVector&
 		{
 			BestD = D;
 			Best = U;
+			BestAt = Nodes.Num();
 		}
-		if (D < Cell * 1.5f)
+		// close, and nothing closer since: the goal itself is out of reach (a plinth, a case). Looking on through the whole
+		// museum froze the game for 0.4 s (20-12)
+		if (D < Cell * 1.5f || Nodes.Num() - BestAt > (BestD < 1500.f ? 2500 : 8000))
 		{
 			break;
 		}
@@ -310,8 +314,12 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 					FCollisionShape::MakeCapsule(30.f, 60.f), BQ);
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s stuck at %s, %.1f m to the next point, against %s %s"), *Me->GetName(), *Me->GetActorLocation().ToCompactString(),
 					To.Size2D() / 100.f, *GetNameSafe(B.GetActor()), *GetNameSafe(B.GetComponent()));
-				SearchPath = FindWay(GetWorld(), Me->GetActorLocation(), bOnPath ? SearchGoal : LastSeen);
-				SearchGoal = bOnPath ? SearchGoal : LastSeen;
+				// a colleague in his way: FindWay looks past people and gave the same way every time (0.3 s each, 20-12): skip this point
+				if (!bOnPath || !Cast<ACharacter>(B.GetActor()))
+				{
+					SearchPath = FindWay(GetWorld(), Me->GetActorLocation(), bOnPath ? SearchGoal : LastSeen);
+					SearchGoal = bOnPath ? SearchGoal : LastSeen;
+				}
 				bHasLastSeen = false;
 			}
 			if (!bHasLastSeen)
