@@ -464,8 +464,9 @@ def furnish(ox, m, coll):
     p("sofa_02", 6.3, 2.8, g, -90.0)
     p("modern_coffee_table_01", 4.4, 2.8, g, 90.0)
     wl = 1.95 if GANG else IN0                  # the woonkamer's left wall: the gang wall with --gang
-    p("modern_wooden_cabinet", wl + 0.28, 3.4, g, 90.0)
-    p("television_02", wl + 0.35, 3.4, g + 0.68, 90.0)
+    # between the door (to y 2.85) and the back wall: at its full 2.36 m it stood across the door (20-12, wereld_tvkast.py)
+    p("modern_wooden_cabinet", wl + 0.28, 3.59, g, 90.0, 0.41)
+    p("television_02", wl + 0.35, 3.59, g + 0.415, 90.0)
     p("ArmChair_01", 4.8, 0.95, g, 200.0)
     p("potted_plant_02", 6.35, 0.8, g)
     if not GANG:                                # with --gang that spot is the cross hall

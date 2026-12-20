@@ -169,7 +169,9 @@ void ULabPlayerComponent::BeginPlay()
 	}
 	if (!BodyClass)
 	{
-		BodyClass = LoadClass<AActor>(nullptr, TEXT("/Game/MetaHumans/Pieter_Heist/BP_Pieter_Heist.BP_Pieter_Heist_C"));
+		FString Name = TEXT("Pieter_Heist");
+		FParse::Value(FCommandLine::Get(), TEXT("LabBody="), Name);      // tests: -LabBody=Anne_Heist
+		BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
 	}
 	SpawnBody();
 	BuildGear();
@@ -1349,13 +1351,25 @@ void ULabPlayerComponent::ServerSetInHand_Implementation(int32 Index)
 	UpdateStrafe();
 }
 
+bool ULabPlayerComponent::NoWallTo(const AActor* A, const FVector& At, float Slack) const
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	FCollisionQueryParams Q(TEXT("NoWall"), true, P);
+	Q.AddIgnoredActor(Body);
+	Q.AddIgnoredActor(Carried);
+	FHitResult H;
+	return P && (!GetWorld()->LineTraceSingleByChannel(H, P->GetPawnViewLocation(), At, ECC_Visibility, Q) || H.GetActor() == A
+		|| FVector::Dist(H.ImpactPoint, At) < Slack);
+}
+
 ALabPlanBoard* ULabPlayerComponent::BoardInView() const
 {
 	const APawn* P = Cast<APawn>(GetOwner());
 	for (TActorIterator<ALabPlanBoard> It(GetWorld()); P && It; ++It)
 	{
 		const FVector To = It->GetActorLocation() - P->GetPawnViewLocation();
-		if (To.Size() < 260.f && FVector::DotProduct(To.GetSafeNormal(), P->GetBaseAimRotation().Vector()) > 0.75f)
+		if (To.Size() < 260.f && FVector::DotProduct(To.GetSafeNormal(), P->GetBaseAimRotation().Vector()) > 0.75f
+			&& NoWallTo(*It, It->GetActorLocation(), 5.f))      // 20-12: it opened through the hallway wall
 		{
 			return *It;
 		}
@@ -1560,7 +1574,7 @@ int32 ULabPlayerComponent::WareInView() const
 		for (int32 i = 0; i < UE_ARRAY_COUNT(LabWares) && Dot > BestDot; ++i)
 		{
 			// already his: skipped, or it hides what lies beside it (20-12); his big bag he can take along in a new game
-			if (It->Tags.Contains(FName(LabWares[i].Tag)) && !(Owns(i) && (i != WareBigBag || BigBag)))
+			if (It->Tags.Contains(FName(LabWares[i].Tag)) && !(Owns(i) && (i != WareBigBag || BigBag)) && NoWallTo(*It, It->GetComponentsBoundingBox().GetCenter(), 60.f))
 			{
 				Best = i;
 				BestDot = Dot;
@@ -1799,7 +1813,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	{
 		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
-			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
+			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach
+				&& NoWallTo(*It, It->GetComponentsBoundingBox().GetCenter(), 60.f))
 			{
 				return E(TEXT("sell the loot"), TEXT("buit verkopen"));
 			}
@@ -1874,7 +1889,8 @@ void ULabPlayerComponent::ClientNotice_Implementation(const FString& Text)
 	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
 	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
 	{
-		H->ShowNotice(FLabSettings::Local(Text));
+		const FString T = FLabSettings::Local(Text);
+		H->ShowNotice(T, T.Len() * 0.12f);      // time to read it: what the fence pays was gone after 4 s
 	}
 }
 
@@ -2122,7 +2138,8 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		int32* V = HS ? HS->BagValue.Find(TObjectKey<AActor>(Carried)) : nullptr;
 		for (TActorIterator<AActor> It(GetWorld()); It && V && *V > 0; ++It)
 		{
-			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
+			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach
+				&& NoWallTo(*It, It->GetComponentsBoundingBox().GetCenter(), 60.f))
 			{
 				// everyone who was in on it gets the same part, wherever he is now (Rafi 20-12)
 				TArray<ULabPlayerComponent*> Sharers = {this};

@@ -270,7 +270,13 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     wijk liepen op de spelkaart door over de grachten eromheen: drie bruggen die er niet zijn (`make_world_map.py`).
 72. **Videogeheugen (gemeten 20-12, 8 GB-kaart, budget 5,8 GB):** Nanite-pool 1088 MB, TSR-geschiedenis 193 MB, haar 312 MB, texturen 1,2 GB.
     Live getest: `r.Nanite.Streaming.StreamingPoolSize 512` en `r.TSR.History.ScreenPercentage 100` geven 0,6-1 GB minder, geen rode
-    waarschuwing en 4-14 fps meer, zonder zichtbaar verschil op 3 plekken. Nog niet in DefaultEngine.ini gezet.
+    waarschuwing en 4-14 fps meer, zonder zichtbaar verschil op 3 plekken. Staat nu in DefaultEngine.ini. Voor/na op 9 vaste plekken:
+    350-530 MB minder, gemiddeld 3-10 fps erbij (hal met politie 63 -> 84, maar daar staan de agenten elke keer anders), rode waarschuwing
+    van 4 plekken naar 0. Haperingen tijdens het rijden (127 ms) blijven ook met vrij geheugen; oorzaak nog niet gemeten.
+73. **Loop ook het laatste stuk zelf (20-12):** alle verkooptests begonnen in de woonkamer van de basis, dus niemand zag dat de tv-kast
+    (2,36 m) 63 cm van de deur ernaartoe dichtzette (`wereld_tvkast.py`, `basis.py`). "E" op afstand alleen werkt door muren heen:
+    `NoWallTo` voor planbord, heler en zijn spullen. De tasbanden (SM_tasbanden) passen alleen Pieter; bij Anne steken ze ~10 cm uit
+    (`-LabBody=Anne_Heist` om te testen).
 
 ## Niveau 0 – Lookdev-testscène
 

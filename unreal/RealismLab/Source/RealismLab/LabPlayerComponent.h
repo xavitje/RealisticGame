@@ -167,6 +167,8 @@ private:
 	double NextScout = 0.0;
 	/** The plan board, when you stand in front of it and look at it. */
 	class ALabPlanBoard* BoardInView() const;
+	/** No wall between the eyes and At (a hit on A itself or within Slack cm of At is fine). */
+	bool NoWallTo(const AActor* A, const FVector& At, float Slack) const;
 	UFUNCTION(Server, Reliable) void ServerSetAiming(bool bOn);
 	UFUNCTION() void OnRep_Aiming();
 	bool GetSampleFlag(const TCHAR* Prefix) const;
