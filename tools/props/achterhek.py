@@ -56,10 +56,12 @@ class Part:
     def __init__(self, name):
         self.name, self.bm, self.mats = name, bmesh.new(), []
 
-    def add(self, tmp, m, M=Matrix()):
+    def add(self, tmp, m, M=Matrix(), smooth=True):
         if m not in self.mats:
             self.mats.append(m)
         tmp.transform(M)
+        for e in tmp.edges:                             # not me.set_sharp_from_angle: that makes the flat faces smooth again
+            e.smooth = e.calc_face_angle(0) < math.radians(50)
         me = bpy.data.meshes.new("t")
         tmp.to_mesh(me)
         tmp.free()
@@ -68,7 +70,7 @@ class Part:
         bpy.data.meshes.remove(me)
         self.bm.faces.ensure_lookup_table()
         for f in self.bm.faces[n:]:
-            f.material_index, f.smooth = self.mats.index(m), True
+            f.material_index, f.smooth = self.mats.index(m), smooth
 
     def box(self, lo, hi, m, bevel=0.002, M=Matrix()):
         t = bmesh.new()
@@ -78,7 +80,7 @@ class Part:
             v.co = Vector((lo[i] + (v.co[i] + 0.5) * (hi[i] - lo[i]) for i in range(3)))
         if bevel:
             bmesh.ops.bevel(t, geom=t.edges[:], offset=bevel, segments=1, affect="EDGES", profile=0.5)
-        self.add(t, m, M)
+        self.add(t, m, M, False)                        # square tube: its bevels must not shade round
 
     def cyl(self, at, r, h, m, axis="Z", segs=20, bevel=0.0015):
         t = bmesh.new()
@@ -118,7 +120,6 @@ class Part:
         self.bm.to_mesh(me)
         for m in self.mats:
             me.materials.append(mat(m))
-        me.set_sharp_from_angle(angle=math.radians(50))
         uv = me.uv_layers.new(name="UV")                # box projection in metres
         for p in me.polygons:
             n = p.normal
