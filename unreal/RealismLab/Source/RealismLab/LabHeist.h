@@ -51,7 +51,7 @@ public:
 	bool IsAlarm() const { return bAlarm; }
 	/** Seconds until the police are at the museum (0 when no alarm or already there). */
 	float PoliceIn() const;
-	const FString& GetAlarmWhy() const { return AlarmWhy; }
+	FString GetAlarmWhy() const;
 
 	/** Rafi 12-12 plan: night (museum closed) = everyone in it is trespassing. Day visiting comes in step 5. */
 	UPROPERTY(EditAnywhere, Replicated, Category = "Heist") bool bMuseumClosed = true;
@@ -84,6 +84,8 @@ public:
 	TMap<TObjectKey<AActor>, int32> BagValue;
 	/** Server: how many pieces are in it (a normal bag holds 4, the big one 8). */
 	TMap<TObjectKey<AActor>, int32> BagPieces;
+	/** Server: who was in the game when loot was taken (by name: someone who drops out and rejoins still counts). They share equally (Rafi 20-12). */
+	TSet<FString> Crew;
 	/** After dark: the night lights are on. */
 	bool IsNight() const { return bNightLights; }
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */

@@ -563,3 +563,34 @@ FSlateFontInfo LabStyle::Font(EWeight W, float Size)
 	}
 	return FSlateFontInfo(Fonts[W], Size);
 }
+
+FString FLabSettings::Local(const FString& Text)
+{
+	FString Out;
+	int32 At = 0;
+	while (At < Text.Len())
+	{
+		const int32 B = Text.Find(TEXT("\x02"), ESearchCase::CaseSensitive, ESearchDir::FromStart, At);
+		const int32 M = B < 0 ? -1 : Text.Find(TEXT("\x03"), ESearchCase::CaseSensitive, ESearchDir::FromStart, B);
+		const int32 E = M < 0 ? -1 : Text.Find(TEXT("\x04"), ESearchCase::CaseSensitive, ESearchDir::FromStart, M);
+		if (E < 0)
+		{
+			break;
+		}
+		Out += Text.Mid(At, B - At) + (Dutch() ? Text.Mid(M + 1, E - M - 1) : Text.Mid(B + 1, M - B - 1));
+		At = E + 1;
+	}
+	return Out + Text.Mid(At);
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLabLanguageTest, "Lab.Language", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+bool FLabLanguageTest::RunTest(const FString&)
+{
+	const FString Sent = FString::Printf(TEXT("%s: EUR %d (%s)"), *FLabSettings::Both(TEXT("Bought"), TEXT("Gekocht")), 5, *FLabSettings::Both(TEXT("bag"), TEXT("tas")));
+	TestEqual(TEXT("own language"), FLabSettings::Local(Sent), FString(FLabSettings::Dutch() ? TEXT("Gekocht: EUR 5 (tas)") : TEXT("Bought: EUR 5 (bag)")));
+	TestEqual(TEXT("plain text"), FLabSettings::Local(TEXT("plain")), FString(TEXT("plain")));
+	return true;
+}
+#endif

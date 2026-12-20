@@ -124,7 +124,7 @@ AMuseumGate::AMuseumGate()
 	Kind = EMuseumDoorKind::Hinged;
 	OpenAngle = -95.f;          // into the yard
 	Speed = 0.5f;
-	Reach = 170.f;
+	Reach = 230.f;       // the middle of 4 m of gate: at 170 you stood before it and E put your bag down instead
 	Leaf2 = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Leaf2"));
 	Chain = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Chain"));
 	ChainFloor = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChainFloor"));

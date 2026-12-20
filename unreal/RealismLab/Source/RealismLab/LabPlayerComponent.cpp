@@ -9,6 +9,8 @@
 #include "ContentStreaming.h"
 #include "RHI.h"
 #include "LabSwimComponent.h"
+#include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -91,6 +93,16 @@ namespace
 		const FQuat Q = FRotator(0.f, 90.f, 0.f).Quaternion();
 		return FTransform(Q * Offset.GetRotation(), B.GetLocation() + Q.RotateVector(Offset.GetLocation()), Offset.GetScale3D()) * B.Inverse();
 	}
+}
+
+static FString Euros(int32 N)      // € 2.400.000, as in the HUD
+{
+	FString S = FString::FromInt(N);
+	for (int32 At = S.Len() - 3; At > 0; At -= 3)
+	{
+		S.InsertAt(At, TEXT('.'));
+	}
+	return TEXT("\u20AC ") + S;
 }
 
 ULabPlayerComponent::ULabPlayerComponent()
@@ -727,6 +739,17 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			const FVector Rel = Yaw.UnrotateVector(FirstCam->GetActorLocation() - C->GetActorLocation());
 			UE_LOG(LogTemp, Warning, TEXT("[cam] side %.1f up %.1f head side %.1f up %.1f"), Rel.Y, Rel.Z,
 			       Yaw.UnrotateVector(Head - C->GetActorLocation()).Y, Yaw.UnrotateVector(Head - C->GetActorLocation()).Z);
+		}
+	}
+	// back against a wall the third person camera ends up inside the big bag: hide it for its owner until there is room (20-12)
+	if (const APlayerController* PCB = C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr; PCB && PCB->PlayerCameraManager)
+	{
+		const float Away = FVector::Dist2D(PCB->PlayerCameraManager->GetCameraLocation(), C->GetActorLocation());
+		const bool bIn = Carried && !bFirstPerson && Away < (bCamInBag ? 125.f : 110.f);
+		if (bIn != bCamInBag)
+		{
+			bCamInBag = bIn;
+			ShowBag(Carried);
 		}
 	}
 	if (C && FParse::Param(FCommandLine::Get(), TEXT("LabDebugYaw")))
@@ -1454,15 +1477,15 @@ int32 ULabPlayerComponent::WareInView() const
 		const float Dot = FVector::DotProduct((It->GetActorLocation() - Eye).GetSafeNormal(), Look);
 		for (int32 i = 0; i < UE_ARRAY_COUNT(LabWares) && Dot > BestDot; ++i)
 		{
-			if (It->Tags.Contains(FName(LabWares[i].Tag)))
+			// already his: skipped, or it hides what lies beside it (20-12); his big bag he can take along in a new game
+			if (It->Tags.Contains(FName(LabWares[i].Tag)) && !(Owns(i) && (i != WareBigBag || BigBag)))
 			{
 				Best = i;
 				BestDot = Dot;
 			}
 		}
 	}
-	// already his: nothing to do here, except taking his big bag along in a new game
-	return Best != INDEX_NONE && Owns(Best) && (Best != WareBigBag || BigBag) ? INDEX_NONE : Best;
+	return Best;
 }
 
 void ULabPlayerComponent::Buy(int32 Ware)
@@ -1473,13 +1496,13 @@ void ULabPlayerComponent::Buy(int32 Ware)
 	{
 		if (Saldo < W.Price)
 		{
-			ClientNotice(FString::Printf(TEXT("%s: EUR %d (%s EUR %d)"), *FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")), W.Price, *FLabSettings::L(TEXT("you have"), TEXT("je hebt")), Saldo));
+			ClientNotice(FString::Printf(TEXT("%s: %s (%s %s)"), *FLabSettings::Both(TEXT("Not enough money"), TEXT("Te weinig geld")), *Euros(W.Price), *FLabSettings::Both(TEXT("you have"), TEXT("je hebt")), *Euros(Saldo)));
 			return;
 		}
 		Saldo -= W.Price;
 		Owned |= 1 << Ware;
 		ClientSaveSaldo(Saldo, Owned);
-		ClientNotice(FString::Printf(TEXT("%s: %s.  %s EUR %d"), *FLabSettings::L(TEXT("Bought"), TEXT("Gekocht")), *FLabSettings::L(W.En, W.Nl), *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), Saldo));
+		ClientNotice(FString::Printf(TEXT("%s: %s.  %s %s"), *FLabSettings::Both(TEXT("Bought"), TEXT("Gekocht")), *FLabSettings::Both(W.En, W.Nl), *FLabSettings::Both(TEXT("Balance"), TEXT("Saldo")), *Euros(Saldo)));
 		UE_LOG(LogTemp, Warning, TEXT("[heist] %s bought %s for EUR %d (balance %d)"), *C->GetName(), W.En, W.Price, Saldo);
 	}
 	if (Ware == WareBigBag && !BigBag)
@@ -1501,15 +1524,15 @@ void ULabPlayerComponent::ServerToggleMask_Implementation()
 {
 	if (!Owns(WareMask))
 	{
-		ClientNotice(FLabSettings::L(TEXT("You have no balaclava. The fence sells them"), TEXT("Je hebt geen bivakmuts. De heler verkoopt ze")));
+		ClientNotice(FLabSettings::Both(TEXT("You have no balaclava. The fence sells them"), TEXT("Je hebt geen bivakmuts. De heler verkoopt ze")));
 		return;
 	}
 	bMasked = !bMasked;
 	OnRep_Masked();
 	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
-	ClientNotice(!bMasked ? FLabSettings::L(TEXT("Balaclava off"), TEXT("Bivakmuts af"))
-		: HS && !HS->bMuseumClosed ? FLabSettings::L(TEXT("Balaclava on: guards find that suspicious by day"), TEXT("Bivakmuts op: overdag vinden bewakers dat verdacht"))
-		: FLabSettings::L(TEXT("Balaclava on"), TEXT("Bivakmuts op")));
+	ClientNotice(!bMasked ? FLabSettings::Both(TEXT("Balaclava off"), TEXT("Bivakmuts af"))
+		: HS && !HS->bMuseumClosed ? FLabSettings::Both(TEXT("Balaclava on: guards find that suspicious by day"), TEXT("Bivakmuts op: overdag vinden bewakers dat verdacht"))
+		: FLabSettings::Both(TEXT("Balaclava on"), TEXT("Bivakmuts op")));
 }
 
 void ULabPlayerComponent::OnRep_Masked()
@@ -1607,7 +1630,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		const FVector To = It->GetActorLocation() - C->GetActorLocation();
 		// (not once the alarm is on: then he is fighting you, not walking his round)
-		if (GK && !GK->IsDown() && !(HSa && HSa->IsAlarm()) && To.Size2D() < 160.f && FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f)
+		if (GK && !GK->IsDown() && !(HSa && HSa->IsAlarm()) && To.Size2D() < 160.f && FVector::DotProduct(C->GetBaseAimRotation().Vector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f
+			&& FVector::DotProduct(It->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f)
 		{
 			return E(TEXT("take down"), TEXT("uitschakelen"));
 		}
@@ -1706,8 +1730,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		{
 			return E(TEXT("take your big bag"), TEXT("je grote tas pakken"));
 		}
-		return Saldo >= Ware.Price ? E(*FString::Printf(TEXT("buy %s (EUR %d)"), Ware.En, Ware.Price), *FString::Printf(TEXT("%s kopen (EUR %d)"), Ware.Nl, Ware.Price))
-			: FString::Printf(TEXT("%s: EUR %d (%s EUR %d)"), *FLabSettings::L(Ware.En, Ware.Nl), Ware.Price, *FLabSettings::L(TEXT("you have"), TEXT("je hebt")), Saldo);
+		return Saldo >= Ware.Price ? E(*FString::Printf(TEXT("buy %s (%s)"), Ware.En, *Euros(Ware.Price)), *FString::Printf(TEXT("%s kopen (%s)"), Ware.Nl, *Euros(Ware.Price)))
+			: FString::Printf(TEXT("%s: %s (%s %s)"), *FLabSettings::L(Ware.En, Ware.Nl), *Euros(Ware.Price), *FLabSettings::L(TEXT("you have"), TEXT("je hebt")), *Euros(Saldo));
 	}
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
@@ -1767,7 +1791,7 @@ void ULabPlayerComponent::ClientNotice_Implementation(const FString& Text)
 	const APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
 	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
 	{
-		H->ShowNotice(Text);
+		H->ShowNotice(FLabSettings::Local(Text));
 	}
 }
 
@@ -1812,7 +1836,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		if (GK && GK->IsDown() && GL && GL->CardLevel > 0 && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
 		{
 			CardLevel = FMath::Max(CardLevel, GL->CardLevel);
-			ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::L(TEXT("Guard's pass taken, level"), TEXT("Pasje van de bewaker gepakt, niveau")), GL->CardLevel));
+			ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::Both(TEXT("Guard's pass taken, level"), TEXT("Pasje van de bewaker gepakt, niveau")), GL->CardLevel));
 			GL->CardLevel = 0;
 			return;
 		}
@@ -1845,18 +1869,18 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			if (!HS->bCamerasOff)
 			{
 				HS->bCamerasOff = true;
-				ClientNotice(FLabSettings::L(TEXT("Cameras switched off - the monitors go black"), TEXT("Camera's uit - de monitoren gaan op zwart")));
+				ClientNotice(FLabSettings::Both(TEXT("Cameras switched off - the monitors go black"), TEXT("Camera's uit - de monitoren gaan op zwart")));
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s switched the cameras off"), *C->GetName());
 			}
 			else if (CardLevel >= 2)
 			{
 				HS->bAlarmOff = true;
-				ClientNotice(FLabSettings::L(TEXT("Alarm switched off - the case sensors are dead"), TEXT("Alarm uit - de sensoren van de vitrines zijn dood")));
+				ClientNotice(FLabSettings::Both(TEXT("Alarm switched off - the case sensors are dead"), TEXT("Alarm uit - de sensoren van de vitrines zijn dood")));
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s switched the alarm off"), *C->GetName());
 			}
 			else
 			{
-				ClientNotice(FLabSettings::L(TEXT("Alarm panel: keycard level 2 needed"), TEXT("Alarmpaneel: pasje niveau 2 nodig")));
+				ClientNotice(FLabSettings::Both(TEXT("Alarm panel: keycard level 2 needed"), TEXT("Alarmpaneel: pasje niveau 2 nodig")));
 			}
 			return;
 		}
@@ -1872,7 +1896,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		if (ALabHeistState* H = ALabHeistState::Get(GetWorld()); H && H->CanMark(*It))
 		{
 			H->MarkGetaway(*It);
-			ClientNotice(FLabSettings::L(TEXT("This is the getaway car - it is on the plan board"), TEXT("Dit is de vluchtauto - hij staat op het planbord")));
+			ClientNotice(FLabSettings::Both(TEXT("This is the getaway car - it is on the plan board"), TEXT("Dit is de vluchtauto - hij staat op het planbord")));
 			return;
 		}
 		if (It->Enter(C))
@@ -1889,12 +1913,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		}
 		if (!Carried)
 		{
-			ClientNotice(FLabSettings::L(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig")));
+			ClientNotice(FLabSettings::Both(TEXT("You need a bag for this"), TEXT("Hier heb je een tas voor nodig")));
 			return;
 		}
 		if (IsBagFull())
 		{
-			ClientNotice(FLabSettings::L(TEXT("The bag is full"), TEXT("De tas is vol")));
+			ClientNotice(FLabSettings::Both(TEXT("The bag is full"), TEXT("De tas is vol")));
 			return;
 		}
 		ActionLoot = *It;
@@ -1903,7 +1927,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		ALabHeistState* HS = ALabHeistState::Get(GetWorld());
 		if (HS && It->bAlarmed && HS->bMuseumClosed && !HS->bAlarmOff)
 		{
-			HS->RaiseAlarm(FLabSettings::L(TEXT("A case sensor went off"), TEXT("Het alarm van een vitrine gaat af")));
+			HS->RaiseAlarm(FLabSettings::Both(TEXT("A case sensor went off"), TEXT("Het alarm van een vitrine gaat af")));
 		}
 		return;
 	}
@@ -1918,7 +1942,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		}
 		if (D->NeedsCutter() && !Owns(WareCutter))
 		{
-			ClientNotice(FLabSettings::L(TEXT("You need bolt cutters"), TEXT("Je hebt een betonschaar nodig")));
+			ClientNotice(FLabSettings::Both(TEXT("You need bolt cutters"), TEXT("Je hebt een betonschaar nodig")));
 			return;
 		}
 		if (!D->IsOpen() && (D->NeedsLockpick() || D->NeedsCutter()))
@@ -1938,7 +1962,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		}
 		if (!D->IsOpen() && D->GetCardLevel() > CardLevel)
 		{
-			ClientNotice(FLabSettings::L(TEXT("Keycard needed (level %d)"), TEXT("Pasje nodig (niveau %d)")).Replace(TEXT("%d"), *FString::FromInt(D->GetCardLevel())));
+			ClientNotice(FLabSettings::Both(TEXT("Keycard needed (level %d)"), TEXT("Pasje nodig (niveau %d)")).Replace(TEXT("%d"), *FString::FromInt(D->GetCardLevel())));
 			return;
 		}
 		if (!D->IsOpen() && D->NeedsCode())
@@ -1946,7 +1970,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			// Rafi 1-12: a guard's card opens the keypad doors too (swiped over the reader); otherwise type the code
 			if (CardLevel > 0 && D->EnterCode(D->Code))
 			{
-				ClientNotice(FLabSettings::L(TEXT("Card scanned - the door opens"), TEXT("Pas gescand - de deur gaat open")));
+				ClientNotice(FLabSettings::Both(TEXT("Card scanned - the door opens"), TEXT("Pas gescand - de deur gaat open")));
 				return;
 			}
 			ClientOpenKeypad(D);
@@ -1970,12 +1994,13 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		const AMuseumDoor* Near = nullptr;
 		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
 		{
-			if (D->NeedsCode() && (!Near || FVector::Dist(D->GetActorLocation(), From) < FVector::Dist(Near->GetActorLocation(), From)))
+			// on this floor only: a keypad door upstairs lay nearer than the staff door (20-12)
+			if (D->NeedsCode() && FMath::Abs(D->GetActorLocation().Z - From.Z) < 350.f && (!Near || FVector::Dist(D->GetActorLocation(), From) < FVector::Dist(Near->GetActorLocation(), From)))
 			{
 				Near = *D;
 			}
 		}
-		ClientNotice(Near ? FLabSettings::L(TEXT("The note says: "), TEXT("Op het briefje staat: ")) + Near->Code : FLabSettings::L(TEXT("An empty note"), TEXT("Een leeg briefje")));
+		ClientNotice(Near ? FLabSettings::Both(TEXT("The note says: "), TEXT("Op het briefje staat: ")) + Near->Code : FLabSettings::Both(TEXT("An empty note"), TEXT("Een leeg briefje")));
 		if (ALabHeistState* HS = ALabHeistState::Get(GetWorld()))
 		{
 			HS->AddNote(*It);      // the notice above stays: it has the code
@@ -2003,7 +2028,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		It->SetReplicates(true);      // a placed mesh does not: the other players kept seeing the card (20-12)
 		It->SetActorHiddenInGame(true);
 		It->SetActorEnableCollision(false);
-		ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::L(TEXT("Keycard picked up, level"), TEXT("Pasje opgepakt, niveau")), Level));
+		ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::Both(TEXT("Keycard picked up, level"), TEXT("Pasje opgepakt, niveau")), Level));
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s took access card %s (level %d)"), *C->GetName(), *It->GetName(), Level);
 		return;
 	}
@@ -2016,14 +2041,33 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		{
 			if (It->Tags.Contains(FName("lab_heler")) && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < Reach)
 			{
-				const int32 Paid = FMath::RoundToInt(*V * HS->FenceShare);
-				Saldo += Paid;
-				ClientSaveSaldo(Saldo, Owned);
-				ClientNotice(FString::Printf(TEXT("%s EUR %d (%d%% %s EUR %d).  %s EUR %d"), *FLabSettings::L(TEXT("The fence pays"), TEXT("De heler betaalt")), Paid,
-					FMath::RoundToInt(HS->FenceShare * 100.f), *FLabSettings::L(TEXT("of"), TEXT("van")), *V, *FLabSettings::L(TEXT("Balance"), TEXT("Saldo")), Saldo));
-				UE_LOG(LogTemp, Warning, TEXT("[heist] %s sold loot worth EUR %d for EUR %d (balance %d)"), *C->GetName(), *V, Paid, Saldo);
+				// everyone who was in on it gets the same part, wherever he is now (Rafi 20-12)
+				TArray<ULabPlayerComponent*> Sharers = {this};
+				for (const APlayerState* PS : GetWorld()->GetGameState()->PlayerArray)
+				{
+					ULabPlayerComponent* L = PS->GetPawn() ? PS->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+					if (L && HS->Crew.Contains(PS->GetPlayerName()))
+					{
+						Sharers.AddUnique(L);
+					}
+				}
+				const int32 Paid = FMath::RoundToInt(*V * HS->FenceShare), Part = Paid / Sharers.Num();
+				for (ULabPlayerComponent* L : Sharers)
+				{
+					L->Earn(Part);
+					L->ClientNotice(Sharers.Num() > 1
+						? FString::Printf(TEXT("%s: %s %s.  %s %s"), *FLabSettings::Both(TEXT("Loot shared"), TEXT("Buit verdeeld")), *Euros(Part),
+							*FLabSettings::Both(TEXT("each"), TEXT("per persoon")), *FLabSettings::Both(TEXT("Balance"), TEXT("Saldo")), *Euros(L->Saldo))
+						: FString::Printf(TEXT("%s %s (%d%% %s %s).  %s %s"), *FLabSettings::Both(TEXT("The fence pays"), TEXT("De heler betaalt")), *Euros(Paid),
+							FMath::RoundToInt(HS->FenceShare * 100.f), *FLabSettings::Both(TEXT("of"), TEXT("van")), *Euros(*V), *FLabSettings::Both(TEXT("Balance"), TEXT("Saldo")), *Euros(Saldo)));
+				}
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s sold loot worth EUR %d for EUR %d: %d players, EUR %d each"), *C->GetName(), *V, Paid, Sharers.Num(), Part);
 				*V = 0;               // the bag stays with you, empty
 				HS->BagPieces.Remove(TObjectKey<AActor>(Carried));
+				if (HS->BagPieces.IsEmpty())
+				{
+					HS->Crew.Reset();      // all sold: the next heist has its own crew
+				}
 				return;
 			}
 		}
@@ -2219,7 +2263,7 @@ void ULabPlayerComponent::ShowBag(AActor* Bag)
 	// beside his own capsule for as long as he carried it (Rafi 19-12)
 	Bag->SetActorEnableCollision(Bag != Carried);
 	const ACharacter* C = Owner();
-	const bool bHide = Bag == Carried && bFirstPerson && FPArms && C && C->IsLocallyControlled();
+	const bool bHide = Bag == Carried && ((bFirstPerson && FPArms) || bCamInBag) && C && C->IsLocallyControlled();
 	for (UPrimitiveComponent* P : TInlineComponentArray<UPrimitiveComponent*>(Bag))
 	{
 		P->SetCastHiddenShadow(true);
@@ -2602,7 +2646,7 @@ void ULabPlayerComponent::TickHeist()
 				D->Unlock();
 			}
 			D->TryUse(const_cast<ACharacter*>(PC));
-			ClientNotice(Gate ? FLabSettings::L(TEXT("Chain cut"), TEXT("Ketting doorgeknipt")) : FLabSettings::L(TEXT("Lock picked"), TEXT("Slot opengemaakt")));
+			ClientNotice(Gate ? FLabSettings::Both(TEXT("Chain cut"), TEXT("Ketting doorgeknipt")) : FLabSettings::Both(TEXT("Lock picked"), TEXT("Slot opengemaakt")));
 			UE_LOG(LogTemp, Warning, TEXT("[heist] %s %s %s"), *PC->GetName(), Gate ? TEXT("cut the chain of") : TEXT("picked the lock of"), *D->GetName());
 			ActionDoor = nullptr;
 			ActionProgress = -1.f;
@@ -2628,7 +2672,7 @@ void ULabPlayerComponent::TickHeist()
 	if (ActionProgress >= 1.f)
 	{
 		Loot->Take(const_cast<ACharacter*>(C), Carried);
-		ClientNotice(FString::Printf(TEXT("%s: %s"), *FLabSettings::L(TEXT("In the bag"), TEXT("In de tas")), *FLabSettings::L(*Loot->NameEn, *Loot->NameNl)));
+		ClientNotice(FString::Printf(TEXT("%s: %s"), *FLabSettings::Both(TEXT("In the bag"), TEXT("In de tas")), *FLabSettings::Both(*Loot->NameEn, *Loot->NameNl)));
 		ActionLoot = nullptr;
 		ActionProgress = -1.f;
 	}
@@ -2637,7 +2681,24 @@ void ULabPlayerComponent::TickHeist()
 void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned)
 {
 	Saldo = FMath::Max(0, Saved);
+	bSaldoIn = true;
 	Owned = SavedOwned & ((1 << UE_ARRAY_COUNT(LabWares)) - 1);
+	if (Owed > 0)
+	{
+		Earn(Owed);
+		Owed = 0;
+	}
+}
+
+void ULabPlayerComponent::Earn(int32 Amount)
+{
+	if (!bSaldoIn)
+	{
+		Owed += Amount;
+		return;
+	}
+	Saldo += Amount;
+	ClientSaveSaldo(Saldo, Owned);
 }
 
 void ULabPlayerComponent::ClientSaveSaldo_Implementation(int32 NewSaldo, int32 NewOwned)

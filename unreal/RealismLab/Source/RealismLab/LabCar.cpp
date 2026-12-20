@@ -333,6 +333,10 @@ void ALabCar::OnRep_Driver()
 		if (ULabPlayerComponent* L = Last->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
 		{
 			L->GetBody()->SetActorHiddenInGame(false);
+			if (AActor* Bag = L->GetCarried())
+			{
+				Bag->SetActorHiddenInGame(false);
+			}
 		}
 		Last->SetActorEnableCollision(true);
 		if (ACharacter* C = Cast<ACharacter>(Last.Get()))
@@ -350,6 +354,10 @@ void ALabCar::OnRep_Driver()
 		if (ULabPlayerComponent* L = Driver->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
 		{
 			L->GetBody()->SetActorHiddenInGame(true);
+			if (AActor* Bag = L->GetCarried())
+			{
+				Bag->SetActorHiddenInGame(true);       // the big bag stuck out through the floor of the car (20-12)
+			}
 		}
 	}
 	Last = Driver;

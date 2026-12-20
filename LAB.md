@@ -261,6 +261,9 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
    want Unreal stuurt een verborgen actor zonder botsing niet mee; zet ook `bAlwaysRelevant`. Wie de Wereld laadt, geeft minuten geen teken
    (194 s gemeten): `ConnectionTimeout` staat daarom op 240 s. Test pas als de medespeler echt binnen is, niet bij "Join succeeded".
    Alt tikken om een venster naar voren te halen laat de speler wegduiken: gebruik toets 0xE8. Twee games op 8 GB videogeheugen past net.
+70. **"Dichtstbijzijnde deur" telt ook de deuren een verdieping hoger** (20-12): het briefje gaf de code van een deur boven (9 m) in plaats
+    van de personeelsdeur beneden (14 m). Bij zoeken op afstand in een gebouw eerst op hoogte filteren. Zelfde testrun: een actie op E
+    moet ook kijken of de speler ernaar kijkt (E sloeg een bewaker achter je neer), en wat je al hebt mag een ander ding niet afdekken.
 
 ## Niveau 0 – Lookdev-testscène
 

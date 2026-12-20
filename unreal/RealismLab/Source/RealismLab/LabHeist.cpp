@@ -24,6 +24,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/GameStateBase.h"
+#include "GameFramework/PlayerState.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
 #include "CanvasItem.h"
@@ -652,7 +653,7 @@ void ALabHeistState::SpawnOfficers(const FVector& Door, const FVector& Out, cons
 		{
 			C->Weapon = 1;                // the 9 mm service pistol
 			C->ReactTime = 2.5f;          // plan 15-12: they shout first, then shoot
-			C->Shout = FLabSettings::L(TEXT("POLICE! Stay where you are!"), TEXT("POLITIE! Staan blijven!"));
+			C->Shout = FLabSettings::Both(TEXT("POLICE! Stay where you are!"), TEXT("POLITIE! Staan blijven!"));
 			C->SearchAlong(Way);
 		});
 		if (P)
@@ -783,8 +784,8 @@ void ALabHeistState::PoliceTick()
 void ALabHeistState::EndPolice(bool bCaught)
 {
 	const FString Msg = bCaught
-		? FLabSettings::L(TEXT("Caught by the police. The loot is gone. Enter: start again"), TEXT("Gepakt door de politie. De buit is weg. Enter: opnieuw beginnen"))
-		: FLabSettings::L(TEXT("You got away. The police have stopped searching"), TEXT("Je bent ontkomen. De politie zoekt niet meer"));
+		? FLabSettings::Both(TEXT("Caught by the police. The loot is gone. Enter: start again"), TEXT("Gepakt door de politie. De buit is weg. Enter: opnieuw beginnen"))
+		: FLabSettings::Both(TEXT("You got away. The police have stopped searching"), TEXT("Je bent ontkomen. De politie zoekt niet meer"));
 	if (bCaught)
 	{
 		for (TPair<TObjectKey<AActor>, int32>& B : BagValue)
@@ -792,6 +793,7 @@ void ALabHeistState::EndPolice(bool bCaught)
 			B.Value = 0;              // shortcut: the bag stays, empty (the police took the loot back)
 		}
 		BagPieces.Reset();
+		Crew.Reset();
 	}
 	for (const TWeakObjectPtr<APawn>& P : Police)
 	{
@@ -979,6 +981,11 @@ ALabHeistState* ALabHeistState::Get(const UWorld* World)
 	return const_cast<UWorld*>(World)->SpawnActor<ALabHeistState>(FVector::ZeroVector, FRotator::ZeroRotator, P);
 }
 
+FString ALabHeistState::GetAlarmWhy() const
+{
+	return FLabSettings::Local(AlarmWhy);
+}
+
 void ALabHeistState::RaiseAlarm(const FString& Why)
 {
 	if (!HasAuthority() || bAlarm)
@@ -1000,7 +1007,7 @@ void ALabHeistState::RaiseAlarm(const FString& Why)
 			AlarmWhere = It->GetActorLocation();
 		}
 	}
-	UE_LOG(LogTemp, Warning, TEXT("[heist] ALARM: %s (police in %.0f s)"), *Why, PoliceDelay);
+	UE_LOG(LogTemp, Warning, TEXT("[heist] ALARM: %s (police in %.0f s)"), *FLabSettings::Local(Why), PoliceDelay);
 }
 
 float ALabHeistState::PoliceIn() const
@@ -1366,8 +1373,8 @@ bool ALabGuardController::CanTakeDown(const APawn* Player) const
 		return false;
 	}
 	const FVector To = Me->GetActorLocation() - Player->GetActorLocation();
-	// from behind (within 70 degrees of his back) and close: an arm round the neck
-	return To.Size2D() < 160.f && FVector::DotProduct(Me->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f;
+	// from behind (within 70 degrees of his back) and close, and you look at him: an arm round the neck
+	return To.Size2D() < 160.f && FVector::DotProduct(Player->GetBaseAimRotation().Vector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f && FVector::DotProduct(Me->GetActorForwardVector().GetSafeNormal2D(), To.GetSafeNormal2D()) > 0.35f;
 }
 
 void ALabGuardController::TakeDown(APawn* By)
@@ -1434,7 +1441,7 @@ void ALabGuardController::Attacked(APawn* By)
 		State = ELabGuardState::Alarm;
 		if (ALabHeistState* H = ALabHeistState::Get(GetWorld()))
 		{
-			H->RaiseAlarm(FLabSettings::L(TEXT("A guard was attacked"), TEXT("Een bewaker is aangevallen")));
+			H->RaiseAlarm(FLabSettings::Both(TEXT("A guard was attacked"), TEXT("Een bewaker is aangevallen")));
 		}
 	}
 }
@@ -1601,7 +1608,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 					if (W < 0.f)
 					{
 						W = Now;
-						PL->ClientNotice(FLabSettings::L(TEXT("Guard: \"Put that weapon away, please!\""), TEXT("Bewaker: \"Stop dat wapen weg, alstublieft!\"")));
+						PL->ClientNotice(FLabSettings::Both(TEXT("Guard: \"Put that weapon away, please!\""), TEXT("Bewaker: \"Stop dat wapen weg, alstublieft!\"")));
 						UE_LOG(LogTemp, Warning, TEXT("[heist] %s warns %s about his gun"), *Me->GetName(), *P->GetName());
 					}
 					if (Now - W < 8.f)
@@ -1650,14 +1657,14 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			{
 				State = ELabGuardState::Alarm;
 				FocusAt = At;
-				H->RaiseAlarm(FLabSettings::L(TEXT("A guard found a colleague knocked out"), TEXT("Een bewaker vond een bewusteloze collega")));
+				H->RaiseAlarm(FLabSettings::Both(TEXT("A guard found a colleague knocked out"), TEXT("Een bewaker vond een bewusteloze collega")));
 				UE_LOG(LogTemp, Warning, TEXT("[heist] %s found %s on the floor"), *Me->GetName(), *It->GetName());
 			}
 		}
 		if (BestS >= 1.f && State != ELabGuardState::Alarm)
 		{
 			State = ELabGuardState::Alarm;
-			H->RaiseAlarm(FLabSettings::L(TEXT("A guard saw you"), TEXT("Een bewaker heeft je gezien")));
+			H->RaiseAlarm(FLabSettings::Both(TEXT("A guard saw you"), TEXT("Een bewaker heeft je gezien")));
 		}
 		else if (State == ELabGuardState::Patrol && BestS > 0.3f)
 		{
@@ -1840,7 +1847,7 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 		}
 		if (S >= 1.f)
 		{
-			H->RaiseAlarm(FLabSettings::L(TEXT("A camera filmed you"), TEXT("Een camera heeft je gefilmd")));
+			H->RaiseAlarm(FLabSettings::Both(TEXT("A camera filmed you"), TEXT("Een camera heeft je gefilmd")));
 		}
 	}
 }
@@ -1905,6 +1912,10 @@ void ALabLoot::Take(APawn* By, AActor* Bag)
 	{
 		H->BagValue.FindOrAdd(TObjectKey<AActor>(Bag)) += Value;
 		++H->BagPieces.FindOrAdd(TObjectKey<AActor>(Bag));
+		for (const APlayerState* PS : GetWorld()->GetGameState()->PlayerArray)
+		{
+			H->Crew.Add(PS->GetPlayerName());
+		}
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] %s took %s (EUR %d)"), *By->GetName(), *NameEn, Value);
 }

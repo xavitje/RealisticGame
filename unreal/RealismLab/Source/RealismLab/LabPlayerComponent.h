@@ -204,6 +204,7 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_Aiming) bool bAiming = false;
 	/** The item on the back (server sets it; the item actor replicates its own attachment). */
 	UPROPERTY(ReplicatedUsing = OnRep_Carried) TObjectPtr<AActor> Carried;
+	bool bCamInBag = false;      // this machine only: the camera stands in the bag on his back
 	UFUNCTION() void OnRep_Carried(AActor* Before);
 	/** The bag on the back: not in the own first-person view (the body is hidden there too), its shadow stays. */
 	void ShowBag(AActor* Bag);
@@ -222,6 +223,10 @@ private:
 	UPROPERTY(Replicated) TObjectPtr<AActor> BigBag;
 	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved, int32 SavedOwned);
 	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo, int32 NewOwned);
+	/** Server: his share of the loot. Before his own balance has come in it waits, or it would overwrite his savings. */
+	void Earn(int32 Amount);
+	bool bSaldoIn = false;
+	int32 Owed = 0;
 	UFUNCTION(Server, Reliable) void ServerToggleMask();
 	void ToggleMask() { ServerToggleMask(); }
 	/** What lies on the fence's table where he looks (actors tagged lab_koop_<ware>), or INDEX_NONE. */
