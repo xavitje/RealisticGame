@@ -11,7 +11,7 @@ import json
 import math
 import pathlib
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "props" / "map"
@@ -83,7 +83,11 @@ PIERS = layer(lambda d: [d.polygon([px(p) for p in rings(s)[0]], fill=255) for s
 WIJK_LAND = layer(lambda d: [d.polygon([px(p) for p in rings(l)[0]], fill=255) for l in SC["land"]])
 SIDE = layer(lambda d: [d.polygon([px(p) for p in rings(s)[0]], fill=255) for s in SC["sidewalks"]])
 MAIN = {"ring", "snelweg", "hoofdweg", "provinciaal", "afrit"}
-ROAD = layer(lambda d: (lines(d, [r for r in PLAN["roads"] if r.get("kind") not in MAIN], 6.0), lines(d, SC["roads"], 5.0)))
+ROAD = layer(lambda d: lines(d, [r for r in PLAN["roads"] if r.get("kind") not in MAIN], 6.0))
+# the wijk's streets ran on over the canals of the city around it: a bridge on the map, only water in the game (20-12: the getaway car drove in)
+WIJK_ROAD = layer(lambda d: lines(d, SC["roads"], 5.0))
+WIJK_ROAD.paste(0, (0, 0), ImageChops.subtract(layer(lambda d: polys(d, PLAN["water"])), WIJK_LAND))
+ROAD = ImageChops.lighter(ROAD, WIJK_ROAD)
 ROAD_MAIN = layer(lambda d: lines(d, [r for r in PLAN["roads"] if r.get("kind") in MAIN], 10.0, 3))
 
 

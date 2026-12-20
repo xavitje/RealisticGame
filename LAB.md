@@ -264,6 +264,13 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 70. **"Dichtstbijzijnde deur" telt ook de deuren een verdieping hoger** (20-12): het briefje gaf de code van een deur boven (9 m) in plaats
     van de personeelsdeur beneden (14 m). Bij zoeken op afstand in een gebouw eerst op hoogte filteren. Zelfde testrun: een actie op E
     moet ook kijken of de speler ernaar kijkt (E sloeg een bewaker achter je neer), en wat je al hebt mag een ander ding niet afdekken.
+71. **De hele vlucht echt rijden (20-12)** vond wat losse tests misten. Een deur zonder vloer in de dikte van de muur is een sleuf waar je
+    in vastloopt (`Staff_sill`, `wereld_drempel.py`). Een auto met gewone wrijving (0,7) klemt zich tussen gevel en paal, ook achteruit: 0,15
+    op de carrosserie. Een agent die op een collega stuit krijgt steeds dezelfde route (0,3 s per keer): punt overslaan. De straten van de
+    wijk liepen op de spelkaart door over de grachten eromheen: drie bruggen die er niet zijn (`make_world_map.py`).
+72. **Videogeheugen (gemeten 20-12, 8 GB-kaart, budget 5,8 GB):** Nanite-pool 1088 MB, TSR-geschiedenis 193 MB, haar 312 MB, texturen 1,2 GB.
+    Live getest: `r.Nanite.Streaming.StreamingPoolSize 512` en `r.TSR.History.ScreenPercentage 100` geven 0,6-1 GB minder, geen rode
+    waarschuwing en 4-14 fps meer, zonder zichtbaar verschil op 3 plekken. Nog niet in DefaultEngine.ini gezet.
 
 ## Niveau 0 – Lookdev-testscène
 
