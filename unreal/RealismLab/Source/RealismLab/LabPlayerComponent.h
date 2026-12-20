@@ -138,6 +138,8 @@ public:
 	int32 GetCardLevel() const { return CardLevel; }
 	/** Heist step 3: 0..1 while taking loot (E held still), -1 otherwise; euros in the bag on his back. */
 	float GetActionProgress() const { return ActionProgress; }
+	/** Server: at the chain of the back gate with his bolt cutters now, or less than Secs ago (an offence by day too). */
+	bool CutChain(float Secs) const { return LastCutting >= 0.f && GetWorld()->GetTimeSeconds() - LastCutting < Secs; }
 	int32 GetBagValue() const { return BagValue; }
 	/** Step 4 payout: euros earned (the fence's share of sold loot), saved per player on his own machine. */
 	int32 GetSaldo() const { return Saldo; }
@@ -227,7 +229,8 @@ private:
 	void Buy(int32 Ware);
 	bool IsBagFull() const;
 	TWeakObjectPtr<class ALabLoot> ActionLoot;
-	TWeakObjectPtr<class AMuseumDoor> ActionDoor;      // the lock he is picking (Rafi 13-12)
+	TWeakObjectPtr<class AMuseumDoor> ActionDoor;      // the lock he is picking (Rafi 13-12) or the chain he is cutting
+	float LastCutting = -1.f;
 	float ActionStart = 0.f;
 	void TickHeist();
 	UPROPERTY(ReplicatedUsing = OnRep_Loadout) FLabLoadout Loadout;

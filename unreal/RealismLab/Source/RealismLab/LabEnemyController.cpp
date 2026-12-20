@@ -58,7 +58,7 @@ TArray<FVector> ALabEnemyController::FindWay(const UWorld* World, const FVector&
 	}
 	for (TActorIterator<AMuseumDoor> It(World); It; ++It)
 	{
-		if (!It->IsFullyOpen())      // a leaf that stands open is in the way like any wall
+		if (!It->IsFullyOpen() && !It->NeedsCutter())      // a leaf that stands open is in the way like any wall
 		{
 			Q.AddIgnoredActor(*It);
 		}

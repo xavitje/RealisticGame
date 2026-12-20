@@ -17,7 +17,7 @@ class APawn;
 
 /** Whole-body clips of the heist melee (LabMelee.cpp loads /Game/Anim/Melee/<name>_Pieter). */
 enum class ELabBodyClip : uint8 { PunchL, PunchR, HitFace, Dodge, Takedown, TakenDown, Whistle, Carry, Drag, Count };
-enum class ELabMeleeSound : uint8 { Punch1, Punch2, Swish, BodyFall, Whistle, Lockpick, Count };
+enum class ELabMeleeSound : uint8 { Punch1, Punch2, Swish, BodyFall, Whistle, Lockpick, ChainGrip, ChainCut, Count };
 
 /**
  * Game M2 "Vuurgevechten": health and shooting for a player (and later the enemies). Left mouse fires the gun in the

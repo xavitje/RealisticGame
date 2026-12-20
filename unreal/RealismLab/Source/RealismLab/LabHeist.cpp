@@ -432,6 +432,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				D->SetOpenHours(!bClosed);
 				++N;
 			}
+			if (AMuseumGate* G = Cast<AMuseumGate>(*D); G && !bClosed)
+			{
+				G->SetCut(false);        // in the morning the staff hang a new chain on it
+			}
 		}
 		UE_LOG(LogTemp, Warning, TEXT("[heist] %02d:%02d museum %s (%d public doors)"), (int32)Hour, (int32)(FMath::Frac(Hour) * 60.f),
 			bClosed ? TEXT("closed, doors locked") : TEXT("open"), N);
@@ -688,6 +692,10 @@ void ALabHeistState::PoliceTick()
 			if (D->bPublic)
 			{
 				Doors.Add(*D);
+			}
+			if (AMuseumGate* G = Cast<AMuseumGate>(*D))
+			{
+				G->SetCut(true);          // he takes the chain off the back gates
 			}
 			D->ForceOpen(true);           // the keyholder of the security firm opens up for them (staff doors too)
 		}
@@ -1330,7 +1338,7 @@ bool ALabGuardController::IsOffender(const APawn* Player)
 {
 	const ULabPlayerComponent* L = Player->FindComponentByClass<ULabPlayerComponent>();
 	const ULabCombatComponent* K = Player->FindComponentByClass<ULabCombatComponent>();
-	return (L && (L->GetCarried() || L->IsMasked())) || (K && (K->GetHauled() || K->HurtSomeone(30.f)));
+	return (L && (L->GetCarried() || L->IsMasked() || L->CutChain(30.f))) || (K && (K->GetHauled() || K->HurtSomeone(30.f)));
 }
 
 float ALabGuardController::SuspicionOf(const APawn* Player) const
@@ -1478,7 +1486,7 @@ bool ALabGuardController::HandleDoors(const FVector& To)
 	for (TActorIterator<AMuseumDoor> It(GetWorld()); It && !D; ++It)
 	{
 		const FVector ToDoor = It->GetActorLocation() - P;
-		if (!It->IsOpen() && ToDoor.Size2D() < 250.f && FVector::DotProduct(ToDoor.GetSafeNormal2D(), Way) > 0.3f
+		if (!It->IsOpen() && !It->NeedsCutter() && ToDoor.Size2D() < 250.f && FVector::DotProduct(ToDoor.GetSafeNormal2D(), Way) > 0.3f
 			&& FMath::Abs(It->GetActorLocation().Z - (P.Z - 92.f)) < 150.f)
 		{
 			It->ForceOpen(true);

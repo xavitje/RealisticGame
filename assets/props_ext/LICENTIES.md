@@ -50,6 +50,7 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | S_CarSplash, plons (geluid) | https://freesound.org/people/blaukreuz/sounds/195876/ | blaukreuz | CC0 | - |
 | S_CarSplash, borrelen (geluid) | https://freesound.org/people/breiti/sounds/585259/ | breiti | CC0 | - |
 | S_Swim (geluid) | https://freesound.org/people/antoniodeluca/sounds/349843/ (Swimming in a natural pool in the woods) | antoniodeluca | CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/); bewerkt: geknipt, gefilterd, herhaald | - |
+| S_ChainGrip, S_ChainCut (geluid) | https://freesound.org/people/schots/sounds/513944/ (Bolt Cutter.wav) | schots | CC0 | - |
 | lockpickset | https://sketchfab.com/3d-models/lockpick-set-5708718ee0834e458d07c605be20d137 | Leiona Chung | CC BY 4.0 | 4,796 |
 | sporttas | https://sketchfab.com/3d-models/sports-bag-4f3da061584a4c51be8cb4a54b7586a2 | Zeps3D | CC BY 4.0; bewerkt: zwart gemaakt, 1,25x zo groot | 19,400 |
 | bivakmuts | https://sketchfab.com/3d-models/knitted-ski-mask-ribbed-knit-balaclava-9515074483564afe9369c176da303040 | SKVORSOW | CC BY 4.0; bewerkt: zwart gemaakt, merkje weg, op het hoofd gepast | 53,473 |

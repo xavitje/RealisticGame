@@ -33,6 +33,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Museum") bool NeedsCode() const { return bNeedsCode; }
 	/** Rafi 13-12: a public door (main entrance, shop exit) after closing time: shut and locked, only a lockpick opens it. */
 	bool NeedsLockpick() const { return bPublic && !bUnlocked && !bOpen; }
+	/** Chained shut (AMuseumGate): only the bolt cutters open it, also for the guards. */
+	virtual bool NeedsCutter() const { return false; }
 	/** Server: the lock is picked (or the morning staff unlock it). */
 	void Unlock();
 	/** Server, ALabHeistState: opening hours start (open, unlocked) or end (shut, locked). */
@@ -74,4 +76,36 @@ private:
 	float T = 0.f;              // 0 closed .. 1 open (each machine animates it locally)
 	FVector LeafClosed = FVector::ZeroVector;
 	FRotator LeafClosedRot = FRotator::ZeroRotator;
+};
+
+/**
+ * Rafi 20-12: a double gate in the fence round the yard behind the museum, chained day and night. Cut the chain with the
+ * bolt cutters (ULabPlayerComponent): it falls, the gate opens, and stays cut until the staff hang a new one at opening time.
+ * Actor origin: the middle of the gate on the ground; -Y the yard, +Y the street.
+ */
+UCLASS()
+class REALISMLAB_API AMuseumGate : public AMuseumDoor
+{
+	GENERATED_BODY()
+
+public:
+	AMuseumGate();
+	virtual bool NeedsCutter() const override { return !bCut; }
+	/** Server: the chain is cut / a new chain hangs on the closed gate. */
+	void SetCut(bool bOn);
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Museum") TObjectPtr<UStaticMeshComponent> Leaf2;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Museum") TObjectPtr<UStaticMeshComponent> Chain;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Museum") TObjectPtr<UStaticMeshComponent> ChainFloor;
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	UPROPERTY(Replicated) bool bCut = false;
+	float Fall = 0.f;           // s since the chain was cut (each machine lets it fall locally)
+	FVector ChainAt = FVector::ZeroVector;
 };

@@ -1431,7 +1431,7 @@ enum { WareLockpick, WareMask, WareCutter, WareBigBag };      // saved as bits: 
 static const FLabWare LabWares[] = {
 	{TEXT("lab_koop_lockpick"), TEXT("lockpick set"), TEXT("lockpickset"), 150},
 	{TEXT("lab_koop_bivakmuts"), TEXT("balaclava"), TEXT("bivakmuts"), 40},
-	{TEXT("lab_koop_betonschaar"), TEXT("bolt cutter"), TEXT("betonschaar"), 120},      // for the fence behind the museum, which is not built yet
+	{TEXT("lab_koop_betonschaar"), TEXT("bolt cutter"), TEXT("betonschaar"), 120},      // for the chain on the gates behind the museum (AMuseumGate)
 	{TEXT("lab_koop_tas"), TEXT("big bag"), TEXT("grote tas"), 200},
 };
 
@@ -1661,6 +1661,15 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		if (!D->IsOpen() && D->NeedsLockpick())
 		{
 			return E(TEXT("pick the lock"), TEXT("slot openbreken"));
+		}
+		if (D->NeedsCutter())
+		{
+			return Owns(WareCutter) ? E(TEXT("cut the chain"), TEXT("ketting doorknippen"))
+			                        : FLabSettings::L(TEXT("You need bolt cutters"), TEXT("Je hebt een betonschaar nodig"));
+		}
+		if (D->IsA<AMuseumGate>())
+		{
+			return D->IsOpen() ? E(TEXT("close gate"), TEXT("poort dichtdoen")) : E(TEXT("open gate"), TEXT("poort openen"));
 		}
 		if (D->IsOpen())
 		{
@@ -1907,7 +1916,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 		{
 			continue;
 		}
-		if (!D->IsOpen() && D->NeedsLockpick())
+		if (D->NeedsCutter() && !Owns(WareCutter))
+		{
+			ClientNotice(FLabSettings::L(TEXT("You need bolt cutters"), TEXT("Je hebt een betonschaar nodig")));
+			return;
+		}
+		if (!D->IsOpen() && (D->NeedsLockpick() || D->NeedsCutter()))
 		{
 			// Rafi 13-12: after closing time the public doors only open with a lockpick set (kneel at the lock, hold still)
 			if (!ActionDoor.IsValid())
@@ -1917,7 +1931,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 				ActionProgress = 0.f;
 				if (ULabCombatComponent* K = C->FindComponentByClass<ULabCombatComponent>())
 				{
-					K->MulticastSound((uint8)ELabMeleeSound::Lockpick, D->UsePoint->GetComponentLocation());
+					K->MulticastSound((uint8)(D->NeedsCutter() ? ELabMeleeSound::ChainGrip : ELabMeleeSound::Lockpick), D->UsePoint->GetComponentLocation());
 				}
 			}
 			return;
@@ -2557,21 +2571,37 @@ void ULabPlayerComponent::TickHeist()
 	if (AMuseumDoor* D = ActionDoor.Get())
 	{
 		const ACharacter* PC = Owner();
-		const ULabCombatComponent* PK = PC ? PC->FindComponentByClass<ULabCombatComponent>() : nullptr;
-		if (!PC || D->IsOpen() || !D->NeedsLockpick() || (PK && PK->IsDown()) || PC->GetVelocity().Size2D() > 60.f
+		ULabCombatComponent* PK = PC ? PC->FindComponentByClass<ULabCombatComponent>() : nullptr;
+		if (!PC || D->IsOpen() || !(D->NeedsLockpick() || D->NeedsCutter()) || (PK && PK->IsDown()) || PC->GetVelocity().Size2D() > 60.f
 			|| FVector::Dist(PC->GetActorLocation(), D->UsePoint->GetComponentLocation()) > D->Reach + 40.f)
 		{
 			ActionDoor = nullptr;       // walked off: the pins drop, start again
 			ActionProgress = -1.f;
 			return;
 		}
-		ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / (Owns(WareLockpick) ? 4.f : D->LockpickTime), 0.f, 1.f);
+		ActionProgress = FMath::Clamp((GetWorld()->GetTimeSeconds() - ActionStart) / (D->NeedsCutter() ? 3.f : Owns(WareLockpick) ? 4.f : D->LockpickTime), 0.f, 1.f);
+		if (D->NeedsCutter())
+		{
+			LastCutting = GetWorld()->GetTimeSeconds();
+		}
 		if (ActionProgress >= 1.f)
 		{
-			D->Unlock();
+			AMuseumGate* Gate = Cast<AMuseumGate>(D);
+			if (Gate)
+			{
+				Gate->SetCut(true);
+				if (PK)
+				{
+					PK->MulticastSound((uint8)ELabMeleeSound::ChainCut, D->UsePoint->GetComponentLocation());
+				}
+			}
+			else
+			{
+				D->Unlock();
+			}
 			D->TryUse(const_cast<ACharacter*>(PC));
-			ClientNotice(FLabSettings::L(TEXT("Lock picked"), TEXT("Slot opengemaakt")));
-			UE_LOG(LogTemp, Warning, TEXT("[heist] %s picked the lock of %s"), *PC->GetName(), *D->GetName());
+			ClientNotice(Gate ? FLabSettings::L(TEXT("Chain cut"), TEXT("Ketting doorgeknipt")) : FLabSettings::L(TEXT("Lock picked"), TEXT("Slot opengemaakt")));
+			UE_LOG(LogTemp, Warning, TEXT("[heist] %s %s %s"), *PC->GetName(), Gate ? TEXT("cut the chain of") : TEXT("picked the lock of"), *D->GetName());
 			ActionDoor = nullptr;
 			ActionProgress = -1.f;
 		}

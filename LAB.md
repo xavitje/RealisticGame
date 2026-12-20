@@ -253,6 +253,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     ("No command list slot was available") en 18 kostten nog 12 ms GPU: hun schaduw werd elk beeld opnieuw getekend, zes vlakken
     per lamp. Als spot van 80 graden omlaag (een lampenkap, één vlak) kosten dezelfde 18 minder dan 1 ms. De museumlampen hebben
     van zichzelf geen schaduw en lekken dus door muren en vloer. Meet met `csvprofile start/stop` (GPUTime, RHI/DrawCalls).
+68. **Een nieuwe deursoort langs elke plek die deuren opent halen** (20-12): de poorten van het Leverplein zijn deuren met een ketting;
+   de politie zet bij aankomst alle deuren open (ForceOpen), dus de poort zwaaide open met de ketting er nog aan. Zoek eerst alle aanroepers.
+   Grond meten doe je in de game: in de editor raakt een straal alleen het zeevlak. Een belichtingszone met een vaste EV voor overdag
+   is 's nachts zwart: geef hem ook ev100_min (dienstingang).
 
 ## Niveau 0 – Lookdev-testscène
 

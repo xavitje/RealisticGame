@@ -80,7 +80,7 @@ bool AMuseumDoor::TryUse(APawn* User)
 		UE_LOG(LogTemp, Warning, TEXT("[museum] %s is locked: code needed (museum.code 1234)"), *GetName());
 		return true;      // handled: the player stood at the keypad
 	}
-	if (NeedsLockpick())
+	if (NeedsLockpick() || (NeedsCutter() && !bOpen))
 	{
 		return true;          // locked for the night (ULabPlayerComponent starts the lockpicking)
 	}
@@ -116,6 +116,83 @@ void AMuseumDoor::ForPartners(TFunctionRef<void(AMuseumDoor*)> Do)
 		{
 			Do(*It);
 		}
+	}
+}
+
+AMuseumGate::AMuseumGate()
+{
+	Kind = EMuseumDoorKind::Hinged;
+	OpenAngle = -95.f;          // into the yard
+	Speed = 0.5f;
+	Reach = 170.f;
+	Leaf2 = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Leaf2"));
+	Chain = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Chain"));
+	ChainFloor = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ChainFloor"));
+	for (UStaticMeshComponent* C : {Leaf2.Get(), Chain.Get(), ChainFloor.Get()})
+	{
+		C->SetupAttachment(GetRootComponent());
+		C->SetMobility(EComponentMobility::Movable);
+	}
+	for (UStaticMeshComponent* C : {Leaf.Get(), Leaf2.Get()})
+	{
+		// bars: guards and the camera look through them
+		C->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+		C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	}
+	Chain->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ChainFloor->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ChainFloor->SetVisibility(false);
+}
+
+void AMuseumGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMuseumGate, bCut);
+}
+
+void AMuseumGate::BeginPlay()
+{
+	Super::BeginPlay();
+	ChainAt = Chain->GetRelativeLocation();
+}
+
+void AMuseumGate::SetCut(bool bOn)
+{
+	if (HasAuthority() && bCut != bOn)
+	{
+		bCut = bOn;
+		if (!bOn)
+		{
+			ForceOpen(false);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[museum] %s %s"), *GetName(), bOn ? TEXT("chain cut") : TEXT("closed with a new chain"));
+	}
+}
+
+void AMuseumGate::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	// the other leaf mirrors the first one
+	const FRotator R(0.f, -Leaf->GetRelativeRotation().Yaw, 0.f);
+	if (!Leaf2->GetRelativeRotation().Equals(R, 0.01f))
+	{
+		Leaf2->SetRelativeRotation(R);
+	}
+	Leaf2->SetCollisionResponseToChannel(ECC_Pawn, Leaf->GetCollisionResponseToChannel(ECC_Pawn));
+	constexpr float FallTime = 0.46f;        // from 1 m up
+	if (bCut && Fall < FallTime)
+	{
+		Fall += DeltaSeconds;
+		Chain->SetRelativeLocation(ChainAt - FVector(0.f, 0.f, 490.f * Fall * Fall));
+		Chain->SetVisibility(Fall < FallTime);
+		ChainFloor->SetVisibility(Fall >= FallTime);
+	}
+	else if (!bCut && Fall > 0.f)
+	{
+		Fall = 0.f;
+		Chain->SetRelativeLocation(ChainAt);
+		Chain->SetVisibility(true);
+		ChainFloor->SetVisibility(false);
 	}
 }
 

@@ -1,6 +1,6 @@
 """Real recordings (Rafi 15-12: "Geluiden A allemaal") -> game sounds in assets/props/combat_fx, replacing siren_fx.py and
 splash_fx.py. Sources: assets/props_ext/geluid (assets/props_ext/LICENTIES.md), read with ffmpeg.
-  python tools/props/real_fx.py        -> S_Siren, S_CarSplash and S_Swim.wav, then tools/unreal/import_siren.py"""
+  python tools/props/real_fx.py        -> S_Siren, S_CarSplash, S_Swim, S_ChainGrip and S_ChainCut.wav, then tools/unreal/import_siren.py"""
 import subprocess
 from pathlib import Path
 
@@ -105,7 +105,24 @@ def swim():
     print("swim", round(len(s) / SR, 2), "s, jump at the seam", round(abs(s[0] - s[-1]) / level(s), 2))
 
 
+def chain():
+    """Bolt cutters on a lock: 2.8 s of setting the jaws, and apart from that the snap (so a cut broken off stays silent)."""
+    x = read("betonschaar_schots.wav")
+    i = int(SR * 2.0) + int(np.argmax(np.abs(x[int(SR * 2.0):int(SR * 2.3)]) > 0.3))      # the snap starts here
+    f = int(SR * 0.08)
+    a, b = x[int(SR * 0.6):i - f].copy(), x[int(SR * 4.1):int(SR * 5.08)].copy()
+    for y in (a, b):
+        y[:f] *= np.linspace(0, 1, f)
+        y[-f:] *= np.linspace(1, 0, f)
+    save("S_ChainGrip", np.concatenate([b, a, b[:int(SR * 0.4)] * np.linspace(1, 0, int(SR * 0.4))]))
+    cut = x[i - int(SR * 0.005):int(SR * 4.1)].copy()
+    cut[-f:] *= np.linspace(1, 0, f)
+    save("S_ChainCut", cut)
+    print("chain: snap at", round(i / SR, 3), "s, cut", round(len(cut) / SR, 2), "s")
+
+
 if __name__ == "__main__":
     siren()
     car_splash()
     swim()
+    chain()
