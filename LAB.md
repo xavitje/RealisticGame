@@ -257,6 +257,10 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
    de politie zet bij aankomst alle deuren open (ForceOpen), dus de poort zwaaide open met de ketting er nog aan. Zoek eerst alle aanroepers.
    Grond meten doe je in de game: in de editor raakt een straal alleen het zeevlak. Een belichtingszone met een vaste EV voor overdag
    is 's nachts zwart: geef hem ook ev100_min (dienstingang).
+69. **Met twee spelers testen (20-12).** Een geplaatste mesh verbergen op de server ziet de ander niet: `SetReplicates(true)` alleen is niet genoeg,
+   want Unreal stuurt een verborgen actor zonder botsing niet mee; zet ook `bAlwaysRelevant`. Wie de Wereld laadt, geeft minuten geen teken
+   (194 s gemeten): `ConnectionTimeout` staat daarom op 240 s. Test pas als de medespeler echt binnen is, niet bij "Join succeeded".
+   Alt tikken om een venster naar voren te halen laat de speler wegduiken: gebruik toets 0xE8. Twee games op 8 GB videogeheugen past net.
 
 ## Niveau 0 – Lookdev-testscène
 

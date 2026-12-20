@@ -1999,6 +1999,8 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			}
 		}
 		CardLevel = FMath::Max(CardLevel, Level);
+		It->bAlwaysRelevant = true;   // else a hidden actor without collision is never sent
+		It->SetReplicates(true);      // a placed mesh does not: the other players kept seeing the card (20-12)
 		It->SetActorHiddenInGame(true);
 		It->SetActorEnableCollision(false);
 		ClientNotice(FString::Printf(TEXT("%s (%d)"), *FLabSettings::L(TEXT("Keycard picked up, level"), TEXT("Pasje opgepakt, niveau")), Level));

@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "CanvasItem.h"
+#include "EngineUtils.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/StaticMesh.h"
@@ -285,10 +286,15 @@ void ALabPlanBoard::Begin(APlayerController* PC)
 	bClose = false;
 	CamWant = FVector(0.f, Far, 0.f);
 	Cam->SetRelativeLocation(CamWant);
-	// you may stand between the camera and the board: not drawn while you look at it
+	// you or another player may stand between the camera and the board: not drawn while you look at it
 	Hidden.Reset();
-	if (APawn* P = PC->GetPawn())
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
+		APawn* P = *It;
+		if (P != PC->GetPawn() && !P->IsPlayerControlled())
+		{
+			continue;
+		}
 		TArray<AActor*> On;
 		P->GetAttachedActors(On, true, true);
 		On.Add(P);
