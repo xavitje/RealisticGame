@@ -666,7 +666,8 @@ void ALabHUD::DrawHUD()
 			AlarmTotal = FMath::Max(AlarmTotal, Secs);
 			const bool bHere = Secs <= 0.f;
 			const FString Tag = bHere ? FLabSettings::L(TEXT("POLICE"), TEXT("POLITIE")) : TEXT("ALARM");
-			const FString Msg = bHere ? FLabSettings::L(TEXT("On the scene · get out of sight"), TEXT("Ter plaatse · ontsnap uit het zicht")) : FLabSettings::L(TEXT("Police in"), TEXT("Politie over"));
+			const FString Msg = bHere ? (Car ? FLabSettings::L(TEXT("On the scene · drive 500 m away"), TEXT("Ter plaatse · rij 500 m weg"))
+				: FLabSettings::L(TEXT("On the scene · 300 m away, 2 min unseen"), TEXT("Ter plaatse · 300 m weg, 2 min uit het zicht"))) : FLabSettings::L(TEXT("Police in"), TEXT("Politie over"));
 			const int32 Sec = FMath::CeilToInt(Secs);
 			const FString Time = bHere ? FString() : FString::Printf(TEXT("%d:%02d"), Sec / 60, Sec % 60);
 			const FVector2D TgS = TextSize(Tag, LabStyle::Condensed, 30.f), MS = TextSize(Msg, LabStyle::Medium, 22.f), TiS = bHere ? FVector2D::ZeroVector : TextSize(Time, LabStyle::Condensed, 32.f);
