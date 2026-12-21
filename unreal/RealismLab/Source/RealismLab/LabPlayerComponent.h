@@ -86,6 +86,8 @@ public:
 	bool IsSeenByCamera() const { return bSeenByCamera; }
 	void SetCardLevel(int32 V) { CardLevel = V; }
 	USkeletalMeshComponent* GetVisible() const { return Visible; }
+	/** The bag straps on spine_03: Offset in "upright, X ahead" axes, its scale X across, Y front to back, Z up (lab.straps). */
+	void FitStraps(const FTransform& Offset);
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
 	/** CharacterInputState.<Prefix>... of the Game Animation Sample (WantsToCrouch, WantsToAim, ...). */

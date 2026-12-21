@@ -21,6 +21,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "UObject/UObjectIterator.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -76,6 +77,7 @@ namespace
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
+	const FTransform AnneStraps = FTransform::Identity;      // see FitStraps
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
 	// museum guards (coordinator 13-12, Rafi to confirm): a radio, no guns; true brings the rifle and pistol back on them
 	constexpr bool bGuardsArmed = false;
@@ -96,6 +98,29 @@ namespace
 		return FTransform(Q * Offset.GetRotation(), B.GetLocation() + Q.RotateVector(Offset.GetLocation()), Offset.GetScale3D()) * B.Inverse();
 	}
 }
+
+void ULabPlayerComponent::FitStraps(const FTransform& Offset)
+{
+	if (Straps && Visible)
+	{
+		Straps->SetRelativeTransform(OnUprightBone(Visible, TEXT("spine_03"), Offset));
+	}
+}
+
+// test: lab.straps <ahead cm> <up cm> <scale across> <scale front to back> [<scale up>] fits the bag straps of every player
+static FAutoConsoleCommandWithWorldAndArgs GLabStraps(TEXT("lab.straps"), TEXT("Test: lab.straps <ahead cm> <up cm> <scale across> <scale front-back> [scale up]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* World)
+	{
+		auto F = [&A](int32 i, float Default) { return A.IsValidIndex(i) ? FCString::Atof(*A[i]) : Default; };
+		const FTransform T(FQuat::Identity, FVector(F(0, 0.f), 0.f, F(1, 0.f)), FVector(F(2, 1.f), F(3, 1.f), F(4, 1.f)));
+		for (TObjectIterator<ULabPlayerComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == World)
+			{
+				It->FitStraps(T);
+			}
+		}
+	}));
 
 static FString Euros(int32 N)      // € 2.400.000, as in the HUD
 {
@@ -449,8 +474,9 @@ void ULabPlayerComponent::BuildGear()
 	Straps->SetCastHiddenShadow(Carried != nullptr);
 	Straps->SetHiddenInGame(!Carried);
 	Straps->SetupAttachment(Visible, TEXT("spine_03"));
-	Straps->SetRelativeTransform(OnUprightBone(Visible, TEXT("spine_03"), FTransform::Identity));
 	Straps->RegisterComponent();
+	// SM_tasbanden was made on Pieter; other bodies get their own fit (21-12: on Anne they stood ~10 cm off her chest)
+	FitStraps(BodyClass && BodyClass->GetName().Contains(TEXT("Anne")) ? AnneStraps : FTransform::Identity);
 	FString Officer = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_Politie_C
 	if (Officer.RemoveFromEnd(TEXT("_Politie_C")) && Officer.RemoveFromStart(TEXT("BP_")))
 	{
@@ -1696,6 +1722,10 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 	{
 		return FString();
 	}
+	if (const ALabCar* Car = Cast<ALabCar>(C->GetAttachParentActor()); Car && Car->HasRider(C))
+	{
+		return E(TEXT("get out"), TEXT("uitstappen"));
+	}
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
 		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
@@ -1764,6 +1794,10 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 				return E(TEXT("mark as getaway car"), TEXT("markeer als vluchtauto"));
 			}
 			return E(TEXT("get in"), TEXT("instappen"));
+		}
+		if (It->HasSeat() && It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) < FMath::Square(120.f))
+		{
+			return E(TEXT("ride along"), TEXT("meerijden"));
 		}
 	}
 	for (TActorIterator<ALabLoot> It(GetWorld()); It; ++It)
@@ -1911,6 +1945,12 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		return;
 	}
+	// 21-12 co-op: riding along, E gets you out (the driver's E is the car's own key)
+	if (ALabCar* Car = Cast<ALabCar>(C->GetAttachParentActor()); Car && Car->HasRider(C))
+	{
+		Car->Exit(C);
+		return;
+	}
 	// Rafi 13-12: dragging a body: E lets go of it
 	if (Mine && Mine->GetHauled())
 	{
@@ -1991,7 +2031,7 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	// Rafi 15-12: every car can be taken: right next to one, E gets in behind the wheel
 	for (TActorIterator<ALabCar> It(GetWorld()); It; ++It)
 	{
-		if (It->GetDriver() || It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) >= FMath::Square(120.f))
+		if ((It->GetDriver() && !It->HasSeat()) || It->GetComponentsBoundingBox().ComputeSquaredDistanceToPoint(C->GetActorLocation()) >= FMath::Square(120.f))
 		{
 			continue;
 		}

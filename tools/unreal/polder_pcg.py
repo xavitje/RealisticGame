@@ -34,28 +34,29 @@ N_CLUSTER = int(os.environ.get("LAB_PCG_CLUSTER", 1))   # >1: NxN copies per coa
 # kind: ground material slots, cull (start, end) cm, hi-gen grid, generation radius cm
 KINDS = dict(
     berm=dict(slots=("P_berm", "P_maai"), cull=(8000, 14000), grid="GRID64", radius=16000.0, src="grass"),
-    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID16", radius=4500.0, src="grass_field",
+    wei=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop"), cull=(800, 1800), grid="GRID8", radius=4500.0, src="grass_field",
              coarse=33.0),        # 07-12 grass v2: weeds and tufts on top of the blade sward, a quarter of the old density
     # grass v2 (07-12, Rafi: "echt nog lelijk"): gras_zode.py blade patches (0.6 m, Nanite) on a jittered 0.5 m grid hide
     # the ground near the camera; the ground material beyond the cull matches their colour
-    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID16", radius=3600.0, coarse=40.0, patch="gazon", margin=45.0,   # 12-12: patch radius ~33 cm + ~10 cm, see edge_margin
+    gazon=dict(slots=(), cull=(2200, 3200), grid="GRID8", radius=3600.0, coarse=40.0, patch="gazon", margin=45.0,   # 12-12: patch radius ~33 cm + ~10 cm, see edge_margin
                city=("/Game/StadTegels/Materials/Instances/MI_Real_grass", "/Game/Stad2Tegels/Materials/Instances/MI_Real_grass",
                                          "/Game/Stad/Materials/Instances/MI_Zee_Z_zode")),   # 08-12: the sea dike is mown
-    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID16",
+    zode=dict(slots=("P_wei", "P_wei2", "P_ver", "PF_maistop", "P_berm", "P_maai"), cull=(3200, 3400), grid="GRID8",
               radius=3600.0, coarse=50.0, patch="weide", scale=(0.7, 1.4),
               ),
 )
 # 15-12 cooked run: every hitch (~0.7 s, every ~4 s on foot) was berm generating one 64 m cell = 384x384 rays in one
 # frame. LAB_PCG_BERM=off drops the verge blades (zode's patches still cover P_berm/P_maai near the camera);
 # LAB_PCG_BERM=GRID32:50 keeps them on a coarser raster (64x64 rays per 32 m cell, as zode).
-_B = os.environ.get("LAB_PCG_BERM", "GRID32:50")      # 15-12: closest to the old verge on the shots (berm_*.jpg)
+_B = os.environ.get("LAB_PCG_BERM", "GRID16:50")      # 15-12: closest to the old verge on the shots (berm_*.jpg); 21-12: 16 m cells
 if _B == "off":
     del KINDS["berm"]
 elif _B:
     KINDS["berm"].update(grid=_B.split(":")[0], coarse=float(_B.split(":")[1]))
 # 20-12 driving: each kind covers the whole world and shot all rays of a cell in one frame (4096-9409 rays: 38/59/85 ms),
 # also in town where none of it grows. Now a ray every PROBE cm first and the fine rays only around its hits; 16 m cells
-# for the kinds that only reach 36-45 m. LAB_PCG_GRAPHS=1 rebuilds just the graphs in place (no change to the map).
+# for the kinds that only reach 36-45 m. 21-12 trace: still 178 of 188 slow frames were one fine raycast in a grassy
+# cell (~10 us a ray, 1000-4096 rays): 8 m cells (berm 16 m) so one cell costs ~6-10 ms. LAB_PCG_GRAPHS=1 rebuilds just the graphs in place (no change to the map).
 PROBE = 160.0
 CITY_TILE = r"Stad2?_-?\d+_-?\d+"      # city tile ground actors: their lawns (MI_Real_grass) get the pasture blades too (Rafi 07-12)
 FAMILIES = ("grass_medium_01", "grass_medium_02", "dandelion_01", "shrub_sorrel_01", "nettle_plant", "celandine_01")

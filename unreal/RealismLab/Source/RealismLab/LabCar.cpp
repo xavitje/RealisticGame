@@ -142,14 +142,28 @@ void ALabCar::Build()
 bool ALabCar::Enter(APawn* Who)
 {
 	APlayerController* PC = Who ? Cast<APlayerController>(Who->GetController()) : nullptr;
-	if (!HasAuthority() || Driver || !PC || bFlooded || AutoWay.Num() > 0)      // not out of a car with its crew still driving
+	if (!HasAuthority() || !PC || bFlooded || AutoWay.Num() > 0 || Who == Driver || HasRider(Who))      // not out of a car with its crew still driving
 	{
 		return false;
+	}
+	if (Driver)
+	{
+		// 21-12 co-op: a team mate rides along (no keys of his own, E gets him out again)
+		if (!HasSeat())
+		{
+			return false;
+		}
+		Riders.Add(Who);
+		Who->SetActorHiddenInGame(true);
+		OnRep_Driver();
+		Who->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		UE_LOG(LogTemp, Warning, TEXT("[lab] %s rides along in %s"), *Who->GetName(), *GetName());
+		return true;
 	}
 	Driver = Who;
 	bWasDriven = true;
 	SetOwner(PC);                   // his machine may now send the car its keys (ServerDrive)
-	// he rides along hidden, his bag on his back with him; shortcut: driver only, the 4 seats come with co-op passengers
+	// he rides along hidden, his bag on his back with him
 	Who->SetActorHiddenInGame(true);
 	OnRep_Driver();                 // his collision and walking go off before he is attached
 	Who->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -167,20 +181,24 @@ FName ALabCar::GetModel() const
 	return *N;
 }
 
-void ALabCar::Exit()
+void ALabCar::Exit(APawn* Who)
 {
-	APawn* Who = Driver;
-	if (!HasAuthority() || !Who)
+	const bool bRider = Who && Who != Driver;
+	Who = bRider ? Who : Driver.Get();
+	if (!HasAuthority() || !Who || (bRider && Riders.Remove(Who) == 0))
 	{
 		return;
 	}
-	Driver = nullptr;
-	Throttle = Steer = 0.f;
-	bHandbrake = true;
+	if (!bRider)
+	{
+		Driver = nullptr;
+		Throttle = Steer = 0.f;
+		bHandbrake = true;
+	}
 	Who->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	// out on the driver's side (left in the Netherlands), a little away from the door
+	// out on the driver's side (left in the Netherlands), a passenger on the other, a little away from the door
 	const FBox B = Body->Bounds.GetBox();
-	FVector At = GetActorLocation() - GetActorRightVector() * (B.GetExtent().Size2D() * 0.45f + 70.f);
+	FVector At = GetActorLocation() - GetActorRightVector() * (B.GetExtent().Size2D() * 0.45f + 70.f) * (bRider ? -1.f : 1.f);
 	At.Z = B.Min.Z + 100.f;
 	if (bFlooded)
 	{
@@ -206,7 +224,10 @@ void ALabCar::Exit()
 	Who->SetActorLocationAndRotation(At, FRotator(0.f, GetActorRotation().Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	Who->SetActorHiddenInGame(false);
 	OnRep_Driver();
-	SetOwner(nullptr);
+	if (!bRider)
+	{
+		SetOwner(nullptr);
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets out of %s"), *Who->GetName(), *GetName());
 }
 
@@ -214,6 +235,7 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabCar, Driver);
+	DOREPLIFETIME(ALabCar, Riders);
 	DOREPLIFETIME(ALabCar, bBlue);
 	DOREPLIFETIME(ALabCar, bWasDriven);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
@@ -333,41 +355,66 @@ void ALabCar::OnRep_Lights()
 
 void ALabCar::OnRep_Driver()
 {
-	// every machine: the driver's MetaHuman body (its own actor) hidden while he sits in the car
-	TWeakObjectPtr<APawn>& Last = LastDriver;
-	if (Last.IsValid() && Last.Get() != Driver)
+	// every machine: the MetaHuman bodies (their own actors) of the driver and passengers hidden while they sit in the car
+	TArray<APawn*> Now;
+	for (APawn* P : Riders)
 	{
-		if (ULabPlayerComponent* L = Last->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+		Now.Add(P);
+	}
+	Now.Add(Driver);
+	auto Show = [](APawn* P, bool bIn)
+	{
+		P->SetActorEnableCollision(!bIn);
+		if (ACharacter* C = Cast<ACharacter>(P))
 		{
-			L->GetBody()->SetActorHiddenInGame(false);
+			bIn ? C->GetCharacterMovement()->DisableMovement() : C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
+		}
+		if (ULabPlayerComponent* L = P->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
+		{
+			L->GetBody()->SetActorHiddenInGame(bIn);
 			if (AActor* Bag = L->GetCarried())
 			{
-				Bag->SetActorHiddenInGame(false);
+				Bag->SetActorHiddenInGame(bIn);       // the big bag stuck out through the floor of the car (20-12)
 			}
 		}
-		Last->SetActorEnableCollision(true);
-		if (ACharacter* C = Cast<ACharacter>(Last.Get()))
-		{
-			C->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-		}
-	}
-	if (Driver)
+	};
+	for (const TWeakObjectPtr<APawn>& P : Seated)
 	{
-		Driver->SetActorEnableCollision(false);
-		if (ACharacter* C = Cast<ACharacter>(Driver))
+		if (P.IsValid() && !Now.Contains(P.Get()))
 		{
-			C->GetCharacterMovement()->DisableMovement();
-		}
-		if (ULabPlayerComponent* L = Driver->FindComponentByClass<ULabPlayerComponent>(); L && L->GetBody())
-		{
-			L->GetBody()->SetActorHiddenInGame(true);
-			if (AActor* Bag = L->GetCarried())
-			{
-				Bag->SetActorHiddenInGame(true);       // the big bag stuck out through the floor of the car (20-12)
-			}
+			Show(P.Get(), false);
 		}
 	}
-	Last = Driver;
+	Seated.Reset();
+	for (APawn* P : Now)
+	{
+		if (P)
+		{
+			Show(P, true);
+			Seated.Add(P);
+		}
+	}
+	// this machine's player riding along: the car's camera; out again: his own view (as the driver's below)
+	APawn* Mine = nullptr;
+	for (APawn* P : Riders)
+	{
+		Mine = P && P->IsLocallyControlled() ? P : Mine;
+	}
+	if (Mine && !RiderPC.IsValid())
+	{
+		RiderPC = Cast<APlayerController>(Mine->GetController());
+		if (RiderPC.IsValid())
+		{
+			RiderPC->SetViewTargetWithBlend(this, 0.4f);
+		}
+	}
+	else if (!Mine && RiderPC.IsValid())
+	{
+		APlayerController* Old = RiderPC.Get();
+		RiderPC = nullptr;
+		ULabPlayerComponent* L = Old->GetPawn() ? Old->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		L && L->IsFirstPerson() ? L->ApplyView() : Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
+	}
 	for (USpotLightComponent* L : Lamps)
 	{
 		if (L)
@@ -670,6 +717,10 @@ void ALabCar::InWater(float Dt)
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s is in the water at %s"), *GetName(), *At.ToString());
 		AutoWay.Reset();        // the crew of a self-driving police car goes down with it
 		bSelfDriving = false;
+		while (Riders.Num() > 0)
+		{
+			Exit(Riders.Last());
+		}
 		Exit();
 		SetBlueLights(false);
 	}

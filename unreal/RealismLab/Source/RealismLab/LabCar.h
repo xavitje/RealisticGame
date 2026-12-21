@@ -27,10 +27,13 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Car") float TopSpeedKmh = 170.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float MaxSteerDeg = 32.f;
 
-	/** Server: Who gets in (driver) or out. True when it happened. */
+	/** Server: Who gets in, behind the wheel or (a driver in, a seat free) as a passenger. True when it happened. */
 	bool Enter(APawn* Who);
-	void Exit();
+	/** Server: Who (none: the driver) gets out, a passenger on the other side. */
+	void Exit(APawn* Who = nullptr);
 	APawn* GetDriver() const { return Driver; }
+	bool HasRider(const APawn* Who) const { return Who && Riders.Contains(Who); }
+	bool HasSeat() const { return Driver && !bFlooded && Riders.Num() < 3; }
 	/** A player has driven it (it can become the getaway car). */
 	bool WasDriven() const { return bWasDriven; }
 	/** vlucht_octavia, kever ...: from the name of its body mesh (SM_<model>_body). */
@@ -72,6 +75,9 @@ private:
 	UPROPERTY() TObjectPtr<class UInputAction> ExitAction;
 	UPROPERTY(ReplicatedUsing = OnRep_Driver) TObjectPtr<APawn> Driver;
 	TWeakObjectPtr<APlayerController> LocalPC;      // the driver's, on his own machine: the car's keys and camera are on
+	UPROPERTY(ReplicatedUsing = OnRep_Driver) TArray<TObjectPtr<APawn>> Riders;      // co-op passengers, hidden like the driver
+	TArray<TWeakObjectPtr<APawn>> Seated;           // whom this machine has hidden in the car
+	TWeakObjectPtr<APlayerController> RiderPC;      // this machine's player riding along: he looks through the car's camera
 	UFUNCTION() void OnRep_Driver();
 	UFUNCTION() void OnRep_Model();
 	// clients do not simulate the car (its springs run on the server): it glides along the last received movement
@@ -88,7 +94,6 @@ private:
 	bool bSplashed = false;       // its splash has sounded on this machine
 	float WaterLine = 0.f, WetFor = 0.f;      // cm; s since it went in
 	TWeakObjectPtr<class ULabSwimComponent> Water;      // whoever knows the water height (a player's)
-	TWeakObjectPtr<APawn> LastDriver;
 	TArray<FVector> AutoWay;      // DriveAlong: points still to go
 	TFunction<void()> OnArrived;
 	float AutoUntil = 0.f, AutoMoved = 0.f;      // give up at; last time it was rolling
