@@ -289,6 +289,19 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     van de buit bleef in `Owed` hangen. Nu stuurt de client het elke 2 s tot `bSaldoIn` (alleen naar de eigenaar
     gerepliceerd) terugkomt. Test met twee spelers alles wat geld kost, niet alleen met de host. Heler (Rafi 20-12: "eerst
     politie afschudden"): de basis ligt binnen 300 m van het museum, dus thuis wachten schudt niemand af.
+76. **De laatste haperingen tijdens het rijden waren ook gras (21-12):** een trace (`-trace=cpu,frame`, export met
+    `UnrealInsights.exe -OpenTraceFile=… -NoUI -AutoQuit -ExecOnAnalysisCompleteCmd=@=<rsp>`; het commando zelf in de
+    rsp, inline doet het niets) gaf 178 van de 188 frames boven 30 ms aan `FPCGWorldRaycastElement`: één cel schiet zijn
+    fijne stralen in één frame (~10 µs per straal). Cellen van 8 m voor wei, gazon en zode (berm 16 m): tweede rit 19 → 7
+    frames boven 50 ms, 1% laagste 19 → 34 fps, gras ziet er hetzelfde uit.
+77. **Een game die je sluit is pas weg als de log "Log file closed" zegt (21-12):** `quit` duurt met 60 GB geheugen ~4 min.
+    Wie dan al een nieuwe start of bouwt, krijgt een vastzittende DLL; na een crash bleven drie processen (samen ~114 GB)
+    hangen die geen `taskkill` weghaalde: alleen een herstart hielp. Wacht op het einde van de log, kijk vóór elke start
+    naar `Get-Process UnrealEditor` en het vastgelegde geheugen.
+78. **Meerijden (21-12):** een tweede speler die E drukt bij een auto met bestuurder stapt in als passagier (max 3), zijn
+    camera volgt de auto, E stapt uit aan de andere kant; in het water stappen alle passagiers eerst uit. Tasbanden
+    passen per lichaam (`AnneStraps`, `lab.straps` om te meten); `-LabGod` op de opdrachtregel wint van `lab.god 0`, dus
+    voor een speler die neer moet: zonder `-LabGod` starten en `lab.hurt <schade>` (politie raakt niet op commando).
 
 ## Niveau 0 – Lookdev-testscène
 

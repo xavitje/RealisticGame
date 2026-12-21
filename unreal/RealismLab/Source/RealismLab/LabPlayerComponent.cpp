@@ -77,7 +77,8 @@ namespace
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
-	const FTransform AnneStraps = FTransform::Identity;      // see FitStraps
+	// Anne is slimmer than Pieter: 4.5 cm back and 24% thinner front to back, else the straps stood ~10 cm off her chest (lab.straps -4.5 0 0.92 0.76, 21-12)
+	const FTransform AnneStraps(FQuat::Identity, FVector(-4.5f, 0.f, 0.f), FVector(0.92f, 0.76f, 1.f));
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
 	// museum guards (coordinator 13-12, Rafi to confirm): a radio, no guns; true brings the rifle and pistol back on them
 	constexpr bool bGuardsArmed = false;
@@ -119,6 +120,17 @@ static FAutoConsoleCommandWithWorldAndArgs GLabStraps(TEXT("lab.straps"), TEXT("
 			{
 				It->FitStraps(T);
 			}
+		}
+	}));
+
+// the police aim too badly to down a player on cue for a screenshot
+static FAutoConsoleCommandWithWorldAndArgs GLabHurt(TEXT("lab.hurt"), TEXT("Test (on the host): lab.hurt <damage> hits the host's own player"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (ULabCombatComponent* K = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabCombatComponent>() : nullptr)
+		{
+			K->ApplyHit(A.Num() ? FCString::Atof(*A[0]) : 100.f, false, FVector::ForwardVector, nullptr);
 		}
 	}));
 
