@@ -751,7 +751,8 @@ void ALabHUD::DrawHUD()
 		{
 			CarSince = Now;
 		}
-		const FString Kmh = FString::FromInt(FMath::RoundToInt(Car->GetVelocity().Size() * 0.036f));
+		// a passenger on a client has no physics velocity: the replicated one carries it
+		const FString Kmh = FString::FromInt(FMath::RoundToInt(FMath::Max(Car->GetVelocity().Size(), Car->GetReplicatedMovement().LinearVelocity.Size()) * 0.036f));
 		const FString Unit = FLabSettings::L(TEXT("km/h"), TEXT("km/u"));
 		const FVector2D KS = TextSize(Kmh, LabStyle::Condensed, 84.f), US = TextSize(Unit, LabStyle::Condensed, 34.f);
 		const float H = 88.f * Px, W = FMath::Max(190.f * Px, KS.X + US.X + 44.f * Px), Y = Bottom - H, R = SW - 42.f * Px;
