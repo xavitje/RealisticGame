@@ -1,12 +1,9 @@
 import type { Register, ThemeSetArgs } from 'claude-code'
 
-import { MARK, SCENE, tank } from './art'
+import { SCENE } from './art'
 import { makeColors } from './make-colors.js'
-import { counts, parse } from './voortgang'
 
-const PANE = 'voortgang'
-// Projectthreads in de cloud lezen de widgetgegevens; elders geldt de kopie in deze map.
-const SHARED = '/mnt/project-files/widget/data.json'
+const VOORTGANG = 'https://claude.ai/artifact/FXCiiuWunJnjcfGfAqLJy2'
 // shortcut: herkent een build aan de opdrachtregel, dus ook een zoekopdracht naar deze naam telt mee.
 const BUILD = /RunUAT\.(bat|sh)|BatchFiles[\\/]Build\.bat/i
 
@@ -89,18 +86,10 @@ export const register: Register = on => {
       await $.command.register({ name, description })
     }
 
-    if (/RealisticGame/i.test(e.cwd) || (await $.fs.exists(SHARED))) {
-      void $.ui.open({ id: PANE, title: 'The Long Way Out' })
-    }
-
     return next(e)
   })
 
-  on('command.run', { command: 'voortgang' }, async $ => {
-    await $.ui.open({ id: PANE, title: 'The Long Way Out' })
-
-    return { text: 'Voortgang geopend.' }
-  })
+  on('command.run', { command: 'voortgang' }, () => ({ text: `De voortgang van The Long Way Out: ${VOORTGANG}` }))
 
   for (const [command, { text }] of Object.entries(PROMPTS)) {
     on('command.run', { command }, $ => {
@@ -131,51 +120,5 @@ export const register: Register = on => {
     const { Svg } = $.ui.resolve(e)
 
     return <Svg source={SCENE} alt="Zon boven rustig water" isInteractive />
-  })
-
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const bundled = `${$.plugin.root}/hooks/voortgang.json`
-    const progress = parse(await $.fs.read(SHARED).catch(() => $.fs.read(bundled)))
-    const { done, total } = counts(progress.phases.flatMap(phase => phase.items))
-    const busy = progress.phases.flatMap(phase => phase.items).filter(([, state]) => state === 'busy')
-    const phases = progress.phases.map(phase => ({ name: phase.name, ...counts(phase.items) }))
-    const date = progress.at.slice(0, 10).split('-').reverse().join('-')
-
-    if (e.surface === 'terminal') {
-      const { Box, Text } = $.ui.resolve(e)
-
-      return (
-        <Box flexDirection="column">
-          <Text bold>{done} van {total} onderdelen klaar</Text>
-          {phases.map(phase => <Text>{phase.name}: {phase.done} van {phase.total}</Text>)}
-          <Text bold>Nu bezig</Text>
-          {busy.map(([name]) => <Text>{name}</Text>)}
-          <Text dimColor>Stand van {date}</Text>
-        </Box>
-      )
-    }
-
-    const { Box, Text, Svg } = $.ui.resolve(e)
-
-    return (
-      <Box flexDirection="column" gap="lg">
-        <Text dimColor>{done} van {total} onderdelen klaar</Text>
-        <Box gap="md">
-          {phases.map(phase => (
-            <Box flexDirection="column" gap="xs">
-              <Svg source={tank(phase.done / phase.total)} alt={`${phase.name}: ${phase.done} van ${phase.total} klaar`} width={80} height={112} />
-              <Text bold>{phase.name}</Text>
-              <Text dimColor>{phase.done} van {phase.total}</Text>
-            </Box>
-          ))}
-        </Box>
-        <Box flexDirection="column" gap="xs">
-          <Text bold>Nu bezig</Text>
-          {busy.map(([name]) => <Text>{name}</Text>)}
-        </Box>
-        <Text dimColor>Stand van {date}</Text>
-        <Svg source={MARK} alt="Lowland Games" width={180} height={70} />
-      </Box>
-    )
   })
 }
