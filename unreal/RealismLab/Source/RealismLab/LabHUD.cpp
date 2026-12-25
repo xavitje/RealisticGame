@@ -708,9 +708,21 @@ void ALabHUD::DrawHUD()
 		if (HS && FLabSettings::GetInt(TEXT("minimap")) == 1)
 		{
 			const bool bHere = HS->IsAlarm() && HS->PoliceIn() <= 0.f;
+			// loot counts when anyone in the crew carries it: a passenger without the bag kept seeing "scout the museum" (25-12)
+			// shortcut: a bag lying in a car or on the ground does not count, add a replicated crew total to the heist state if that matters
+			bool bLoot = L && L->GetBagValue() > 0;
+			if (const AGameStateBase* GSB = GetWorld()->GetGameState(); GSB && !bLoot)
+			{
+				for (const APlayerState* PS : GSB->PlayerArray)
+				{
+					const ULabPlayerComponent* OL = PS && PS->GetPawn() ? PS->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+					bLoot |= OL && OL->GetBagValue() > 0;
+				}
+			}
 			const FString Goal = bHere ? FLabSettings::L(TEXT("Shake off the police"), TEXT("Schud de politie af"))
 				: HS->IsAlarm() ? FLabSettings::L(TEXT("Get away before the police arrive"), TEXT("Maak dat je wegkomt voor de politie er is"))
-				: L && L->GetBagValue() > 0 ? FLabSettings::L(TEXT("Take the loot to the fence"), TEXT("Breng de buit naar de heler"))
+				: bLoot && Car ? FLabSettings::L(TEXT("Drive the loot to the fence"), TEXT("Rijd de buit naar de heler"))
+				: bLoot ? FLabSettings::L(TEXT("Take the loot to the fence"), TEXT("Breng de buit naar de heler"))
 				: HS->bMuseumClosed ? FLabSettings::L(TEXT("Get into the museum and take the loot"), TEXT("Kom het museum in en pak de buit"))
 				: FLabSettings::L(TEXT("Scout the museum: doors, cameras, guards"), TEXT("Verken het museum: deuren, camera's, bewakers"));
 			const FVector2D GS = TextSize(Goal, LabStyle::Medium, 20.f);
