@@ -49,6 +49,8 @@ public:
 	/** Server: the alarm goes off (once); Why is shown to everyone. */
 	void RaiseAlarm(const FString& Why);
 	bool IsAlarm() const { return bAlarm; }
+	/** Server: a guard, camera or officer saw him for the alarm or during it; only these must get away (Rafi 25-12). */
+	void MarkSeen(const APawn* P);
 	/** Seconds until the police are at the museum (0 when no alarm or already there). */
 	float PoliceIn() const;
 	FString GetAlarmWhy() const;
@@ -119,6 +121,7 @@ private:
 	TArray<TWeakObjectPtr<class ALabCar>> PoliceVehicles;
 	TSharedPtr<struct FStreamableHandle> PoliceAssets;      // loaded from the alarm on, see Tick
 	float PoliceHereAt = -1.f, NextCar = 0.f;
+	TSet<TObjectKey<APawn>> Wanted;                 // players the police saw this alarm (server)
 	FVector AlarmWhere = FVector::ZeroVector, Museum = FVector::ZeroVector;
 	bool bHoursApplied = false;
 	bool bSunLooked = false;

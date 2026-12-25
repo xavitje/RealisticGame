@@ -310,6 +310,15 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     slot net buiten bereik (nu 1,5 s). Ontsnappen telt álle spelers: wie thuis bleef (basis < 300 m) houdt de
     politie bezig. Testlopen zonder teleport: `lab.walk x y zk` geeft het pad van de bewakers (FindWay) en de piloot
     loopt het met echte toetsen; FindWay eindigt soms tientallen meters te vroeg of in de gracht.
+80. **Een stille kraak is te doen, maar niet blind (25-12):** de route werkt: briefje overdag bij een bezoekersplek
+    (drie van de vier plekken lagen achter de deur die het briefje opent, nu kassa, winkel, koffiebalie, hal),
+    's nachts ketting knippen, code, trap op, gang, monitorbewaker van achteren, pas, recorder (camera's uit, dan
+    alarm uit met pas 2), buit zonder alarm, heler. Wat het zwaar maakt: de camera boven het codeslot hangt binnen
+    3 m (licht telt daar niet) en rennen telt x1,6, dus rennend intoetsen gaf alarm; gebukt x0,45 ging goed. De
+    patrouille loopt ~150 s heen en terug langs de beveiligingsruimte. De bewaker valt binnen bereik van de recorder,
+    en E sleepte dan zijn lichaam in plaats van de recorder: nu gaat een recorder met werk voor. 1 speluur = 1 minuut,
+    dus een bezoeker heeft weinig tijd; de waarschuwing komt nu om 16:30. FindWay neemt de kortste weg, ook dwars door
+    het museum of over het plein langs de camera's: loop zulke stukken met losse punten.
 
 
 ## Niveau 0 – Lookdev-testscène

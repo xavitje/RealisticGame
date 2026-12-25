@@ -33,6 +33,8 @@ public:
 	static TArray<FVector> FindWay(const UWorld* World, const FVector& From, const FVector& To);
 	/** Last time he really had a player in sight (world seconds; -100 = never). */
 	float LastSightTime() const { return LastSight; }
+	/** Who he has in sight or knows is behind cover right now (null: nobody). */
+	APawn* GetTarget() const { return Target.Get(); }
 
 protected:
 	virtual void OnPossess(APawn* InPawn) override;

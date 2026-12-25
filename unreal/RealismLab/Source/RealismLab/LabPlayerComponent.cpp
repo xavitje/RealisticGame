@@ -1609,6 +1609,25 @@ void ULabPlayerComponent::Interact()
 	ServerInteract();     // the server decides, so two players cannot take the same bag
 }
 
+// 25-12 play test: the monitor guard drops within reach of the recorder (often between you and it), so E dragged his body every
+// time: a recorder within reach that still has work wins; drag him from a step further away, or once it is done
+static bool RecorderFirst(const UWorld* World, const FVector& At, int32 Card)
+{
+	const ALabHeistState* HS = ALabHeistState::Get(World);
+	if (!HS || (HS->bCamerasOff && (HS->bAlarmOff || Card < 2)))
+	{
+		return false;
+	}
+	for (TActorIterator<ALabCameraRecorder> It(World); It; ++It)
+	{
+		if (FVector::Dist(It->GetActorLocation(), At) < It->Reach)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 FString ULabPlayerComponent::PutDownPrompt()
 {
 	return FLabSettings::KeyText(FLabSettings::Key(TEXT("k_use"))) + TEXT(": ") + FLabSettings::L(TEXT("hold to put bag down"), TEXT("ingedrukt houden: tas neerzetten"));
@@ -1830,7 +1849,8 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 		}
 		const ULabCombatComponent* GK = It->FindComponentByClass<ULabCombatComponent>();
 		const ULabPlayerComponent* GL = It->FindComponentByClass<ULabPlayerComponent>();
-		if (GK && GK->IsDown() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach && !GK->IsHauledBySomeone())
+		if (GK && GK->IsDown() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach && !GK->IsHauledBySomeone()
+			&& !(GL && GL->CardLevel == 0 && RecorderFirst(GetWorld(), C->GetActorLocation(), CardLevel)))
 		{
 			return (GL && GL->CardLevel > 0 ? E(TEXT("take pass"), TEXT("pasje pakken")) : E(TEXT("drag"), TEXT("slepen"))) + F(TEXT("carry"), TEXT("optillen"));
 		}
@@ -2061,7 +2081,8 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 		// pass gone: E drags him off by the collar (F carries him, ULabCombatComponent::ServerCarry)
-		if (GK && GK->IsDown() && Mine && !GK->IsHauledBySomeone() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach)
+		if (GK && GK->IsDown() && Mine && !GK->IsHauledBySomeone() && FVector::Dist(GK->GetDownLocation(), C->GetActorLocation()) < Reach
+			&& !RecorderFirst(GetWorld(), C->GetActorLocation(), CardLevel))
 		{
 			Mine->StartHaul(*It, false);
 			return;
