@@ -1,4 +1,5 @@
 #include "LabPlayerComponent.h"
+#include "LabEnemyController.h"
 
 #include "LabBodyAnimInstance.h"
 #include "LabCar.h"
@@ -120,6 +121,35 @@ static FAutoConsoleCommandWithWorldAndArgs GLabStraps(TEXT("lab.straps"), TEXT("
 			{
 				It->FitStraps(T);
 			}
+		}
+	}));
+
+// lab.walk x y [x y ...]: walk there on foot with collision, like a player holding W and steering (play tests without teleports)
+static TArray<FVector> GLabWalk;
+static int32 GLabWalkAt = 0;
+static FAutoConsoleCommandWithWorldAndArgs GLabWalkCmd(TEXT("lab.walk"), TEXT("Test: lab.walk x y z finds a way there (the guards' path search); lab.walk x y x y ... walks these points (cm); nothing = stop"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* World)
+	{
+		GLabWalk.Reset();
+		GLabWalkAt = 0;
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		if (A.Num() == 3 && PC && PC->GetPawn())
+		{
+			GLabWalk = ALabEnemyController::FindWay(World, PC->GetPawn()->GetActorLocation(), FVector(FCString::Atof(*A[0]), FCString::Atof(*A[1]), FCString::Atof(*A[2])));
+		}
+		for (int32 i = 0; A.Num() != 3 && i + 1 < A.Num(); i += 2)
+		{
+			GLabWalk.Add(FVector(FCString::Atof(*A[i]), FCString::Atof(*A[i + 1]), 0.f));
+		}
+		FString Pts;
+		for (const FVector& P : GLabWalk)
+		{
+			Pts += FString::Printf(TEXT(" %.0f %.0f %.0f"), P.X, P.Y, P.Z);
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[walk] %d points:%s"), GLabWalk.Num(), *Pts);      // a test can walk them with the keys instead
+		if (A.Num() == 3 && A[2].EndsWith(TEXT("k")))
+		{
+			GLabWalk.Reset();        // "lab.walk x y zk": only the path, walked with the keyboard by the test
 		}
 	}));
 
@@ -659,6 +689,7 @@ void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
 
 void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabPlayerTick);
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	if (GetOwnerRole() == ROLE_Authority)
 	{
@@ -801,7 +832,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (HoldSince >= 0.f)
 	{
 		const APlayerController* PCH = C ? Cast<APlayerController>(C->GetController()) : nullptr;
-		const bool bDone = GetWorld()->GetTimeSeconds() - HoldSince >= 0.7f;
+		const bool bDone = GetWorld()->GetTimeSeconds() - HoldSince >= 1.5f;      // 25-12 play test: at 0.7 s a hold meant for loot or a lock out of reach dropped the bag three times
 		if (bDone || !Carried || !PCH || !PCH->IsInputKeyDown(FLabSettings::Key(TEXT("k_use"))))
 		{
 			HoldSince = -1.f;
@@ -929,6 +960,40 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				CR.Yaw = FMath::FixedTurn(CR.Yaw, To.GetSafeNormal2D().Rotation().Yaw, 180.f * DeltaTime);
 				K->SetControlRotation(CR);
 				C->AddMovementInput(To.GetSafeNormal());
+			}
+		}
+	}
+	if (C && C->IsLocallyControlled() && GLabWalk.IsValidIndex(GLabWalkAt))
+	{
+		static double Since = 0.0;
+		static FVector From = FVector::ZeroVector;
+		const double Now = GetWorld()->GetTimeSeconds();
+		const FVector To = GLabWalk[GLabWalkAt] - C->GetActorLocation();
+		if (To.Size2D() < 80.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[walk] point %d of %d at %.0f s"), GLabWalkAt + 1, GLabWalk.Num(), Now);
+			++GLabWalkAt;
+			Since = Now;
+			From = C->GetActorLocation();
+		}
+		else
+		{
+			if (AController* K = C->GetController())
+			{
+				FRotator CR = K->GetControlRotation();
+				CR.Yaw = FMath::FixedTurn(CR.Yaw, To.GetSafeNormal2D().Rotation().Yaw, 270.f * DeltaTime);
+				K->SetControlRotation(CR);
+			}
+			C->AddMovementInput(To.GetSafeNormal2D());
+			if (Now - Since > 4.0)      // no 1 m of progress in 4 s: report it and give up, the test decides what next
+			{
+				if (FVector::Dist2D(From, C->GetActorLocation()) < 100.f)
+				{
+					UE_LOG(LogTemp, Warning, TEXT("[walk] stuck before point %d at %.0f %.0f %.0f"), GLabWalkAt + 1, C->GetActorLocation().X, C->GetActorLocation().Y, C->GetActorLocation().Z);
+					GLabWalk.Reset();
+				}
+				Since = Now;
+				From = C->GetActorLocation();
 			}
 		}
 	}

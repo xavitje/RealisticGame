@@ -227,6 +227,7 @@ bool ALabEnemyController::SafeToWalk(const FVector& Dir) const
 
 void ALabEnemyController::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabEnemyTick);
 	Super::Tick(DeltaSeconds);
 	ACharacter* Me = Cast<ACharacter>(GetPawn());
 	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;

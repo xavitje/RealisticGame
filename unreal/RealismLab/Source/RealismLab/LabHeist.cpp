@@ -280,6 +280,19 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		}
 	}
 #endif
+	// 25-12 play test: no drivable car stood anywhere (traffic cars are not ALabCar), so the plan board's "drive a car to the
+	// base" could not be done. The crew's own car: parked on the quay in front of the base, once its ground has streamed in.
+	if (!bCrewCar && HasAuthority() && ALabHUD::WorldReady(GetWorld()))
+	{
+		bCrewCar = true;
+		const FVector At(-63300.f, -6900.f, 0.f);
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 3000.f), At - FVector(0.f, 0.f, 3000.f), ECC_Visibility))
+		{
+			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, FTransform(FRotator(0.f, -10.f, 0.f), Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
+			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString());
+		}
+	}
 	// the note with the door code lies in one of its places (Museum_briefje_0..3), another one each game: every machine hides
 	// the others. Once a second until they are there (the cell that is always loaded can come after this actor).
 	if (!bNotePlaced && NoteSpot >= 0 && GetWorld()->GetTimeSeconds() >= NextNoteScan)
@@ -419,7 +432,8 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		return;
 	}
 	// the clock and the opening hours (Rafi 13-12: by day the public doors open, after closing all locked)
-	Hour = FMath::Fmod(Hour + DeltaSeconds * MinutesPerSecond / 60.f, 24.f);
+	// not behind the start cover (25-12: the ~4 min load ate 4 game hours: a game begun at 09:30 opened at 14:17)
+	Hour = FMath::Fmod(Hour + (ALabHUD::WorldReady(GetWorld()) ? DeltaSeconds * MinutesPerSecond / 60.f : 0.f), 24.f);
 	const bool bClosed = !(Hour >= OpenAt && Hour < CloseAt);
 	if (bClosed != bMuseumClosed || !bHoursApplied)
 	{
@@ -1182,6 +1196,7 @@ namespace
 	/** Lux on a point from the lamps that reach it, and the moon. */
 	float LuxAt(const UWorld* World, const FVector& At, const FCollisionQueryParams& Q)
 	{
+		TRACE_CPUPROFILER_EVENT_SCOPE(LabLuxAt);
 		float Lux = 0.f;
 		for (TObjectIterator<ULightComponent> It; It; ++It)
 		{
@@ -1273,6 +1288,7 @@ float ALabGuardController::LightOn(const UWorld* World, const APawn* Player)
 float ALabGuardController::SeeRate(const UWorld* World, const FVector& Eye, const FVector& Fwd, float HalfAngleDeg, float Range,
                                    const APawn* Player, const TArray<const AActor*>& Ignore, bool bTorch)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabSeeRate);
 	const FVector Chest = Player->GetActorLocation() + FVector(0.f, 0.f, 25.f);
 	const FVector Head = Player->GetPawnViewLocation();
 	const FVector To = Chest - Eye;
@@ -1506,6 +1522,7 @@ bool ALabGuardController::HandleDoors(const FVector& To)
 
 void ALabGuardController::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabGuardTick);
 	Super::Tick(DeltaSeconds);
 	ACharacter* Me = Cast<ACharacter>(GetPawn());
 	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
@@ -1805,6 +1822,7 @@ float ALabSecurityCamera::SuspicionOf(const APawn* Player) const
 
 void ALabSecurityCamera::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabCameraTick);
 	Super::Tick(DeltaSeconds);
 	ALabHeistState* H = ALabHeistState::Get(GetWorld());
 	const bool bOff = H && H->bCamerasOff;

@@ -131,6 +131,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Tijd;   // MPC_Tijd.Nacht: lit windows, lamp glass
 	UPROPERTY(Replicated) int32 NoteSpot = -1;      // which place the note with the code lies in (modulo their number)
 	bool bNotePlaced = false;
+	bool bCrewCar = false;           // the crew's car is parked (server)
 	float NextNoteScan = 0.f;
 	UPROPERTY(Replicated) bool bAlarm = false;
 	UPROPERTY(Replicated) float AlarmAt = 0.f;      // server world time

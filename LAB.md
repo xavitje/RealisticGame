@@ -302,6 +302,15 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
     camera volgt de auto, E stapt uit aan de andere kant; in het water stappen alle passagiers eerst uit. Tasbanden
     passen per lichaam (`AnneStraps`, `lab.straps` om te meten); `-LabGod` op de opdrachtregel wint van `lab.god 0`, dus
     voor een speler die neer moet: zonder `-LabGod` starten en `lab.hurt <schade>` (politie raakt niet op commando).
+79. **Speeltest van een hele kraak (25-12):** onze code kost 's nachts maar ~0,6 ms per frame (camera's 0,21, bewakers
+    0,32, speler 0,13 ms; `TRACE_CPUPROFILER_EVENT_SCOPE` Lab*); twee spellen op één pc halen samen ~40 fps omdat ze
+    de cpu delen, niet door onze code. Wat de test vond: er stond nergens een auto die je kunt rijden (verkeer is geen
+    `ALabCar`), dus nu parkeert de server de crew-auto op de kade bij de basis; de klok liep 4 uur door achter het
+    laadscherm (nu stil tot `WorldReady`); E 0,7 s vasthouden zette de tas neer, ook als je E hield voor buit of een
+    slot net buiten bereik (nu 1,5 s). Ontsnappen telt álle spelers: wie thuis bleef (basis < 300 m) houdt de
+    politie bezig. Testlopen zonder teleport: `lab.walk x y zk` geeft het pad van de bewakers (FindWay) en de piloot
+    loopt het met echte toetsen; FindWay eindigt soms tientallen meters te vroeg of in de gracht.
+
 
 ## Niveau 0 – Lookdev-testscène
 
