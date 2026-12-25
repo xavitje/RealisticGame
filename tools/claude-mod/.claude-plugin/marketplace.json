@@ -1,0 +1,1 @@
+{ "name": "lowland", "owner": { "name": "Lowland Games" }, "plugins": [{ "name": "lowland-games", "source": "./", "description": "Claude in de huisstijl van Lowland Games" }] }
