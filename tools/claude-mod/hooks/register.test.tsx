@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 test('/voortgang geeft de link naar het voortgangsscherm', async $ => {
-  const ran = await $.command.run({ command: 'voortgang', args: '' })
+  const ran = await $.command.run({ command: 'voortgang', args: '' } as never)
   expect(JSON.stringify(ran)).toContain('https://claude.ai/artifact/')
 })
 
