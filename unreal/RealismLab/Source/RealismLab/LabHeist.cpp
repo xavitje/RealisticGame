@@ -435,14 +435,14 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	// not behind the start cover (25-12: the ~4 min load ate 4 game hours: a game begun at 09:30 opened at 14:17)
 	const float WasHour = Hour;
 	Hour = FMath::Fmod(Hour + (ALabHUD::WorldReady(GetWorld()) ? DeltaSeconds * MinutesPerSecond / 60.f : 0.f), 24.f);
-	// 25-12 play test: at 17:00 the doors locked on a visitor still inside, without a word: a quarter of an hour's warning
-	if (WasHour < CloseAt - 0.25f && Hour >= CloseAt - 0.25f && Hour < CloseAt)
+	// 25-12 play test: at 17:00 the doors locked on a visitor still inside, without a word: half an hour's warning (30 s real)
+	if (WasHour < CloseAt - 0.5f && Hour >= CloseAt - 0.5f && Hour < CloseAt)
 	{
 		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 		{
 			if (ULabPlayerComponent* L = It->IsPlayerControlled() ? It->FindComponentByClass<ULabPlayerComponent>() : nullptr)
 			{
-				L->ClientNotice(FLabSettings::Both(TEXT("The museum closes in a quarter of an hour"), TEXT("Het museum sluit over een kwartier")));
+				L->ClientNotice(FLabSettings::Both(TEXT("The museum closes in half an hour"), TEXT("Het museum sluit over een half uur")));
 			}
 		}
 	}
