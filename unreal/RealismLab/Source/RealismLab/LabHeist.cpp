@@ -433,7 +433,19 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	}
 	// the clock and the opening hours (Rafi 13-12: by day the public doors open, after closing all locked)
 	// not behind the start cover (25-12: the ~4 min load ate 4 game hours: a game begun at 09:30 opened at 14:17)
+	const float WasHour = Hour;
 	Hour = FMath::Fmod(Hour + (ALabHUD::WorldReady(GetWorld()) ? DeltaSeconds * MinutesPerSecond / 60.f : 0.f), 24.f);
+	// 25-12 play test: at 17:00 the doors locked on a visitor still inside, without a word: a quarter of an hour's warning
+	if (WasHour < CloseAt - 0.25f && Hour >= CloseAt - 0.25f && Hour < CloseAt)
+	{
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			if (ULabPlayerComponent* L = It->IsPlayerControlled() ? It->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+			{
+				L->ClientNotice(FLabSettings::Both(TEXT("The museum closes in a quarter of an hour"), TEXT("Het museum sluit over een kwartier")));
+			}
+		}
+	}
 	const bool bClosed = !(Hour >= OpenAt && Hour < CloseAt);
 	if (bClosed != bMuseumClosed || !bHoursApplied)
 	{
@@ -745,12 +757,17 @@ void ALabHeistState::PoliceTick()
 		EndPolice(true);
 		return;
 	}
+	// Rafi 25-12 (card): only players the police saw must get away; a mate who stayed home unseen does not hold them.
+	// Nobody seen, or none of the seen still standing: everyone counts, as before.
+	const auto Counts = [&](const APawn* P) { return Wanted.Contains(TObjectKey<APawn>(P)); };
+	const bool bSome = Players.ContainsByPredicate([&](const APawn* P) { return Standing(P) && Counts(P); });
+	const auto Counted = [&](const APawn* P) { return Standing(P) && (!bSome || Counts(P)); };
 	float Nearest = 1e9f;
 	APawn* Near = nullptr;
 	for (APawn* P : Players)
 	{
 		const float D = FVector::Dist2D(P->GetActorLocation(), C);
-		if (Standing(P) && D < Nearest)
+		if (Counted(P) && D < Nearest)
 		{
 			Nearest = D;
 			Near = P;
@@ -762,11 +779,15 @@ void ALabHeistState::PoliceTick()
 		if (const ALabEnemyController* E = Cast<ALabEnemyController>(P->GetController()))
 		{
 			Seen = FMath::Max(Seen, E->LastSightTime());
+			if (E->GetTarget() && E->GetTarget()->IsPlayerControlled())
+			{
+				MarkSeen(E->GetTarget());
+			}
 		}
 	}
 	// escaped: everyone standing over 300 m from the museum and no officer saw anyone for 2 min, or everyone over 500 m
 	// away in a car (no chase yet: Rafi's card, later with car theft)
-	const bool bAllInCars = !Players.ContainsByPredicate([&](const APawn* P) { return Standing(P) && !Cast<ALabCar>(P->GetAttachParentActor()); });
+	const bool bAllInCars = !Players.ContainsByPredicate([&](const APawn* P) { return Counted(P) && !Cast<ALabCar>(P->GetAttachParentActor()); });
 	if ((Nearest > 30000.f && Now - Seen > 120.f) || (Nearest > 50000.f && bAllInCars))
 	{
 		EndPolice(false);
@@ -840,6 +861,7 @@ void ALabHeistState::EndPolice(bool bCaught)
 	PoliceCars = 0;
 	PoliceHereAt = -1.f;
 	bAlarm = false;                   // a new alarm can go off again (the HUD banner goes)
+	Wanted.Reset();
 	for (TActorIterator<ALabGuardController> It(GetWorld()); It; ++It)
 	{
 		It->CalmDown();               // Rafi 16-12: they stayed angry for ever and kept punching, by day too
@@ -998,6 +1020,16 @@ ALabHeistState* ALabHeistState::Get(const UWorld* World)
 FString ALabHeistState::GetAlarmWhy() const
 {
 	return FLabSettings::Local(AlarmWhy);
+}
+
+void ALabHeistState::MarkSeen(const APawn* P)
+{
+	bool bAlready = false;
+	Wanted.Add(TObjectKey<APawn>(P), &bAlready);
+	if (!bAlready)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[heist] %s was seen: must get away before the police stop"), *GetNameSafe(P));
+	}
 }
 
 void ALabHeistState::RaiseAlarm(const FString& Why)
@@ -1638,6 +1670,10 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			{
 				SeenAt.Add(TObjectKey<APawn>(P), Now);
 				S = FMath::Min(1.f, S + Rate * Dt);
+				if (S >= 1.f || H->IsAlarm())
+				{
+					H->MarkSeen(P);
+				}
 				if (S > BestS || FocusPawn.Get() == P)
 				{
 					FocusAt = P->GetActorLocation();
@@ -1853,6 +1889,10 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 		const float Face = PL && PL->IsMasked() ? 0.5f : 1.f;       // Rafi 19-12: a balaclava: half as fast
 		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * Face * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
 		S = Rate > 0.f ? FMath::Min(1.f, S + Rate * Dt) : FMath::Max(0.f, S - 0.1f * Dt);
+		if (Rate > 0.f && (S >= 1.f || H->IsAlarm()))
+		{
+			H->MarkSeen(P);
+		}
 		if (const FVector To = P->GetActorLocation() - Eye; CVarSightLog.GetValueOnGameThread() && To.Size() < 1000.f)
 		{
 			FHitResult Hit;
