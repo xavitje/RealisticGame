@@ -98,7 +98,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Lab") void Interact();
 
 	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
-	UPROPERTY(EditAnywhere, Replicated, Category = "Lab") TSubclassOf<AActor> BodyClass;
+	UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_BodyClass, Category = "Lab") TSubclassOf<AActor> BodyClass;
+	UFUNCTION() void OnRep_BodyClass();        // other clothes from the shop: the body is built again, the gear moves over
+	/** Haircut from the barber: 0 his own, 1 shaved, 2 blond, 3 black (LabShop.cpp Haircuts). */
+	UPROPERTY(ReplicatedUsing = OnRep_Haircut) uint8 Haircut = 0;
+	UFUNCTION() void OnRep_Haircut();
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 

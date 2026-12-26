@@ -22,8 +22,9 @@ sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_grey_city as bgc  # noqa: E402
 import build_world_city as bwc  # noqa: E402
 
-NAME = os.environ.get("LAB_OWN", "parkeergarage")
-TAG = f"lab_own_{NAME}"
+NAMES = os.environ.get("LAB_OWN", "parkeergarage").split(",")      # one or more buildings: the world loads once
+NAME, TAG = NAMES[0], f"lab_own_{NAMES[0]}"
+REMOVE = [k for k in os.environ.get("LAB_REMOVE", "").split(",") if k]     # labels of other actors that must go
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
@@ -39,23 +40,23 @@ def shop(w, props, yaw):
                      clerk_at=bwc.bl.ue(w["kassier"]), customer_at=bwc.bl.ue(w["klant"]), door_at=bwc.bl.ue(w["deur"]), till_at=bwc.bl.ue(w["kassa"])).items():
         a.set_editor_property(k, v)
     food = [p for p in props if p["name"].startswith("vak_")]
-    a.set_editor_property("shelf_at", [bwc.bl.ue(p["pos"]) + unreal.Vector(0, 0, 10) for p in food])
-    a.set_editor_property("shelf_food", [p["name"][4:] for p in food])
+    menu = w.get("eten", [])                                  # dishes at the counter: [point, FLabFood name]
+    a.set_editor_property("shelf_at", [bwc.bl.ue(p["pos"]) + unreal.Vector(0, 0, 10) for p in food] + [bwc.bl.ue(q) for q, _ in menu])
+    a.set_editor_property("shelf_food", [p["name"][4:] for p in food] + [n for _, n in menu])
+    a.set_editor_property("service", w.get("dienst", ""))
 
 
 def main():
     info = json.loads((ROOT / "unreal" / "export" / NAME / f"{NAME}.json").read_text(encoding="utf-8"))
     sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}")
     assert sm, f"/Game/Stad/Meshes/SM_{NAME} not imported (import_basis.py with LAB_BUILDING={NAME})"
-    assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
-    bwc.load_all()
     gone = 0
     for a in eas.get_all_level_actors():
         lab = a.get_actor_label()
         # also the building's doors, lamps, props and exposure volumes from an earlier district build (tag lab_stad,
         # labels <Name>_* / <name>_exposure_*; 13-12: 7 doors + 188 actors + 2 volumes of the museum)
         if lab == NAME.capitalize() or lab.startswith(NAME.capitalize() + "_") or lab.startswith(NAME + "_exposure") \
-                or a.actor_has_tag(TAG):
+                or a.actor_has_tag(TAG) or lab in REMOVE:
             eas.destroy_actor(a)
             gone += 1
     a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), NAME.capitalize())
@@ -76,5 +77,9 @@ def main():
                        f"{len(info.get('lamps', []))} lamps, {len(info.get('exposure_rooms', []))} exposure rooms; saved")
 
 
-main()
+assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
+bwc.load_all()
+for NAME in NAMES:
+    TAG = f"lab_own_{NAME}"
+    main()
 unreal.SystemLibrary.quit_editor()

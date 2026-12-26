@@ -53,6 +53,8 @@ public:
 	/** The shelf metres with something to eat, and what is on them (FLabFood::Mesh). */
 	UPROPERTY(EditAnywhere, Category = "Shop") TArray<FVector> ShelfAt;
 	UPROPERTY(EditAnywhere, Category = "Shop") TArray<FName> ShelfFood;
+	/** What the counter sells besides food: "hair" (barber) or "clothes": another look, so that the police lose you. */
+	UPROPERTY(EditAnywhere, Category = "Shop") FName Service;
 
 	bool Inside(const FVector& At, float Margin = 0.f) const;
 	/** The food this player looks at within arm's reach, or INDEX_NONE. */
@@ -67,6 +69,7 @@ public:
 
 private:
 	void SpawnClerk();
+	bool SellLook(ULabPlayerComponent* L);  // server: the next haircut or outfit, paid at the counter
 	bool Serves() const;                    // someone behind the till who is on his feet and not being robbed
 	void TickRobbery(float DeltaSeconds, const TArray<APawn*>& Players);
 	void TickThieves(const TArray<APawn*>& Players);

@@ -210,7 +210,8 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, bAiming);
 	DOREPLIFETIME(ULabPlayerComponent, Loadout);
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
-	DOREPLIFETIME_CONDITION(ULabPlayerComponent, BodyClass, COND_InitialOnly);
+	DOREPLIFETIME(ULabPlayerComponent, BodyClass);
+	DOREPLIFETIME(ULabPlayerComponent, Haircut);
 }
 
 ACharacter* ULabPlayerComponent::Owner() const
@@ -1915,6 +1916,69 @@ void ULabPlayerComponent::ServerToggleMask_Implementation()
 		: FLabSettings::Both(TEXT("Balaclava on"), TEXT("Bivakmuts op")));
 }
 
+void ULabPlayerComponent::OnRep_BodyClass()
+{
+	if (!Body || !BodyClass || Body->GetClass() == BodyClass)
+	{
+		return;                       // before BeginPlay: SpawnBody comes there
+	}
+	// everything of his own that hangs on the body (gear, belt, straps, the bag he carries) moves to the same bone of the new one
+	struct FHung { USceneComponent* C; FName Bone; FTransform At; };
+	TArray<FHung> Hung;
+	for (USceneComponent* On : TInlineComponentArray<USceneComponent*>(Body))
+	{
+		for (USceneComponent* Kid : TArray<USceneComponent*>(On->GetAttachChildren()))
+		{
+			if (Kid && Kid->GetOwner() != Body)
+			{
+				Hung.Add({Kid, Kid->GetAttachSocketName(), Kid->GetRelativeTransform()});
+				Kid->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
+			}
+		}
+	}
+	AActor* Old = Body;
+	Body = nullptr;
+	Mask = nullptr;                   // part of the old body
+	HeadParts.Reset();
+	Old->Destroy();
+	SpawnBody();
+	for (const FHung& H : Hung)
+	{
+		H.C->AttachToComponent(Visible, FAttachmentTransformRules::KeepRelativeTransform, H.Bone);
+		H.C->SetRelativeTransform(H.At);
+	}
+	PlaceGear();
+	OnRep_Aiming();
+	OnRep_Haircut();
+	OnRep_Masked();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s changed into %s, %d parts moved over"), *GetOwner()->GetName(), *BodyClass->GetName(), Hung.Num());
+}
+
+void ULabPlayerComponent::OnRep_Haircut()
+{
+	if (!Body)
+	{
+		return;
+	}
+	for (UMeshComponent* G : TInlineComponentArray<UMeshComponent*>(Body))
+	{
+		if (G->GetName() != TEXT("Hair"))
+		{
+			continue;
+		}
+		G->EmptyOverrideMaterials();
+		for (int32 i = 0; Haircut > 1 && i < G->GetNumMaterials(); ++i)
+		{
+			if (UMaterialInstanceDynamic* M = G->CreateDynamicMaterialInstance(i))
+			{
+				M->SetScalarParameterValue(TEXT("hairMelanin"), Haircut == 2 ? 0.12f : 1.f);
+				M->SetScalarParameterValue(TEXT("hairRedness"), Haircut == 2 ? 0.25f : 0.f);
+			}
+		}
+	}
+	HideBody();
+}
+
 void ULabPlayerComponent::OnRep_Masked()
 {
 	FString Man = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_C
@@ -1926,7 +1990,7 @@ void ULabPlayerComponent::OnRep_Masked()
 	{
 		// fitted to this head in the reference pose (tools/props/heler_spullen.py), so it sits right when it undoes the
 		// head's reference transform, like the police cap
-		const FString N = TEXT("SM_Bivakmuts_") + Man;
+		const FString N = TEXT("SM_Bivakmuts_") + Man.Left(Man.Find(TEXT("_"))) + TEXT("_Heist");      // one per head, whatever he wears
 		UStaticMesh* SM = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/Heist/Props/bivakmuts/") + N + TEXT(".") + N));
 		const FReferenceSkeleton& Ref = Visible->GetSkeletalMeshAsset()->GetRefSkeleton();
 		const int32 Bone = Ref.FindBoneIndex(TEXT("head"));
@@ -1956,7 +2020,7 @@ void ULabPlayerComponent::HideBody()
 		// (Rafi 30-11: the hair came back in first person)
 		// under the balaclava: what would stick through the knit; brows and lashes show in the opening and stay
 		const FString N = P->GetName();
-		const bool bGone = P == Mask ? !bMasked : bMasked && (N == TEXT("Hair") || N == TEXT("Beard") || N == TEXT("Mustache"));
+		const bool bGone = P == Mask ? !bMasked : (Haircut == 1 && N == TEXT("Hair")) || bMasked && (N == TEXT("Hair") || N == TEXT("Beard") || N == TEXT("Mustache"));
 		P->SetCastHiddenShadow(!bGone);
 		P->SetHiddenInGame(bArms || bGone);
 	}

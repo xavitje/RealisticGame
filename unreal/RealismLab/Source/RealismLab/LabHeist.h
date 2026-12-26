@@ -53,6 +53,9 @@ public:
 	bool IsMuseumAlarm() const { return bAlarm && Scene.IsZero(); }
 	/** Server: a guard, camera or officer saw him for the alarm or during it; only these must get away (Rafi 25-12). */
 	void MarkSeen(const APawn* P);
+	/** Another look from the barber or the clothing shop: works once no officer saw anyone for 10 s; true: they had been after him. */
+	bool CanDisguise() const;
+	bool Disguise(APawn* P);
 	/** Seconds until the police are at the museum (0 when no alarm or already there). */
 	float PoliceIn() const;
 	FString GetAlarmWhy() const;

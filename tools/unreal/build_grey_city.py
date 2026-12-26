@@ -401,7 +401,7 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     v.set_actor_label(f"{bname}_exposure_{r['name']}")
     v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
     v.set_editor_property("priority", priority)
-    v.set_editor_property("blend_radius", 100.0)
+    v.set_editor_property("blend_radius", r.get("blend", 100.0))     # a shop open to the street: 400, or its doorway is black
     s = v.settings
     lum = 0.125 * 2.0 ** r["ev100"]
     # ev100_min (Rafi 13-12: the museum too dark in the evening): the exposure may open that far when the room is

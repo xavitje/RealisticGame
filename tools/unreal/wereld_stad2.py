@@ -113,6 +113,8 @@ def main():
         t = json.loads(f.read_text(encoding="utf-8"))
         got = False
         for suf, collide in (("", True), ("_props", True), ("_float", False), ("_riet", False), ("_dun", True), ("_winkel", True), ("_waar", True), ("_etalage", False)):
+            if suf and (exp / f"tile_{k}.fbx").exists() and not (exp / f"tile_{k}{suf}.fbx").exists():
+                continue        # left over from an older build of this tile (26-12: the closed hall's fence and bikes stood in the new supermarket)
             sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{suf}")
             if sm and suf == "_riet":
                 reed_lods(sm)

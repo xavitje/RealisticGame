@@ -938,6 +938,32 @@ void ALabHeistState::PoliceTick()
 	}
 }
 
+bool ALabHeistState::CanDisguise() const
+{
+	for (const TWeakObjectPtr<APawn>& P : Police)
+	{
+		const ALabEnemyController* E = P.IsValid() ? Cast<ALabEnemyController>(P->GetController()) : nullptr;
+		if (E && GetWorld()->GetTimeSeconds() - E->LastSightTime() < 10.f)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ALabHeistState::Disguise(APawn* P)
+{
+	if (Wanted.Remove(TObjectKey<APawn>(P)) == 0)
+	{
+		return false;
+	}
+	if (Wanted.Num() == 0 && Police.Num() > 0)
+	{
+		EndPolice(false);             // nobody left whom they would recognise
+	}
+	return true;
+}
+
 void ALabHeistState::EndPolice(bool bCaught)
 {
 	const FString Msg = bCaught

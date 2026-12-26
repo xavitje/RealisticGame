@@ -395,9 +395,9 @@ def sign(b, m, x, y, text, sub, w=1.9):
         b.box("Sign_wire", (u - 0.003, y - 0.003, 3.05), (u + 0.003, y + 0.003, HC), m.steel)
 
 
-def cooler(b, m, pr, x0, x1, goods, rng):
+def cooler(b, m, pr, x0, x1, goods, rng, yb=None):
     """Open wall cooler along the back wall: black inside, five lit shelves."""
-    yb = DP - T - 0.03
+    yb = yb or DP - T - 0.03
     y0 = yb - 0.85
     b.box("Co_base", (x0, y0, 0.02), (x1, yb, 0.42), m.frame)
     b.box("Co_grille", (x0, y0 - 0.01, 0.06), (x1, y0, 0.16), m.black)
@@ -651,8 +651,8 @@ def export(b, pr, lamps):
     x, y = CHECKOUTS[0], 2.6
     info = dict(yaw_deg=math.degrees(theta), triangles={}, props=pr.to_json(to_city, theta),
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
-                lamps=[at(*p) for p in lamps[::2]], lamp_lm=2600.0, lamp_k=4000.0, lamp_radius_cm=900.0, lamp_label="Supermarkt_Lamp",
-                exposure_rooms=[dict(name="binnen", centre=at(L / 2, DP / 2, HC / 2), size=[L - 0.2, DP - 0.2, HC + 0.4], ev100=10.0, ev100_min=8.0)],
+                lamps=[at(*p) for p in lamps[::2]], lamp_lm=4200.0, lamp_k=4000.0, lamp_radius_cm=900.0, lamp_label="Supermarkt_Lamp",
+                exposure_rooms=[dict(name="binnen", centre=at(L / 2, DP / 2, HC / 2), size=[L - 0.2, DP - 0.2, HC + 0.4], ev100=10.0, ev100_min=8.0, blend=400.0)],
                 winkel=dict(naam=["Buurman supermarket", "supermarkt Buurman"], lichaam="Ineke", kassier=at(x + 1.15, y + 1.0, 0.02), kassier_yaw=math.degrees(theta) + 180.0, kassa=at(x + 0.58, y + 0.97, 0.80),
                             klant=at(x - 0.75, y + 1.0, 0.02), midden=at(L / 2, DP / 2, 1.0), maat=[L, DP], deur=at(sum(DOOR) / 2, 0.0, 0.02)))
     if not os.environ.get("LAB_PROPS_KEEP"):       # set: only the building changed

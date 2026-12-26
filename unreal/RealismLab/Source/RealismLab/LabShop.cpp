@@ -46,9 +46,54 @@ namespace
 		{TEXT("chocolade"), TEXT("dark chocolate"), TEXT("pure chocolade"), 2, 18.f},
 		{TEXT("chocolade_b"), TEXT("milk chocolate"), TEXT("melkchocolade"), 2, 18.f},
 		{TEXT("appelmoes"), TEXT("apple sauce"), TEXT("appelmoes"), 2, 15.f},
+		// ordered at the counter of the snack bar and the restaurant ("eten" in their json), no shelf metre
+		{TEXT("friet_groot"), TEXT("large fries"), TEXT("friet groot"), 4, 30.f},
+		{TEXT("frikandel"), TEXT("frikandel"), TEXT("frikandel"), 2, 20.f},
+		{TEXT("kroket"), TEXT("croquette"), TEXT("kroket"), 2, 20.f},
+		{TEXT("kaassouffle"), TEXT("cheese souffle"), TEXT("kaassouffl\u00e9"), 3, 22.f},
+		{TEXT("hamburger"), TEXT("hamburger"), TEXT("hamburger"), 5, 40.f},
+		{TEXT("uiensoep"), TEXT("onion soup"), TEXT("uiensoep"), 8, 40.f},
+		{TEXT("mosselen"), TEXT("mussels"), TEXT("mosselen"), 22, 80.f},
+		{TEXT("biefstuk"), TEXT("steak"), TEXT("biefstuk"), 26, 100.f},
+		{TEXT("zalm"), TEXT("salmon"), TEXT("zalm"), 24, 90.f},
+		{TEXT("appeltaart"), TEXT("apple pie"), TEXT("appeltaart"), 7, 35.f},
 	};
 	constexpr float HandsUpTime = 2.5f, EmptyTime = 6.f, LostAim = 4.f, AimRange = 900.f;
 	constexpr float LiveNear = 12000.f, LiveFar = 18000.f;      // the cashier exists while a player is this near
+
+	// the looks for sale; a player goes round them (Rafi 25-12: barber and clothing shop you can really use)
+	struct FLook { const TCHAR* Key; const TCHAR* En; const TCHAR* Nl; int32 Price; };
+	const FLook Outfits[] = {
+		{TEXT("Heist"), TEXT("black work clothes"), TEXT("zwarte werkkleding"), 80},
+		{TEXT("Missie"), TEXT("mission clothes"), TEXT("missiekleding"), 120},
+		{TEXT("Undercover"), TEXT("everyday clothes"), TEXT("gewone kleren"), 95},
+	};
+	const FLook Haircuts[] = {      // ULabPlayerComponent::Haircut
+		{TEXT("own"), TEXT("your own hair"), TEXT("je eigen haar"), 24},
+		{TEXT("shaved"), TEXT("head shaved"), TEXT("kaalgeschoren"), 19},
+		{TEXT("blond"), TEXT("dyed blond"), TEXT("blond geverfd"), 36},
+		{TEXT("black"), TEXT("dyed black"), TEXT("zwart geverfd"), 36},
+	};
+	const FLook* NextLook(FName Service, const ULabPlayerComponent* L, int32& Index)
+	{
+		if (Service == TEXT("hair"))
+		{
+			Index = (L->Haircut + 1) % UE_ARRAY_COUNT(Haircuts);
+			return &Haircuts[Index];
+		}
+		if (Service == TEXT("clothes") && L->BodyClass)
+		{
+			for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Outfits); ++i)
+			{
+				if (L->BodyClass->GetName().Contains(FString(TEXT("_")) + Outfits[i].Key))
+				{
+					Index = (i + 1) % UE_ARRAY_COUNT(Outfits);
+					return &Outfits[Index];
+				}
+			}
+		}
+		return nullptr;
+	}
 
 	FString Eur(int32 N) { return TEXT("€ ") + FString::FromInt(N); }
 
@@ -142,6 +187,11 @@ FString ALabShop::Prompt(const ULabPlayerComponent* L)
 	{
 		return S->Serves() ? E + FLabSettings::L(TEXT("pay"), TEXT("betalen")) + FString::Printf(TEXT(" (%s)"), *Eur(Cost(L->Basket))) : FString();
 	}
+	int32 Look;
+	if (const FLook* K = S->AtCounter(Cast<APawn>(L->GetOwner())) && S->Serves() ? NextLook(S->Service, L, Look) : nullptr)
+	{
+		return E + FLabSettings::L(K->En, K->Nl) + FString::Printf(TEXT(" (%s)"), *Eur(K->Price));
+	}
 	if (const int32 F = S->FoodInView(L); F != INDEX_NONE)
 	{
 		return L->Basket.Num() + L->Pocket.Num() >= MaxFood ? FLabSettings::L(TEXT("You cannot carry any more food"), TEXT("Je kunt niet meer eten meenemen"))
@@ -178,6 +228,10 @@ bool ALabShop::Use(ULabPlayerComponent* L)
 		UE_LOG(LogTemp, Warning, TEXT("[shop] %s paid EUR %d"), *L->GetOwner()->GetName(), Sum);
 		return true;
 	}
+	if (!S->Service.IsNone() && S->AtCounter(Cast<APawn>(L->GetOwner())) && S->Serves())
+	{
+		return S->SellLook(L);
+	}
 	if (const int32 F = S->FoodInView(L); F != INDEX_NONE)
 	{
 		if (L->Basket.Num() + L->Pocket.Num() < MaxFood)
@@ -188,6 +242,56 @@ bool ALabShop::Use(ULabPlayerComponent* L)
 		return true;
 	}
 	return false;
+}
+
+bool ALabShop::SellLook(ULabPlayerComponent* L)
+{
+	int32 Index = 0;
+	const FLook* K = NextLook(Service, L, Index);
+	if (!K)
+	{
+		return false;
+	}
+	APawn* P = Cast<APawn>(L->GetOwner());
+	ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	if (H && !H->CanDisguise())
+	{
+		L->ClientNotice(FLabSettings::Both(TEXT("The police are watching you: lose them first"), TEXT("De politie ziet je: raak ze eerst kwijt")));
+		return true;
+	}
+	TSubclassOf<AActor> Clothes;
+	if (Service == TEXT("clothes"))
+	{
+		FString Man = L->BodyClass->GetName();         // BP_<name>_<outfit>_C
+		Man.RemoveFromStart(TEXT("BP_"));
+		Man = Man.Left(Man.Find(TEXT("_"))) + TEXT("_") + K->Key;
+		Clothes = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Man, *Man, *Man));
+		if (!Clothes)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[shop] no outfit %s"), *Man);
+			return true;
+		}
+	}
+	if (!L->Spend(K->Price))
+	{
+		L->ClientNotice(FLabSettings::Both(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(": ") + Eur(K->Price));
+		return true;
+	}
+	if (Clothes)
+	{
+		L->BodyClass = Clothes;
+		L->OnRep_BodyClass();
+	}
+	else
+	{
+		L->Haircut = (uint8)Index;
+		L->OnRep_Haircut();
+	}
+	const bool bLost = H && H->Disguise(P);
+	L->ClientNotice(FLabSettings::Both(K->En, K->Nl) + TEXT(": ") + Eur(K->Price)
+		+ (bLost ? TEXT(".  ") + FLabSettings::Both(TEXT("The police no longer recognise you"), TEXT("De politie herkent je niet meer")) : FString()));
+	UE_LOG(LogTemp, Warning, TEXT("[shop] %s bought %s for EUR %d, police lost him %d"), *P->GetName(), K->En, K->Price, bLost);
+	return true;
 }
 
 void ALabShop::SpawnClerk()
@@ -429,7 +533,7 @@ void ALabShop::Tick(float DeltaSeconds)
 
 #if !UE_BUILD_SHIPPING
 /** Tests without the building: a shop of 16 x 12 m round the player, the cashier 3 m ahead, bread within reach on the left. */
-static FAutoConsoleCommandWithWorld CmdShop(TEXT("lab.shop"), TEXT("put a test shop round the first player"), FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+static FAutoConsoleCommandWithWorldAndArgs CmdShop(TEXT("lab.shop"), TEXT("put a test shop round the first player: lab.shop [hair|clothes]"), FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* W)
 {
 	const APlayerController* PC = W->GetFirstPlayerController();
 	const ACharacter* C = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
@@ -448,6 +552,7 @@ static FAutoConsoleCommandWithWorld CmdShop(TEXT("lab.shop"), TEXT("put a test s
 	S->DoorAt = Feet + S->Out() * 600.f;
 	S->ShelfAt = {Feet + C->GetActorRightVector() * -100.f + FVector(0.f, 0.f, 120.f)};
 	S->ShelfFood = {TEXT("broodjes")};
+	S->Service = Args.Num() ? FName(*Args[0]) : NAME_None;
 	UE_LOG(LogTemp, Warning, TEXT("[shop] test shop at %s, door side %s"), *Feet.ToCompactString(), *S->Out().ToCompactString());
 }));
 #endif

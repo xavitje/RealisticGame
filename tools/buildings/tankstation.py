@@ -16,6 +16,7 @@ Layout (local m): x along the front (the road, y = 0, facing -y), y to the back.
 import argparse
 import json
 import math
+import os
 import pathlib
 import random
 import sys
@@ -28,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
+import winkelpand  # noqa: E402
 import build_street as st  # noqa: E402
 import ext_props  # noqa: E402
 import gevel  # noqa: E402
@@ -73,6 +75,7 @@ class M:
         self.line = bs.simple("Ts_line", (0.80, 0.80, 0.76), 0.6, noise=0.4, scale=30.0)
         self.grate = bs.lib("metaal_roestig", "Ts_grate")
         self.glass = mats["glass"]
+        self.clear = mats["shopglass"]
         self.room = mats["room"]
         self.shop = bpy.data.materials.get("Gevel_shop") or mats["room"]
 
@@ -137,8 +140,18 @@ def island(b, m, pr, xc, y0, y1, rng, truck=False):
     b.box("Bucket", (xc - 0.2, yb + 0.35, 0.3), (xc + 0.2, yb + 0.7, 0.8), m.blue)
 
 
-def shop(b, m, x0, x1, y0, y1, rng):
-    """The shop: brick sides and back, a full glass front with sliding doors, a flat roof with a green fascia."""
+class At:
+    """Props and lamps of the shop's own frame, moved to its place on the plot."""
+    def __init__(self, pr, x0, y0):
+        self.pr, self.x0, self.y0 = pr, x0, y0
+
+    def put(self, name, x, y, z, *a, **k):
+        return self.pr.put(name, x + self.x0, y + self.y0, z, *a, **k)
+
+
+def shop(b, m, x0, x1, y0, y1, rng, pr, mats):
+    """The shop: brick sides and back, a glass front with open sliding doors, a flat roof with a green fascia; you can walk in
+    (Rafi 25-12, winkelpand.tankshop). Returns (cashier etc. on the plot, lamps)."""
     H = 4.2
     b.box("Shop_back", (x0, y1 - 0.3, 0.0), (x1, y1, H), m.brick)
     for x in (x0, x1 - 0.3):
@@ -146,16 +159,26 @@ def shop(b, m, x0, x1, y0, y1, rng):
     b.box("Shop_roof", (x0 - 0.5, y0 - 1.5, H), (x1 + 0.5, y1 + 0.3, H + 0.3), m.roof)
     b.box("Shop_fascia", (x0 - 0.55, y0 - 1.55, H - 0.6), (x1 + 0.55, y0 - 1.45, H + 0.6), m.white)
     b.box("Shop_band", (x0 - 0.57, y0 - 1.57, H - 0.2), (x1 + 0.57, y0 - 1.55, H + 0.2), m.green)
-    b.box("Shop_plinth", (x0 + 0.3, y0, 0.0), (x1 - 0.3, y0 + 0.3, 0.4), m.brick)
+    xd = (x0 + x1) / 2
+    for a, e in ((x0 + 0.3, xd - 1.2), (xd + 1.2, x1 - 0.3)):
+        b.box("Shop_plinth", (a, y0, 0.0), (e, y0 + 0.3, 0.4), m.brick)
+        b.box("Shop_glass", (a, y0 + 0.1, 0.4), (e, y0 + 0.12, H - 0.1), m.clear)
+    b.box("Shop_glass", (xd - 1.2, y0 + 0.1, 2.4), (xd + 1.2, y0 + 0.12, H - 0.1), m.clear)
     n = int((x1 - x0 - 0.6) / 1.8)
     for i in range(n + 1):
         x = x0 + 0.3 + (x1 - x0 - 0.6) * i / n
-        b.box("Shop_mull", (x - 0.05, y0 + 0.05, 0.4), (x + 0.05, y0 + 0.2, H), m.dark)
-    b.box("Shop_glass", (x0 + 0.3, y0 + 0.1, 0.4), (x1 - 0.3, y0 + 0.12, H - 0.1), m.glass)
-    b.box("Shop_in", (x0 + 0.3, y0 + 1.5, 0.0), (x1 - 0.3, y0 + 1.52, H - 0.1), m.shop)
-    xd = (x0 + x1) / 2
-    b.box("Door_frame", (xd - 1.2, y0, 0.0), (xd + 1.2, y0 + 0.25, 2.4), m.dark)
-    b.box("Door_glass", (xd - 1.1, y0 - 0.02, 0.0), (xd + 1.1, y0, 2.3), m.glass)
+        b.box("Shop_mull", (x - 0.05, y0 + 0.05, 2.4 if abs(x - xd) < 1.2 else 0.4), (x + 0.05, y0 + 0.2, H), m.dark)
+    for lo, hi in (((xd - 1.25, 0.0), (xd - 1.15, 2.4)), ((xd + 1.15, 0.0), (xd + 1.25, 2.4)), ((xd - 1.25, 2.3), (xd + 1.25, 2.42))):
+        b.box("Door_frame", (lo[0], y0, lo[1]), (hi[0], y0 + 0.25, hi[1]), m.dark)
+    for a in (xd - 2.25, xd + 1.2):                  # both doors slid open, in front of the fixed panes
+        for lo, hi, mt in (((a, 0.05), (a + 0.05, 2.3), m.dark), ((a + 1.0, 0.05), (a + 1.05, 2.3), m.dark), ((a, 0.02), (a + 1.05, 0.08), m.dark),
+                           ((a, 2.24), (a + 1.05, 2.3), m.dark), ((a + 0.05, 0.08), (a + 1.0, 2.24), m.clear)):
+            b.box("Door", (lo[0], y0 - 0.06, lo[1]), (hi[0], y0 - 0.03, hi[1]), mt)
+    n0, lights, lamps = len(b.objs), set(bpy.data.objects), []
+    c = dict(W=x1 - x0, D=y1 - y0, name="PETRA", brick=(0.34, 0.30, 0.27), wood=(0.02, 0.38, 0.16))
+    info = winkelpand.tankshop(b, At(pr, x0, y0), c, mats, b.coll, rng, lamps)
+    for o in b.objs[n0:] + [o for o in bpy.data.objects if o.type == "LIGHT" and o not in lights]:
+        o.location += Vector((x0, y0, 0.0))
     b.box("Mat", (xd - 1.0, y0 - 1.2, 0.0), (xd + 1.0, y0, 0.02), m.dark)
     # outside: ice chest, gas bottle cage, newspaper stand, a bench
     b.box("Ice", (x0 + 1.0, y0 - 1.0, 0.0), (x0 + 2.4, y0 - 0.2, 1.1), m.blue)
@@ -165,6 +188,10 @@ def shop(b, m, x0, x1, y0, y1, rng):
     b.box("Bench", (xd + 2.0, y0 - 1.0, 0.45), (xd + 3.8, y0 - 0.5, 0.5), m.dark)
     # the air and water column at the side of the shop
     b.box("Air", (x1 + 1.0, y0 + 1.0, 0.0), (x1 + 1.4, y0 + 1.4, 1.6), m.red)
+    for k in ("kassier", "klant", "kassa"):
+        info[k] = (info[k][0] + x0, info[k][1] + y0, *info[k][2:])
+    info["cams"] = {k: ((p[0] + x0, p[1] + y0, p[2]), (t[0] + x0, t[1] + y0, t[2]), f) for k, (p, t, f) in info["cams"].items()}
+    return info, [(p[0] + x0, p[1] + y0, p[2]) for p in lamps]
 
 
 def pylon(b, m, x, y):
@@ -209,7 +236,7 @@ def build(coll, mats, site, rng):
         canopy(b, m, tx0, tx1, ty0, ty1, th)
         for xc in (tx0 + 3.0, tx1 - 3.0):
             island(b, m, pr, xc, ty0 + 2.0, ty1 - 2.0, rng, truck=True)
-    shop(b, m, *s["shop"], rng)
+    b.shop = shop(b, m, *s["shop"], rng, pr, mats)
     sx0, sx1, sy0, sy1 = s["shop"][:4]
     if ext_props.have("compressor"):                    # air compressor column at the side of the shop (true size)
         pr.put("compressor", sx1 + 1.5, sy0 + 1.0, 0.0, 0.0)
@@ -241,15 +268,26 @@ def export(b, pr, site):
     objs = [o for o in b.objs if o.type == "MESH" and o.name in bpy.data.objects]
     out = ROOT / "unreal" / "export" / name
     out.mkdir(parents=True, exist_ok=True)
-    real = export_ue.realize_all({name: objs})
-    real[name] = [(me, to_city @ mw) for me, mw in real[name]]
-    used = sorted({mt.name for me, _ in real[name] for mt in me.materials if mt})
-    info = dict(yaw_deg=math.degrees(theta), lamps=[], triangles={},
+    clear = lambda o: any(mt and mt.name == "Gevel_shopglass" for mt in o.data.materials)      # noqa: E731
+    real = export_ue.realize_all({name: [o for o in objs if not clear(o)], f"{name}_glas": [o for o in objs if clear(o)]})
+    real = {g: [(me, to_city @ mw) for me, mw in v] for g, v in real.items()}
+    used = sorted({mt.name for v in real.values() for me, _ in v for mt in me.materials if mt})
+    at = lambda *p: [round(v, 4) for v in to_city @ Vector(p)]      # noqa: E731
+    w, lamps = b.shop
+    x0, x1, y0, y1 = s["shop"]
+    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+    info = dict(yaw_deg=math.degrees(theta), triangles={}, lamps=[at(*p) for p in lamps], lamp_lm=1800.0, lamp_k=4000.0, lamp_radius_cm=700.0,
+                lamp_label=f"{name.capitalize()}_Lamp",
+                exposure_rooms=[dict(name="winkel", centre=at(xm, ym, 1.8), size=[x1 - x0 - 0.7, y1 - y0 - 0.7, 3.6], ev100=9.0, ev100_min=7.5, blend=400.0)],
+                winkel=dict(naam=w["naam"], lichaam=w["lichaam"], kassier=at(*w["kassier"], 0.02), kassier_yaw=math.degrees(theta) + 180.0, klant=at(*w["klant"], 0.02),
+                            kassa=at(*w["kassa"]), midden=at(xm, ym, 1.0), maat=[x1 - x0, y1 - y0], deur=at(xm, y0, 0.02)),
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
                 props=pr.to_json(to_city, theta))
-    pr.for_unreal(out)
+    if not os.environ.get("LAB_PROPS_KEEP"):
+        pr.for_unreal(out)
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
-    info["triangles"][name] = export_ue.export_group(name, real[name], out, {n: n for n in used})
+    for g, v in real.items():
+        info["triangles"][g] = export_ue.export_group(g, v, out, {n: n for n in used})
     (out / f"{name}.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[{name}] export: {info['triangles']} triangles, {len(used)} materials", flush=True)
 
@@ -276,6 +314,7 @@ def main():
         "winkel": ((L * 0.4, s["shop"][2] - 9.0, 1.7), (L * 0.4, s["shop"][2], 2.5), 22),
         "lucht": ((-30.0, -40.0, 35.0), (L * 0.5, DP * 0.5, 2.0), 30),
     }
+    cams.update(b.shop[0]["cams"])
     want = list(cams) if a.cams == "all" else [c for c in a.cams.split(",") if c != "none"]
     for name in want:
         loc, tgt, f = cams[name]
