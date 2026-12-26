@@ -443,8 +443,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
-		// under the horizon the same light is the moon: high in the south-west, faint and blue
-		Sun->SetActorRotation(Elev > -1.f ? FRotator(-Elev, 15.f * Hour - 105.f, 0.f) : FRotator(-40.f, 200.f, 0.f));
+		// under the horizon the same light is the moon: high in the south-west, faint and blue. It climbs back up from where
+		// the sun set (26-12: a jump to 40 deg at 19:03 flashed the sky from black to bright blue)
+		const float Moon = 1.f - FMath::SmoothStep(-8.f, -1.f, Elev);
+		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 200.f, Moon), 0.f));
 		C->SetIntensity(LogLerp(SunLux, 0.08f));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}
@@ -459,9 +461,9 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	}
 	if (Air.IsValid())
 	{
-		// only once the sun is gone (-2 to -8 deg), so the sunset itself keeps its own colours
-		const float Moonlit = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
-		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, FLinearColor(0.75f, 0.9f, 1.3f) * CVarNightSky.GetValueOnGameThread(), Moonlit));
+		// from sunset on, or the sky first goes black under the night exposure and only then blue
+		const float Moonlit = 1.f - FMath::SmoothStep(-2.f, 3.f, Elev);
+		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, FLinearColor(0.87f, 1.23f, 0.92f) * CVarNightSky.GetValueOnGameThread(), Moonlit));
 	}
 	if (Night.IsValid())
 	{
@@ -480,7 +482,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
 		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
 	}
-	const bool bNight = Dark > 0.5f;
+	const bool bNight = Dark > 0.25f;                                          // ~18:40, was 18:52: the street lay black until then
 	if (bNight != bNightLights || GetWorld()->GetTimeSeconds() > NextLightScan)
 	{
 		bNightLights = bNight;
