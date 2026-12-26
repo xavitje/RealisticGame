@@ -60,10 +60,10 @@ def main():
         a.set_folder_path("Leven/Auto_geparkeerd_kade")
     unreal.log_warning(f"[ue] car park: {len(plan['bays'])} cars")
     # trees in the strips: street elms, planted ones of 12 years old
-    protos = [unreal.load_asset(f"/Game/PolderTegels/Meshes/SM_tile_proto_straat_iep_{i}") for i in (1, 3)]
+    protos = [unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{i}") for i in (0, 3)]      # the canal trees: the scans' far leaves were pale and coarse
     for i, p in enumerate(kade["trees"]):
-        a = eas.spawn_actor_from_object(protos[i % 2], ue(p[0], p[1], p[2] - 0.12), unreal.Rotator(0, 0, 137.0 * i))
-        k = 0.55 + 0.06 * (i % 3)
+        a = eas.spawn_actor_from_object(protos[i % 2], ue(p[0], p[1], p[2] - 0.05), unreal.Rotator(0, 0, 137.0 * i))
+        k = 0.62 + 0.06 * (i % 3)
         a.set_actor_scale3d(unreal.Vector(k, k, k))
         a.set_actor_label(f"Kade_leven_boom{i}")
         a.tags = [TAG]
