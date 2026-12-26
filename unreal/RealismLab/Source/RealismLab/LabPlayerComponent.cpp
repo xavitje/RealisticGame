@@ -665,15 +665,17 @@ void ULabPlayerComponent::SlingRifle()
 		return;
 	}
 	FLabGear& G = Gear[0];
-	// with a bag on his back: flat against the outside of the bag, over its middle. Beside the bag (19-12) it stood behind the
-	// right shoulder and the upper arm went through it (Rafi 26-12)
-	const float Deep = Carried ? 9.f + 2.f * BagHalf(Carried).Z : 0.f;
-	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXY(FVector(0.f, 0.3f, 1.f), FVector::BackwardVector).ToQuat(), FVector(-Deep - 4.f, 0.f, 4.f)) : G.HolsterOffset;
 	const FVector Scale = G.Mesh->GetRelativeScale3D();
+	// with a bag on his back: flat against the outside of the bag, through its handles. Beside the bag (19-12) the upper arm
+	// went through it; 26-12 it hung in the air: measured to the top of the handles (38 of 30 cm), and on another bone than
+	// the bag, so every bend of the back pulled them apart
+	const float Deep = Carried ? 9.f + 0.79f * 2.f * BagHalf(Carried).Z + G.Mesh->GetStaticMesh()->GetBoundingBox().GetExtent().Y * Scale.Y : 0.f;
+	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXY(FVector(0.f, 0.1f, 1.f), FVector::BackwardVector).ToQuat(), FVector(-Deep, 0.f, 7.f)) : G.HolsterOffset;
+	const FName Bone = Carried ? FName(TEXT("spine_03")) : G.HolsterBone;
 	// the offset is for the rifle's middle (the mesh origin sits at the grip)
 	const FVector At = O.GetLocation() - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
-	G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, G.HolsterBone);
-	G.Mesh->SetRelativeTransform(OnUprightBone(M, G.HolsterBone, FTransform(O.GetRotation(), At, Scale)));
+	G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
+	G.Mesh->SetRelativeTransform(OnUprightBone(M, Bone, FTransform(O.GetRotation(), At, Scale)));
 }
 
 void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
@@ -781,7 +783,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			}
 			FLabSettings::ApplyLook(PCA, bAiming);
 		}
-		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim"));
+		const bool bWant = Gear.IsValidIndex(InHand) && GetSampleFlag(TEXT("WantsToAim")) && !Cast<ALabCar>(C->GetAttachParentActor());      // nor does aiming take the car's camera
 		if (bWant != bAiming)
 		{
 			bAiming = bWant;
@@ -2628,6 +2630,10 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 
 void ULabPlayerComponent::ToggleView()
 {
+	if (Owner() && Cast<ALabCar>(Owner()->GetAttachParentActor()))
+	{
+		return;      // Rafi 26-12: V in the car gave his own eyes back, under the roof: the car has its own camera
+	}
 	bFirstPerson = !bFirstPerson;
 	ApplyView();
 	UpdateStrafe();
