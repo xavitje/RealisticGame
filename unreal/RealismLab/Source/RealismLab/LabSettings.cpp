@@ -95,7 +95,7 @@ namespace
 		Head(General, TEXT("HUD"), TEXT("HUD"));
 		Opt(TEXT("hud"), TEXT("HUD"), TEXT("HUD"), {TEXT("Full"), TEXT("Volledig"), TEXT("Minimal"), TEXT("Minimaal"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("Minimal hides the minimap and keycard level. Off also hides the ammo. What E does always stays."), TEXT("Minimaal verbergt de minimap en het pasjesniveau. Uit verbergt ook de munitie. Wat E doet blijft altijd staan."));
 		Opt(TEXT("minimap"), TEXT("Minimap"), TEXT("Minimap"), OO, 1, TEXT("The map in the top left. M always opens the full map."), TEXT("De kaart linksboven. M opent altijd de grote kaart."));
-		Opt(TEXT("cross"), TEXT("Crosshair"), TEXT("Richtkruis"), {TEXT("Dot"), TEXT("Punt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("The dot in the centre while holding a weapon."), TEXT("Het puntje in het midden als je een wapen vasthoudt."));
+		Opt(TEXT("cross"), TEXT("Crosshair"), TEXT("Richtkruis"), {TEXT("Dot"), TEXT("Punt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("The dot in the centre that shows what you look at."), TEXT("Het puntje in het midden dat laat zien waar je naar kijkt."));
 		Opt(TEXT("names"), TEXT("Player names"), TEXT("Spelersnamen"), {TEXT("Always"), TEXT("Altijd"), TEXT("When looking"), TEXT("Als je kijkt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("Names above your teammates."), TEXT("Namen boven je teamgenoten.")).bLater = true;
 		Head(General, TEXT("Online"), TEXT("Online"));
 		Opt(TEXT("ping"), TEXT("Show ping"), TEXT("Ping tonen"), OO, 0, TEXT("Shows your connection delay to the host in the top right, when playing online."), TEXT("Toont rechtsboven de vertraging naar de host, als je online speelt."));

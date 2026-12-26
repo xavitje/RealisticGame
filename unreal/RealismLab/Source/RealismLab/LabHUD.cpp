@@ -224,7 +224,7 @@ void ALabHUD::TogglePause()
 	{
 		return;
 	}
-	OpenPanel(EPanel::None);     // Rafi 13-12 (and 14-12 again): Esc over the map closes the map and opens the menu; Continue leaves it closed
+	OpenPanel(EPanel::None);
 	PauseMenu->IsOpen() ? PauseMenu->Close() : PauseMenu->Open();
 }
 
@@ -288,18 +288,18 @@ void ALabHUD::DrawLoading(int32 Wanting, bool bStreamed, double Now)
 	     LabStyle::Medium, 22.f, LabStyle::Dim, SH - 170.f * S);
 	static const TCHAR* const TipsEn[] = {
 		TEXT("V switches between first and third person."),
-		TEXT("M opens the map; Esc closes it and pauses."),
+		TEXT("M opens the map. Click a place and the route shows on the small map."),
 		TEXT("By day a drawn weapon gets you a warning first. Put it away within 8 seconds."),
-		TEXT("1 rifle, 2 pistol, 3 torch, X puts it away. T turns the torch on or off."),
+		TEXT("1 rifle, 2 pistol, 3 torch, X puts it away. Left mouse turns the torch on or off."),
 		TEXT("Right mouse aims. With the torch it points the beam ahead."),
 		TEXT("Guards notice you faster in the light. Stay in the shadows at night."),
 		TEXT("Come up behind a guard unseen to take him down."),
 		TEXT("F lifts a body. Hide them: a guard who finds a colleague raises the alarm."), TEXT("Q takes cover, G whistles to lure a guard.")};
 	static const TCHAR* const TipsNl[] = {
 		TEXT("V wisselt tussen first en third person."),
-		TEXT("M opent de kaart; Esc sluit hem en pauzeert."),
+		TEXT("M opent de kaart. Klik een plek aan en de route staat op de kleine kaart."),
 		TEXT("Overdag krijg je met een getrokken wapen eerst een waarschuwing. Stop het binnen 8 seconden weg."),
-		TEXT("1 geweer, 2 pistool, 3 zaklamp, X stopt het weg. T zet de zaklamp aan of uit."),
+		TEXT("1 geweer, 2 pistool, 3 zaklamp, X stopt het weg. Linkermuis zet de zaklamp aan of uit."),
 		TEXT("Rechtermuis richt. Met de zaklamp schijn je dan recht vooruit."),
 		TEXT("Bewakers zien je sneller in het licht. Blijf 's nachts in de schaduw."),
 		TEXT("Kom ongezien achter een bewaker om hem uit te schakelen."),
@@ -449,7 +449,7 @@ void ALabHUD::DrawHUD()
 	// short messages top right, newest on top (4 s each), and what somebody says as a subtitle
 	auto DrawMessages = [&]()
 	{
-		float Y = 84.f * Px;
+		float Y = 126.f * Px;       // under the clock and the money
 		for (int32 i = Toasts.Num() - 1, Row = 0; i >= 0 && Row < 4; --i, ++Row)
 		{
 			const FLabToast& T = Toasts[i];
@@ -644,6 +644,16 @@ void ALabHUD::DrawHUD()
 			DrawRect(HS->bMuseumClosed ? HudRed : FLinearColor(0.21f, 0.57f, 0.19f), X + 28.f * Px + CS.X, Y + H * 0.5f - 4.f * Px, 8.f * Px, 8.f * Px);
 			Txt(State, X + 48.f * Px + CS.X, Y + (H - StS.Y) * 0.5f, LabStyle::Medium, 17.f, HudDim);
 		}
+		// Rafi 26-12: how much money you have, always under the clock
+		if (L)
+		{
+			const FString M = Euro(L->GetSaldo());
+			const FVector2D MS = TextSize(M, LabStyle::Condensed, 26.f);
+			const float W = MS.X + 58.f * Px, H = 40.f * Px, X = Right - W, Y = 76.f * Px;
+			DrawRect(HudPanel, X, Y, W, H);
+			MapIcon(33, X + 24.f * Px, Y + H * 0.5f, 26.f * Px, HudAmber);
+			Txt(M, X + 44.f * Px, Y + (H - MS.Y) * 0.5f, LabStyle::Condensed, 26.f, HudText);
+		}
 		FString Top;
 		if (FLabSettings::GetInt(TEXT("fpsshow")) == 1)
 		{
@@ -741,7 +751,9 @@ void ALabHUD::DrawHUD()
 			Txt(Goal, X + 18.f * Px, Y + 28.f * Px, LabStyle::Medium, 20.f, HudText);
 		}
 		// how you move, when it matters to a guard (LabHeist sight: crouched 0.45x as fast noticed, running 1.6x)
-		if (const ACharacter* Ch = Cast<ACharacter>(Me); Ch && !Car && HS && (HS->bMuseumClosed || (L && L->GetSeen() > 0.02f)))
+		if (const ACharacter* Ch = Cast<ACharacter>(Me); Ch && !Car && HS && ((L && L->GetSeen() > 0.02f)
+			// Rafi 26-12: not when you just run through the city; at the closed museum (its middle at -657, 178) or when a guard notices you
+			|| (HS->bMuseumClosed && FVector::Dist2D(Ch->GetActorLocation(), FVector(-65700.f, -17800.f, 0.f)) < 9000.f)))
 		{
 			const bool bRun = Ch->GetVelocity().Size2D() > 350.f;
 			if (bRun || Ch->bIsCrouched)
@@ -892,7 +904,7 @@ void ALabHUD::DrawHUD()
 			PromptRow({CKey + TEXT(": ") + FLabSettings::L(TEXT("leave cover"), TEXT("uit dekking"))}, SW * 0.5f, SH - 236.f * Px, -1.f, CKey);      // above a subtitle
 		}
 	}
-	if (!L || Car || L->GetGearInHand() == INDEX_NONE)
+	if (!L || Car || bBoard)
 	{
 		return;
 	}
@@ -940,9 +952,9 @@ void ALabHUD::DrawHUD()
 	{
 		return;
 	}
-	const float Dot = 3.f * S;
+	const float Dot = 5.f * S;        // 26-12: 3 was hardly visible
 	Box(C.X - Dot * 0.5f, C.Y - Dot * 0.5f, Dot, Dot);
-	if (!L->IsAiming())
+	if (!L->IsAiming() && K && K->GetMag() >= 0)      // Rafi 26-12: empty hands or the torch, only the dot
 	{
 		// hip: four short ticks around the dot, the spread you would have without aiming
 		const float Gap = 14.f * S, Len = 8.f * S, T = 2.f * S;
@@ -968,36 +980,137 @@ namespace
 namespace
 {
 	// the legend: what is worth finding, at its place in assets/city/stadsplan_v2.json (metres, x east, y north)
-	struct FMapPlace { int32 Kind; float X, Y; const TCHAR* En; const TCHAR* Nl; };      // kind: 0 heist, 1 police, 2 shops, 3 landmarks
+	struct FMapPlace { int32 Kind, Icon; float X, Y; const TCHAR* En; const TCHAR* Nl; };      // kind: 0 heist, 1 police, 2 shops, 3 landmarks; icon: CELLS in tools/life/make_map_icons.py
 	const FMapPlace MapPlaces[] = {
-		{0, -640, 59, TEXT("Crew base (and the fence)"), TEXT("Basis (en de heler)")},
-		{0, -657, 178, TEXT("Museum"), TEXT("Museum")},
-		{1, -867, 448, TEXT("Police headquarters"), TEXT("Hoofdbureau politie")},
-		{1, 252, -598, TEXT("Police post"), TEXT("Politiepost Gordel")},
-		{2, 755, 273, TEXT("Supermarket"), TEXT("Supermarkt")},
-		{2, -1335, -477, TEXT("Supermarket, new district"), TEXT("Supermarkt nieuwbouw")},
-		{2, 907, 299, TEXT("Petrol station, city"), TEXT("Tankstation stad")},
-		{2, 842, -722, TEXT("Petrol station, motorway"), TEXT("Tankstation snelweg")},
-		{2, -51, 586, TEXT("Clothes shop"), TEXT("Kledingwinkel")},
-		{2, -116, -745, TEXT("Barber"), TEXT("Kapper")},
-		{2, -302, -678, TEXT("Tool shop"), TEXT("Gereedschapszaak")},
-		{2, 825, -503, TEXT("DIY store"), TEXT("Bouwmarkt")},
-		{2, -205, 508, TEXT("Phone shop"), TEXT("Telefoonwinkel")},
-		{2, 189, -736, TEXT("Pawnshop"), TEXT("Pandjeshuis")},
-		{2, -782, 293, TEXT("Restaurant"), TEXT("Restaurant")},
-		{2, 41, -660, TEXT("Snack bar"), TEXT("Snackbar")},
-		{2, -420, -744, TEXT("Pub"), TEXT("Bruin café")},
-		{3, -891, -39, TEXT("Car park"), TEXT("Parkeergarage")},
-		{3, -117, 600, TEXT("Department store"), TEXT("Warenhuis")},
-		{3, -877, 363, TEXT("Hotel"), TEXT("Hotel")},
-		{3, 629, -866, TEXT("Scrapyard"), TEXT("Autosloop")},
-		{3, -162, -870, TEXT("Church"), TEXT("Kerk")},
-		{3, 635, 515, TEXT("School"), TEXT("School")},
-		{3, -715, -568, TEXT("Tea house"), TEXT("Theehuis")},
-		{3, -279, 817, TEXT("Harbour office"), TEXT("Havenkantoor")},
-		{3, 676, 946, TEXT("Marina"), TEXT("Jachthaven")},
-		{3, -300, 1555, TEXT("Lighthouse"), TEXT("Vuurtoren")},
+		{0, 0, -640, 59, TEXT("Crew base (and the fence)"), TEXT("Basis (en de heler)")},
+		{0, 1, -657, 178, TEXT("Museum"), TEXT("Museum")},
+		{1, 2, -867, 448, TEXT("Police headquarters"), TEXT("Hoofdbureau politie")},
+		{1, 2, 252, -598, TEXT("Police post"), TEXT("Politiepost Gordel")},
+		{2, 3, 755, 273, TEXT("Supermarket"), TEXT("Supermarkt")},
+		{2, 3, -1335, -477, TEXT("Supermarket, new district"), TEXT("Supermarkt nieuwbouw")},
+		{2, 4, 907, 299, TEXT("Petrol station, city"), TEXT("Tankstation stad")},
+		{2, 4, 842, -722, TEXT("Petrol station, motorway"), TEXT("Tankstation snelweg")},
+		{2, 5, -51, 586, TEXT("Clothes shop"), TEXT("Kledingwinkel")},
+		{2, 6, -116, -745, TEXT("Barber"), TEXT("Kapper")},
+		{2, 7, -302, -678, TEXT("Tool shop"), TEXT("Gereedschapszaak")},
+		{2, 8, 825, -503, TEXT("DIY store"), TEXT("Bouwmarkt")},
+		{2, 9, -205, 508, TEXT("Phone shop"), TEXT("Telefoonwinkel")},
+		{2, 10, 189, -736, TEXT("Pawnshop"), TEXT("Pandjeshuis")},
+		{2, 11, -782, 293, TEXT("Restaurant"), TEXT("Restaurant")},
+		{2, 12, 41, -660, TEXT("Snack bar"), TEXT("Snackbar")},
+		{2, 13, -420, -744, TEXT("Pub"), TEXT("Bruin café")},
+		{3, 14, -891, -39, TEXT("Car park"), TEXT("Parkeergarage")},
+		{3, 14, 383, -60, TEXT("Quay car park"), TEXT("Parkeerterrein kade")},
+		{3, 15, -117, 600, TEXT("Department store"), TEXT("Warenhuis")},
+		{3, 16, -877, 363, TEXT("Hotel"), TEXT("Hotel")},
+		{3, 17, 629, -866, TEXT("Scrapyard"), TEXT("Autosloop")},
+		{3, 18, -162, -870, TEXT("Church"), TEXT("Kerk")},
+		{3, 19, 635, 515, TEXT("School"), TEXT("School")},
+		{3, 20, -715, -568, TEXT("Tea house"), TEXT("Theehuis")},
+		{3, 21, -279, 817, TEXT("Harbour office"), TEXT("Havenkantoor")},
+		{3, 22, 676, 946, TEXT("Marina"), TEXT("Jachthaven")},
+		{3, 23, -300, 1555, TEXT("Lighthouse"), TEXT("Vuurtoren")},
 	};
+
+#include "LabRoads.inl"
+
+	double EdgeDist(int32 E, const FVector2D& P, FVector2D& On)
+	{
+		const FVector2D A(RoadNodes[RoadEdges[E][0]][0], RoadNodes[RoadEdges[E][0]][1]), B(RoadNodes[RoadEdges[E][1]][0], RoadNodes[RoadEdges[E][1]][1]);
+		On = FMath::ClosestPointOnSegment2D(P, A, B);
+		return FVector2D::Distance(P, On);
+	}
+
+	/** The quickest way along the streets (Dijkstra; main roads count as faster), scene metres; ends at the street nearest to To. */
+	TArray<FVector2D> FindRoute(const FVector2D& From, const FVector2D& To)
+	{
+		constexpr int32 N = UE_ARRAY_COUNT(RoadNodes), NumE = UE_ARRAY_COUNT(RoadEdges);
+		static TArray<TArray<TPair<int32, float>>> Near;
+		auto At = [](int32 i) { return FVector2D(RoadNodes[i][0], RoadNodes[i][1]); };
+		if (!Near.Num())
+		{
+			Near.SetNum(N);
+			for (const auto& E : RoadEdges)
+			{
+				const float Cost = FVector2D::Distance(At(E[0]), At(E[1])) * (E[2] ? 0.7f : 1.f);
+				Near[E[0]].Emplace(E[1], Cost);
+				Near[E[1]].Emplace(E[0], Cost);
+			}
+		}
+		int32 EA = 0, EB = 0;
+		FVector2D OnA = From, OnB = To, On;
+		double DA = 1.e9, DB = 1.e9;
+		for (int32 e = 0; e < NumE; ++e)
+		{
+			if (const double D = EdgeDist(e, From, On); D < DA) { DA = D; EA = e; OnA = On; }
+			if (const double D = EdgeDist(e, To, On); D < DB) { DB = D; EB = e; OnB = On; }
+		}
+		if (EA == EB)
+		{
+			return {From, OnA, OnB};
+		}
+		TArray<float> Cost;
+		TArray<int32> Prev;
+		Cost.Init(1.e9f, N);
+		Prev.Init(INDEX_NONE, N);
+		using FItem = TPair<float, int32>;
+		auto Less = [](const FItem& A, const FItem& B) { return A.Key < B.Key; };
+		TArray<FItem> Heap;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			const int32 n = RoadEdges[EB][k];       // from the end backwards, so Prev reads forwards from you
+			Cost[n] = FVector2D::Distance(OnB, At(n));
+			Heap.HeapPush(FItem(Cost[n], n), Less);
+		}
+		while (Heap.Num())
+		{
+			FItem I;
+			Heap.HeapPop(I, Less);
+			if (I.Key > Cost[I.Value])
+			{
+				continue;
+			}
+			for (const TPair<int32, float>& M : Near[I.Value])
+			{
+				if (const float C = I.Key + M.Value; C < Cost[M.Key])
+				{
+					Cost[M.Key] = C;
+					Prev[M.Key] = I.Value;
+					Heap.HeapPush(FItem(C, M.Key), Less);
+				}
+			}
+		}
+		const int32 A0 = RoadEdges[EA][0], A1 = RoadEdges[EA][1];
+		TArray<FVector2D> Out = {From, OnA};
+		for (int32 n = Cost[A0] + FVector2D::Distance(OnA, At(A0)) < Cost[A1] + FVector2D::Distance(OnA, At(A1)) ? A0 : A1; n != INDEX_NONE; n = Prev[n])
+		{
+			Out.Add(At(n));
+		}
+		Out.Add(OnB);
+		return Out;
+	}
+
+	/** Cuts the line A-B to the box; false when nothing is left. */
+	bool ClipLine(FVector2D& A, FVector2D& B, const FBox2D& Box)
+	{
+		double T0 = 0., T1 = 1.;
+		const FVector2D D = B - A;
+		for (int32 k = 0; k < 2; ++k)
+		{
+			if (FMath::Abs(D[k]) < 1.e-6)
+			{
+				if (A[k] < Box.Min[k] || A[k] > Box.Max[k]) { return false; }
+				continue;
+			}
+			const double Ta = (Box.Min[k] - A[k]) / D[k], Tb = (Box.Max[k] - A[k]) / D[k];
+			T0 = FMath::Max(T0, FMath::Min(Ta, Tb));
+			T1 = FMath::Min(T1, FMath::Max(Ta, Tb));
+		}
+		if (T0 >= T1) { return false; }
+		B = A + D * T1;
+		A = A + D * T0;
+		return true;
+	}
 }
 
 void ALabHUD::DrawMap(bool bFull)
@@ -1050,10 +1163,10 @@ void ALabHUD::DrawMap(bool bFull)
 	}
 	else
 	{
-		// minimap: 150 m across, north up, following you (held inside the picture at its edges)
+		// minimap: 200 m across (Rafi 26-12: 320 m at the wheel, to see the next turns), north up, following you
 		Size = 260.f * S;
 		X = Y = 24.f * S;
-		UL = FMath::Min(1.f, (MapSizeM > 2000.f ? 200.f : 150.f) / MapSizeM);   // the Wereld picture has fewer px per m
+		UL = FMath::Min(1.f, (MapSizeM > 2000.f ? (Me->GetAttachParentActor() && Me->GetAttachParentActor()->IsA<ALabCar>() ? 320.f : 200.f) : 150.f) / MapSizeM);   // the Wereld picture has fewer px per m
 		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
 		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
 	}
@@ -1068,6 +1181,48 @@ void ALabHUD::DrawMap(bool bFull)
 		Out = FVector2D(X + (UV.X - U0) / UL * Size, Y + (UV.Y - V0) / UL * Size);
 		return Out.X >= X && Out.X <= X + Size && Out.Y >= Y && Out.Y <= Y + Size;
 	};
+	// the route to the waypoint, under everything else; worked out again every second from where you are
+	const FVector2D MyM(Me->GetActorLocation().X / 100.f, -Me->GetActorLocation().Y / 100.f);
+	auto SceneUV = [](const FVector2D& M) { return MapUV(FVector(M.X * 100.f, -M.Y * 100.f, 0.f)); };
+	Px = S;
+	if (bPin && MapSizeM > 2000.f)
+	{
+		const double Now = GetWorld()->GetRealTimeSeconds();
+		if (Now >= NextRoute)
+		{
+			NextRoute = Now + 1.0;
+			Route = FindRoute(MyM, Pin);
+			RouteM = 0.f;
+			for (int32 i = 1; i < Route.Num(); ++i)
+			{
+				RouteM += FVector2D::Distance(Route[i - 1], Route[i]);
+			}
+			// there: close to the point itself, or at the end of the street nearest to it
+			if (!bFull && (FVector2D::Distance(MyM, Pin) < 15.f || (RouteM < 12.f && FVector2D::Distance(MyM, Pin) < 60.f)))
+			{
+				bPin = false;
+				Route.Reset();
+				ShowNotice(FLabSettings::L(TEXT("Route: you have arrived"), TEXT("Route: je bent er")));
+			}
+		}
+		const FBox2D Box(FVector2D(X, Y), FVector2D(X + Size, Y + Size));
+		for (int32 Pass = 0; Pass < 2; ++Pass)      // a dark edge, then the line
+		{
+			for (int32 i = 1; i < Route.Num(); ++i)
+			{
+				FVector2D PA, PB;
+				OnScreen(SceneUV(Route[i - 1]), PA);
+				OnScreen(SceneUV(Route[i]), PB);
+				if (ClipLine(PA, PB, Box))
+				{
+					FCanvasLineItem Line(PA, PB);
+					Line.LineThickness = (Pass ? 5.f : 9.f) * S;
+					Line.SetColor(Pass ? HudAmber : FLinearColor(0.f, 0.f, 0.f, 1.f));
+					Canvas->DrawItem(Line);
+				}
+			}
+		}
+	}
 	UFont* Font = GEngine->GetSmallFont();
 	const float TextScale = (bFull ? 1.3f : 1.0f) * S;
 	auto Label = [&](const FString& Name, const FVector2D& At, const FLinearColor& Col)
@@ -1078,21 +1233,31 @@ void ALabHUD::DrawMap(bool bFull)
 		DrawText(Name, Col, At.X - W * 0.5f, At.Y - H - 9.f * S, Font, TextScale);
 	};
 	const FLinearColor Others(1.f, 0.82f, 0.15f, 1.f);
-	const bool bPlaces = bFull && MapSizeM > 2000.f;      // the places are the Wereld's
+	const bool bWorld = MapSizeM > 2000.f, bPlaces = bFull && bWorld;      // the places are the Wereld's
 	int32 Hover = INDEX_NONE;
-	const float Mk = 22.f * S;
+	const float Mk = 26.f * S;
 	auto PlaceAt = [&](int32 i, FVector2D& Out) { return OnScreen(MapUV(FVector(MapPlaces[i].X * 100.f, -MapPlaces[i].Y * 100.f, 0.f)), Out); };
-	if (bPlaces)
+	if (bWorld && !bFull)
 	{
-		Px = S;
+		// Rafi 26-12: the legend's places on the small map too: in sight at their place, up to 450 m away small at the edge
 		for (int32 i = 0; i < UE_ARRAY_COUNT(MapPlaces); ++i)
 		{
 			FVector2D P;
-			if ((MapRows.IsValidIndex(i) && MapRows[i].IsInside(MouseAt)) || (PlaceAt(i, P) && FMath::Abs(P.X - MouseAt.X) < Mk * 0.6f && FMath::Abs(P.Y - MouseAt.Y) < Mk * 0.6f))
+			const float Away = FVector2D::Distance(MyM, FVector2D(MapPlaces[i].X, MapPlaces[i].Y));
+			const bool bIn = PlaceAt(i, P);
+			if (bIn || Away < 450.f)
 			{
-				Hover = i;
+				const float D = (bIn ? 24.f : 18.f) * S;
+				P.X = FMath::Clamp(P.X, X + D * 0.5f, X + Size - D * 0.5f);
+				P.Y = FMath::Clamp(P.Y, Y + D * 0.5f, Y + Size - D * 0.5f);
+				MapMarker(i, P.X - D * 0.5f, P.Y - D * 0.5f, D, false);
 			}
 		}
+	}
+	if (bPlaces)
+	{
+		PlaceSeen.Reset();
+		Hover = PlaceUnder(MouseAt);
 		for (int32 k = 0; k <= UE_ARRAY_COUNT(MapPlaces); ++k)
 		{
 			const int32 i = k < UE_ARRAY_COUNT(MapPlaces) ? k : Hover;      // the one under the mouse once more, on top
@@ -1101,6 +1266,7 @@ void ALabHUD::DrawMap(bool bFull)
 			{
 				continue;
 			}
+			PlaceSeen.Add(i, P);
 			MapMarker(i, P.X - Mk * 0.5f, P.Y - Mk * 0.5f, Mk, i == Hover);
 			if (i == Hover || MapScale >= 4.f)
 			{
@@ -1111,6 +1277,17 @@ void ALabHUD::DrawMap(bool bFull)
 				Txt(Name, NX, NY, LabStyle::Medium, 17.f, i == Hover ? HudAmber : HudText);
 			}
 		}
+	}
+	if (bPin && bWorld)
+	{
+		// the waypoint: the pin's tip on the point; out of sight it waits at the edge
+		FVector2D P;
+		OnScreen(SceneUV(Pin), P);
+		const float D = 34.f * S;
+		P.X = FMath::Clamp(P.X, X + D * 0.4f, X + Size - D * 0.4f);
+		P.Y = FMath::Clamp(P.Y, Y + D, Y + Size);
+		MapIcon(25, P.X, P.Y - D * 0.46f, D * 1.18f, FLinearColor(0.f, 0.f, 0.f, 0.9f));
+		MapIcon(25, P.X, P.Y - D * 0.46f, D, HudAmber);
 	}
 	if (const AGameStateBase* GS = GetWorld()->GetGameState())
 	{
@@ -1152,9 +1329,16 @@ void ALabHUD::DrawMap(bool bFull)
 		DrawRect(HudPanel, X, Y + Size, Size, 32.f * Px);
 		const float KW = KeyCap(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))), X + 8.f * Px, Y + Size + 5.f * Px, 22.f * Px, HudDim);
 		Txt(FLabSettings::L(TEXT("MAP"), TEXT("KAART")), X + 18.f * Px + KW, Y + Size + 8.f * Px, LabStyle::Medium, 14.f, HudDim);
+		if (bPin)
+		{
+			const FString Far = RouteM < 950.f ? FString::Printf(TEXT("%d m"), FMath::RoundToInt(RouteM / 10.f) * 10) : FString::Printf(TEXT("%.1f km"), RouteM / 1000.f);
+			const FVector2D FS = TextSize(Far, LabStyle::SemiBold, 17.f);
+			Txt(Far, X + Size - 10.f * Px - FS.X, Y + Size + 5.f * Px, LabStyle::SemiBold, 17.f, HudAmber);
+			MapIcon(25, X + Size - 22.f * Px - FS.X, Y + Size + 16.f * Px, 20.f * Px, HudAmber);
+		}
 		return;
 	}
-	// legend, right of the map: the places by number, then the colours and the keys. Hovering a line lights its marker, a click goes there
+	// legend, right of the map: the places by icon, then the colours and the keys. Hovering a line lights its marker, a click sets the route there
 	Px = S;
 	const float LX = X + Size + 44.f * S;
 	Txt(FLabSettings::L(TEXT("Map"), TEXT("Kaart")), LX, Y - 12.f * S, LabStyle::Condensed, 46.f, HudText);
@@ -1162,7 +1346,7 @@ void ALabHUD::DrawMap(bool bFull)
 	MapRows.Reset();
 	if (bPlaces)
 	{
-		const float RowH = 29.f * S, RowW = 330.f * S;
+		const float RowH = 28.f * S, RowW = 330.f * S;
 		int32 Kind = INDEX_NONE;
 		for (int32 i = 0; i < UE_ARRAY_COUNT(MapPlaces); ++i)
 		{
@@ -1187,24 +1371,30 @@ void ALabHUD::DrawMap(bool bFull)
 	}
 	const float CX = bPlaces ? LX + 370.f * S : LX;
 	float CY = Y + 56.f * S;
-	auto Row = [&](const FLinearColor& Col, const TCHAR* En, const TCHAR* Nl, bool bDot)
+	auto Row = [&](int32 Cell, const FLinearColor& Col, const TCHAR* En, const TCHAR* Nl)
 	{
-		const float Q = (bDot ? 12.f : 20.f) * S;
-		DrawRect(Col, CX + (20.f * S - Q) * 0.5f, CY + 4.f * S + (20.f * S - Q) * 0.5f, Q, Q);
-		Txt(FLabSettings::L(En, Nl), CX + 32.f * S, CY + 2.f * S, LabStyle::Medium, 18.f, HudText);
-		CY += 30.f * S;
+		MapIcon(24, CX + 14.f * S, CY + 14.f * S, 32.f * S, Col);
+		MapIcon(Cell, CX + 14.f * S, CY + 14.f * S, 20.f * S, FLinearColor(0.9f, 0.92f, 0.94f));
+		Txt(FLabSettings::L(En, Nl), CX + 42.f * S, CY + 2.f * S, LabStyle::Medium, 18.f, HudText);
+		CY += 36.f * S;
 	};
-	Row(FLinearColor::White, TEXT("You (arrow: facing)"), TEXT("Jij (pijl: kijkrichting)"), false);
-	Row(Others, TEXT("Other players"), TEXT("Andere spelers"), true);
-	CY += 14.f * S;
-	// the picture's own colours (tools/life/map_styles.py tactisch), a little lighter where they would vanish on the dark panel
+	FCanvasTriangleItem You(FVector2D(CX + 14.f * S, CY + 3.f * S), FVector2D(CX + 5.f * S, CY + 25.f * S), FVector2D(CX + 23.f * S, CY + 25.f * S), GWhiteTexture);
+	You.SetColor(FLinearColor::White);
+	Canvas->DrawItem(You);
+	Txt(FLabSettings::L(TEXT("You (arrow: facing)"), TEXT("Jij (pijl: kijkrichting)")), CX + 42.f * S, CY + 2.f * S, LabStyle::Medium, 18.f, HudText);
+	CY += 36.f * S;
+	Row(32, FLinearColor(0.55f, 0.4f, 0.02f), TEXT("Other players"), TEXT("Andere spelers"));
+	MapIcon(25, CX + 14.f * S, CY + 14.f * S, 30.f * S, HudAmber);
+	Txt(FLabSettings::L(TEXT("Your waypoint and route"), TEXT("Jouw punt en route")), CX + 42.f * S, CY + 2.f * S, LabStyle::Medium, 18.f, HudText);
+	CY += 50.f * S;
+	// the picture's own colours (tools/life/map_styles.py tactisch), lighter where they would vanish on the dark panel
 	auto C8 = [](int32 R8, int32 G8, int32 B8) { return FLinearColor(FColor(R8, G8, B8)); };
-	Row(C8(52, 58, 66), TEXT("Buildings"), TEXT("Gebouwen"), false);
-	Row(C8(78, 86, 94), TEXT("Streets"), TEXT("Straten"), false);
-	Row(C8(44, 50, 56), TEXT("Pavements and quays"), TEXT("Stoepen en kades"), false);
-	Row(C8(18, 44, 58), TEXT("Water"), TEXT("Water"), false);
-	Row(C8(32, 50, 40), TEXT("Parks"), TEXT("Parken"), false);
-	Row(C8(46, 74, 52), TEXT("Trees"), TEXT("Bomen"), true);
+	Row(26, C8(84, 92, 102), TEXT("Buildings"), TEXT("Gebouwen"));
+	Row(27, C8(96, 104, 112), TEXT("Streets"), TEXT("Straten"));
+	Row(28, C8(66, 74, 82), TEXT("Pavements and quays"), TEXT("Stoepen en kades"));
+	Row(29, C8(30, 92, 124), TEXT("Water"), TEXT("Water"));
+	Row(30, C8(48, 92, 62), TEXT("Parks"), TEXT("Parken"));
+	Row(31, C8(60, 112, 70), TEXT("Trees"), TEXT("Bomen"));
 	CY += 24.f * S;
 	auto Help = [&](const FString& Key, const TCHAR* En, const TCHAR* Nl)
 	{
@@ -1214,18 +1404,61 @@ void ALabHUD::DrawMap(bool bFull)
 	};
 	Help(FLabSettings::L(TEXT("Drag"), TEXT("Slepen")), TEXT("move the map"), TEXT("kaart verschuiven"));
 	Help(FLabSettings::L(TEXT("Wheel"), TEXT("Wiel")), TEXT("zoom"), TEXT("in- en uitzoomen"));
-	Help(FLabSettings::L(TEXT("Click"), TEXT("Klik")), TEXT("a name: go there"), TEXT("op een naam: erheen"));
+	Help(FLabSettings::L(TEXT("Click"), TEXT("Klik")), TEXT("a place or street: route there"), TEXT("op een plek of straat: route erheen"));
+	Help(FLabSettings::L(TEXT("Right mouse"), TEXT("Rechtermuis")), TEXT("clear the route"), TEXT("route wissen"));
 	Help(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))), TEXT("close"), TEXT("sluiten"));
 }
 
 void ALabHUD::MapMarker(int32 Place, float X, float Y, float Size, bool bLit)
 {
 	static const FLinearColor Cols[] = {HudAmber, HudBlue, FLinearColor(0.25f, 0.62f, 0.42f), FLinearColor(0.55f, 0.54f, 0.5f)};
-	DrawRect(bLit ? FLinearColor::White : FLinearColor(0.f, 0.f, 0.f, 0.85f), X - 2.f * Px, Y - 2.f * Px, Size + 4.f * Px, Size + 4.f * Px);
-	DrawRect(Cols[MapPlaces[Place].Kind], X, Y, Size, Size);
-	const FString N = FString::FromInt(Place + 1);
-	const FVector2D NS = TextSize(N, LabStyle::SemiBold, 15.f);
-	Txt(N, X + (Size - NS.X) * 0.5f, Y + (Size - NS.Y) * 0.5f, LabStyle::SemiBold, 15.f, FLinearColor(0.005f, 0.005f, 0.005f));
+	const float CX = X + Size * 0.5f, CY = Y + Size * 0.5f;
+	MapIcon(24, CX, CY, Size + 7.f * Px, bLit ? FLinearColor::White : FLinearColor(0.f, 0.f, 0.f, 0.9f));
+	MapIcon(24, CX, CY, Size + 2.f * Px, Cols[MapPlaces[Place].Kind]);
+	MapIcon(MapPlaces[Place].Icon, CX, CY, Size * 0.72f, MapPlaces[Place].Kind == 1 ? FLinearColor::White : FLinearColor(0.005f, 0.005f, 0.005f));
+}
+
+void ALabHUD::MapIcon(int32 Cell, float X, float Y, float Size, const FLinearColor& C)
+{
+	if (!IconTex)
+	{
+		IconTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_KaartIconen.T_KaartIconen"));
+	}
+	if (IconTex)
+	{
+		DrawTexture(IconTex, X - Size * 0.5f, Y - Size * 0.5f, Size, Size, (Cell % 8) / 8.f, (Cell / 8) / 8.f, 0.125f, 0.125f, C, BLEND_Translucent);
+	}
+}
+
+int32 ALabHUD::PlaceUnder(const FVector2D& At) const
+{
+	const int32 Line = MapRows.IndexOfByPredicate([&](const FBox2D& B) { return B.IsInside(At); });
+	int32 Best = Line;
+	double Near = 15. * Px;
+	for (const TPair<int32, FVector2D>& P : PlaceSeen)
+	{
+		if (const double D = FVector2D::Distance(P.Value, At); Line == INDEX_NONE && D < Near)
+		{
+			Near = D;
+			Best = P.Key;
+		}
+	}
+	return Best;
+}
+
+void ALabHUD::MapPin(const FVector2D& At, bool bRemove)
+{
+	const bool bOnMap = FBox2D(MapAt, MapAt + MapSq).IsInside(At);
+	const int32 Place = PlaceUnder(At);
+	if (!bMapOpen || MapSizeM < 2000.f || (!bRemove && !bOnMap && Place == INDEX_NONE))
+	{
+		return;
+	}
+	Route.Reset();
+	NextRoute = 0.0;
+	bPin = !bRemove;
+	const FVector2D UV = MapMid + ((At - MapAt) / MapSq.X - 0.5) / MapScale;
+	Pin = Place != INDEX_NONE ? FVector2D(MapPlaces[Place].X, MapPlaces[Place].Y) : FVector2D(MapLeftM + UV.X * MapSizeM, MapTopM - UV.Y * MapSizeM);
 }
 
 void ALabHUD::OpenPanel(EPanel Which)

@@ -640,6 +640,23 @@ void ULabPlayerComponent::PlaceGear()
 	}
 }
 
+static FVector BagHalf(const AActor* Bag)
+{
+	return Bag->CalculateComponentsBoundingBoxInLocalSpace(true).GetExtent();
+}
+
+FTransform ULabPlayerComponent::BagOnBack(const USkeletalMeshComponent* M) const
+{
+	// worn like a duffel with shoulder straps: upright along the spine, its base against the jacket, handles out
+	// (Rafi 16-12: it sat inside his back; 19-12: not skewed)
+	const FBox Box = Carried->CalculateComponentsBoundingBoxInLocalSpace(true);
+	const FVector Half = Box.GetExtent();
+	const FQuat Up = (Half.X > Half.Y ? FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector)
+		: FRotationMatrix::MakeFromYZ(FVector::UpVector, FVector::BackwardVector)).ToQuat();
+	const FVector At = FVector(-9.f - Half.Z, -1.f, 7.f) - Up.RotateVector(Box.GetCenter());
+	return OnUprightBone(M, TEXT("spine_03"), FTransform(Up, At, Carried->GetActorScale3D()));
+}
+
 void ULabPlayerComponent::SlingRifle()
 {
 	USkeletalMeshComponent* M = Visible ? Visible.Get() : Owner() ? Owner()->GetMesh() : nullptr;
@@ -648,9 +665,10 @@ void ULabPlayerComponent::SlingRifle()
 		return;
 	}
 	FLabGear& G = Gear[0];
-	// next to a bag on his back: upright behind the right shoulder, the magazine away from him, so the two do not go through
-	// each other (19-12)
-	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXZ(FVector(0.f, 0.12f, 1.f), FVector::ForwardVector).ToQuat(), FVector(-16.f, 20.f, 4.f)) : G.HolsterOffset;
+	// with a bag on his back: flat against the outside of the bag, over its middle. Beside the bag (19-12) it stood behind the
+	// right shoulder and the upper arm went through it (Rafi 26-12)
+	const float Deep = Carried ? 9.f + 2.f * BagHalf(Carried).Z : 0.f;
+	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXY(FVector(0.f, 0.3f, 1.f), FVector::BackwardVector).ToQuat(), FVector(-Deep - 4.f, 0.f, 4.f)) : G.HolsterOffset;
 	const FVector Scale = G.Mesh->GetRelativeScale3D();
 	// the offset is for the rifle's middle (the mesh origin sits at the grip)
 	const FVector At = O.GetLocation() - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
@@ -860,11 +878,28 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			}
 		}
 	}
-	// back against a wall the third person camera ends up inside the big bag: hide it for its owner until there is room (20-12)
+	// the bag hangs from the hidden driver mesh (that attachment replicates), but punches, dodges and take-downs move only the
+	// body you see: it follows that one's spine (Rafi 26-12: hitting, the bag stayed hanging in the air)
+	if (Carried && Visible)
+	{
+		if (Worn != Carried || WornOn != Visible)
+		{
+			Worn = Carried;
+			WornOn = Visible;
+			WornAt = BagOnBack(Visible);
+		}
+		Carried->SetActorTransform(WornAt * Visible->GetSocketTransform(TEXT("spine_03")));
+	}
+	else
+	{
+		Worn = nullptr;
+	}
+	// back against a wall the third person camera can end up inside the big bag: only then is it hidden for its owner (20-12;
+	// Rafi 26-12: at 110 cm from him it was already gone)
 	if (const APlayerController* PCB = C && C->IsLocallyControlled() ? Cast<APlayerController>(C->GetController()) : nullptr; PCB && PCB->PlayerCameraManager)
 	{
-		const float Away = FVector::Dist2D(PCB->PlayerCameraManager->GetCameraLocation(), C->GetActorLocation());
-		const bool bIn = Carried && !bFirstPerson && Away < (bCamInBag ? 125.f : 110.f);
+		const bool bIn = Carried && !bFirstPerson && Carried->CalculateComponentsBoundingBoxInLocalSpace(true).ExpandBy(bCamInBag ? 16.f : 12.f)
+			.IsInside(Carried->GetActorTransform().InverseTransformPosition(PCB->PlayerCameraManager->GetCameraLocation()));
 		if (bIn != bCamInBag)
 		{
 			bCamInBag = bIn;
@@ -2582,16 +2617,9 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 	{
 		// carried on the back, like the rifle: the bag hangs from the upper back
 		USkeletalMeshComponent* M = C->GetMesh();
-		// worn like a duffel with shoulder straps: upright along the spine, its base against the jacket, handles out
-		// (Rafi 16-12: it sat inside his back; 19-12: not skewed)
-		const FBox Box = Best->CalculateComponentsBoundingBoxInLocalSpace(true);
-		const FVector Half = Box.GetExtent();
-		const FQuat Up = (Half.X > Half.Y ? FRotationMatrix::MakeFromXZ(FVector::UpVector, FVector::BackwardVector)
-			: FRotationMatrix::MakeFromYZ(FVector::UpVector, FVector::BackwardVector)).ToQuat();
-		const FVector At = FVector(-9.f - Half.Z, -1.f, 7.f) - Up.RotateVector(Box.GetCenter());
-		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
-		Best->SetActorRelativeTransform(OnUprightBone(M, TEXT("spine_03"), FTransform(Up, At, Best->GetActorScale3D())));
 		Carried = Best;
+		Best->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
+		Best->SetActorRelativeTransform(BagOnBack(M));
 		ShowBag(Best);
 		SlingRifle();
 	}

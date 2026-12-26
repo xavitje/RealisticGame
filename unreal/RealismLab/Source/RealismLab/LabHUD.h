@@ -33,6 +33,8 @@ public:
 	void MapMouse(const FVector2D& At, bool bDrag);
 	void MapWheel(float Delta);
 	void MapClick(const FVector2D& At);
+	/** Rafi 26-12: a click sets the waypoint (a place, or any point on the map), the right button takes it away. */
+	void MapPin(const FVector2D& At, bool bRemove);
 	/** A short message top right for a few seconds ("Pasje nodig (niveau 1)"); Speaker: "words" becomes a subtitle. */
 	void ShowNotice(const FString& Text, float Seconds = 3.f);
 	/** Rafi 1-12: the keypad of a museum door on screen, and the server's answer to the code. */
@@ -74,6 +76,16 @@ private:
 	double NextPromptAt = 0.0;
 	void DrawMap(bool bFull);
 	void MapMarker(int32 Place, float X, float Y, float Size, bool bLit);
+	/** A picture from the icon sheet (tools/life/make_map_icons.py), Size wide with its middle at (X, Y). */
+	void MapIcon(int32 Cell, float X, float Y, float Size, const FLinearColor& C);
+	int32 PlaceUnder(const FVector2D& At) const;      // the place whose legend line or marker is there, or INDEX_NONE
+	UPROPERTY() TObjectPtr<class UTexture2D> IconTex;
+	bool bPin = false;
+	FVector2D Pin = FVector2D::ZeroVector;      // the waypoint, scene metres (x east, y north)
+	TArray<FVector2D> Route;                    // from you to the waypoint along the streets, scene metres
+	float RouteM = 0.f;
+	double NextRoute = 0.0;
+	TMap<int32, FVector2D> PlaceSeen;           // the markers drawn on the big map, on screen
 	UPROPERTY() TObjectPtr<class UTexture2D> MapTex;
 	EPanel Panel = EPanel::None;
 	// LabPanels.cpp

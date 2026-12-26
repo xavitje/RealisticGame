@@ -407,7 +407,7 @@ void ULabCombatComponent::BindInput()
 
 void ULabCombatComponent::LampLocal()
 {
-	// the torch in the hand: its own key switches it (left mouse is the fist now)
+	// the torch in the hand: the left mouse button or its own key switches it (Rafi 26-12)
 	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>(); L && L->GetGearInHand() == 2)
 	{
 		L->SetLamp(!L->IsLampOn());
@@ -418,7 +418,8 @@ void ULabCombatComponent::TriggerDown()
 {
 	if (WeaponInHand() == INDEX_NONE)
 	{
-		Punch();         // Rafi 13-12: empty hands or the torch in the hand, a fist (the lamp has its own key, k_lamp)
+		const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+		L && L->GetGearInHand() == 2 ? LampLocal() : Punch();      // Rafi 13-12: empty hands, a fist; 26-12: the torch goes on and off
 		return;
 	}
 	bTrigger = true;

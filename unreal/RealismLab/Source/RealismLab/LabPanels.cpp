@@ -133,18 +133,18 @@ namespace
 			{TEXT("Controls"), TEXT("Besturing"),
 				{TEXT("- W A S D: walk.  Shift: run.  C: crouch.  Space: jump."),
 				 TEXT("- {k_use}: do something here, pick up, help up"),
-				 TEXT("- {k_map}: map.  {k_view}: first or third person"),
+				 TEXT("- {k_map}: map. Click a place on it and the route shows on the small map.  {k_view}: first or third person"),
 				 TEXT("- {k_gear1} rifle, {k_gear2} pistol, {k_gear3} torch, {k_hol} put away"),
 				 TEXT("- Right mouse: aim.  {k_fire}: fire.  {k_reload}: reload"),
-				 TEXT("- {k_lamp}: torch on or off.  {k_cover}: take cover.  {k_dodge}: dodge"),
+				 TEXT("- Left mouse or {k_lamp}: torch on or off.  {k_cover}: take cover.  {k_dodge}: dodge"),
 				 TEXT("- {k_whistle}: whistle.  {k_carry}: carry a body.  {k_mask}: balaclava"),
 				 TEXT("You can change the keys in Esc, Settings, Controls.")},
 				{TEXT("- W A S D: lopen.  Shift: rennen.  C: hurken.  Spatie: springen."),
 				 TEXT("- {k_use}: hier iets doen, oppakken, helpen"),
-				 TEXT("- {k_map}: kaart.  {k_view}: first of third person"),
+				 TEXT("- {k_map}: kaart. Klik een plek aan en de route staat op de kleine kaart.  {k_view}: first of third person"),
 				 TEXT("- {k_gear1} geweer, {k_gear2} pistool, {k_gear3} zaklamp, {k_hol} wegstoppen"),
 				 TEXT("- Rechtermuis: richten.  {k_fire}: schieten.  {k_reload}: herladen"),
-				 TEXT("- {k_lamp}: zaklamp aan of uit.  {k_cover}: dekking.  {k_dodge}: ontwijken"),
+				 TEXT("- Linkermuis of {k_lamp}: zaklamp aan of uit.  {k_cover}: dekking.  {k_dodge}: ontwijken"),
 				 TEXT("- {k_whistle}: fluiten.  {k_carry}: lichaam optillen.  {k_mask}: bivakmuts"),
 				 TEXT("De toetsen verander je in Esc, Instellingen, Besturing.")}},
 		};
@@ -155,7 +155,7 @@ namespace
 	struct FLesson { const TCHAR* En; const TCHAR* Nl; };
 	const FLesson Lessons[] = {
 		{TEXT("Walk around with W A S D and look with the mouse. Hold Shift to run."), TEXT("Loop rond met W A S D en kijk met de muis. Houd Shift ingedrukt om te rennen.")},
-		{TEXT("Open the map with {k_map}. Drag it, zoom with the wheel, and close it again."), TEXT("Open de kaart met {k_map}. Sleep hem, zoom met het wiel en sluit hem weer.")},
+		{TEXT("Open the map with {k_map}. Drag it, zoom with the wheel, click a place for a route there, and close it again."), TEXT("Open de kaart met {k_map}. Sleep hem, zoom met het wiel, klik een plek aan voor de route erheen en sluit hem weer.")},
 		{TEXT("Go to the plan board in the living room of the base and press {k_use}. Here you plan the heist."), TEXT("Ga naar het planbord in de woonkamer van de basis en druk op {k_use}. Hier plan je de kraak.")},
 		{TEXT("Look at the things on the fence's table in the same room. He sells tools and buys your loot."), TEXT("Kijk naar de spullen op de tafel van de heler in dezelfde kamer. Hij verkoopt gereedschap en koopt je buit.")},
 		{TEXT("Read the handbook on the table with {k_use}. Everything you want to look up later is in it."), TEXT("Lees het handboek op de tafel met {k_use}. Alles wat je later wilt opzoeken staat erin.")},
@@ -333,7 +333,7 @@ void ALabHUD::PanelKey(const FKey& Key)
 	{
 		if (Key == EKeys::Escape)
 		{
-			TogglePause();        // Rafi 13-12: Esc over the map closes it and opens the menu
+			OpenPanel(EPanel::None);        // Rafi 26-12: Esc closes only the map, once more opens the menu
 		}
 		else if (Key == FLabSettings::Key(TEXT("k_map")))
 		{

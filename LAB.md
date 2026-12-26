@@ -1730,6 +1730,17 @@ kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pie
 gebouwd is, rijdende auto's op een eigen klok door de sequence (`ULabTrafficSubsystem`): ze remmen en stoppen voor
 mensen en spelers, kogelgaten blijven aan bewegende auto's hangen. Minimap + kaart op M (ontwerp B "tactisch").
 
+**26-12 (Rafi's speeltest, 16 punten):**
+- Grove auto's en huizen met driehoekige gaten waren geen slechte modellen maar een te kleine Nanite-pool: in de stad is
+  750-820 MB zichtbaar en de pool was 512 MB (`stat NaniteStreaming`: 146 %, kwaliteit 0,30). Nu 1024, en de texturepool
+  1400 in plaats van 2000 zodat het samen in 8 GB past.
+- De veerarm van de auto begon op straathoogte (het nulpunt van de carrosserie): bij een stoeprand of brug begint de botstest
+  dan in de grond en staat de camera onder de auto. Een veerarm begint boven het dak.
+- De wereldkaart tekent alleen wegen die echt gebouwd zijn (`road_net.built_roads()`), niet het stadsplan: dat gaf bruggen
+  die niet bestaan. Straatnamen staan op het langste rechte stuk.
+- Geen import draaien terwijl een `-game` uit dezelfde projectmap loopt: bestanden zijn dan op slot (fout 32).
+- "Rennen, makkelijk te zien" komt alleen als een bewaker je opmerkt of binnen 90 m van het gesloten museum.
+
 **Later (Rafi 1-12, niet deze fase, wel in de game):**
 - Elke auto stelen, geparkeerd en rijdend; in een rijdende auto zit een npc-bestuurder die je eruit haalt.
 - Autoglas breekt echt (physics/Chaos-fractuur) bij inslaan of schieten.

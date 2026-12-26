@@ -103,7 +103,7 @@ void ULabCombatComponent::MulticastSound_Implementation(uint8 Sound, FVector_Net
 {
 	if (GetWorld()->GetNetMode() != NM_DedicatedServer && MeleeSounds.IsValidIndex(Sound) && MeleeSounds[Sound])
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, MeleeSounds[Sound], At, 1.f, FMath::FRandRange(0.94f, 1.06f));
+		UGameplayStatics::PlaySoundAtLocation(this, MeleeSounds[Sound], At, Sound == (uint8)ELabMeleeSound::Swish ? 0.35f : 1.f, FMath::FRandRange(0.94f, 1.06f));
 	}
 }
 

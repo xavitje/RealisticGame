@@ -55,7 +55,10 @@ ALabCar::ALabCar()
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
 	Arm->SetupAttachment(Body);
 	Arm->TargetArmLength = 650.f;
-	Arm->SocketOffset = FVector(0.f, 0.f, 180.f);
+	// Rafi 26-12, black flashes while driving: the arm began on the road (the body's origin), so at a kerb or a bridge its
+	// collision test started inside the ground and the camera jumped under the car. It now begins above the roof.
+	Arm->TargetOffset = FVector(0.f, 0.f, 170.f);
+	Arm->SocketOffset = FVector(0.f, 0.f, 10.f);
 	Arm->bEnableCameraLag = true;
 	Arm->CameraLagSpeed = 8.f;
 	Arm->SetUsingAbsoluteRotation(true);      // mouse look stays put when the car turns under it

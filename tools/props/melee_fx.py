@@ -32,18 +32,32 @@ def thud(low, decay):
     return body + 0.6 * slap
 
 
+def band(n, lo, hi, poles=3):
+    """Noise between lo and hi Hz, loudest sample 1."""
+    x = rng.standard_normal(n + SR // 10)
+    for _ in range(poles):
+        x = lowpass(x, hi)
+        x = x - lowpass(x, lo)
+    return x[-n:] / np.abs(x[-n:]).max()
+
+
+def punch(weight, snap):
+    """A fist on a jacket (Rafi 26-12: the old sine boom sounded odd): the knuckles' dull smack, the body giving way under it, the
+    cloth moving after. All noise, no note in it."""
+    n = int(SR * 0.32)
+    late = int(SR * 0.004)
+    body = np.concatenate([np.zeros(late), band(n - late, 45, 170 * weight, 2) * env(n - late, 0.004, 0.045)])
+    meat = band(n, 220, 750, 2) * env(n, 0.0015, 0.022)
+    smack = band(n, 900, 2600 * snap, 2) * env(n, 0.0006, 0.009)
+    cloth = band(n, 1800, 5500, 1) * env(n, 0.02, 0.06)
+    return np.tanh(1.6 * (body + 0.75 * meat + 0.4 * smack + 0.05 * cloth))
+
+
 def swish():
-    """Air past a fist: noise through a low-pass that opens and closes."""
-    n = int(SR * 0.25)
-    t = np.arange(n) / SR
-    noise = rng.standard_normal(n)
-    out = np.empty(n)
-    acc = 0.0
-    for i, v in enumerate(noise):
-        a = np.exp(-2 * np.pi * (300 + 2500 * np.sin(np.pi * t[i] / t[-1])) / SR)
-        acc = (1 - a) * v + a * acc
-        out[i] = acc
-    return out * np.sin(np.pi * t / t[-1])
+    """A sleeve through the air: a soft breath of noise that comes and goes, no whistle."""
+    n = int(SR * 0.22)
+    t = np.linspace(0, 1, n)
+    return band(n, 250, 900, 2) * np.sin(np.pi * t ** 0.8) ** 2 + 0.25 * band(n, 1500, 4000, 1) * np.sin(np.pi * t) ** 4
 
 
 def fall():
@@ -72,9 +86,12 @@ if __name__ == "__main__":
     w = whistle()
     assert 0.8 < len(w) / SR < 0.9 and np.isfinite(w).all()
     save("S_Whistle", w)
-    save("S_Punch1", thud(95, 0.05))
-    save("S_Punch2", thud(80, 0.07))
+    save("S_Punch1", punch(1.0, 1.0))
+    save("S_Punch2", punch(0.85, 0.8))
     save("S_Swish", swish())
     save("S_BodyFall", fall())
     save("S_Lockpick", picks())
+    for w in (punch(1.0, 1.0), punch(0.85, 0.8)):              # no single tone may stand out, and it is over quickly
+        s = np.abs(np.fft.rfft(w)) ** 2
+        assert s.max() < 0.12 * s.sum() and np.abs(w[int(0.25 * SR):]).max() < 0.05 * np.abs(w).max()
     print("ok")

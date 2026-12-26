@@ -11,7 +11,10 @@ import json
 import math
 import pathlib
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+from road_net import OWN_BRIDGES, built_roads
+from shapely.geometry import LineString
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "props" / "map"
@@ -80,15 +83,16 @@ SQUARES = layer(lambda d: polys(d, PLAN["squares"]))
 WATER = layer(lambda d: (polys(d, PLAN["water"]), polys(d, SC["water"], None) if False else [d.polygon([px(p) for p in rings(w)[0]], fill=255) for w in SC["water"]],
                          [d.line([px(p) for p in dl], fill=255, width=max(2, int(3 * K))) for dl in PLAN["ditches"]]))
 PIERS = layer(lambda d: [d.polygon([px(p) for p in rings(s)[0]], fill=255) for s in PLAN["piers"]])
-WIJK_LAND = layer(lambda d: [d.polygon([px(p) for p in rings(l)[0]], fill=255) for l in SC["land"]])
+WIJK_LAND = layer(lambda d: polys(d, SC["land"]))      # its holes are the canals between the streets
 SIDE = layer(lambda d: [d.polygon([px(p) for p in rings(s)[0]], fill=255) for s in SC["sidewalks"]])
 MAIN = {"ring", "snelweg", "hoofdweg", "provinciaal", "afrit"}
-ROAD = layer(lambda d: lines(d, [r for r in PLAN["roads"] if r.get("kind") not in MAIN], 6.0))
-# the wijk's streets ran on over the canals of the city around it: a bridge on the map, only water in the game (20-12: the getaway car drove in)
-WIJK_ROAD = layer(lambda d: lines(d, SC["roads"], 5.0))
-WIJK_ROAD.paste(0, (0, 0), ImageChops.subtract(layer(lambda d: polys(d, PLAN["water"])), WIJK_LAND))
-ROAD = ImageChops.lighter(ROAD, WIJK_ROAD)
-ROAD_MAIN = layer(lambda d: lines(d, [r for r in PLAN["roads"] if r.get("kind") in MAIN], 10.0, 3))
+# only what is really built (26-12: the map showed a bridge where the game has water): road_net.py cuts every road at open water
+BUILT = [dict(r, line=list(g.coords)) for r, gs in built_roads()[0] for g in gs] + OWN_BRIDGES
+ROAD = layer(lambda d: lines(d, [r for r in BUILT if r.get("kind") not in MAIN], 5.0))
+ROAD_MAIN = layer(lambda d: lines(d, [r for r in BUILT if r.get("kind") in MAIN], 10.0, 3))
+# the car park on the quay (tools/buildings/kade.py): its frame, x to the water, y north along the quay
+_c, _s = math.cos(math.radians(16.7)), math.sin(math.radians(16.7))
+KADE = [(353 + x * _c - y * _s, -28 + x * _s + y * _c) for x, y in ((5.5, -8.5), (34.2, -8.5), (34.2, -70.5), (5.5, -70.5))]
 
 
 def build_layer(d):
@@ -119,6 +123,7 @@ paint(SIDE, COL["side"])
 wet = Image.composite(SEA, WATER, SEA)
 paint(wet.filter(ImageFilter.FIND_EDGES), COL["edge"])
 paint(ROAD, COL["road"])
+paint(layer(lambda d: d.polygon([px(p) for p in KADE], fill=255)), COL["side"])
 paint(ROAD_MAIN, COL["main"])
 paint(BUILD, COL["build"])
 paint(BUILD.filter(ImageFilter.FIND_EDGES), COL["build_edge"])
@@ -136,17 +141,12 @@ for i in range(-3000, 4000, 250):
 
 
 def along(line):
-    """The middle of a line and its direction (degrees, never upside down)."""
-    L = sum(math.dist(a, b) for a, b in zip(line, line[1:]))
-    half, run = L / 2, 0.0
-    for a, b in zip(line, line[1:]):
-        seg = math.dist(a, b)
-        if run + seg >= half and seg > 0:
-            t = (half - run) / seg
-            ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
-            return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])), ((ang + 90) % 180) - 90, L
-        run += seg
-    return line[0], 0.0, L
+    """The middle and direction (degrees, never upside down) of a line's longest straight piece, and that piece's length.
+    26-12: the piece at half length could be a short kink: PRINSENGRACHT stood across the blocks."""
+    c = list(LineString(line).simplify(3.0).coords)
+    a, b = max(zip(c, c[1:]), key=lambda s: math.dist(*s))
+    ang = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+    return ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), ((ang + 90) % 180) - 90, math.dist(a, b)
 
 
 TAKEN = []                                    # boxes of the labels so far: later ones that would overlap are skipped
@@ -199,9 +199,9 @@ for b in PLAN["buildings"]:                    # key buildings (museum, police, 
     if b.get("kind") in ("museum", "politie", "basis", "station", "kerk"):
         label(b["name"].split(" (")[0].upper(), centroid(b["poly"]), 0, font("arialbd.ttf", 30), (230, 190, 90), (14, 12, 8), 3)
 
-# street names: once per name, at the middle of its longest piece, along the street (as tactisch: upper case)
+# street names: once per name, at the middle of its longest straight piece, along the street (as tactisch: upper case)
 longest = {}
-for road in PLAN["roads"] + SC["roads"]:
+for road in BUILT:
     n = road.get("name")
     if not n or n.lower().startswith(("afrit", "rondom")):
         continue

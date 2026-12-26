@@ -26,4 +26,5 @@ protected:
 
 private:
 	bool bDragging = false;
+	FVector2D PressAt = FVector2D::ZeroVector;      // a press that hardly moves is a click on the map, not a drag
 };

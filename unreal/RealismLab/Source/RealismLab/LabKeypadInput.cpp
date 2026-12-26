@@ -44,6 +44,11 @@ FReply ULabKeypadInput::NativeOnMouseMove(const FGeometry& InGeometry, const FPo
 
 FReply ULabKeypadInput::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+	const FVector2D At = ViewportPixel(InGeometry, InMouseEvent);
+	if (bDragging && Map.IsValid() && FVector2D::Distance(At, PressAt) < 6.)
+	{
+		Map->MapPin(At, false);
+	}
 	bDragging = false;
 	return Map.IsValid() ? FReply::Handled().ReleaseMouseCapture() : Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
 }
@@ -62,8 +67,14 @@ FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 {
 	if (Map.IsValid())
 	{
+		PressAt = ViewportPixel(InGeometry, InMouseEvent);
+		if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+		{
+			Map->MapPin(PressAt, true);
+			return FReply::Handled();
+		}
 		bDragging = true;
-		Map->MapClick(ViewportPixel(InGeometry, InMouseEvent));
+		Map->MapClick(PressAt);
 		return FReply::Handled().CaptureMouse(TakeWidget());
 	}
 	if ((View.IsValid() || Board.IsValid()) && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)

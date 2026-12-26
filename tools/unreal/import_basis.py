@@ -96,6 +96,9 @@ def main():
                                                                               Metallic=p["metallic"]))
         elif kind == "M_Glow":
             mi[name] = bl.instance(PRE + safe(name), masters.get(kind) or masters.setdefault(kind, glow_master()), dict(Color=p["color"], Glow=p["glow"]))
+        elif kind == "M_Leaf":      # 26-12: hedge leaves (car park) fell back to M_Simple: white
+            mi[name] = bl.instance(PRE + safe(name), masters.get(kind) or masters.setdefault(kind, unreal.load_asset("/Game/Stad2Tegels/Materials/M_Leaf")),
+                                   dict(Diff=bl.texture(bl.DEC / (p.get("image") or "leaves_elm.png"))))
         else:
             mi[name] = masters.get(kind, masters["M_Simple"])
     by_safe = {safe(k): v for k, v in mi.items()}

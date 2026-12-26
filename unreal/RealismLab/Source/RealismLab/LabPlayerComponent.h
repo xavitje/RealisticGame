@@ -126,6 +126,10 @@ private:
 	void PlaceHands(FLabGear& G, bool bViewModel);
 	void PlaceShoulderCam();
 	void PlaceGear();                      // every item at its holster, the one in the hand at the hand
+	FTransform BagOnBack(const USkeletalMeshComponent* M) const;      // where the carried bag hangs, from spine_03
+	TWeakObjectPtr<AActor> Worn;           // what WornAt was worked out for
+	TWeakObjectPtr<const USkeletalMeshComponent> WornOn;
+	FTransform WornAt;
 	void SlingRifle();                     // the rifle on the back (beside the bag when he carries one)
 	void Holster() { ToggleGear(INDEX_NONE); }
 	friend class ULabSwimComponent;      // puts the gun away when you land in the water
