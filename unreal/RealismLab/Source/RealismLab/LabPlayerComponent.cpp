@@ -1971,8 +1971,8 @@ void ULabPlayerComponent::OnRep_Haircut()
 		{
 			if (UMaterialInstanceDynamic* M = G->CreateDynamicMaterialInstance(i))
 			{
-				M->SetScalarParameterValue(TEXT("hairMelanin"), Haircut == 2 ? 0.12f : 1.f);
-				M->SetScalarParameterValue(TEXT("hairRedness"), Haircut == 2 ? 0.25f : 0.f);
+				M->SetScalarParameterValue(TEXT("hairMelanin"), Haircut == 2 ? 0.28f : 1.f);
+				M->SetScalarParameterValue(TEXT("hairRedness"), Haircut == 2 ? 0.4f : 0.f);
 			}
 		}
 	}
