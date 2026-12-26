@@ -21,7 +21,7 @@
 namespace
 {
 	constexpr float FloatDepth = 15.f;      // capsule centre just under the water line: the camera (on the capsule) stays above it
-	constexpr float BodyDrop = 45.f;        // ... and the body hangs this much lower in the capsule: the head just above the water
+	constexpr float HeadAbove = 8.f;        // cm the head bone (base of the skull) is above the water, on average over a stroke
 	constexpr float SwimSpeed = 140.f;      // cm/s, a calm breaststroke
 	constexpr float WadeDepth = 130.f;      // walking into the sea: swimming once the water is this deep above the feet
 
@@ -166,10 +166,20 @@ void ULabSwimComponent::HoldCamera()
 	{
 		return;
 	}
-	L->PlaceShoulderCam();
-	FVector At = L->ShoulderCam->GetActorLocation();
-	At.Z = FMath::Max(At.Z, Surface + 40.f);
-	L->ShoulderCam->SetActorLocation(At);
+	// Rafi 25-12: he did not see himself swim. Further back and higher than the aiming camera: a body lying in the water shows
+	// only from above
+	const FRotator V = C->GetControlRotation();
+	const FVector Pivot(C->GetActorLocation().X, C->GetActorLocation().Y, Surface + 60.f);
+	FVector At = Pivot + V.RotateVector(FVector(-420.f, 0.f, 45.f));
+	At.Z = FMath::Max(At.Z, Surface + 70.f);
+	FHitResult H;
+	FCollisionQueryParams Q(TEXT("LabSwimCam"), false, C);
+	Q.AddIgnoredActor(L->GetBody());
+	if (GetWorld()->SweepSingleByChannel(H, Pivot, At, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(12.f), Q))
+	{
+		At = H.Location;
+	}
+	L->ShoulderCam->SetActorLocationAndRotation(At, V);
 	if (PC->GetViewTarget() != L->ShoulderCam)
 	{
 		PC->SetViewTargetWithBlend(L->ShoulderCam, 0.3f, VTBlend_EaseInOut, 2.f);
@@ -182,7 +192,7 @@ void ULabSwimComponent::Enter()
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
 	bSwimming = true;
 	SavedWalkSpeed = M->MaxFlySpeed;
-	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, -BodyDrop));
+	Drop = 0.f;
 	M->SetMovementMode(MOVE_Flying);
 	M->MaxFlySpeed = SwimSpeed;
 	M->BrakingDecelerationFlying = 300.f;
@@ -203,7 +213,8 @@ void ULabSwimComponent::Leave()
 	Strokes(false);
 	SetClip(nullptr);
 	M->MaxFlySpeed = SavedWalkSpeed > 0.f ? SavedWalkSpeed : M->MaxFlySpeed;
-	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, BodyDrop));
+	C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, Drop));
+	Drop = 0.f;
 	M->SetMovementMode(MOVE_Walking);
 	if (ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>(); L && C->IsLocallyControlled())
 	{
@@ -282,6 +293,15 @@ void ULabSwimComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAct
 	const bool bMoving = M->Velocity.Size2D() > 40.f;
 	SetClip(bMoving ? TEXT("swimming") : TEXT("treading_water"));
 	Strokes(bMoving);
+	// the clips keep the head at different heights (upright treading water, flat in the stroke): the body is moved in the
+	// capsule until the head is out of the water, slowly, so the bob of the stroke stays
+	const ULabPlayerComponent* L = C->FindComponentByClass<ULabPlayerComponent>();
+	if (const USkeletalMeshComponent* Vis = L ? L->GetVisible() : nullptr)
+	{
+		const float Was = Drop;
+		Drop = FMath::Clamp(Drop + (Vis->GetSocketLocation(TEXT("head")).Z - Surface - HeadAbove) * FMath::Min(1.f, DeltaTime * 2.5f), -110.f, 110.f);
+		C->GetMesh()->AddRelativeLocation(FVector(0.f, 0.f, Was - Drop));
+	}
 	// afloat: hold the body at the water line (no gravity in flying mode), swimming only flat
 	M->Velocity.Z = 0.f;
 	const float Want = Surface - FloatDepth;      // on the sea: rides the waves (the interp below keeps it calm)

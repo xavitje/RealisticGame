@@ -6,6 +6,7 @@
 #include "LabSettings.h"
 #include "LabKeypadWidget.h"
 #include "LabKeypadView.h"
+#include "LabKeypadInput.h"
 #include "LabPlanBoard.h"
 #include "MuseumDoor.h"
 #include "LabHeist.h"
@@ -213,8 +214,8 @@ void ALabHUD::BeginPlay()
 			PauseMenu->OpenSettings();      // test: -LabSettingsTab=<0..5>
 		}
 	}
-	bMapOpen = FParse::Param(FCommandLine::Get(), TEXT("LabMap"));      // test: screenshot of the whole map
-	FParse::Value(FCommandLine::Get(), TEXT("LabMapZoom="), MapZoom);  // test: 0-2
+	OpenPanel(FParse::Param(FCommandLine::Get(), TEXT("LabMap")) ? EPanel::Map : EPanel::None);         // test: screenshot of the whole map
+	FParse::Value(FCommandLine::Get(), TEXT("LabMapZoom="), MapScale);  // test: 1-12
 }
 
 void ALabHUD::TogglePause()
@@ -223,7 +224,7 @@ void ALabHUD::TogglePause()
 	{
 		return;
 	}
-	bMapOpen = false;     // Rafi 13-12 (and 14-12 again): Esc over the map closes the map and opens the menu; Continue leaves it closed
+	OpenPanel(EPanel::None);     // Rafi 13-12 (and 14-12 again): Esc over the map closes the map and opens the menu; Continue leaves it closed
 	PauseMenu->IsOpen() ? PauseMenu->Close() : PauseMenu->Open();
 }
 
@@ -479,6 +480,7 @@ void ALabHUD::DrawHUD()
 	};
 	if (K && K->IsDown())
 	{
+		OpenPanel(EPanel::None);      // it takes the keyboard, and Enter starts over
 		// down: who of the crew is nearest, and Enter held for a second starts over (so never by accident)
 		DrawRect(FLinearColor(0.02f, 0.f, 0.f, 0.62f), 0, 0, SW, SH);
 		const FString Title = bCaught ? FLabSettings::L(TEXT("CAUGHT BY THE POLICE"), TEXT("GEPAKT DOOR DE POLITIE")) : K->IsBeingRevived() ? FLabSettings::L(TEXT("BEING HELPED UP"), TEXT("JE WORDT GEHOLPEN")) : FLabSettings::L(TEXT("DOWN"), TEXT("NEERGESCHOTEN"));
@@ -545,7 +547,7 @@ void ALabHUD::DrawHUD()
 	}
 	const bool bBoard = View && View->IsA<ALabPlanBoard>();
 	// what E does here, just under the crosshair's height (Rafi 1-12): the key in a box, as in the menus
-	if (L && !Car && !bBoard)
+	if (L && !Car && !bBoard && Panel == EPanel::None)
 	{
 		// five times a second is plenty (it looks through every actor near you)
 		if (Now >= NextPromptAt)
@@ -702,10 +704,16 @@ void ALabHUD::DrawHUD()
 		}
 	}
 	DrawMessages();
+	if (Panel == EPanel::Book || Panel == EPanel::Alarm)
+	{
+		Panel == EPanel::Book ? DrawBook() : DrawAlarm();
+		return;
+	}
+	DrawTutorial(L, bBoard);
 	if (Hud == 0 && !bMapOpen && !bBoard)
 	{
 		// what to do now, under the minimap: read off the state of the heist (no mission script behind it)
-		if (HS && FLabSettings::GetInt(TEXT("minimap")) == 1)
+		if (HS && TutStep == 99 && FLabSettings::GetInt(TEXT("minimap")) == 1)      // the first game's lessons stand in its place
 		{
 			const bool bHere = HS->IsAlarm() && HS->PoliceIn() <= 0.f;
 			// loot counts when anyone in the crew carries it: a passenger without the bag kept seeing "scout the museum" (25-12)
@@ -831,6 +839,19 @@ void ALabHUD::DrawHUD()
 		Txt(V, X + 56.f * Px, Y + 7.f * Px, LabStyle::Condensed, 30.f, HudText);
 		Txt(Sub, X + 56.f * Px, Y + 40.f * Px, LabStyle::Medium, 15.f, HudDim);
 	}
+	if (L && Hud < 2 && L->Basket.Num() + L->Pocket.Num() > 0)
+	{
+		// food: your own, and what is not paid yet (in amber)
+		FString V = FString::Printf(TEXT("%s: %s %d"), *FLabSettings::KeyText(FLabSettings::Key(TEXT("k_eat"))), *FLabSettings::L(TEXT("eat"), TEXT("eten")), L->Pocket.Num());
+		if (L->Basket.Num() > 0)
+		{
+			V += FString::Printf(TEXT("    %s %d"), *FLabSettings::L(TEXT("not paid"), TEXT("niet betaald")), L->Basket.Num());
+		}
+		const FVector2D VS = TextSize(V, LabStyle::Medium, 17.f);
+		const float W = VS.X + 28.f * Px, H = 36.f * Px, X = SW - 24.f * Px - W, Y = Bottom - (L->GetBagValue() > 0 ? 74.f : 0.f) * Px - H;
+		DrawRect(HudPanel, X, Y, W, H);
+		Txt(V, X + 14.f * Px, Y + 8.f * Px, LabStyle::Medium, 17.f, L->Basket.Num() > 0 ? HudAmber : HudText);
+	}
 	if (L && !Car && Hud < 2 && Now - GearSince < 2.0 && GearSince > 0.0)
 	{
 		// Rafi 16-12: what is on 1, 2 and 3 bottom centre, for two seconds after you switch
@@ -944,6 +965,41 @@ namespace
 	}
 }
 
+namespace
+{
+	// the legend: what is worth finding, at its place in assets/city/stadsplan_v2.json (metres, x east, y north)
+	struct FMapPlace { int32 Kind; float X, Y; const TCHAR* En; const TCHAR* Nl; };      // kind: 0 heist, 1 police, 2 shops, 3 landmarks
+	const FMapPlace MapPlaces[] = {
+		{0, -640, 59, TEXT("Crew base (and the fence)"), TEXT("Basis (en de heler)")},
+		{0, -657, 178, TEXT("Museum"), TEXT("Museum")},
+		{1, -867, 448, TEXT("Police headquarters"), TEXT("Hoofdbureau politie")},
+		{1, 252, -598, TEXT("Police post"), TEXT("Politiepost Gordel")},
+		{2, 755, 273, TEXT("Supermarket"), TEXT("Supermarkt")},
+		{2, -1335, -477, TEXT("Supermarket, new district"), TEXT("Supermarkt nieuwbouw")},
+		{2, 907, 299, TEXT("Petrol station, city"), TEXT("Tankstation stad")},
+		{2, 842, -722, TEXT("Petrol station, motorway"), TEXT("Tankstation snelweg")},
+		{2, -51, 586, TEXT("Clothes shop"), TEXT("Kledingwinkel")},
+		{2, -116, -745, TEXT("Barber"), TEXT("Kapper")},
+		{2, -302, -678, TEXT("Tool shop"), TEXT("Gereedschapszaak")},
+		{2, 825, -503, TEXT("DIY store"), TEXT("Bouwmarkt")},
+		{2, -205, 508, TEXT("Phone shop"), TEXT("Telefoonwinkel")},
+		{2, 189, -736, TEXT("Pawnshop"), TEXT("Pandjeshuis")},
+		{2, -782, 293, TEXT("Restaurant"), TEXT("Restaurant")},
+		{2, 41, -660, TEXT("Snack bar"), TEXT("Snackbar")},
+		{2, -420, -744, TEXT("Pub"), TEXT("Bruin café")},
+		{3, -891, -39, TEXT("Car park"), TEXT("Parkeergarage")},
+		{3, -117, 600, TEXT("Department store"), TEXT("Warenhuis")},
+		{3, -877, 363, TEXT("Hotel"), TEXT("Hotel")},
+		{3, 629, -866, TEXT("Scrapyard"), TEXT("Autosloop")},
+		{3, -162, -870, TEXT("Church"), TEXT("Kerk")},
+		{3, 635, 515, TEXT("School"), TEXT("School")},
+		{3, -715, -568, TEXT("Tea house"), TEXT("Theehuis")},
+		{3, -279, 817, TEXT("Harbour office"), TEXT("Havenkantoor")},
+		{3, 676, 946, TEXT("Marina"), TEXT("Jachthaven")},
+		{3, -300, 1555, TEXT("Lighthouse"), TEXT("Vuurtoren")},
+	};
+}
+
 void ALabHUD::DrawMap(bool bFull)
 {
 	if (!MapTex)
@@ -974,19 +1030,23 @@ void ALabHUD::DrawMap(bool bFull)
 	const FVector2D Mine = MapUV(Me->GetActorLocation());
 	if (bFull)
 	{
-		DrawRect(FLinearColor(0.01f, 0.012f, 0.016f, 0.88f), 0, 0, Canvas->ClipX, Canvas->ClipY);
-		Size = Canvas->ClipY * 0.88f;
-		X = (Canvas->ClipX - Size) * 0.5f - 120.f * S;
+		DrawRect(FLinearColor(0.004f, 0.005f, 0.004f, 0.92f), 0, 0, Canvas->ClipX, Canvas->ClipY);
+		// the square on the left, the legend beside it (on a narrow screen the square gives way)
+		Size = FMath::Min(Canvas->ClipY * 0.88f, Canvas->ClipX - 760.f * S);
+		X = (Canvas->ClipX - Size - 700.f * S) * 0.5f;
 		Y = (Canvas->ClipY - Size) * 0.5f;
-		// stap 19: the Wereld is 6 km across: the mouse wheel zooms (whole world, the city, the streets with names readable)
-		static const float Zooms[] = {1.f, 2.5f, 6.f};
-		if (APlayerController* PC = GetOwningPlayerController(); PC && MapSizeM > 2000.f)
+		MapAt = FVector2D(X, Y);
+		MapSq = FVector2D(Size, Size);
+		if (bMapToMe)
 		{
-			MapZoom = FMath::Clamp(MapZoom + (PC->WasInputKeyJustPressed(EKeys::MouseScrollUp) ? 1 : 0) - (PC->WasInputKeyJustPressed(EKeys::MouseScrollDown) ? 1 : 0), 0, 2);
+			bMapToMe = false;
+			MapMid = Mine;
 		}
-		UL = MapSizeM > 2000.f ? 1.f / Zooms[MapZoom] : 1.f;
-		U0 = FMath::Clamp(Mine.X - UL * 0.5f, 0.f, 1.f - UL);
-		V0 = FMath::Clamp(Mine.Y - UL * 0.5f, 0.f, 1.f - UL);
+		UL = 1.f / MapScale;
+		MapMid.X = FMath::Clamp(MapMid.X, UL * 0.5, 1. - UL * 0.5);
+		MapMid.Y = FMath::Clamp(MapMid.Y, UL * 0.5, 1. - UL * 0.5);
+		U0 = MapMid.X - UL * 0.5f;
+		V0 = MapMid.Y - UL * 0.5f;
 	}
 	else
 	{
@@ -1018,6 +1078,40 @@ void ALabHUD::DrawMap(bool bFull)
 		DrawText(Name, Col, At.X - W * 0.5f, At.Y - H - 9.f * S, Font, TextScale);
 	};
 	const FLinearColor Others(1.f, 0.82f, 0.15f, 1.f);
+	const bool bPlaces = bFull && MapSizeM > 2000.f;      // the places are the Wereld's
+	int32 Hover = INDEX_NONE;
+	const float Mk = 22.f * S;
+	auto PlaceAt = [&](int32 i, FVector2D& Out) { return OnScreen(MapUV(FVector(MapPlaces[i].X * 100.f, -MapPlaces[i].Y * 100.f, 0.f)), Out); };
+	if (bPlaces)
+	{
+		Px = S;
+		for (int32 i = 0; i < UE_ARRAY_COUNT(MapPlaces); ++i)
+		{
+			FVector2D P;
+			if ((MapRows.IsValidIndex(i) && MapRows[i].IsInside(MouseAt)) || (PlaceAt(i, P) && FMath::Abs(P.X - MouseAt.X) < Mk * 0.6f && FMath::Abs(P.Y - MouseAt.Y) < Mk * 0.6f))
+			{
+				Hover = i;
+			}
+		}
+		for (int32 k = 0; k <= UE_ARRAY_COUNT(MapPlaces); ++k)
+		{
+			const int32 i = k < UE_ARRAY_COUNT(MapPlaces) ? k : Hover;      // the one under the mouse once more, on top
+			FVector2D P;
+			if (i == INDEX_NONE || !PlaceAt(i, P))
+			{
+				continue;
+			}
+			MapMarker(i, P.X - Mk * 0.5f, P.Y - Mk * 0.5f, Mk, i == Hover);
+			if (i == Hover || MapScale >= 4.f)
+			{
+				const FString Name = FLabSettings::L(MapPlaces[i].En, MapPlaces[i].Nl);
+				const FVector2D NS = TextSize(Name, LabStyle::Medium, 17.f);
+				const float NX = FMath::Clamp(P.X - NS.X * 0.5f, X + 4.f * S, X + Size - NS.X - 4.f * S), NY = FMath::Min(P.Y + Mk * 0.5f + 3.f * S, Y + Size - NS.Y);
+				DrawRect(FLinearColor(0.004f, 0.005f, 0.004f, 0.75f), NX - 5.f * S, NY, NS.X + 10.f * S, NS.Y);
+				Txt(Name, NX, NY, LabStyle::Medium, 17.f, i == Hover ? HudAmber : HudText);
+			}
+		}
+	}
 	if (const AGameStateBase* GS = GetWorld()->GetGameState())
 	{
 		for (const APlayerState* PS : GS->PlayerArray)
@@ -1036,7 +1130,11 @@ void ALabHUD::DrawMap(bool bFull)
 	}
 	// you: an arrow along your heading (Unreal yaw 0 = +X = east = right on the map, +Y = south = down)
 	FVector2D At;
-	OnScreen(Mine, At);
+	const bool bMeSeen = OnScreen(Mine, At);
+	if (bFull && !bMeSeen)      // dragged out of sight: the arrow waits at the edge
+	{
+		At = FVector2D(FMath::Clamp(At.X, X + 16.f * S, X + Size - 16.f * S), FMath::Clamp(At.Y, Y + 16.f * S, Y + Size - 16.f * S));
+	}
 	const float Yaw = FMath::DegreesToRadians(Me->GetActorRotation().Yaw);
 	const FVector2D F(FMath::Cos(Yaw), FMath::Sin(Yaw)), Side(-F.Y, F.X);
 	const float A = (bFull ? 13.f : 11.f) * S;
@@ -1056,33 +1154,162 @@ void ALabHUD::DrawMap(bool bFull)
 		Txt(FLabSettings::L(TEXT("MAP"), TEXT("KAART")), X + 18.f * Px + KW, Y + Size + 8.f * Px, LabStyle::Medium, 14.f, HudDim);
 		return;
 	}
-	// legend, right of the map
-	const float LX = X + Size + 30.f * S;
-	float LY = Y + 10.f * S;
-	DrawText(FLabSettings::L(TEXT("MAP"), TEXT("KAART")), Cyan, LX, LY, GEngine->GetLargeFont(), S);
-	LY += 50.f * S;
-	auto Row = [&](const FLinearColor& Col, const TCHAR* Text, bool bDot)
+	// legend, right of the map: the places by number, then the colours and the keys. Hovering a line lights its marker, a click goes there
+	Px = S;
+	const float LX = X + Size + 44.f * S;
+	Txt(FLabSettings::L(TEXT("Map"), TEXT("Kaart")), LX, Y - 12.f * S, LabStyle::Condensed, 46.f, HudText);
+	float LY = Y + 56.f * S;
+	MapRows.Reset();
+	if (bPlaces)
 	{
-		const float Q = 18.f * S;
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.8f), LX - 1.f, LY - 1.f, Q + 2.f, Q + 2.f);
-		DrawRect(Col, LX + (bDot ? Q * 0.2f : 0.f), LY + (bDot ? Q * 0.2f : 0.f), bDot ? Q * 0.6f : Q, bDot ? Q * 0.6f : Q);
-		DrawText(Text, FLinearColor(1.f, 1.f, 1.f, 0.95f), LX + Q + 12.f * S, LY - 2.f * S, Font, 1.3f * S);
-		LY += 34.f * S;
+		const float RowH = 29.f * S, RowW = 330.f * S;
+		int32 Kind = INDEX_NONE;
+		for (int32 i = 0; i < UE_ARRAY_COUNT(MapPlaces); ++i)
+		{
+			if (MapPlaces[i].Kind != Kind)
+			{
+				Kind = MapPlaces[i].Kind;
+				static const TCHAR* const Heads[][2] = {{TEXT("Your heist"), TEXT("Jullie klus")}, {TEXT("Police"), TEXT("Politie")}, {TEXT("Shops and fuel"), TEXT("Winkels en tanken")}, {TEXT("Landmarks"), TEXT("Herkenningspunten")}};
+				LY += i ? 6.f * S : 0.f;
+				Txt(FLabSettings::L(Heads[Kind][0], Heads[Kind][1]), LX, LY, LabStyle::Medium, 15.f, HudDim);
+				LY += 22.f * S;
+			}
+			const FBox2D Row(FVector2D(LX - 6.f * S, LY), FVector2D(LX + RowW, LY + RowH));
+			MapRows.Add(Row);
+			if (i == Hover)
+			{
+				DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.07f), Row.Min.X, Row.Min.Y, Row.Max.X - Row.Min.X, RowH);
+			}
+			MapMarker(i, LX, LY + (RowH - Mk) * 0.5f, Mk, i == Hover);
+			Txt(FLabSettings::L(MapPlaces[i].En, MapPlaces[i].Nl), LX + Mk + 12.f * S, LY + 3.f * S, LabStyle::Medium, 18.f, HudText);
+			LY += RowH;
+		}
+	}
+	const float CX = bPlaces ? LX + 370.f * S : LX;
+	float CY = Y + 56.f * S;
+	auto Row = [&](const FLinearColor& Col, const TCHAR* En, const TCHAR* Nl, bool bDot)
+	{
+		const float Q = (bDot ? 12.f : 20.f) * S;
+		DrawRect(Col, CX + (20.f * S - Q) * 0.5f, CY + 4.f * S + (20.f * S - Q) * 0.5f, Q, Q);
+		Txt(FLabSettings::L(En, Nl), CX + 32.f * S, CY + 2.f * S, LabStyle::Medium, 18.f, HudText);
+		CY += 30.f * S;
 	};
-	Row(FLinearColor(1.f, 1.f, 1.f), *FLabSettings::L(TEXT("You (arrow: facing)"), TEXT("Jij (pijl: kijkrichting)")), false);
-	Row(Others, *FLabSettings::L(TEXT("Other players"), TEXT("Andere spelers")), true);
-	// the picture's own colours (tools/life/map_styles.py tactisch)
+	Row(FLinearColor::White, TEXT("You (arrow: facing)"), TEXT("Jij (pijl: kijkrichting)"), false);
+	Row(Others, TEXT("Other players"), TEXT("Andere spelers"), true);
+	CY += 14.f * S;
+	// the picture's own colours (tools/life/map_styles.py tactisch), a little lighter where they would vanish on the dark panel
 	auto C8 = [](int32 R8, int32 G8, int32 B8) { return FLinearColor(FColor(R8, G8, B8)); };
-	Row(C8(52, 58, 66), *FLabSettings::L(TEXT("Buildings"), TEXT("Gebouwen")), false);
-	Row(C8(78, 86, 94), *FLabSettings::L(TEXT("Streets"), TEXT("Straten")), false);
-	Row(C8(44, 50, 56), *FLabSettings::L(TEXT("Pavements and quays"), TEXT("Stoepen en kades")), false);
-	Row(C8(18, 44, 58), *FLabSettings::L(TEXT("Water"), TEXT("Water")), false);
-	Row(C8(46, 74, 52), *FLabSettings::L(TEXT("Trees"), TEXT("Bomen")), true);
-	LY += 20.f * S;
-	DrawText(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))) + FLabSettings::L(TEXT(": close"), TEXT(": sluiten")), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY, Font, 1.2f * S);
-	if (MapSizeM > 2000.f)
+	Row(C8(52, 58, 66), TEXT("Buildings"), TEXT("Gebouwen"), false);
+	Row(C8(78, 86, 94), TEXT("Streets"), TEXT("Straten"), false);
+	Row(C8(44, 50, 56), TEXT("Pavements and quays"), TEXT("Stoepen en kades"), false);
+	Row(C8(18, 44, 58), TEXT("Water"), TEXT("Water"), false);
+	Row(C8(32, 50, 40), TEXT("Parks"), TEXT("Parken"), false);
+	Row(C8(46, 74, 52), TEXT("Trees"), TEXT("Bomen"), true);
+	CY += 24.f * S;
+	auto Help = [&](const FString& Key, const TCHAR* En, const TCHAR* Nl)
 	{
-		DrawText(FLabSettings::L(TEXT("Mouse wheel: zoom"), TEXT("Muiswiel: zoomen")), FLinearColor(1.f, 1.f, 1.f, 0.7f), LX, LY + 30.f * S, Font, 1.2f * S);
+		const float KW = KeyCap(Key, CX, CY, 28.f * S, HudDim);
+		Txt(FLabSettings::L(En, Nl), CX + KW + 12.f * S, CY + 3.f * S, LabStyle::Medium, 18.f, HudText);
+		CY += 38.f * S;
+	};
+	Help(FLabSettings::L(TEXT("Drag"), TEXT("Slepen")), TEXT("move the map"), TEXT("kaart verschuiven"));
+	Help(FLabSettings::L(TEXT("Wheel"), TEXT("Wiel")), TEXT("zoom"), TEXT("in- en uitzoomen"));
+	Help(FLabSettings::L(TEXT("Click"), TEXT("Klik")), TEXT("a name: go there"), TEXT("op een naam: erheen"));
+	Help(FLabSettings::KeyText(FLabSettings::Key(TEXT("k_map"))), TEXT("close"), TEXT("sluiten"));
+}
+
+void ALabHUD::MapMarker(int32 Place, float X, float Y, float Size, bool bLit)
+{
+	static const FLinearColor Cols[] = {HudAmber, HudBlue, FLinearColor(0.25f, 0.62f, 0.42f), FLinearColor(0.55f, 0.54f, 0.5f)};
+	DrawRect(bLit ? FLinearColor::White : FLinearColor(0.f, 0.f, 0.f, 0.85f), X - 2.f * Px, Y - 2.f * Px, Size + 4.f * Px, Size + 4.f * Px);
+	DrawRect(Cols[MapPlaces[Place].Kind], X, Y, Size, Size);
+	const FString N = FString::FromInt(Place + 1);
+	const FVector2D NS = TextSize(N, LabStyle::SemiBold, 15.f);
+	Txt(N, X + (Size - NS.X) * 0.5f, Y + (Size - NS.Y) * 0.5f, LabStyle::SemiBold, 15.f, FLinearColor(0.005f, 0.005f, 0.005f));
+}
+
+void ALabHUD::OpenPanel(EPanel Which)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (Which == Panel || !PC)
+	{
+		return;
+	}
+	Panel = Which;
+	bMapOpen = Which == EPanel::Map;
+	bTutBook |= Which == EPanel::Book;
+	Buttons.Reset();
+	MapRows.Reset();
+	MouseAt = FVector2D(-1.);
+	bMapToMe |= bMapOpen;
+	if (MapInput)
+	{
+		MapInput->RemoveFromParent();
+		MapInput = nullptr;
+	}
+	if (Which != EPanel::None)
+	{
+		MapInput = CreateWidget<ULabKeypadInput>(PC, ULabKeypadInput::StaticClass());
+		MapInput->Map = this;
+		MapInput->AddToViewport(20);
+		FInputModeUIOnly M;
+		M.SetWidgetToFocus(MapInput->TakeWidget());
+		PC->SetInputMode(M);
+	}
+	else
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+	PC->SetShowMouseCursor(Which != EPanel::None);
+}
+
+void ALabHUD::MapMouse(const FVector2D& At, bool bDrag)
+{
+	if (bDrag && bMapOpen && MouseAt.X >= 0. && MapSq.X > 0.)
+	{
+		MapMid -= (At - MouseAt) / MapSq.X / MapScale;       // DrawMap keeps it inside the picture
+	}
+	MouseAt = At;
+}
+
+void ALabHUD::MapWheel(float Delta)
+{
+	if (Panel == EPanel::Alarm)
+	{
+		WakeAt = FMath::Fmod(WakeAt + (Delta > 0.f ? 0.5f : 23.5f), 24.f);
+		return;
+	}
+	if (Panel == EPanel::Book)
+	{
+		PanelKey(Delta > 0.f ? EKeys::Up : EKeys::Down);
+		return;
+	}
+	// the point under the cursor stays under the cursor
+	const FVector2D Off = MapSq.X > 0. && FBox2D(MapAt, MapAt + MapSq).IsInside(MouseAt) ? (MouseAt - MapAt) / MapSq.X - 0.5 : FVector2D::ZeroVector;
+	const FVector2D Under = MapMid + Off / MapScale;
+	MapScale = FMath::Clamp(MapScale * FMath::Pow(1.3f, Delta), 1.f, 12.f);
+	MapMid = Under - Off / MapScale;
+}
+
+void ALabHUD::MapClick(const FVector2D& At)
+{
+	MouseAt = At;
+	for (int32 i = 0; i < Buttons.Num(); ++i)
+	{
+		if (Buttons[i].IsInside(At))
+		{
+			PanelButton(i);
+			return;
+		}
+	}
+	for (int32 i = 0; i < MapRows.Num(); ++i)
+	{
+		if (MapRows[i].IsInside(At))
+		{
+			MapMid = MapUV(FVector(MapPlaces[i].X * 100.f, -MapPlaces[i].Y * 100.f, 0.f));
+			MapScale = FMath::Max(MapScale, 5.f);
+			return;
+		}
 	}
 }
 

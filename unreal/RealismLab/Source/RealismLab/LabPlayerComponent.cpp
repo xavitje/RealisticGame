@@ -4,6 +4,7 @@
 #include "LabBodyAnimInstance.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
+#include "Algo/AnyOf.h"
 #include "LabHeist.h"
 #include "LabPlanBoard.h"
 #include "LabHUD.h"
@@ -42,6 +43,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
 #include "LabSettings.h"
+#include "LabShop.h"
 
 namespace
 {
@@ -196,6 +198,12 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, Saldo);
 	DOREPLIFETIME_CONDITION(ULabPlayerComponent, bSaldoIn, COND_OwnerOnly);
 	DOREPLIFETIME(ULabPlayerComponent, Owned);
+	DOREPLIFETIME(ULabPlayerComponent, WakeAt);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, Basket, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, Pocket, COND_OwnerOnly);
+	DOREPLIFETIME(ULabPlayerComponent, ClerkPose);
+	DOREPLIFETIME(ULabPlayerComponent, ClerkTill);
+	DOREPLIFETIME(ULabPlayerComponent, bCivilian);
 	DOREPLIFETIME(ULabPlayerComponent, bMasked);
 	DOREPLIFETIME(ULabPlayerComponent, BagPieces);
 	DOREPLIFETIME(ULabPlayerComponent, BigBag);
@@ -229,6 +237,7 @@ void ULabPlayerComponent::BeginPlay()
 		Swim->RegisterComponent();
 		Swim->SetComponentTickEnabled(true);
 	}
+	bCivilian |= C->Tags.Contains(FName("lab_clerk"));
 	for (const FName& Tag : C->Tags)   // guard posts name the body by tag (LabHeist: set before the components exist)
 	{
 		FString Name;
@@ -519,6 +528,14 @@ void ULabPlayerComponent::BuildGear()
 	Straps->RegisterComponent();
 	// SM_tasbanden was made on Pieter; other bodies get their own fit (21-12: on Anne they stood ~10 cm off her chest)
 	FitStraps(BodyClass && BodyClass->GetName().Contains(TEXT("Anne")) ? AnneStraps : FTransform::Identity);
+	if (bCivilian)
+	{
+		Belt->SetStaticMesh(nullptr);
+		for (FLabGear& G : Gear)
+		{
+			G.Mesh->SetStaticMesh(nullptr);
+		}
+	}
 	FString Officer = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_Politie_C
 	if (Officer.RemoveFromEnd(TEXT("_Politie_C")) && Officer.RemoveFromStart(TEXT("BP_")))
 	{
@@ -1025,6 +1042,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		if (ULabBodyAnimInstance* A = Cast<ULabBodyAnimInstance>(Visible->GetAnimInstance()))
 		{
 			A->SetHandTargets(0.f, FVector::ZeroVector, FVector::ZeroVector, 0.f, FVector::ZeroVector, FVector::ZeroVector);
+			PlaceClerkHands(A, DeltaTime);
 		}
 	}
 	if (!C || !Gear.IsValidIndex(InHand) || !Visible)
@@ -1483,6 +1501,82 @@ ALabPlanBoard* ULabPlayerComponent::BoardInView() const
 	return nullptr;
 }
 
+static const TCHAR* const BookEn = TEXT("read the handbook");
+static const TCHAR* const BookNl = TEXT("handboek lezen");
+static const TCHAR* const BedEn = TEXT("sleep");
+static const TCHAR* const BedNl = TEXT("slapen");
+
+// the four beds in the base (tools/buildings/basis.py, export basis.json): the middle of the mattress
+static const FVector LabBeds[] = {FVector(-64343.f, -5874.f, 420.f), FVector(-64343.f, -5874.f, 740.f), FVector(-64245.f, -6627.f, 740.f), FVector(-64245.f, -6627.f, 1045.f)};
+
+bool ULabPlayerComponent::BedInView() const
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	for (const FVector& Bed : LabBeds)
+	{
+		const FVector To = P ? Bed - P->GetPawnViewLocation() : FVector::ZeroVector;
+		// flat angle: right beside the bed you look over it
+		if (P && To.Size() < 260.f && FVector::DotProduct(To.GetSafeNormal2D(), P->GetBaseAimRotation().Vector().GetSafeNormal2D()) > 0.5f && NoWallTo(nullptr, Bed, 110.f))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ULabPlayerComponent::BookInView() const
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	const AActor* B = HS ? HS->Handbook.Get() : nullptr;
+	const FVector To = P && B ? B->GetActorLocation() - P->GetPawnViewLocation() : FVector::ZeroVector;
+	return P && B && To.Size() < 220.f && FVector::DotProduct(To.GetSafeNormal(), P->GetBaseAimRotation().Vector()) > 0.9f && NoWallTo(B, B->GetActorLocation(), 30.f);
+}
+
+void ULabPlayerComponent::ServerSleep_Implementation(float Hour)
+{
+	const ALabHeistState* HS = ALabHeistState::Get(GetWorld());
+	const ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
+	const bool bNearBed = Algo::AnyOf(LabBeds, [this](const FVector& B) { return FVector::Dist(B, GetOwner()->GetActorLocation()) < 400.f; });
+	if (!HS || !bNearBed || (K && K->IsDown()) || !FMath::IsFinite(Hour))
+	{
+		return;
+	}
+	if (HS->IsAlarm())
+	{
+		ClientNotice(FLabSettings::Both(TEXT("You cannot sleep now: the police are looking for you"), TEXT("Nu slapen kan niet: de politie zoekt je")));
+		return;
+	}
+	WakeAt = FMath::Clamp(Hour, 0.f, 23.99f);
+	SleptAt = GetOwner()->GetActorLocation();
+}
+
+void ULabPlayerComponent::WakeUp(bool bRested)
+{
+	WakeAt = -1.f;
+	if (ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>(); K && bRested)
+	{
+		K->Heal(100.f);
+	}
+}
+
+void ULabPlayerComponent::ClientSleep_Implementation(bool bAsleep, bool bRing)
+{
+	const APawn* P = Cast<APawn>(GetOwner());
+	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
+	if (PC && PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(bAsleep ? 0.f : 1.f, bAsleep ? 1.f : 0.f, bAsleep ? 1.5f : 2.5f, FLinearColor::Black, true, bAsleep);
+	}
+	if (bRing)
+	{
+		if (USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Wekker.S_Wekker")))
+		{
+			UGameplayStatics::PlaySound2D(this, S, 0.7f);
+		}
+	}
+}
+
 void ULabPlayerComponent::Scout(const APlayerController* PC)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -1598,6 +1692,16 @@ void ULabPlayerComponent::Interact()
 	if (ALabPlanBoard* B = BoardInView(); B && GetInteractPrompt().EndsWith(FLabSettings::L(BoardEn, BoardNl)))
 	{
 		B->Begin(Cast<APlayerController>(Owner() ? Owner()->GetController() : nullptr));
+		return;
+	}
+	// the handbook and the alarm clock too
+	if (const FString P = GetInteractPrompt(); P.EndsWith(FLabSettings::L(BookEn, BookNl)) || P.EndsWith(FLabSettings::L(BedEn, BedNl)))
+	{
+		const APlayerController* PC = Cast<APlayerController>(Owner() ? Owner()->GetController() : nullptr);
+		if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+		{
+			H->OpenPanel(P.EndsWith(FLabSettings::L(BedEn, BedNl)) ? ALabHUD::EPanel::Alarm : ALabHUD::EPanel::Book);
+		}
 		return;
 	}
 	// a short press never puts the bag down (20-12: a step too far from the loot and it lay on the floor): hold the key
@@ -1739,6 +1843,61 @@ void ULabPlayerComponent::Buy(int32 Ware)
 bool ULabPlayerComponent::IsBagFull() const
 {
 	return Carried && BagPieces >= (Carried->IsA<ALabBigBag>() ? 8 : 4);
+}
+
+bool ULabPlayerComponent::Spend(int32 Amount)
+{
+	if (Saldo < Amount)
+	{
+		return false;
+	}
+	Saldo -= Amount;
+	ClientSaveSaldo(Saldo, Owned);
+	return true;
+}
+
+void ULabPlayerComponent::ServerEat_Implementation()
+{
+	ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
+	if (!K || K->IsDown())
+	{
+		return;
+	}
+	if (Pocket.IsEmpty())
+	{
+		ClientNotice(FLabSettings::Both(TEXT("You have nothing to eat. A supermarket sells food"), TEXT("Je hebt niets te eten. Een supermarkt verkoopt eten")));
+		return;
+	}
+	if (K->GetHealth() >= 100.f)
+	{
+		ClientNotice(FLabSettings::Both(TEXT("You are not hurt"), TEXT("Je bent niet gewond")));
+		return;
+	}
+	const FLabFood& F = ALabShop::Food(Pocket.Pop());
+	K->Heal(F.Heal);
+	K->MulticastSound((uint8)ELabMeleeSound::Eat, GetOwner()->GetActorLocation());
+	ClientNotice(FString::Printf(TEXT("%s: %s (+%d)"), *FLabSettings::Both(TEXT("Eaten"), TEXT("Opgegeten")), *FLabSettings::Both(F.En, F.Nl), FMath::RoundToInt(F.Heal)));
+	UE_LOG(LogTemp, Warning, TEXT("[shop] %s ate %s, health %.0f"), *GetOwner()->GetName(), F.En, K->GetHealth());
+}
+
+void ULabPlayerComponent::PlaceClerkHands(ULabBodyAnimInstance* A, float Dt)
+{
+	HandsUp = FMath::FInterpTo(HandsUp, ClerkPose == 1 ? 1.f : 0.f, Dt, 7.f);
+	HandInTill = FMath::FInterpTo(HandInTill, ClerkPose == 2 ? 1.f : 0.f, Dt, 5.f);
+	const ULabCombatComponent* K = GetOwner()->FindComponentByClass<ULabCombatComponent>();
+	if (HandsUp + HandInTill < 0.01f || (K && K->IsDown()))
+	{
+		return;
+	}
+	const FVector Fwd = GetOwner()->GetActorForwardVector(), Right = GetOwner()->GetActorRightVector(), Up = FVector::UpVector;
+	const FVector ShR = Visible->GetSocketLocation(TEXT("upperarm_r")), ShL = Visible->GetSocketLocation(TEXT("upperarm_l"));
+	// beside the head, a little in front; or both hands going in and out of the drawer
+	const float Dip = 6.f * FMath::Sin(GetWorld()->GetTimeSeconds() * 6.f);
+	const float Till = HandInTill / (HandsUp + HandInTill);
+	const FVector R = FMath::Lerp(ShR + Fwd * 16.f + Right * 14.f + Up * 30.f, FVector(ClerkTill) + Right * 8.f + Up * (12.f + Dip), Till);
+	const FVector L = FMath::Lerp(ShL + Fwd * 16.f - Right * 14.f + Up * 30.f, FVector(ClerkTill) - Right * 8.f + Up * (12.f - Dip), Till);
+	const float Alpha = FMath::Min(1.f, HandsUp + HandInTill);
+	A->SetHandTargets(Alpha, R, ShR + Right * 45.f - Up * 25.f, Alpha, L, ShL - Right * 45.f - Up * 25.f);
 }
 
 void ULabPlayerComponent::ServerToggleMask_Implementation()
@@ -1954,6 +2113,18 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 				return HS && HS->IsAlarm() ? FLabSettings::L(NoSaleEn, NoSaleNl) : E(TEXT("sell the loot"), TEXT("buit verkopen"));
 			}
 		}
+	}
+	if (const FString S = ALabShop::Prompt(this); !S.IsEmpty())
+	{
+		return S;
+	}
+	if (BookInView())
+	{
+		return E(BookEn, BookNl);
+	}
+	if (BedInView())
+	{
+		return E(BedEn, BedNl);
 	}
 	if (const int32 W = WareInView(); W != INDEX_NONE)
 	{
@@ -2319,6 +2490,10 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			}
 		}
 	}
+	if (ALabShop::Use(this))
+	{
+		return;
+	}
 	if (const int32 W = WareInView(); W != INDEX_NONE)
 	{
 		Buy(W);
@@ -2604,6 +2779,7 @@ void ULabPlayerComponent::BindInput()
 	PauseAction = NewAction(TEXT("IA_LabPause"));
 	MapAction = NewAction(TEXT("IA_LabMap"));
 	MaskAction = NewAction(TEXT("IA_LabMask"));
+	EatAction = NewAction(TEXT("IA_LabEat"));
 	for (int32 i = 0; i < Gear.Num() && i < 3; ++i)
 	{
 		UInputAction* A = NewAction(*FString::Printf(TEXT("IA_LabGear%d"), i + 1));
@@ -2616,6 +2792,7 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(PauseAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Pause);
 	In->BindAction(MapAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMap);
 	In->BindAction(MaskAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMask);
+	In->BindAction(EatAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Eat);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
@@ -2630,6 +2807,7 @@ void ULabPlayerComponent::MapKeys()
 	Context->UnmapAll();
 	Context->MapKey(MapAction, FLabSettings::Key(TEXT("k_map")));
 	Context->MapKey(MaskAction, FLabSettings::Key(TEXT("k_mask")));
+	Context->MapKey(EatAction, FLabSettings::Key(TEXT("k_eat")));
 	Context->MapKey(InteractAction, FLabSettings::Key(TEXT("k_use")));
 	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, FLabSettings::Key(TEXT("k_view")));

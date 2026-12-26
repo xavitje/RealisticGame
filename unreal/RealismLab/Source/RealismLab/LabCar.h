@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
+#include "LabEngineSound.h"
 #include "LabCar.generated.h"
 
 UCLASS()
@@ -63,6 +64,7 @@ private:
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
+	FLabEngineSound Engine;
 	UPROPERTY(Replicated) bool bWasDriven = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bSelfDriving = false;

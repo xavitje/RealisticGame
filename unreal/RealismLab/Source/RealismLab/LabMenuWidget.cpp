@@ -222,7 +222,7 @@ void ULabMenuWidget::OnHost()
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		Note->SetText(FText::FromString(FLabSettings::L(TEXT("Loading the street again as a server..."), TEXT("De wijk wordt opnieuw geladen als server..."))));
-		PC->ConsoleCommand(TEXT("open /Game/Maps/Wijk?listen?LabNoMenu"));
+		PC->ConsoleCommand(TEXT("open /Game/Maps/Wereld?listen?LabNoMenu"));
 	}
 }
 
@@ -261,7 +261,7 @@ void ULabMenuWidget::OnToStart()
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		Close();
-		PC->ConsoleCommand(GetWorld()->GetNetMode() == NM_Client ? TEXT("disconnect") : TEXT("open /Game/Maps/Wijk"));
+		PC->ConsoleCommand(GetWorld()->GetNetMode() == NM_Client ? TEXT("disconnect") : TEXT("open /Game/Maps/Wereld"));
 	}
 }
 

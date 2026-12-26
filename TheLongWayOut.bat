@@ -9,5 +9,5 @@ set ARGS=-fullscreen -ResX=2560 -ResY=1440 -nosplash "-ExecCmds=r.NGX.DLSS.Enabl
 if exist "D:\RG_build\Windows\RealismLab.exe" (
   "D:\RG_build\Windows\RealismLab.exe" %ARGS%
 ) else (
-  "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "%~dp0unreal\RealismLab\RealismLab.uproject" /Game/Maps/Wijk -game %ARGS%
+  "C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" "%~dp0unreal\RealismLab\RealismLab.uproject" /Game/Maps/Wereld -game %ARGS%
 )

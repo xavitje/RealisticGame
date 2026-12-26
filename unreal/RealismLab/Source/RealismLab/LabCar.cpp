@@ -548,6 +548,9 @@ void ALabCar::Tick(float Dt)
 	const FTransform X = Body->GetComponentTransform();
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Fwd);       // cm/s, + forward
+	// only the driver's machine and the server know the gas
+	Engine.Update(Body, GetModel().ToString(), (Driver || bSelfDriving) && !bFlooded, Speed,
+		(HasAuthority() || LocalPC.IsValid()) && Throttle * Speed > -50.f ? FMath::Abs(Throttle) : 0.f, Dt);
 	if (HasAuthority())
 	{
 		MeetPeople(Dt, X);
@@ -656,6 +659,10 @@ void ALabCar::Tick(float Dt)
 			const float Max = Throttle > 0.f ? TopSpeed : TopSpeed * 0.2f;         // reverse up to ~35 km/h
 			const float Left = FMath::Clamp(1.f - FMath::Abs(Speed) / Max, 0.f, 1.f);
 			Along = Throttle * MassKg * 450.f * 0.5f * Left;                       // ~0-100 in 8 s, two driven wheels
+		}
+		else if (Throttle == 0.f && FMath::Abs(VAlong) < 60.f)
+		{
+			Along = FMath::Clamp(-VAlong * (MassKg / WheelAt.Num()) / Dt, -Grip * 0.3f, Grip * 0.3f);   // standing: it crept backwards for ever (26-12)
 		}
 		else
 		{

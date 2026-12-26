@@ -42,6 +42,7 @@ private:
 	FVector ClimbFrom = FVector::ZeroVector, ClimbTo = FVector::ZeroVector;
 	float ClimbT = 0.f;
 	float SavedWalkSpeed = 0.f;
+	float Drop = 0.f;              // how much lower (cm) the body hangs in the capsule: keeps the head above the water
 	void SetClip(const TCHAR* Name, bool bLoop = true);    // /Game/Anim/Swim/<Name>_Pieter on the body, nullptr = none
 	FString Playing;
 	void Strokes(bool bOn);                                // the sound of swimming, while he moves through the water

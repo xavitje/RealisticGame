@@ -1,4 +1,5 @@
 #include "LabHeist.h"
+#include "LabShop.h"
 #include "LabHUD.h"
 
 #include "Components/CapsuleComponent.h"
@@ -285,12 +286,57 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	if (!bCrewCar && HasAuthority() && ALabHUD::WorldReady(GetWorld()))
 	{
 		bCrewCar = true;
-		const FVector At(-63300.f, -6900.f, 0.f);
-		FHitResult Hit;
-		if (GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 3000.f), At - FVector(0.f, 0.f, 3000.f), ECC_Visibility))
+		const FRotator Along(0.f, 7.4f, 0.f);       // as the quay runs (the base's front in stadsplan_v2.json)
+		// all four wheels on the road, none on the kerb
+		const auto bLevel = [&](const FVector& P)
 		{
-			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, FTransform(FRotator(0.f, -10.f, 0.f), Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
-			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString());
+			for (const FVector2D W : {FVector2D(150.f, 90.f), FVector2D(150.f, -90.f), FVector2D(-150.f, 90.f), FVector2D(-150.f, -90.f)})
+			{
+				FHitResult H;
+				const FVector Q = P + Along.RotateVector(FVector(W, 0.f));
+				if (!GetWorld()->LineTraceSingleByChannel(H, Q + FVector(0.f, 0.f, 100.f), Q - FVector(0.f, 0.f, 100.f), ECC_Visibility) || FMath::Abs(H.ImpactPoint.Z - P.Z) > 4.f)
+				{
+					return false;
+				}
+			}
+			return true;
+		};
+		// the nearest place along the quay without a tree or a post in it (26-12: it stood on a trunk and could not move)
+		for (int32 i = 0; i < 90; ++i)
+		{
+			const FVector At = FVector(-63300.f, -6900.f, 0.f) + Along.Vector() * (((i / 3 + 1) / 2) * (i / 3 % 2 ? 150.f : -150.f)) + Along.RotateVector(FVector(0.f, i % 3 == 0 ? 0.f : i % 3 == 1 ? -170.f : 170.f, 0.f));
+			FHitResult Hit;
+			if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 300.f), At - FVector(0.f, 0.f, 300.f), ECC_Visibility)
+				|| !bLevel(Hit.ImpactPoint)
+				|| GetWorld()->OverlapBlockingTestByChannel(Hit.ImpactPoint + Along.Vector() * 365.f + FVector(0.f, 0.f, 90.f), Along.Quaternion(), ECC_Pawn, FCollisionShape::MakeBox(FVector(635.f, 115.f, 60.f))))
+			{
+				continue;
+			}
+			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
+			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s (place %d)"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString(), i);
+			break;
+		}
+	}
+	// the handbook on the fence's table (Rafi 25-12), on every machine by itself: nothing about it changes
+	if (!Handbook.IsValid() && GetWorld()->GetTimeSeconds() >= NextBookScan)
+	{
+		NextBookScan = GetWorld()->GetTimeSeconds() + 1.f;
+		TArray<AActor*> Tables;
+		UGameplayStatics::GetAllActorsWithTag(this, TEXT("lab_heler"), Tables);
+		UStaticMesh* M = Tables.Num() ? LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Stad/Props/binder_notebook/binder_notebook/StaticMeshes/binder_notebook.binder_notebook")) : nullptr;
+		if (M)
+		{
+			FVector O, E;
+			Tables[0]->GetActorBounds(false, O, E);
+			const bool bLongX = E.X > E.Y;
+			const float Along = FMath::Max(E.X, E.Y) - 12.f, Across = 0.f;      // binder and notebook: 58 x 20 cm, across the table's end
+			AStaticMeshActor* A = GetWorld()->SpawnActor<AStaticMeshActor>(O + FVector(bLongX ? Along : Across, bLongX ? Across : Along, E.Z), FRotator(0.f, bLongX ? 90.f : 0.f, 0.f));
+			A->SetMobility(EComponentMobility::Movable);
+			A->GetStaticMeshComponent()->SetStaticMesh(M);
+			A->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			A->SetActorScale3D(FVector(0.025f));      // the props are exported 1 m tall; this one is 2.5 cm
+			Handbook = A;
+			UE_LOG(LogTemp, Warning, TEXT("[heist] handbook at %s on a table of %s"), *A->GetActorLocation().ToString(), *(E * 2.f).ToString());
 		}
 	}
 	// the note with the door code lies in one of its places (Museum_briefje_0..3), another one each game: every machine hides
@@ -493,6 +539,76 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	}
 	PoliceTick();
 	GetawayTick();
+	SleepTick();
+}
+
+void ALabHeistState::SleepTick()
+{
+	// Rafi 25-12: sleep through the evening with an alarm clock. Everyone on his feet has to be in bed (it is one clock for all);
+	// then the picture goes black, the clock jumps to the earliest alarm set, and they wake up rested
+	TArray<ULabPlayerComponent*> In, Up;
+	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+	{
+		ULabPlayerComponent* L = It->IsPlayerControlled() ? It->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		const ULabCombatComponent* K = It->FindComponentByClass<ULabCombatComponent>();
+		if (!L || (K && K->IsDown()))
+		{
+			continue;
+		}
+		if (L->WakeAt >= 0.f && (IsAlarm() || (NightAt < 0.f && FVector::Dist(L->SleptAt, It->GetActorLocation()) > 80.f)))
+		{
+			L->WakeUp(false);
+			if (NightAt >= 0.f)
+			{
+				L->ClientSleep(false, false);
+			}
+		}
+		(L->WakeAt >= 0.f ? In : Up).Add(L);
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (!In.Num())
+	{
+		NightAt = -1.f;
+		return;
+	}
+	if (NightAt < 0.f && !Up.Num())
+	{
+		float Best = 25.f;
+		for (ULabPlayerComponent* L : In)
+		{
+			const float Hours = FMath::Fmod(L->WakeAt - Hour + 24.f, 24.f);
+			if (Hours < Best)
+			{
+				Best = Hours;
+				NightTo = L->WakeAt;
+			}
+			L->ClientSleep(true, false);
+		}
+		NightAt = Now + 2.f;
+	}
+	else if (NightAt >= 0.f && Now > NightAt)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[heist] slept from %.2f to %.2f"), Hour, NightTo);
+		Hour = NightTo;
+		NightAt = -1.f;
+		for (ULabPlayerComponent* L : In)
+		{
+			L->WakeUp(true);
+			L->ClientSleep(false, true);
+		}
+	}
+	else if (NightAt < 0.f && Now > NextBedNotice)
+	{
+		NextBedNotice = Now + 15.f;
+		for (ULabPlayerComponent* L : In)
+		{
+			L->ClientNotice(FLabSettings::Both(TEXT("Waiting until everyone is in bed"), TEXT("Wachten tot iedereen in bed ligt")));
+		}
+		for (ULabPlayerComponent* L : Up)
+		{
+			L->ClientNotice(FLabSettings::Both(TEXT("Your crew wants to sleep: go to a bed in the base"), TEXT("Je maten willen slapen: ga naar een bed in de basis")));
+		}
+	}
 }
 
 FVector ALabHeistState::MuseumCentre()
@@ -698,7 +814,7 @@ void ALabHeistState::PoliceTick()
 		return;
 	}
 	const float Now = GetWorld()->GetTimeSeconds();
-	const FVector C = MuseumCentre();
+	const FVector C = Scene.IsZero() ? MuseumCentre() : Scene;
 	TArray<APawn*> Players;
 	for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 	{
@@ -713,6 +829,12 @@ void ALabHeistState::PoliceTick()
 		// they are here: the public doors (main entrance, shop exit), furthest first from where the alarm went off
 		PoliceHereAt = Now;
 		NextCar = Now + 120.f;
+		if (!Scene.IsZero())
+		{
+			SpawnPolice(Scene, SceneOut, {AlarmWhere}, false);
+			UE_LOG(LogTemp, Warning, TEXT("[heist] POLICE at the shop: %d officers"), Police.Num());
+			return;
+		}
 		TArray<AMuseumDoor*> Doors;
 		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
 		{
@@ -800,7 +922,7 @@ void ALabHeistState::PoliceTick()
 		// through the public door nearest to him, but not right in front of his nose
 		FVector Door = C;
 		float Best = 1e9f;
-		for (TActorIterator<AMuseumDoor> D(GetWorld()); D; ++D)
+		for (TActorIterator<AMuseumDoor> D(GetWorld()); D && Scene.IsZero(); ++D)
 		{
 			const float Dist = FVector::Dist2D(D->GetActorLocation(), Near->GetActorLocation());
 			const float Cost = Dist + (Dist < 1500.f ? 100000.f : 0.f);
@@ -810,7 +932,7 @@ void ALabHeistState::PoliceTick()
 				Door = D->GetActorLocation();
 			}
 		}
-		const FVector Out = (Door - C).GetSafeNormal2D();
+		const FVector Out = Scene.IsZero() ? (Door - C).GetSafeNormal2D() : SceneOut;
 		SpawnPolice(Door, Out.IsNearlyZero() ? FVector::ForwardVector : Out, {Near->GetActorLocation()}, false);
 		UE_LOG(LogTemp, Warning, TEXT("[heist] police reinforcement, car %d"), PoliceCars);
 	}
@@ -1032,7 +1154,7 @@ void ALabHeistState::MarkSeen(const APawn* P)
 	}
 }
 
-void ALabHeistState::RaiseAlarm(const FString& Why)
+void ALabHeistState::RaiseAlarm(const FString& Why, const ALabShop* Shop)
 {
 	if (!HasAuthority() || bAlarm)
 	{
@@ -1041,6 +1163,8 @@ void ALabHeistState::RaiseAlarm(const FString& Why)
 	bAlarm = true;
 	AlarmAt = GetWorld()->GetTimeSeconds();
 	AlarmWhy = Why;
+	Scene = Shop ? Shop->DoorAt : FVector::ZeroVector;
+	SceneOut = Shop ? Shop->Out() : FVector::ForwardVector;
 	// where it happened: the player nearest the museum (the police search there first)
 	const FVector C = MuseumCentre();
 	float Best = 1e18f;
@@ -1052,6 +1176,10 @@ void ALabHeistState::RaiseAlarm(const FString& Why)
 			Best = FVector::DistSquared(It->GetActorLocation(), C);
 			AlarmWhere = It->GetActorLocation();
 		}
+	}
+	if (Shop)
+	{
+		AlarmWhere = Shop->CustomerAt;
 	}
 	UE_LOG(LogTemp, Warning, TEXT("[heist] ALARM: %s (police in %.0f s)"), *FLabSettings::Local(Why), PoliceDelay);
 }
@@ -1670,7 +1798,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			{
 				SeenAt.Add(TObjectKey<APawn>(P), Now);
 				S = FMath::Min(1.f, S + Rate * Dt);
-				if (S >= 1.f || H->IsAlarm())
+				if (S >= 1.f || H->IsMuseumAlarm())
 				{
 					H->MarkSeen(P);
 				}
@@ -1764,7 +1892,7 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			break;
 		}
 		// after an alarm the round goes at a quick walk, torch up
-		Walk(To, H->IsAlarm() ? 0.6f : PatrolSpeed);
+		Walk(To, H->IsMuseumAlarm() ? 0.6f : PatrolSpeed);
 		// stuck against something for 4 s (a bad route point, a prop): skip to the next point and say so in the log
 		if (FVector::Dist2D(P, LastPos) > 30.f)
 		{
@@ -1889,7 +2017,7 @@ void ALabSecurityCamera::Tick(float DeltaSeconds)
 		const float Face = PL && PL->IsMasked() ? 0.5f : 1.f;       // Rafi 19-12: a balaclava: half as fast
 		const float Rate = (bWatched && H->bMuseumClosed) ? 0.6f * Face * ALabGuardController::SeeRate(GetWorld(), Eye, Fwd, HalfAngle, Range, P, {this}, false) : 0.f;
 		S = Rate > 0.f ? FMath::Min(1.f, S + Rate * Dt) : FMath::Max(0.f, S - 0.1f * Dt);
-		if (Rate > 0.f && (S >= 1.f || H->IsAlarm()))
+		if (Rate > 0.f && (S >= 1.f || H->IsMuseumAlarm()))
 		{
 			H->MarkSeen(P);
 		}

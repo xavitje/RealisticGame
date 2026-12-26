@@ -1,6 +1,6 @@
 """Real recordings (Rafi 15-12: "Geluiden A allemaal") -> game sounds in assets/props/combat_fx, replacing siren_fx.py and
 splash_fx.py. Sources: assets/props_ext/geluid (assets/props_ext/LICENTIES.md), read with ffmpeg.
-  python tools/props/real_fx.py        -> S_Siren, S_CarSplash, S_Swim, S_ChainGrip and S_ChainCut.wav, then tools/unreal/import_siren.py"""
+  python tools/props/real_fx.py        -> S_Siren, S_CarSplash, S_Swim, S_ChainGrip, S_ChainCut, the engines, alarm clock and shop .wav, then tools/unreal/import_siren.py"""
 import subprocess
 from pathlib import Path
 
@@ -14,7 +14,7 @@ SRC = Path(__file__).resolve().parents[2] / "assets/props_ext/geluid"
 def read(name, rumble=60, speed=1.0):
     """The recording in mono without wind rumble (below rumble Hz); speed 0.5 = half as fast and an octave lower."""
     chain = f"highpass=f={rumble}:p=2,highpass=f={rumble}:p=2,asetrate={{}}*{speed}"
-    rate = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", str(SRC / name)], capture_output=True, check=True, text=True).stdout.strip()
+    rate = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=sample_rate", "-of", "csv=p=0", str(SRC / name)], capture_output=True, check=True, text=True).stdout.strip().strip(",")
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(SRC / name), "-af", chain.format(rate), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).astype(float)
 
@@ -121,8 +121,57 @@ def chain():
     print("chain: snap at", round(i / SR, 3), "s, cut", round(len(cut) / SR, 2), "s")
 
 
+def pitch(x, lo, hi, win=0.4, hop=0.1):
+    """The strongest tone between lo and hi Hz every hop seconds."""
+    k, h = int(SR * win), int(SR * hop)
+    f = np.fft.rfftfreq(SR * 4, 1 / SR)
+    m = (f > lo) & (f < hi)
+    return np.array([f[m][np.argmax(np.abs(np.fft.rfft(x[i:i + k] * np.hanning(k), SR * 4))[m])] for i in range(0, len(x) - k, h)])
+
+
+def engine(name, src, a, b, lo, hi, per_rev):
+    """a..b seconds of an engine that holds its revs, its last wobble in pitch and loudness taken out, as a loop. lo..hi: the
+    band of one clear tone, per_rev times a turn of the engine. The revs go into LabEngineSound.cpp."""
+    x = read(src, 30)[int((a - 0.6) * SR):int((b + 0.6) * SR)]
+    p = pitch(x, lo, hi)
+    p = np.convolve(np.pad(p, 2, "edge"), np.ones(5) / 5, "valid")
+    mid = float(np.median(p))
+    speed = np.interp(np.arange(len(x)) / SR, np.arange(len(p)) * 0.1 + 0.2, p) / mid
+    pos = np.cumsum(speed)
+    y = np.interp(np.arange(int(pos[0]) + 1, int(pos[-1])), pos, x)
+    k = int(SR * 0.3)
+    y /= np.sqrt(np.convolve(y ** 2, np.ones(k) / k, "same")) + 1e-6
+    fade = 0.25
+    n = round((len(y) / SR - 2 * fade - 0.4) * mid / per_rev) * per_rev      # a whole number of turns
+    s = loop(y, int(SR * (fade + 0.2)), int(SR * (fade + 0.2 + n / mid)), fade)
+    after = pitch(np.concatenate([s, s]), lo, hi)
+    assert np.ptp(after) < 0.06 * mid, after
+    save(name, s)
+    print(name, round(len(s) / SR, 2), "s,", round(mid / per_rev * 60), "rpm")
+
+
+def clip(name, src, a, b, rumble=60, fade=0.03):
+    x = read(src, rumble)
+    x = x[int(a * SR):int(b * SR) if b else None].copy()
+    f = int(SR * fade)
+    x[:f] *= np.linspace(0, 1, f)
+    x[-f:] *= np.linspace(1, 0, f)
+    save(name, x)
+    print(name, round(len(x) / SR, 2), "s")
+
+
 if __name__ == "__main__":
     siren()
     car_splash()
     swim()
     chain()
+    d = "freesound_2612/"
+    engine("S_MotorDiesel_Laag", d + "motor_diesel.mp3", 0.7, 4.6, 75, 90, 6)          # 4 cylinders: 2 per turn, its 3rd harmonic
+    engine("S_MotorDiesel_Hoog", d + "motor_diesel.mp3", 13.9, 14.9, 120, 156, 2)
+    engine("S_MotorBenzine_Laag", d + "motor_benzine.mp3", 10.6, 14.4, 44, 56, 2)
+    engine("S_MotorBenzine_Hoog", d + "motor_benzine.mp3", 21.6, 26.4, 74, 90, 2)
+    clip("S_Kassalade", d + "kassalade.mp3", 0.0, None)
+    clip("S_Winkelbel", d + "winkelbel.mp3", 0.2, 2.2)
+    clip("S_Scanner", d + "scanner.mp3", 0.0, None, fade=0.005)
+    clip("S_Eten", d + "eten.mp3", 0.2, 3.2)
+    clip("S_Wekker", d + "wekker.mp3", 2.0, 5.0)

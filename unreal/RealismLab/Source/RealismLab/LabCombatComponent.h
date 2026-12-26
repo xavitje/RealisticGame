@@ -17,7 +17,7 @@ class APawn;
 
 /** Whole-body clips of the heist melee (LabMelee.cpp loads /Game/Anim/Melee/<name>_Pieter). */
 enum class ELabBodyClip : uint8 { PunchL, PunchR, HitFace, Dodge, Takedown, TakenDown, Whistle, Carry, Drag, Count };
-enum class ELabMeleeSound : uint8 { Punch1, Punch2, Swish, BodyFall, Whistle, Lockpick, ChainGrip, ChainCut, Count };
+enum class ELabMeleeSound : uint8 { Punch1, Punch2, Swish, BodyFall, Whistle, Lockpick, ChainGrip, ChainCut, Till, Scanner, Eat, Count };
 
 /**
  * Game M2 "Vuurgevechten": health and shooting for a player (and later the enemies). Left mouse fires the gun in the
@@ -34,6 +34,8 @@ public:
 	ULabCombatComponent();
 
 	UFUNCTION(BlueprintPure, Category = "Lab") float GetHealth() const { return Health; }
+	/** Server: food, or a night's sleep. Not for someone who is down. */
+	void Heal(float Amount) { Health = Health > 0.f ? FMath::Min(100.f, Health + Amount) : Health; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsDown() const { return bDown; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsReloading() const { return bReloading; }
 	UFUNCTION(BlueprintPure, Category = "Lab") bool IsInCover() const { return bInCover; }

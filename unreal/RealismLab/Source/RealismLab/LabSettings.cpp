@@ -126,6 +126,7 @@ namespace
 		Key(TEXT("k_carry"), TEXT("Carry a body"), TEXT("Lichaam optillen"), EKeys::F);
 		Key(TEXT("k_lamp"), TEXT("Torch on/off"), TEXT("Lamp aan/uit"), EKeys::T);
 		Key(TEXT("k_mask"), TEXT("Balaclava on/off"), TEXT("Bivakmuts op/af"), EKeys::N);
+		Key(TEXT("k_eat"), TEXT("Eat"), TEXT("Eten"), EKeys::B);
 
 		Head(Display, TEXT("Screen"), TEXT("Scherm"));
 		Opt(TEXT("win"), TEXT("Window mode"), TEXT("Venstermodus"), {TEXT("Fullscreen"), TEXT("Volledig scherm"), TEXT("Borderless window"), TEXT("Randloos venster"), TEXT("Window"), TEXT("Venster")}, 0, TEXT("Borderless makes alt-tabbing faster; fullscreen is usually a few fps quicker."), TEXT("Randloos maakt alt-tab sneller; volledig scherm is meestal een paar fps sneller."));

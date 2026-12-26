@@ -47,8 +47,10 @@ public:
 	static ALabHeistState* Get(const UWorld* World);
 
 	/** Server: the alarm goes off (once); Why is shown to everyone. */
-	void RaiseAlarm(const FString& Why);
+	void RaiseAlarm(const FString& Why, const class ALabShop* Shop = nullptr);
 	bool IsAlarm() const { return bAlarm; }
+	/** Server: the alarm is in the museum, not in a shop (LabShop.h): only then its guards and cameras join in. */
+	bool IsMuseumAlarm() const { return bAlarm && Scene.IsZero(); }
 	/** Server: a guard, camera or officer saw him for the alarm or during it; only these must get away (Rafi 25-12). */
 	void MarkSeen(const APawn* P);
 	/** Seconds until the police are at the museum (0 when no alarm or already there). */
@@ -88,6 +90,8 @@ public:
 	TMap<TObjectKey<AActor>, int32> BagPieces;
 	/** Server: who was in the game when loot was taken (by name: someone who drops out and rejoins still counts). They share equally (Rafi 20-12). */
 	TSet<FString> Crew;
+	/** The handbook on the table in the base's living room: each machine puts its own there. */
+	TWeakObjectPtr<AActor> Handbook;
 	/** After dark: the night lights are on. */
 	bool IsNight() const { return bNightLights; }
 	/** Someone watches the monitors (a guard at the desk who is not out, and the feed is on). */
@@ -111,6 +115,9 @@ private:
 	TSet<FIntVector> DarkDown;                     // lamps that have a replacement shining down
 	bool bRoomsDark = false;
 	void GetawayTick();
+	void SleepTick();
+	float NextBedNotice = 0.f, NextBookScan = 0.f;
+	float NightAt = -1.f, NightTo = 0.f;      // real time the picture is black at, and the hour they wake
 	float NextGetaway = 0.f;
 	void SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
 	void SpawnOfficers(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet);
@@ -122,6 +129,7 @@ private:
 	TSharedPtr<struct FStreamableHandle> PoliceAssets;      // loaded from the alarm on, see Tick
 	float PoliceHereAt = -1.f, NextCar = 0.f;
 	TSet<TObjectKey<APawn>> Wanted;                 // players the police saw this alarm (server)
+	FVector Scene = FVector::ZeroVector, SceneOut = FVector::ForwardVector;      // the door of the robbed shop, zero = the museum
 	FVector AlarmWhere = FVector::ZeroVector, Museum = FVector::ZeroVector;
 	bool bHoursApplied = false;
 	bool bSunLooked = false;

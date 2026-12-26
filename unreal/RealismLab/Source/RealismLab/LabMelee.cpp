@@ -23,7 +23,7 @@ namespace
 	const TCHAR* ClipNames[] = {TEXT("punch_l"), TEXT("punch_r"), TEXT("hit_face"), TEXT("dodge"), TEXT("takedown"),
 	                            TEXT("taken_down"), TEXT("whistle"), TEXT("carry"), TEXT("drag")};
 	const TCHAR* SoundNames[] = {TEXT("S_Punch1"), TEXT("S_Punch2"), TEXT("S_Swish"), TEXT("S_BodyFall"), TEXT("S_Whistle"), TEXT("S_Lockpick"),
-	                             TEXT("S_ChainGrip"), TEXT("S_ChainCut")};
+	                             TEXT("S_ChainGrip"), TEXT("S_ChainCut"), TEXT("S_Kassalade"), TEXT("S_Scanner"), TEXT("S_Eten")};
 	static_assert(UE_ARRAY_COUNT(ClipNames) == (int32)ELabBodyClip::Count, "clip names");
 	static_assert(UE_ARRAY_COUNT(SoundNames) == (int32)ELabMeleeSound::Count, "sound names");
 	constexpr float PunchReach = 140.f;       // fist to chest, capsule centre to centre

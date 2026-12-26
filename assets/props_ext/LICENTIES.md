@@ -55,3 +55,35 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | sporttas | https://sketchfab.com/3d-models/sports-bag-4f3da061584a4c51be8cb4a54b7586a2 | Zeps3D | CC BY 4.0; bewerkt: zwart gemaakt, 1,25x zo groot | 19,400 |
 | bivakmuts | https://sketchfab.com/3d-models/knitted-ski-mask-ribbed-knit-balaclava-9515074483564afe9369c176da303040 | SKVORSOW | CC BY 4.0; bewerkt: zwart gemaakt, merkje weg, op het hoofd gepast | 53,473 |
 | betonschaar | https://polyhaven.com/a/bolt_cutters_01 | Antanas Kep, Yann Kervran | CC0 | 6,719 |
+| S_MotorBenzine_Laag/Hoog (geluid) | https://freesound.org/people/microman502/sounds/865228/ | microman502 | CC0 | - |
+| S_MotorDiesel_Laag/Hoog (geluid) | https://freesound.org/people/Mihacappy/sounds/865222/ | Mihacappy | CC0 | - |
+| S_Wekker (geluid) | https://freesound.org/people/hz37/sounds/792458/ | hz37 | CC0 | - |
+| S_Kassalade (geluid) | https://freesound.org/people/kalisemorrison/sounds/202531/ | kalisemorrison | CC0 | - |
+| S_Winkelbel (geluid) | https://freesound.org/people/775noise/sounds/494565/ | 775noise | CC0 | - |
+| S_Scanner (geluid) | https://freesound.org/people/Qvantor/sounds/883510/ | Qvantor | CC0 | - |
+| S_Eten (geluid) | https://freesound.org/people/Morgan169/sounds/362024/ | Morgan169 | CC0 | - |
+| bananas | https://polyhaven.com/a/bananas | Alexander Shulha | CC0 | - |
+| croissant | https://polyhaven.com/a/croissant | Greg Zaal, Dario Barresi | CC0 | - |
+| hamburger_buns | https://polyhaven.com/a/hamburger_buns | Alexander Shulha | CC0 | - |
+| food_apple_01 | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | - |
+| food_avocado_01 | https://polyhaven.com/a/food_avocado_01 | Oliver Harries | CC0 | - |
+| food_lime_01 | https://polyhaven.com/a/food_lime_01 | Oliver Harries | CC0 | - |
+| food_pears_asian_01 | https://polyhaven.com/a/food_pears_asian_01 | Amal Kumar | CC0 | - |
+| food_pomegranate_01 | https://polyhaven.com/a/food_pomegranate_01 | Oliver Harries | CC0 | - |
+| food_kiwi_01 | https://polyhaven.com/a/food_kiwi_01 | Oliver Harries | CC0 | - |
+| lemon | https://polyhaven.com/a/lemon | Kuutti Siitonen | CC0 | - |
+| yellow_onion | https://polyhaven.com/a/yellow_onion | Kuutti Siitonen | CC0 | - |
+| sweet_potato | https://polyhaven.com/a/sweet_potato | Jan Martens | CC0 | - |
+| carrot_cake | https://polyhaven.com/a/carrot_cake | Greg Zaal, James Ray Cock | CC0 | - |
+| strawberry_chocolate_cake | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | - |
+| long_life_food | https://polyhaven.com/a/long_life_food | Mia Pecina Zorko | CC0 | - |
+| russian_food_cans_01 | https://polyhaven.com/a/russian_food_cans_01 | Kosan Aziz | CC0 | - |
+| wine_bottles_01 | https://polyhaven.com/a/wine_bottles_01 | Rico Cilliers, Jurita Burger | CC0 | - |
+| all_purpose_cleaner | https://polyhaven.com/a/all_purpose_cleaner | Kuutti Siitonen | CC0 | - |
+| bleach_bottle | https://polyhaven.com/a/bleach_bottle | James Ray Cock | CC0 | - |
+| multi_cleaner_bottle | https://polyhaven.com/a/multi_cleaner_bottle | James Ray Cock | CC0 | - |
+| wicker_basket_01 | https://polyhaven.com/a/wicker_basket_01 | Kuutti Siitonen | CC0 | - |
+| wooden_display_shelves_01 | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | - |
+| mounted_fluorescent_lights | https://polyhaven.com/a/mounted_fluorescent_lights | Ulan Cabanilla | CC0 | - |
+| BarberShopChair_01 | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | - |
+| ornate_mirror_01 | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | - |

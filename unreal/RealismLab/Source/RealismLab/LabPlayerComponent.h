@@ -126,6 +126,7 @@ private:
 	void Holster() { ToggleGear(INDEX_NONE); }
 	friend class ULabSwimComponent;      // puts the gun away when you land in the water
 	friend class ALabCar;
+	friend class ALabShop;               // pays, sells and tells (LabShop.h)
 	friend class ALabGuardController;    // a guard tells you to put your gun away (ClientNotice)
 	friend class ALabEnemyController;    // the police shout "staan blijven" (ClientNotice)
 	friend class ALabHeistState;         // caught / escaped (ClientNotice)
@@ -149,6 +150,19 @@ public:
 	int32 GetBagValue() const { return BagValue; }
 	/** Step 4 payout: euros earned (the fence's share of sold loot), saved per player on his own machine. */
 	int32 GetSaldo() const { return Saldo; }
+	int32 WareInView() const;
+	/** Rafi 25-12: food (indices for ALabShop::Food): taken from a shelf but not paid yet, and his own. */
+	UPROPERTY(Replicated) TArray<uint8> Basket;
+	UPROPERTY(Replicated) TArray<uint8> Pocket;
+	/** Server, a cashier: 1 = hands up, 2 = a hand in the till at At, 0 = at ease. */
+	void SetClerkPose(uint8 Pose, const FVector& At) { ClerkPose = Pose; ClerkTill = At; }
+	/** In bed with the alarm clock at this hour, < 0: awake. The clock jumps once every player on his feet is in bed. */
+	float GetWakeAt() const { return WakeAt; }
+	UFUNCTION(Server, Reliable) void ServerSleep(float Hour);
+	/** Server: the night is over (or the alarm broke it off). */
+	void WakeUp(bool bRested);
+	/** The picture goes black (true) or comes back, with the alarm clock's sound. */
+	UFUNCTION(Client, Reliable) void ClientSleep(bool bAsleep, bool bRing);
 	/** Bought at the fence (bit = index in LabWares, LabPlayerComponent.cpp), saved with the balance. */
 	bool Owns(int32 Ware) const { return (Owned & (1 << Ware)) != 0; }
 	/** The balaclava is on: cameras take twice as long; by day it is an offence. */
@@ -206,6 +220,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> PauseAction;
 	UPROPERTY() TObjectPtr<UInputAction> MapAction;
 	UPROPERTY() TObjectPtr<UInputAction> MaskAction;
+	UPROPERTY() TObjectPtr<UInputAction> EatAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;
@@ -224,6 +239,8 @@ private:
 	UPROPERTY(Replicated) int32 BagValue = 0;
 	UPROPERTY(Replicated) int32 Saldo = 0;
 	UPROPERTY(Replicated) int32 Owned = 0;
+	UPROPERTY(Replicated) float WakeAt = -1.f;
+	FVector SleptAt = FVector::ZeroVector;      // server: walked away from here = out of bed
 	UPROPERTY(ReplicatedUsing = OnRep_Masked) bool bMasked = false;
 	UFUNCTION() void OnRep_Masked();       // puts it on his head, hair away
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Mask;
@@ -242,8 +259,19 @@ private:
 	int32 Owed = 0;
 	UFUNCTION(Server, Reliable) void ServerToggleMask();
 	void ToggleMask() { ServerToggleMask(); }
+	UFUNCTION(Server, Reliable) void ServerEat();
+	void Eat() { ServerEat(); }
+	/** Server: takes Amount off the balance, false when he has not got it. */
+	bool Spend(int32 Amount);
+	UPROPERTY(Replicated) uint8 ClerkPose = 0;
+	UPROPERTY(Replicated) FVector_NetQuantize ClerkTill = FVector::ZeroVector;
+	UPROPERTY(Replicated) bool bCivilian = false;      // a cashier: no gear on the body
+	float HandsUp = 0.f, HandInTill = 0.f;             // 0..1, moving there
+	void PlaceClerkHands(class ULabBodyAnimInstance* A, float Dt);
 	/** What lies on the fence's table where he looks (actors tagged lab_koop_<ware>), or INDEX_NONE. */
-	int32 WareInView() const;
+	/** A bed or the handbook in the base that he stands at and looks at. */
+	bool BedInView() const;
+	bool BookInView() const;
 	void Buy(int32 Ware);
 	bool IsBagFull() const;
 	TWeakObjectPtr<class ALabLoot> ActionLoot;

@@ -14,9 +14,16 @@ class REALISMLAB_API ULabKeypadInput : public UUserWidget
 public:
 	TWeakObjectPtr<ALabKeypadView> View;
 	TWeakObjectPtr<class ALabPlanBoard> Board;      // or the plan board (LabPlanBoard.h)
+	TWeakObjectPtr<class ALabHUD> Map;              // or the big map: drag, wheel, click
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+private:
+	bool bDragging = false;
 };

@@ -279,6 +279,7 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		// ~4 m/s2 braking from 18 km/h (stops in ~1.3 s), pulling away a little slower
 		C.Rate = FMath::FInterpConstantTo(C.Rate, bBlocked ? 0.f : 1.f, DeltaTime, bBlocked ? 0.8f : 0.5f);
 		C.Clock += DeltaTime * C.Rate;
+		C.Engine.Update(A->GetStaticMeshComponent(), A->GetStaticMeshComponent()->GetStaticMesh()->GetName(), true, C.Rate * 500.f, 0.f, DeltaTime);      // the traffic drives ~18 km/h
 		Place(C);     // now, for the hit test below; again after the sequence has run this frame (PostActorTick)
 	}
 	if (W->GetNetMode() == NM_Client)
