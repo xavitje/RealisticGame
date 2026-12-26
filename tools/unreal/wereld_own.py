@@ -27,6 +27,22 @@ TAG = f"lab_own_{NAME}"
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
+def shop(w, props, yaw):
+    """The game's side of a shop (ALabShop, LabShop.h): "winkel" of the building's json plus the shelves with food on them."""
+    a = eas.spawn_actor_from_class(unreal.LabShop, bwc.bl.ue(w["midden"]) - unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, -yaw))
+    # city y north is Unreal -Y: the building's front (local -y) is the actor's +Y, so turn it: ALabShop's front is its -Y
+    a.set_actor_rotation(unreal.Rotator(0, 0, 180.0 - yaw), False)
+    a.set_actor_label(f"{NAME.capitalize()}_winkel")
+    a.tags = [TAG]
+    a.set_editor_property("is_spatially_loaded", False)
+    for k, v in dict(size=unreal.Vector2D(w["maat"][0] * 100, w["maat"][1] * 100), name_en=w["naam"][0], name_nl=w["naam"][1], body=w["lichaam"],
+                     clerk_at=bwc.bl.ue(w["kassier"]), customer_at=bwc.bl.ue(w["klant"]), door_at=bwc.bl.ue(w["deur"]), till_at=bwc.bl.ue(w["kassa"])).items():
+        a.set_editor_property(k, v)
+    food = [p for p in props if p["name"].startswith("vak_")]
+    a.set_editor_property("shelf_at", [bwc.bl.ue(p["pos"]) + unreal.Vector(0, 0, 10) for p in food])
+    a.set_editor_property("shelf_food", [p["name"][4:] for p in food])
+
+
 def main():
     info = json.loads((ROOT / "unreal" / "export" / NAME / f"{NAME}.json").read_text(encoding="utf-8"))
     sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}")
@@ -44,11 +60,17 @@ def main():
             gone += 1
     a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), NAME.capitalize())
     a.tags = list(a.tags) + [TAG]
+    glass = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}_glas") if f"{NAME}_glas" in info.get("triangles", {}) else None
+    if glass:
+        g = bwc.mark(eas.spawn_actor_from_object(glass, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"{NAME.capitalize()}_glas")
+        g.tags = list(g.tags) + [TAG]
     bgc.museum_extras(eas, info, tag=TAG, far=True)            # props + lamps
     for k, r in enumerate(info.get("exposure_rooms", [])):
         v = bgc.room_exposure(eas, NAME, info["yaw_deg"], r, priority=1.0 + k)
         v.tags = list(v.tags) + [TAG]
         v.set_editor_property("is_spatially_loaded", True)
+    if "winkel" in info:
+        shop(info["winkel"], info.get("props", []), info["yaw_deg"])
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log_warning(f"[ue] Wereld {NAME}: removed {gone}, placed mesh, {len(info.get('props', []))} props, "
                        f"{len(info.get('lamps', []))} lamps, {len(info.get('exposure_rooms', []))} exposure rooms; saved")

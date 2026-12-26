@@ -319,6 +319,8 @@ def main():
         return tiles.setdefault(k, dict(buildings=[], rows=[], tram=[], shelters=[], trees=[], lamps=[], bollards=[],
                                         added_trees=[], added_lamps=[], bridges=[]))
     for i, bld in enumerate(buildings):
+        if bld.get("key") == "supermarkt":      # 26-12: own model with an interior (tools/buildings/supermarkt.py); stays listed, indices are seeds
+            continue
         xy = [p[:2] for r in bld["roof"] for p in r]
         tile(key(sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)))["buildings"].append(i)
     for i, r in enumerate(rows):

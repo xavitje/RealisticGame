@@ -32,8 +32,22 @@ namespace
 		{TEXT("bonen_b"), TEXT("spicy beans"), TEXT("pittige bonen"), 2, 22.f},
 		{TEXT("sardines"), TEXT("sardines"), TEXT("sardientjes"), 3, 25.f},
 		{TEXT("vis"), TEXT("tinned fish"), TEXT("vis in blik"), 3, 25.f},
+		{TEXT("chips_a"), TEXT("salted crisps"), TEXT("chips naturel"), 2, 14.f},
+		{TEXT("chips_b"), TEXT("paprika crisps"), TEXT("chips paprika"), 2, 14.f},
+		{TEXT("chips_c"), TEXT("onion crisps"), TEXT("chips ui"), 2, 14.f},
+		{TEXT("cola"), TEXT("cola"), TEXT("cola"), 2, 10.f},
+		{TEXT("sinas"), TEXT("orange soda"), TEXT("sinas"), 2, 10.f},
+		{TEXT("limo"), TEXT("lime soda"), TEXT("limoenlimonade"), 2, 10.f},
+		{TEXT("water"), TEXT("water"), TEXT("water"), 1, 8.f},
+		{TEXT("kaas"), TEXT("cheese"), TEXT("kaas"), 5, 30.f},
+		{TEXT("kaas_rood"), TEXT("red-wax cheese"), TEXT("kaas met rode korst"), 5, 30.f},
+		{TEXT("yoghurt"), TEXT("kiwi yoghurt"), TEXT("kiwiyoghurt"), 2, 16.f},
+		{TEXT("yoghurt_b"), TEXT("banana yoghurt"), TEXT("bananenyoghurt"), 2, 16.f},
+		{TEXT("chocolade"), TEXT("dark chocolate"), TEXT("pure chocolade"), 2, 18.f},
+		{TEXT("chocolade_b"), TEXT("milk chocolate"), TEXT("melkchocolade"), 2, 18.f},
+		{TEXT("appelmoes"), TEXT("apple sauce"), TEXT("appelmoes"), 2, 15.f},
 	};
-	constexpr float HandsUpTime = 1.5f, EmptyTime = 6.f, LostAim = 4.f, AimRange = 900.f;
+	constexpr float HandsUpTime = 2.5f, EmptyTime = 6.f, LostAim = 4.f, AimRange = 900.f;
 	constexpr float LiveNear = 12000.f, LiveFar = 18000.f;      // the cashier exists while a player is this near
 
 	FString Eur(int32 N) { return TEXT("€ ") + FString::FromInt(N); }
@@ -412,3 +426,28 @@ void ALabShop::Tick(float DeltaSeconds)
 		}
 	}
 }
+
+#if !UE_BUILD_SHIPPING
+/** Tests without the building: a shop of 16 x 12 m round the player, the cashier 3 m ahead, bread within reach on the left. */
+static FAutoConsoleCommandWithWorld CmdShop(TEXT("lab.shop"), TEXT("put a test shop round the first player"), FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* W)
+{
+	const APlayerController* PC = W->GetFirstPlayerController();
+	const ACharacter* C = PC ? Cast<ACharacter>(PC->GetPawn()) : nullptr;
+	if (!C)
+	{
+		return;
+	}
+	const FVector F = C->GetActorForwardVector().GetSafeNormal2D(), Feet = C->GetActorLocation() - FVector(0.f, 0.f, 88.f);
+	ALabShop* S = W->SpawnActor<ALabShop>(Feet, FRotator(0.f, F.Rotation().Yaw + 90.f, 0.f));      // the door side is behind him
+	S->Size = FVector2D(1600.f, 1200.f);
+	S->NameEn = TEXT("the test shop");
+	S->NameNl = TEXT("de testwinkel");
+	S->ClerkAt = Feet + F * 300.f;
+	S->TillAt = Feet + F * 245.f + FVector(0.f, 0.f, 85.f);
+	S->CustomerAt = Feet + F * 130.f;
+	S->DoorAt = Feet + S->Out() * 600.f;
+	S->ShelfAt = {Feet + C->GetActorRightVector() * -100.f + FVector(0.f, 0.f, 120.f)};
+	S->ShelfFood = {TEXT("broodjes")};
+	UE_LOG(LogTemp, Warning, TEXT("[shop] test shop at %s, door side %s"), *Feet.ToCompactString(), *S->Out().ToCompactString());
+}));
+#endif

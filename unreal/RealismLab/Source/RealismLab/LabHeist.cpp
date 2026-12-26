@@ -286,7 +286,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	if (!bCrewCar && HasAuthority() && ALabHUD::WorldReady(GetWorld()))
 	{
 		bCrewCar = true;
-		const FRotator Along(0.f, 7.4f, 0.f);       // as the quay runs (the base's front in stadsplan_v2.json)
+		const FRotator Along(0.f, 11.f, 0.f);       // as the road along the quay runs
 		// all four wheels on the road, none on the kerb
 		const auto bLevel = [&](const FVector& P)
 		{
@@ -304,7 +304,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// the nearest place along the quay without a tree or a post in it (26-12: it stood on a trunk and could not move)
 		for (int32 i = 0; i < 90; ++i)
 		{
-			const FVector At = FVector(-63300.f, -6900.f, 0.f) + Along.Vector() * (((i / 3 + 1) / 2) * (i / 3 % 2 ? 150.f : -150.f)) + Along.RotateVector(FVector(0.f, i % 3 == 0 ? 0.f : i % 3 == 1 ? -170.f : 170.f, 0.f));
+			const FVector At = FVector(-63476.f, -7200.f, 0.f) + Along.Vector() * (((i / 3 + 1) / 2) * (i / 3 % 2 ? 150.f : -150.f)) + Along.RotateVector(FVector(0.f, i % 3 == 0 ? 0.f : i % 3 == 1 ? -100.f : 100.f, 0.f));
 			FHitResult Hit;
 			if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.f, 0.f, 300.f), At - FVector(0.f, 0.f, 300.f), ECC_Visibility)
 				|| !bLevel(Hit.ImpactPoint)

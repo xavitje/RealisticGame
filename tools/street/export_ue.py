@@ -79,6 +79,8 @@ def material_info(m):
             col = tuple(src.inputs[0].default_value[:3])
     rough = b.inputs["Roughness"].default_value if b and not b.inputs["Roughness"].is_linked else 0.7
     metal = b.inputs["Metallic"].default_value if b and not b.inputs["Metallic"].is_linked else 0.0
+    if m.get("ue_glow"):                 # lit letters and lamps (26-12): cd/m2 in Unreal
+        return dict(master="M_Glow", params=dict(color=tuple(b.inputs["Emission Color"].default_value[:3]), glow=float(m["ue_glow"])))
     return dict(master="M_Plant" if m.get("plant") else "M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
 
 

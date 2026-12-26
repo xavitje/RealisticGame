@@ -50,6 +50,23 @@ def metal_instance(mi_name, name, m, master):
     return bl.instance(mi_name, master, dict(dict(Tint=tint, Wear=0.3, Depth=0.0), **METAL.get(name, {})))
 
 
+def glow_master():
+    """Unlit light: lit letters and lamp bars (supermarkt 26-12). Glow in cd/m2, as the exposure rooms expect."""
+    m = bl.new_material("M_Glow")
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    c = bl.expr(m, unreal.MaterialExpressionVectorParameter, -400, -100, parameter_name="Color", default_value=unreal.LinearColor(1, 1, 1, 1))
+    g = bl.expr(m, unreal.MaterialExpressionScalarParameter, -400, 100, parameter_name="Glow", default_value=500.0)
+    x = bl.expr(m, unreal.MaterialExpressionMultiply, -200, 0)
+    bl.mel.connect_material_expressions(c, "", x, "A")
+    bl.mel.connect_material_expressions(g, "", x, "B")
+    bl.mel.connect_material_property(x, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    m.set_editor_property("used_with_nanite", True)
+    m.set_editor_property("used_with_instanced_static_meshes", True)
+    bl.mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
 def main():
     unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX false")
     bl.G = G
@@ -77,6 +94,8 @@ def main():
         elif kind == "M_Simple":
             mi[name] = bl.instance(PRE + safe(name), masters[kind], dict(Color=p["color"], Roughness=p["roughness"],
                                                                               Metallic=p["metallic"]))
+        elif kind == "M_Glow":
+            mi[name] = bl.instance(PRE + safe(name), masters.get(kind) or masters.setdefault(kind, glow_master()), dict(Color=p["color"], Glow=p["glow"]))
         else:
             mi[name] = masters.get(kind, masters["M_Simple"])
     by_safe = {safe(k): v for k, v in mi.items()}
@@ -147,6 +166,8 @@ def props(src, simple):
     files = sorted(src.glob("*.glb")) if src.exists() else []
     tasks = []
     for f in files:
+        if os.environ.get("LAB_PROPS_KEEP") and eal.does_directory_exist(f"{G}/Props/{f.stem}"):
+            continue      # 26-12: a prop other buildings already use stays as it is
         if eal.does_directory_exist(f"{G}/Props/{f.stem}"):
             eal.delete_directory(f"{G}/Props/{f.stem}")       # a reimport keeps old materials
         t = unreal.AssetImportTask()
@@ -156,7 +177,7 @@ def props(src, simple):
     if tasks:
         unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
     glaze = bl.instance(PRE + "wc_glaze", simple, dict(Color=(0.86, 0.86, 0.84), Roughness=0.3, Metallic=0.0))
-    for t, f in zip(tasks, files):
+    for t, f in zip(tasks, [pathlib.Path(t.filename) for t in tasks]):
         meshes = [p for p in t.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
         if not meshes:
             raise RuntimeError(f"no mesh from {t.filename}")
