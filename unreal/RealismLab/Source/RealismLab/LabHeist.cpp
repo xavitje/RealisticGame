@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetMaterialLibrary.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
@@ -63,6 +64,12 @@ ALabHeistState::ALabHeistState()
 
 // Rafi 19-12: part of the painting rooms dark at night
 static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), true, TEXT("After closing the lamps in half the painting rooms are out"));
+// Look round 1 (Rafi 26-12, target renders: project folder grafisch-advies/doel_nacht.jpg). The warm night light and its
+// saturation stay as they are: Rafi rejected a cooler white balance as grey and unreal
+static TAutoConsoleVariable<float> CVarNightSky(TEXT("lab.NightSky"), 6.f, TEXT("How much brighter the moonlit sky is than the real one, so the roofs stand out against it (1 = real, black)"));
+static TAutoConsoleVariable<float> CVarNightBloom(TEXT("lab.NightBloom"), 1.f, TEXT("Glow around the lamps at night (engine default 0.675)"));
+static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.75f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
+static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 0.85f, TEXT("Local exposure by day: highlight contrast, lower = softer sunlit walls (1 = off)"));
 
 namespace
 {
@@ -401,6 +408,8 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			SunLux = Sun->GetLightComponent()->Intensity;
 			SunColor = Sun->GetLightComponent()->GetLightColor();
 		}
+		TActorIterator<ASkyAtmosphere> A(GetWorld());
+		Air = A ? A->GetComponent() : nullptr;
 		SkyIntensity = Sky.IsValid() ? Sky->GetLightComponent()->Intensity : 1.f;
 		Tijd = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Lab/Materials/MPC_Tijd.MPC_Tijd"));
 		FActorSpawnParameters P;
@@ -411,14 +420,19 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			Night->bUnbound = true;
 			Night->Priority = 0.9f;        // over the level's own unbound volume (0), under the rooms (1+)
 			FPostProcessSettings& S = Night->Settings;
-			S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
-			S.bOverride_AutoExposureMinBrightness = S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = true;
 			S.AutoExposureMethod = AEM_Histogram;
 			S.AutoExposureApplyPhysicalCameraExposure = false;
 			S.AutoExposureBias = 0.f;
+			S.bOverride_BloomIntensity = S.bOverride_LocalExposureShadowContrastScale = S.bOverride_LocalExposureHighlightContrastScale = true;
+			// strengths for the camera effects in the settings menu: without them its switches did nothing
+			S.bOverride_MotionBlurAmount = S.bOverride_LensFlareIntensity = S.bOverride_FilmGrainIntensity = S.bOverride_SceneFringeIntensity = true;
+			S.MotionBlurAmount = 0.5f;
+			S.LensFlareIntensity = 0.1f;
+			S.FilmGrainIntensity = 0.12f;
+			S.SceneFringeIntensity = 0.2f;
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[heist] sun follows the clock: %s, sky %s, MPC_Tijd %s"), Sun.IsValid() ? *Sun->GetName() : TEXT("no directional light"),
-			Sky.IsValid() ? *Sky->GetName() : TEXT("none"), Tijd ? TEXT("found") : TEXT("missing"));
+		UE_LOG(LogTemp, Warning, TEXT("[heist] sun follows the clock: %s, sky %s, air %s, MPC_Tijd %s"), Sun.IsValid() ? *Sun->GetName() : TEXT("no directional light"),
+			Sky.IsValid() ? *Sky->GetName() : TEXT("none"), Air.IsValid() ? TEXT("found") : TEXT("missing"), Tijd ? TEXT("found") : TEXT("missing"));
 	}
 	const float Elev = 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f);
 	// Rafi 14-12: round sunset a white picture, then quickly black. Twilight from a low sun (12 deg, ~18:15) to 8 deg under (~19:30) (was 2 to -4 deg), and the
@@ -429,8 +443,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
-		// under the horizon the same light is the moon: high in the south-west, faint and blue
-		Sun->SetActorRotation(Elev > -1.f ? FRotator(-Elev, 15.f * Hour - 105.f, 0.f) : FRotator(-40.f, 200.f, 0.f));
+		// under the horizon the same light is the moon: high in the south-west, faint and blue. It climbs back up from where
+		// the sun set (26-12: a jump to 40 deg at 19:03 flashed the sky from black to bright blue)
+		const float Moon = 1.f - FMath::SmoothStep(-8.f, -1.f, Elev);
+		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 200.f, Moon), 0.f));
 		C->SetIntensity(LogLerp(SunLux, 0.08f));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}
@@ -443,6 +459,12 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	{
 		Sky->GetLightComponent()->SetIntensity(LogLerp(SkyIntensity, 0.05f));
 	}
+	if (Air.IsValid())
+	{
+		// from sunset on, or the sky first goes black under the night exposure and only then blue
+		const float Moonlit = 1.f - FMath::SmoothStep(-2.f, 3.f, Elev);
+		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, FLinearColor(0.87f, 1.23f, 0.92f) * CVarNightSky.GetValueOnGameThread(), Moonlit));
+	}
 	if (Night.IsValid())
 	{
 		// twilight: the camera adapts (between the night street, EV 2, and a closing upper limit) so the fading light never
@@ -453,9 +475,14 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
 		// back to none at night
 		Night->Settings.AutoExposureBias = FMath::Lerp(-2.8f, 0.f, Dark);    // 0 at night: the night look as tuned
-		Night->BlendWeight = Dark > 0.f ? 1.f : 0.f;                         // by day the level's own exposure, untouched
+		FPostProcessSettings& S = Night->Settings;
+		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure = S.bOverride_AutoExposureMinBrightness =
+			S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = Dark > 0.f;       // by day the level's own exposure, untouched
+		S.BloomIntensity = FMath::Lerp(0.675f, CVarNightBloom.GetValueOnGameThread(), Dark);
+		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
+		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
 	}
-	const bool bNight = Dark > 0.5f;
+	const bool bNight = Dark > 0.25f;                                          // ~18:40, was 18:52: the street lay black until then
 	if (bNight != bNightLights || GetWorld()->GetTimeSeconds() > NextLightScan)
 	{
 		bNightLights = bNight;

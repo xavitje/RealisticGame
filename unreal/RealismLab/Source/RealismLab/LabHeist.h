@@ -139,6 +139,7 @@ private:
 	TWeakObjectPtr<class ADirectionalLight> Sun;
 	TWeakObjectPtr<class APostProcessVolume> Night;
 	TWeakObjectPtr<class ASkyLight> Sky;
+	TWeakObjectPtr<class USkyAtmosphereComponent> Air;
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;

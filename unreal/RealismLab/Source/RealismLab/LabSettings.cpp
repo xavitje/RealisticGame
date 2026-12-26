@@ -160,11 +160,11 @@ namespace
 		Opt(TEXT("crowd"), TEXT("Passers-by"), TEXT("Voorbijgangers"), {TEXT("Few"), TEXT("Weinig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Many"), TEXT("Veel")}, 2, TEXT("How many people walk the streets. Mostly uses the processor. Takes effect when the street loads again."), TEXT("Hoeveel mensen er over straat lopen. Kost vooral de processor. Gaat in als de wijk opnieuw laadt.")).Impact = 3;
 		Opt(TEXT("traffic"), TEXT("Traffic"), TEXT("Verkeer"), {TEXT("Quiet"), TEXT("Rustig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Busy"), TEXT("Druk")}, 1, TEXT("Cars and boats in the canals."), TEXT("Auto's en boten in de grachten.")).bLater = true;
 		Head(Graphics, TEXT("Camera effects"), TEXT("Camera-effecten"));
-		Opt(TEXT("mblur"), TEXT("Motion blur"), TEXT("Bewegingsonscherpte"), {TEXT("Off"), TEXT("Uit"), TEXT("Low"), TEXT("Laag"), TEXT("High"), TEXT("Hoog")}, 2, TEXT("Blur when you turn quickly."), TEXT("Vervaging als je snel draait.")).Impact = 1;
-		Opt(TEXT("dof"), TEXT("Depth of field"), TEXT("Scherptediepte"), OO, 1, TEXT("Soft background where the camera focuses close."), TEXT("Zachte achtergrond waar de camera dichtbij scherpstelt.")).Impact = 1;
-		Opt(TEXT("grain"), TEXT("Film grain"), TEXT("Filmkorrel"), OO, 1, TEXT("Fine camera noise."), TEXT("Fijne cameraruis.")).Impact = 0;
-		Opt(TEXT("chroma"), TEXT("Chromatic aberration"), TEXT("Kleurschifting"), OO, 1, TEXT("Colour fringes at the edges of the lens."), TEXT("Kleurranden aan de randen van de lens.")).Impact = 0;
-		Opt(TEXT("flare"), TEXT("Lens flares"), TEXT("Lensflares"), OO, 1, TEXT("Flares from the sun and street lights."), TEXT("Flares van de zon en straatlantaarns.")).Impact = 0;
+		Opt(TEXT("mblur"), TEXT("Motion blur"), TEXT("Bewegingsonscherpte"), {TEXT("Off"), TEXT("Uit"), TEXT("Low"), TEXT("Laag"), TEXT("High"), TEXT("Hoog")}, 1, TEXT("Blur when you turn quickly."), TEXT("Vervaging als je snel draait.")).Impact = 1;
+		Opt(TEXT("dof"), TEXT("Depth of field"), TEXT("Scherptediepte"), OO, 1, TEXT("Soft background where the camera focuses close."), TEXT("Zachte achtergrond waar de camera dichtbij scherpstelt.")).bLater = true;
+		Opt(TEXT("grain"), TEXT("Film grain"), TEXT("Filmkorrel"), OO, 0, TEXT("Fine camera noise."), TEXT("Fijne cameraruis.")).Impact = 0;
+		Opt(TEXT("chroma"), TEXT("Chromatic aberration"), TEXT("Kleurschifting"), OO, 0, TEXT("Colour fringes at the edges of the lens."), TEXT("Kleurranden aan de randen van de lens.")).Impact = 0;
+		Opt(TEXT("flare"), TEXT("Lens flares"), TEXT("Lensflares"), OO, 0, TEXT("Flares from the sun and street lights."), TEXT("Flares van de zon en straatlantaarns.")).Impact = 0;
 
 		Head(Audio, TEXT("Volume"), TEXT("Volume"));
 		Sld(TEXT("master"), TEXT("Master"), TEXT("Totaal"), 0, 100, 5, TEXT("%"), 100, TEXT("Everything at once."), TEXT("Alles tegelijk."));
@@ -394,6 +394,10 @@ void FLabSettings::Load()
 		{
 			Values.Add(S.Id, V);
 		}
+	}
+	if (!Values.Contains(TEXT("upscaler")) && UDLSSLibrary::IsDLSSSupported())
+	{
+		Values.Add(TEXT("upscaler"), 2.f);       // never chosen: the best one the card has
 	}
 	// the engine's own: from UGameUserSettings (already loaded and applied at start-up, the command line included)
 	if (UGameUserSettings* G = GUS())
