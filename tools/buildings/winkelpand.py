@@ -828,7 +828,7 @@ def restaurant(b, m, pr, c, coll, rng, lamps):
         pr.put("cafe_meubels", x, -1.5, 0.0, 15.0 * (x - 8), 0.83)
     cards = card_row(b, m, (6.55, 6.80, 7.05, 7.30, 7.55), y0 + 0.02, 1.11, ("uiensoep", "mosselen", "biefstuk", "zalm", "appeltaart"),
                      ("Uiensoep", "Mosselen", "Biefstuk", "Zalm", "Appeltaart"))
-    return dict(eten=cards, kassier=(7.6, 9.9), klant=(7.9, 8.1), kassa=(7.9, 8.9, 1.2), naam=["De Koperen Pan restaurant", "restaurant De Koperen Pan"], lichaam="Sanne",
+    return dict(eten=cards, kassier=(7.6, 9.9), klant=(7.9, 7.5), kassa=(7.9, 8.9, 1.2), naam=["De Koperen Pan restaurant", "restaurant De Koperen Pan"], lichaam="Sanne",
                 cams={"straat": ((3.6, -9.5, 1.7), (9.2, 1.0, 2.6), 20), "binnen": ((9.1, 1.7, 1.7), (7.4, 9.0, 1.35), 18),
                       "bar": ((8.6, 6.0, 1.55), (3.4, 10.6, 1.5), 20), "keuken": ((9.2, 6.9, 1.6), (13.2, 11.0, 1.45), 20)})
 
@@ -941,7 +941,7 @@ def export(name, c, b, pr, lamps, info):
     W, IN = c["W"], c["IN"]
     data = dict(yaw_deg=math.degrees(theta), triangles={}, props=pr.to_json(to_city, theta),
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
-                lamps=[at(*p) for p in lamps], lamp_lm=900.0, lamp_k=3000.0, lamp_radius_cm=600.0, lamp_label=f"{name.capitalize()}_Lamp",
+                lamps=[at(*p) for p in lamps], lamp_lm=dict(kapper=1800.0, kleding=2600.0, snackbar=2000.0, restaurant=2600.0)[name], lamp_k=3000.0, lamp_radius_cm=600.0, lamp_label=f"{name.capitalize()}_Lamp",
                 exposure_rooms=[dict(name="binnen", centre=at(W / 2, IN / 2, HC / 2), size=[W - 0.4, IN - 0.2, HC + 0.2], ev100=9.0, ev100_min=7.5, blend=400.0)],
                 winkel=dict(naam=info["naam"], lichaam=info["lichaam"], kassier=at(*info["kassier"], FLOOR), kassier_yaw=math.degrees(theta) + 180.0,
                             klant=at(*info["klant"], FLOOR), kassa=at(*info["kassa"]), dienst=info.get("dienst", ""), eten=[(at(*p), n) for p, n in info.get("eten", [])], midden=at(W / 2, IN / 2, 1.0), maat=[W, IN], deur=at(sum(c["door"]) / 2, 0.0, FLOOR)))

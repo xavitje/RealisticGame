@@ -148,7 +148,7 @@ int32 ALabShop::FoodInView(const ULabPlayerComponent* L) const
 		return INDEX_NONE;
 	}
 	const FVector Eye = P->GetPawnViewLocation(), Look = P->GetBaseAimRotation().Vector();
-	float Best = 0.72f;              // wide: in third person the camera looks from beside him
+	float Best = 0.6f;               // wide: in third person the camera looks from beside him
 	int32 At = INDEX_NONE;
 	for (int32 i = 0; i < ShelfAt.Num() && i < ShelfFood.Num(); ++i)
 	{

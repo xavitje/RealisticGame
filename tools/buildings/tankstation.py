@@ -276,7 +276,7 @@ def export(b, pr, site):
     w, lamps = b.shop
     x0, x1, y0, y1 = s["shop"]
     xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
-    info = dict(yaw_deg=math.degrees(theta), triangles={}, lamps=[at(*p) for p in lamps], lamp_lm=1800.0, lamp_k=4000.0, lamp_radius_cm=700.0,
+    info = dict(yaw_deg=math.degrees(theta), triangles={}, lamps=[at(*p) for p in lamps], lamp_lm=2600.0, lamp_k=4000.0, lamp_radius_cm=700.0,
                 lamp_label=f"{name.capitalize()}_Lamp",
                 exposure_rooms=[dict(name="winkel", centre=at(xm, ym, 1.8), size=[x1 - x0 - 0.7, y1 - y0 - 0.7, 3.6], ev100=9.0, ev100_min=7.5, blend=400.0)],
                 winkel=dict(naam=w["naam"], lichaam=w["lichaam"], kassier=at(*w["kassier"], 0.02), kassier_yaw=math.degrees(theta) + 180.0, klant=at(*w["klant"], 0.02),
