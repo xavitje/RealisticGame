@@ -40,14 +40,16 @@ def cut_old(sm, keep):
     assets, tri = unreal.GeometryScript_AssetUtils, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
     slots = [str(m.material_slot_name) for m in sm.static_materials]
     ids = [i for i, m in enumerate(slots) if base(m) in OLD - keep]
-    if not ids:
+    held = getattr(bwc, "HELD", {}).pop(sm.get_name(), None)      # posts already moved by wereld_wegvrij.py, not written yet
+    if not ids and not held:
         return 0
-    dm = unreal.DynamicMesh()
-    assets.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
-                                         unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
+    dm = held or unreal.DynamicMesh()
+    if not held:
+        assets.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
+                                             unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
     b = sm.get_bounding_box()
     _, low = sel.select_mesh_elements_in_box(dm, unreal.Box(unreal.Vector(b.min.x - 1, b.min.y - 1, -3.0), unreal.Vector(b.max.x + 1, b.max.y + 1, 13.0)), tri, False, 3)
-    _, old = sel.select_mesh_elements_by_material_id(dm, ids[0], tri)
+    _, old = sel.select_mesh_elements_by_material_id(dm, ids[0] if ids else -1, tri)
     for i in ids[1:]:
         _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
         old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
@@ -55,7 +57,7 @@ def cut_old(sm, keep):
     before = dm.get_triangle_count()
     edits.delete_selected_triangles_from_mesh(dm, old)
     n = before - dm.get_triangle_count()
-    if n:
+    if n or held:
         o = unreal.GeometryScriptCopyMeshToAssetOptions()
         for flag in ("enable_recompute_normals", "enable_recompute_tangents", "emit_transaction"):
             o.set_editor_property(flag, False)

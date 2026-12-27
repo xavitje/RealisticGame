@@ -1,6 +1,6 @@
 """Rafi 27-12: lamp posts and trees off the roads of /Game/Maps/Wereld (tools/city/wegvrij.py). The posts are baked into the tile
 meshes: their triangles are moved (or deleted) in the asset itself, so 250 tiles need no new Blender build. The trees are actors.
-Idempotent: a post that has gone from its old spot is skipped.
+NOT twice on the same tile mesh: a post that moved less than 0.6 m (104 of 442) is still in the box of its old spot and moves again, in part.
   python tools/unreal/run_ue.py wegvrij "Wereld weg vrij" "palen en bomen" --timeout 7200
       "--args=-EnablePlugins=GeometryScripting -ExecutePythonScript=<repo>/tools/unreal/wereld_wegvrij.py"
 LAB_KEYS=<k,k>: only these tiles. LAB_TREES=0: only the posts, LAB_LAMPS=0: only the trees. Then wereld_straatlicht.py (the lights)."""
@@ -66,7 +66,11 @@ def lamps(key, moves):
         return 0
     if gone is not None:
         GS_E.delete_selected_triangles_from_mesh(dm, gone)
-    assert before * 0.9 < dm.get_triangle_count() <= before, (key, before, dm.get_triangle_count())
+    assert before - 400 * sum(not to for _, to in moves) <= dm.get_triangle_count() <= before, (key, before, dm.get_triangle_count())
+    if os.environ.get("LAB_STAP") == "mesh" and "wereld_wegvrij,wereld_grond3" in os.environ.get("LAB_KETEN", ""):
+        bwc.HELD = getattr(bwc, "HELD", {})          # wereld_grond3.py cuts the same mesh next: one rebuild (~20 s) instead of two
+        bwc.HELD[sm.get_name()] = dm
+        return done
     o = unreal.GeometryScriptCopyMeshToAssetOptions()
     o.set_editor_property("enable_recompute_normals", False)
     o.set_editor_property("enable_recompute_tangents", False)
