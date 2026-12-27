@@ -3,6 +3,8 @@ import SM_tile_<k>_grond, cut the old pavement, grass and road faces out of SM_t
 
   LAB_KEYS=-6_-4,-5_-7 LAB_UEPROJ=D:/RealisticGame/unreal/RealismLab python tools/unreal/run_ue.py grond3 "Stoepen en straten" "wegen"
       --timeout 1800 "--args=-EnablePlugins=Water,PCG,PCGGeometryScriptInterop,GeometryScripting -ExecutePythonScript=<repo>/tools/unreal/wereld_grond3.py"
+LAB_STAP=mesh: only the meshes, without loading the Wereld (several editors side by side, LAB_DEEL=0/3, 1/3, 2/3 = every third tile);
+LAB_STAP=plaats: only the actors, in one editor. Without it: both.
 No LAB_KEYS = every exported tile. A tile whose old ground is already gone is only re-imported (safe to run again).
 Undo: import the old tile FBX again (build_district.py, LAB_KEYS) and delete the actors tagged lab_grond3.
 Never run while another thread saves the Wereld.
@@ -85,42 +87,63 @@ def materials():
     return out
 
 
+def mesh(k, mi, meadow):
+    """SM_tile_<k>_grond in, the old ground out of SM_tile_<k>."""
+    old = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
+    assert old, f"no mesh of tile {k}"
+    path = f"{G}/Meshes/SM_tile_{k}_grond"
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    sm = bl.import_fbx(SRC / f"tile_{k}_grond.fbx", nanite=False)
+    assert sm, k
+    slots = list(sm.get_editor_property("static_materials"))
+    for s in slots:
+        s.set_editor_property("material_interface", mi[base(s.material_slot_name)])
+    sm.set_editor_property("static_materials", slots)
+    sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    bl.enable_nanite(sm)
+    eal.save_loaded_asset(sm, False)
+    return cut_old(old, {"Rand_gras"} if meadow else set())
+
+
 def main():
     keys = [k for k in os.environ.get("LAB_KEYS", "").split(",") if k] or [f.stem[5:-6] for f in sorted(SRC.glob("tile_*_grond.fbx"))]
+    i, n_ = map(int, os.environ.get("LAB_DEEL", "0/1").split("/"))
+    keys, step = keys[i::n_], os.environ.get("LAB_STAP", "")
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
-    assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
-    bwc.load_all()
-    mi = materials()
+    have = {}
+    if step != "mesh":
+        assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
+        bwc.load_all()
+        have = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
+        for k in keys:
+            assert f"Stad2_{k}" in have, f"tile {k} is not in the Wereld"
+    bl.G, cut, pkgs = G, 0, []
+    mi = materials() if step != "plaats" else {}
     bl.G = G
-    have = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
-    pkgs, cut = [], 0
-    for k in keys:
+    for j, k in enumerate(keys):
         label = f"Stad2_{k}_grond"
-        old = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
-        assert old and f"Stad2_{k}" in have, f"tile {k} is not in the Wereld"
-        path = f"{G}/Meshes/SM_tile_{k}_grond"
-        if label in have:
-            pkgs.append(have[label].get_package())
-            eas.destroy_actor(have[label])
-        if eal.does_asset_exist(path):
-            eal.delete_asset(path)
-        sm = bl.import_fbx(SRC / f"tile_{k}_grond.fbx", nanite=False)
-        assert sm, k
-        slots = list(sm.get_editor_property("static_materials"))
-        for s in slots:
-            s.set_editor_property("material_interface", mi[base(s.material_slot_name)])
-        sm.set_editor_property("static_materials", slots)
-        sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
-        bl.enable_nanite(sm)
-        eal.save_loaded_asset(sm, False)
-        n = cut_old(old, {"Rand_gras"} if tiles[k].get("meadow") else set())
-        cut += n
-        a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), label)
-        a.tags = list(a.tags) + [TAG, "lab_polder_grond"]          # polder_pcg.py grows the lawn blades on this tag
-        pkgs.append(a.get_package())
-        unreal.log_warning(f"[grond3] {k}: {n} old faces cut")
-    unreal.EditorLoadingAndSavingUtils.save_packages(pkgs, False)
-    unreal.log_warning(f"[grond3] {len(keys)} tiles placed, {cut} old faces cut, saved")
+        if step != "plaats":
+            if label in have:                       # its mesh is about to be replaced
+                pkgs.append(have[label].get_package())
+                eas.destroy_actor(have.pop(label))
+            n = mesh(k, mi, tiles[k].get("meadow"))
+            cut += n
+            unreal.log_warning(f"[grond3] {j + 1}/{len(keys)} {k}: {n} old faces cut")
+            if j % 10 == 9:
+                unreal.SystemLibrary.collect_garbage()
+        if step != "mesh":
+            if label in have:
+                pkgs.append(have[label].get_package())
+                eas.destroy_actor(have[label])
+            sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}_grond")
+            assert sm, f"no ground mesh of {k}"
+            a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), label)
+            a.tags = list(a.tags) + [TAG, "lab_polder_grond"]          # polder_pcg.py grows the lawn blades on this tag
+            pkgs.append(a.get_package())
+    if pkgs:
+        unreal.EditorLoadingAndSavingUtils.save_packages(pkgs, False)
+    unreal.log_warning(f"[grond3] {len(keys)} tiles {step or 'placed'}, {cut} old faces cut, saved")
 
 
 main()

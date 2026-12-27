@@ -82,6 +82,8 @@ def lamps(key, moves):
 def main():
     moves = {k: v for k, v in json.loads((wegvrij.OUT / "lamp_moves.json").read_text(encoding="utf-8")).items() 
              if (not ONLY or k in ONLY) and os.environ.get("LAB_LAMPS") != "0"}
+    i, n = map(int, os.environ.get("LAB_DEEL", "0/1").split("/"))        # several editors side by side, only with LAB_TREES=0
+    moves = {k: moves[k] for k in sorted(moves)[i::n]}
     t0, n, missing = time.time(), 0, []
     for i, (k, m) in enumerate(moves.items()):
         r = lamps(k, m)
