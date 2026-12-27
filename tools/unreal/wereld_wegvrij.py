@@ -67,7 +67,7 @@ def lamps(key, moves):
     if gone is not None:
         GS_E.delete_selected_triangles_from_mesh(dm, gone)
     assert before - 400 * sum(not to for _, to in moves) <= dm.get_triangle_count() <= before, (key, before, dm.get_triangle_count())
-    if os.environ.get("LAB_STAP") == "mesh" and "wereld_wegvrij,wereld_grond3" in os.environ.get("LAB_KETEN", ""):
+    if os.environ.get("LAB_STAP") in ("mesh", "snij") and "wereld_wegvrij,wereld_grond3" in os.environ.get("LAB_KETEN", ""):
         bwc.HELD = getattr(bwc, "HELD", {})          # wereld_grond3.py cuts the same mesh next: one rebuild (~20 s) instead of two
         bwc.HELD[sm.get_name()] = dm
         return done
@@ -103,29 +103,34 @@ def main():
         return
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
-    pat, moved, stuck, total, dirty = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0, []
-    for a in eas.get_all_level_actors():
-        g = pat.match(a.get_actor_label())
-        if not g or (ONLY and g.group(1) not in ONLY):
-            continue
-        total += 1
-        p = a.get_actor_location()
+    pat, moved, stuck, wet, dirty = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0, []
+    trees = [(a, a.get_actor_location()) for a in eas.get_all_level_actors() for g in [pat.match(a.get_actor_label())]
+             if g and (not ONLY or g.group(1) in ONLY)]
+    total, bad, spots = len(trees), [], []
+    for a, p in trees:
         x, y = p.x / 100, -p.y / 100
-        if wegvrij.depth(x, y, wegvrij.TREE - 0.25)[0] < 0.01:
-            continue
-        q = wegvrij.free(x, y, wegvrij.TREE)
+        land = wegvrij.dry(x, y, 0.0)       # 27-12: the nearest road-free spot of a quay tree was in the canal
+        wet += not land
+        if land and wegvrij.depth(x, y, wegvrij.TREE - 0.25)[0] < 0.01:
+            spots.append((x, y))
+        else:
+            bad.append((a, p, x, y))
+    for a, p, x, y in bad:
+        q = wegvrij.free(x, y, wegvrij.TREE, lambda u, v: wegvrij.dry(u, v) and all((u - s) ** 2 + (v - t) ** 2 > 9 for s, t in spots), 20)
         if not q:
             stuck += 1          # no room beside the road: this tree goes
             dirty.append(a.get_package())
             eas.destroy_actor(a)
             continue
+        spots.append(q)
+        unreal.log_warning(f"[wegvrij] {a.get_actor_label()} ({x:.1f}, {y:.1f}) -> {q}")
         a.modify()                 # 26-12: without it a moved actor is not saved
         a.set_actor_location(unreal.Vector(q[0] * 100, -q[1] * 100, p.z), False, False)
         moved += 1
     if dirty:
         unreal.EditorLoadingAndSavingUtils.save_packages(dirty, False)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    unreal.log_warning(f"[wegvrij] trees: {moved} of {total} moved off the road, {stuck} without a free spot removed; saved")
+    unreal.log_warning(f"[wegvrij] trees: {moved} of {total} moved off the road, {wet} of them stood in water or a house, {stuck} without a free spot removed; saved")
 
 
 main()

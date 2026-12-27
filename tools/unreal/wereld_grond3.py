@@ -21,6 +21,8 @@ for v in ("LAB_NO_AUTORUN", "LAB_WORLD_LIB", "LAB_CITY_LIB"):
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_world_city as bwc  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "city"))
+import wegvrij  # noqa: E402
 
 G, TAG = "/Game/Stad2Tegels", "lab_grond3"
 SRC = pathlib.Path(os.environ.get("LAB_GROND", ROOT / "unreal" / "export" / "stad2_grond"))
@@ -35,7 +37,26 @@ def base(slot):
     return n[:-4] if n[-4:-3] in "._" and n[-3:].isdigit() else n
 
 
-def cut_old(sm, keep):
+def off_land(dm, old, land):
+    """The old faces that (partly) lie beyond the land of the tile: the new ground stops there, the city roads did not (27-12, the
+    motorway at the city's edge became a hole). They stay, 2 cm lower."""
+    def on(x, y):
+        return any(wegvrij.inside((x, y), r[0]) and not any(wegvrij.inside((x, y), h) for h in r[1:]) for r in land)
+    out = []
+    ids = sel.convert_mesh_selection_to_index_array(dm, old)
+    for i in next(v for v in (ids if isinstance(ids, tuple) else (ids,)) if isinstance(v, unreal.Array)):
+        p = [v for v in unreal.GeometryScript_MeshQueries.get_triangle_positions(dm, i) if isinstance(v, unreal.Vector)]
+        assert len(p) == 3, i
+        cx, cy = sum(v.x for v in p) / 3, sum(v.y for v in p) / 3
+        if not all(on((cx + (x - cx) * 0.9) / 100, -(cy + (y - cy) * 0.9) / 100) for x, y in [(cx, cy)] + [(v.x, v.y) for v in p]):
+            out.append(i)
+    if not out:
+        return None
+    r = sel.convert_index_array_to_mesh_selection(dm, out, unreal.GeometryScriptMeshSelectionType.TRIANGLES)
+    return next(v for v in (r if isinstance(r, tuple) else (r,)) if isinstance(v, unreal.GeometryScriptMeshSelection))
+
+
+def cut_old(sm, keep, land):
     """Delete the flat ground faces (all corners 3 cm under to 13 cm above the street) of the old tile mesh."""
     assets, tri = unreal.GeometryScript_AssetUtils, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
     slots = [str(m.material_slot_name) for m in sm.static_materials]
@@ -54,10 +75,15 @@ def cut_old(sm, keep):
         _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
         old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
     old = sel.combine_mesh_selections(old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+    edge = off_land(dm, old, land)
+    if edge:
+        old = sel.combine_mesh_selections(old, edge, unreal.GeometryScriptCombineSelectionMode.SUBTRACT)
+        unreal.GeometryScript_MeshTransforms.translate_mesh_selection(dm, edge, unreal.Vector(0, 0, -2))
+        unreal.log_warning(f"[grond3] {sm.get_name()}: {sel.get_mesh_selection_info(edge)[1]} old faces beyond the land stay")
     before = dm.get_triangle_count()
     edits.delete_selected_triangles_from_mesh(dm, old)
     n = before - dm.get_triangle_count()
-    if n or held:
+    if n or held or edge:
         o = unreal.GeometryScriptCopyMeshToAssetOptions()
         for flag in ("enable_recompute_normals", "enable_recompute_tangents", "emit_transaction"):
             o.set_editor_property(flag, False)
@@ -89,7 +115,7 @@ def materials():
     return out
 
 
-def mesh(k, mi, meadow):
+def mesh(k, mi, meadow, land):
     """SM_tile_<k>_grond in, the old ground out of SM_tile_<k>."""
     old = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
     assert old, f"no mesh of tile {k}"
@@ -105,7 +131,7 @@ def mesh(k, mi, meadow):
     sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     bl.enable_nanite(sm)
     eal.save_loaded_asset(sm, False)
-    return cut_old(old, {"Rand_gras"} if meadow else set())
+    return cut_old(old, {"Rand_gras"} if meadow else set(), land)
 
 
 def main():
@@ -114,7 +140,7 @@ def main():
     keys, step = keys[i::n_], os.environ.get("LAB_STAP", "")
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
     have = {}
-    if step != "mesh":
+    if step not in ("mesh", "snij"):
         assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
         bwc.load_all()
         have = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
@@ -129,12 +155,15 @@ def main():
             if label in have:                       # its mesh is about to be replaced
                 pkgs.append(have[label].get_package())
                 eas.destroy_actor(have.pop(label))
-            n = mesh(k, mi, tiles[k].get("meadow"))
+            if step == "snij":          # only the old ground out of a tile mesh that came back from the backup
+                n = cut_old(unreal.load_asset(f"{G}/Meshes/SM_tile_{k}"), {"Rand_gras"} if tiles[k].get("meadow") else set(), tiles[k]["land"])
+            else:
+                n = mesh(k, mi, tiles[k].get("meadow"), tiles[k]["land"])
             cut += n
             unreal.log_warning(f"[grond3] {j + 1}/{len(keys)} {k}: {n} old faces cut")
             if j % 10 == 9:
                 unreal.SystemLibrary.collect_garbage()
-        if step != "mesh":
+        if step not in ("mesh", "snij"):
             if label in have:
                 pkgs.append(have[label].get_package())
                 eas.destroy_actor(have[label])
