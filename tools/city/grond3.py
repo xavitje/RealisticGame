@@ -139,6 +139,13 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
         rank = RANK[r["kind"]]
         roads.append(dict(ln=ln, w=r["width"], rank=rank, kind=r["kind"], district=d, asphalt=rank >= 3 or (r["kind"] != "woonerf" and d in NEW_TOWN),
                           g=ln.buffer(r["width"] / 2, cap_style="flat", join_style="round")))
+    # the old town's own streets run on for a stretch into the city tiles: the same brick street there
+    planned, ok = unary_union([r["ln"].buffer(r["w"] / 2 - 1, cap_style="flat") for r in roads]), prep(houses.buffer(-0.3))
+    wijk = [(LineString(r["line"]), r["width"]) for r in wijk_scene["roads"] if r["kind"] in ("residential", "service", "busway") and len(r["line"]) > 1]
+    for ln, w in wijk:
+        for q in parts(ln.intersection(land.buffer(1)).difference(planned), "LineString") if ln.intersects(cut) else ():
+            if q.length > 4 and not ok.intersects(q.buffer(w / 2, cap_style="flat")):
+                roads.append(dict(ln=q, w=w, rank=2, kind="wijk", district="", asphalt=False, g=q.buffer(w / 2, cap_style="flat", join_style="round")))
     by = {k: unary_union([r["g"] for r in roads if r["rank"] == k]).intersection(land) for k in (4, 3, 2, 1)}
 
     # raised exits: the lower road where it leaves the edge of a higher one, if a pavement runs on at both sides of it
@@ -223,7 +230,7 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     def strip(lines, w):                # flat-ended, so nothing is cut beyond the last stone (w > 0 = left of the line)
         # the plain buffer as well: single_sided fills the inside of a line that nearly closes
         return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2).intersection(LineString(k).buffer(abs(w) + 0.05, join_style=2)) for k in lines] or [Point(0, 0)])
-    return dict(C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
+    return dict(wijk=[ln for ln, _ in wijk], C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
                 kerb=kerb, edging=edging, band=band, asphalt_all=asph,
                 asphalt=asph.difference(strip([k for k, h in kerb if h], GUTTER_A - 0.01)),
                 brick=brick.difference(strip([k for k, h in kerb if not h], GUTTER_B - 0.01)).difference(strip([k for k, _ in band], BAND - 0.01)),
@@ -238,10 +245,10 @@ def main():
     load = lambda *p: json.loads(ROOT.joinpath("assets", *p).read_text(encoding="utf-8"))  # noqa: E731
     tiles = load("street", "stad2", "tiles.json")
     frame = box(*map(float, a.box.split(","))) if a.box else None
-    g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), None, frame)
+    g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), load("street", "grachtengordel_oost", "scene.json"), frame)
     markering.add(g, [p for t in tiles.values() for p in t.get("added_lamps", [])])
     g["asphalt"] = g["asphalt"].difference(g["red"])
-    extra = g["C"].difference(unary_union([r["g"] for r in g["roads"]]).buffer(0.02))     # for wegvrij.py: lamps and trees keep off these too
+    extra = g["C"].union(g["zones"]).difference(unary_union([r["g"] for r in g["roads"] if r["kind"] != "wijk"]).buffer(0.02))     # for wegvrij.py: lamps and trees keep off these too
     corners = [q for q in parts(extra) if q.area > 0.05] + [q.buffer(0.3, join_style=2) for q in g["dips"]]
     rr = lambda pts: [[round(x, 3), round(y, 3)] for x, y in pts]  # noqa: E731
     ring = lambda q: [rr(q.exterior.coords)] + [rr(i.coords) for i in q.interiors]  # noqa: E731

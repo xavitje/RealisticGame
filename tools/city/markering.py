@@ -181,6 +181,19 @@ def add(g, lamps=()):
             lines += [q for q in parts(strip.intersection(asph)) if q.area > 0.3]
     zebra_area = MultiPolygon([q for q in lines if q.area > 1.5 and q.length < 9.5]) if lines else Polygon()
     red = unary_union(red).difference(zebra_area.buffer(0.3)) if red else Polygon()
+    # a street that ends on a path or a lawn: a row of posts just past its end
+    lines_of = [r["ln"] for r in g["roads"]]
+    for i, r in enumerate(g["roads"]):
+        for a, b in ((r["ln"].coords[0], r["ln"].coords[1]), (r["ln"].coords[-1], r["ln"].coords[-2])):
+            e = Point(a)
+            if r["ln"].is_ring or any(j != i and ln.distance(e) < g["roads"][j]["w"] / 2 + 3 for j, ln in enumerate(lines_of)) or any(ln.distance(e) < 3 for ln in g["wijk"]):
+                continue
+            d = math.dist(a, b)
+            ux, uy = (a[0] - b[0]) / d, (a[1] - b[1]) / d
+            n = max(3, round(r["w"] / 1.6))
+            row = [(a[0] + ux * 0.4 - uy * o, a[1] + uy * 0.4 + ux * o) for o in ((k - (n - 1) / 2) * r["w"] / n for k in range(n))]
+            if all(g["land"].contains(Point(q)) and houses.distance(Point(q)) > 0.5 and C.distance(Point(q)) > 0.25 for q in row):
+                signs += [(x, y, math.atan2(uy, ux), "paal") for x, y in row]
     g.update(lines=lines, red=red, dips=dips, signs=signs)
     # keuring: no sign on the road or in a house, no paint next to the asphalt
     tree = STRtree([Point(s[:2]) for s in signs]) if signs else None

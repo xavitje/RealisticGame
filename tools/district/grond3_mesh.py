@@ -229,6 +229,16 @@ def signs(items, coll):
     st.loops.layers.uv.new("UVMap")
     uvl = fr.loops.layers.uv.new("UVMap")
     for x, y, ang, kind in items:
+        if kind == "paal":                                            # a steel post of 0.95 m that keeps cars out
+            prev = None
+            for z, r in ((-0.05, 0.057), (0.90, 0.057), (0.93, 0.05), (0.95, 0.03)):
+                ring = [st.verts.new((x + r * math.cos(k * math.pi / 8), y + r * math.sin(k * math.pi / 8), z)) for k in range(16)]
+                if prev:
+                    for k in range(16):
+                        st.faces.new((prev[k], prev[(k + 1) % 16], ring[(k + 1) % 16], ring[k])).smooth = True
+                prev = ring
+            st.faces.new(prev)
+            continue
         N, R = Vector((math.cos(ang), math.sin(ang), 0)), Vector((-math.sin(ang), math.cos(ang), 0))      # out of the sign, the reader's right
         out = plate(kind)
         lo, hi = min(p.y for p in out), max(p.y for p in out)
@@ -271,7 +281,7 @@ def signs(items, coll):
     bmesh.ops.recalc_face_normals(st, faces=st.faces)
     fr.normal_update()
     bs.uv_world(st)
-    return [bs.mesh_obj("G3_palen", st, steel, coll), bs.mesh_obj("G3_borden", fr, front, coll)]
+    return [bs.mesh_obj("G3_palen", st, steel, coll)] + ([bs.mesh_obj("G3_borden", fr, front, coll)] if fr.faces else [])
 
 
 def build(cell, coll, moss=False, seed=1):
