@@ -1,0 +1,120 @@
+"""The new street ground (tools/district/build_grond3.py) into /Game/Maps/Wereld, per stad2 tile:
+import SM_tile_<k>_grond, cut the old pavement, grass and road faces out of SM_tile_<k>, place Stad2_<k>_grond at the origin.
+
+  LAB_KEYS=-6_-4,-5_-7 LAB_UEPROJ=D:/RealisticGame/unreal/RealismLab python tools/unreal/run_ue.py grond3 "Stoepen en straten" "wegen"
+      --timeout 1800 "--args=-EnablePlugins=Water,PCG,PCGGeometryScriptInterop -ExecutePythonScript=<repo>/tools/unreal/wereld_grond3.py"
+No LAB_KEYS = every exported tile. A tile whose old ground is already gone is only re-imported (safe to run again).
+Undo: import the old tile FBX again (build_district.py, LAB_KEYS) and delete the actors tagged lab_grond3.
+Never run while another thread saves the Wereld.
+"""
+import json
+import os
+import pathlib
+import sys
+
+import unreal
+
+for v in ("LAB_NO_AUTORUN", "LAB_WORLD_LIB", "LAB_CITY_LIB"):
+    os.environ[v] = "1"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+import build_world_city as bwc  # noqa: E402
+
+G, TAG = "/Game/Stad2Tegels", "lab_grond3"
+SRC = pathlib.Path(os.environ.get("LAB_GROND", ROOT / "unreal" / "export" / "stad2_grond"))
+OLD = {"Real_tiles", "Real_tiles_mos", "Real_asphalt", "Real_grass", "Real_klinkers", "BT_erf", "Rand_gras"}
+bl, eal = bwc.bl, unreal.EditorAssetLibrary
+eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+sel, edits = unreal.GeometryScript_MeshSelection, unreal.GeometryScript_MeshEdits
+
+
+def base(slot):
+    n = str(slot)
+    return n[:-4] if n[-4:-3] in "._" and n[-3:].isdigit() else n
+
+
+def cut_old(sm, keep):
+    """Delete the flat ground faces (all corners 3 cm under to 13 cm above the street) of the old tile mesh."""
+    dm = unreal.DynamicMesh()
+    dm, res = unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh(
+        sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD())
+    b = sm.get_bounding_box()
+    dm, low = sel.select_mesh_elements_in_box(dm, unreal.Box(unreal.Vector(b.min.x - 1, b.min.y - 1, -3.0), unreal.Vector(b.max.x + 1, b.max.y + 1, 13.0)))
+    n = 0
+    ids = [i for i, s in enumerate(sm.static_materials) if base(s.material_slot_name) in OLD - keep]
+    both = None
+    for i in ids:
+        dm, one = sel.select_mesh_elements_by_material_id(dm, i)
+        both = one if both is None else sel.combine_mesh_selections(both, one, unreal.GeometryScriptCombineSelectionMode.ADD)
+    if both:
+        both = sel.combine_mesh_selections(both, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+        dm, n = edits.delete_selected_triangles_from_mesh(dm, both)
+    if n:
+        opt = unreal.GeometryScriptCopyMeshToAssetOptions()
+        opt.set_editor_property("emit_transaction", False)
+        unreal.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(dm, sm, opt, unreal.GeometryScriptMeshWriteLOD())
+        eal.save_loaded_asset(sm, False)
+    return n
+
+
+def materials():
+    out = {}
+    for n, info in json.loads((SRC / "materials.json").read_text(encoding="utf-8")).items():
+        mi = unreal.load_asset(f"{G}/Materials/Instances/MI_{n}")
+        if not mi:                          # new: kerb concrete, red asphalt, paint, posts, sign fronts
+            bl.G, p = G, info["params"]
+            master = unreal.load_asset(f"{G}/Materials/{info['master']}") or unreal.load_asset(f"/Game/Lab/Materials/{info['master']}")
+            assert master, info["master"]
+            if info["master"] == "M_Scan":
+                tx = bl.scan_textures(p["tex"])
+                look = dict(Diff=tx["diff"], Normal=tx["nor"], Rough=tx["rough"], Tint=p["tint"], ScaleU=p["size_u"], ScaleV=p["size_v"])
+            elif info["master"] == "M_Leaf":
+                look = dict(Diff=bl.texture(bl.DEC / p["image"]))
+            else:
+                look = dict(Color=p["color"], Roughness=p["roughness"], Metallic=p["metallic"])
+            mi = bl.instance(n, master, look)
+        assert mi, n
+        out[n] = mi
+    return out
+
+
+def main():
+    keys = [k for k in os.environ.get("LAB_KEYS", "").split(",") if k] or [f.stem[5:-6] for f in sorted(SRC.glob("tile_*_grond.fbx"))]
+    tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
+    assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
+    bwc.load_all()
+    mi = materials()
+    bl.G = G
+    have = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
+    pkgs, cut = [], 0
+    for k in keys:
+        label = f"Stad2_{k}_grond"
+        old = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}")
+        assert old and f"Stad2_{k}" in have, f"tile {k} is not in the Wereld"
+        path = f"{G}/Meshes/SM_tile_{k}_grond"
+        if label in have:
+            pkgs.append(have[label].get_package())
+            eas.destroy_actor(have[label])
+        if eal.does_asset_exist(path):
+            eal.delete_asset(path)
+        sm = bl.import_fbx(SRC / f"tile_{k}_grond.fbx", nanite=False)
+        assert sm, k
+        slots = list(sm.get_editor_property("static_materials"))
+        for s in slots:
+            s.set_editor_property("material_interface", mi[base(s.material_slot_name)])
+        sm.set_editor_property("static_materials", slots)
+        sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        bl.enable_nanite(sm)
+        eal.save_loaded_asset(sm, False)
+        n = cut_old(old, {"Rand_gras"} if tiles[k].get("meadow") else set())
+        cut += n
+        a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), label)
+        a.tags = list(a.tags) + [TAG, "lab_polder_grond"]          # polder_pcg.py grows the lawn blades on this tag
+        pkgs.append(a.get_package())
+        unreal.log_warning(f"[grond3] {k}: {n} old faces cut")
+    unreal.EditorLoadingAndSavingUtils.save_packages(pkgs, False)
+    unreal.log_warning(f"[grond3] {len(keys)} tiles placed, {cut} old faces cut, saved")
+
+
+main()
+unreal.SystemLibrary.quit_editor()

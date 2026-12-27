@@ -19,7 +19,7 @@ for sub in ("room", "materials", "street"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import build_shed as bs  # noqa: E402
 
-BRICK, ASPH, GRASS, WALK, EXIT = 0.0, 0.02, 0.03, 0.12, 0.08
+BRICK, ASPH, GRASS, WALK, EXIT, ZEBRA = 0.0, 0.02, 0.03, 0.12, 0.08, 0.035
 OLD = ("Land", "Sidewalks", "Grass", "Asphalt", "Strook")
 
 
@@ -31,7 +31,9 @@ def materials(moss=False):
         tiles.name = "Real_tiles_mos"
     return dict(tiles=tiles, brick=brs.roughen_street(bs.lib("klinkers_oud", "Real_klinkers", dirt=0.75, wear=0.55)),
                 asphalt=bs.lib("asfalt", "Real_asphalt", dirt=0.5, wear=0.4), grass=bs.lib("gras", "Real_grass", dirt=0.2),
-                kerb=bs.lib("beton", "G3_trottoirband", dirt=0.55, wear=0.5), block=bs.lib("beton", "G3_inritblok", dirt=0.45, wear=0.5))
+                kerb=bs.lib("beton", "G3_trottoirband", dirt=0.55, wear=0.5), block=bs.lib("beton", "G3_inritblok", dirt=0.45, wear=0.5),
+                red=bs.lib("asfalt", "G3_fietsrood", dirt=0.4, wear=0.3, color=(1.0, 0.36, 0.27)),      # red asphalt of the cycle lane
+                paint=bs.simple("G3_wegverf", (0.70, 0.70, 0.67), 0.6, noise=0.3, scale=20.0))
 
 
 def seg_d(p, a, b):
@@ -40,13 +42,12 @@ def seg_d(p, a, b):
     return math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy)
 
 
-def walk_z(zones):
-    """Height of the pavement: it dips from 0.12 to the raised exits (0.08) over 1.2 m."""
-    segs = [s for z in zones for s in zip(z[0], z[0][1:])]
+def walk_z(zones, dips=()):
+    """Height of the pavement: it dips from 0.12 to the raised exits (0.08) and to a zebra (0.035), over 1.2 m."""
+    segs = [(s, EXIT) for z in zones for s in zip(z[0], z[0][1:])] + [(s, ZEBRA) for z in dips for s in zip(z, z[1:])]
 
     def f(p):
-        d = min((seg_d(p, *s) for s in segs), default=9.0)
-        return WALK - (WALK - EXIT) * max(0.0, 1.0 - d / 1.2)
+        return min((WALK - (WALK - low) * max(0.0, 1.0 - seg_d(p, *s) / 1.2) for s, low in segs), default=WALK)
     return f
 
 
@@ -195,19 +196,105 @@ def course(name, items, u0, u1, z, mat, coll, scale=1.0, turn=False):
     return bs.mesh_obj(name, bm, mat, coll)
 
 
+PLATE = {"B1": 0.60, "B6": 0.70, "L2": 0.60, "zone30": (0.53, 0.67)}      # m, small town size (type I)
+
+
+def plate(kind):
+    """Outline of a sign in metres from its middle, with rounded corners."""
+    w = PLATE[kind]
+    if kind == "B6":
+        h = w * 0.866
+        pts = [(-w / 2, h / 2), (0.0, -h / 2), (w / 2, h / 2)]
+    elif kind == "B1":
+        r = w / 2 ** 0.5
+        pts = [(0, -r), (r, 0), (0, r), (-r, 0)]
+    else:
+        x, y = (w if isinstance(w, tuple) else (w, w))
+        pts = [(-x / 2, -y / 2), (x / 2, -y / 2), (x / 2, y / 2), (-x / 2, y / 2)]
+    out = []
+    for i, p in enumerate(pts):
+        a, b = Vector(pts[i - 1]) - Vector(p), Vector(pts[(i + 1) % len(pts)]) - Vector(p)
+        r = 0.05 if kind == "B6" else 0.03
+        p0, p1 = Vector(p) + a.normalized() * r, Vector(p) + b.normalized() * r
+        out += [p0 * (1 - t) ** 2 + Vector(p) * 2 * t * (1 - t) + p1 * t * t for t in (0, 0.25, 0.5, 0.75, 1)]
+    return out
+
+
+def signs(items, coll):
+    """Posts (76 mm tapering to 48 mm) with their signs, underside 2.20 m above the pavement; [(x, y, face angle, kind)]."""
+    import borden_tex
+    steel = bs.simple("G3_paal", (0.42, 0.43, 0.44), 0.45, metallic=0.8, noise=0.15, scale=30.0)
+    front = bs.image_material("G3_borden", "borden/borden.png", 0.4, extend=True)
+    st, fr = bmesh.new(), bmesh.new()
+    st.loops.layers.uv.new("UVMap")
+    uvl = fr.loops.layers.uv.new("UVMap")
+    for x, y, ang, kind in items:
+        N, R = Vector((math.cos(ang), math.sin(ang), 0)), Vector((-math.sin(ang), math.cos(ang), 0))      # out of the sign, the reader's right
+        out = plate(kind)
+        lo, hi = min(p.y for p in out), max(p.y for p in out)
+        mid = Vector((x, y, WALK + 2.20 - lo))
+        prev = None
+        for z, r in ((-0.05, 0.038), (0.9, 0.038), (1.15, 0.024), (mid.z + hi - 0.03, 0.024), (mid.z + hi, 0.018)):
+            ring = [st.verts.new((x + r * math.cos(k * math.pi / 6), y + r * math.sin(k * math.pi / 6), z)) for k in range(12)]
+            if prev:
+                for k in range(12):
+                    st.faces.new((prev[k], prev[(k + 1) % 12], ring[(k + 1) % 12], ring[k])).smooth = True
+            prev = ring
+        st.faces.new(prev)
+        for z in (mid.z + lo * 0.5, mid.z + hi * 0.5):               # clamps round the post
+            for bx in ((-0.045, 0.045),):
+                c = [Vector((x, y, z)) + R * u + N * v for u, v in ((bx[0], -0.034), (bx[1], -0.034), (bx[1], 0.036), (bx[0], 0.036))]
+                a, b = [st.verts.new(q - Vector((0, 0, 0.02))) for q in c], [st.verts.new(q + Vector((0, 0, 0.02))) for q in c]
+                for k in range(4):
+                    st.faces.new((a[k], a[(k + 1) % 4], b[(k + 1) % 4], b[k]))
+                st.faces.new(b)
+                st.faces.new(a[::-1])
+        both = [(1, kind)] + ([(-1, "zone30_einde")] if kind == "zone30" else [])
+        for sg, img in both:
+            off = 0.040 if sg > 0 else -0.040
+            col = borden_tex.CELL[img]
+            w = max(p.x for p in out) - min(p.x for p in out)
+            h = hi - lo
+            if kind == "B6":                                          # its cell is square on the side length, the triangle in the middle
+                h = w
+            q = [mid + N * (off + sg * 0.004) + R * (sg * p.x) + Vector((0, 0, p.y)) for p in out]
+            f = fr.faces.new([fr.verts.new(v) for v in q])
+            for lp, p in zip(f.loops, out):
+                lp[uvl].uv = ((col + 0.5 + p.x / w * 0.99) / 8, 0.5 + p.y / h * 0.99)
+            if f.normal.dot(N) * sg < 0:
+                f.normal_flip()
+            back = [st.verts.new(v - N * (sg * 0.004)) for v in q]
+            edge = [st.verts.new(v) for v in q]
+            st.faces.new(back)
+            for k in range(len(q)):
+                st.faces.new((edge[k], edge[k - 1], back[k - 1], back[k]))
+    bmesh.ops.recalc_face_normals(st, faces=st.faces)
+    fr.normal_update()
+    bs.uv_world(st)
+    return [bs.mesh_obj("G3_palen", st, steel, coll), bs.mesh_obj("G3_borden", fr, front, coll)]
+
+
 def build(cell, coll, moss=False, seed=1):
     m = materials(moss)
-    zf = walk_z(cell["zones"])
+    zf = walk_z(cell["zones"], cell["dips"])
     out = []
+    # leftover land as in build_tile: asphalt yards in the business park, verge grass along the ring
+    rest = {"bedrijven": lambda: bs.lib("asfalt", "BT_erf", dirt=0.5, wear=0.4),
+            "ring": lambda: bs.lib("weiland", "Rand_gras")}.get(cell.get("district"), lambda: m["brick"])()
     flat = lambda rings: [(r, 0.0) for r in rings]  # noqa: E731
     out.append(surface("G3_klinkers", cell["brick"], BRICK, m["brick"], coll))
-    out.append(surface("G3_erf", flat(cell["rest"]), BRICK, m["brick"], coll))
-    out.append(surface("G3_asfalt", cell["asphalt"], ASPH, m["asphalt"], coll, depth=0.04))
+    out.append(surface("G3_erf", flat(cell["rest"]), BRICK, rest, coll))
+    # 0.65: the cracks of the 3 m scan came back every 3 m along the whole road
+    out.append(surface("G3_asfalt", cell["asphalt"], ASPH, m["asphalt"], coll, depth=0.04, scale=0.65))
+    out.append(surface("G3_fietsstrook", cell["red"], ASPH, m["red"], coll, depth=0.04, scale=0.65))
+    for on, z in ((1, ASPH), (0, BRICK)):                 # paint 5 mm over the road: asphalt, or shark teeth on brick
+        out.append(surface(f"G3_verf{on}", flat([[q] for q, h in cell["lines"] if h == on]), z + 0.005, m["paint"], coll))
+    if cell["signs"]:
+        out += signs(cell["signs"], coll)
     out.append(surface("G3_gras", flat(cell["grass"]), GRASS, m["grass"], coll, depth=0.06))
     out.append(surface("G3_stoep", cell["walk"], zf, m["tiles"], coll, depth=0.14, fine=zf))
     out.append(surface("G3_uitrit", cell["mid"], EXIT, m["tiles"], coll, depth=0.1))
     # kerbstone 13/15 x 25, 1 m long: 1.5 cm rounded edge on the road side; lines have the road on their left
-    P = [(0.0, -0.10), (0.004, 0.0), (0.012, 0.0), (0.024, 0.0), (0.13, 0.0), (0.13, -0.10)]
     P = [(0.0, -0.22), (0.0, -0.016), (0.004, -0.006), (0.013, 0.0), (0.13, 0.0), (0.13, -0.10)]
     out.append(stones("G3_band", [ln for ln, _ in cell["kerb"]], P, 1.0, m["kerb"], coll, z=zf, seed=seed))
     E = [(0.0, -0.10), (0.0, -0.008), (0.008, 0.0), (0.10, 0.0), (0.10, -0.10)]

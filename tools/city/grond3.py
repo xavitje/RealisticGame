@@ -26,6 +26,7 @@ from shapely.ops import linemerge, unary_union
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "city"))
+import markering  # noqa: E402
 ST = ROOT / "assets" / "street" / "stad2"
 RANK = dict(snelweg=4, ring=3, parallel=3, hoofdweg=3, kade=2, straat=2, woonerf=1)
 NEW_TOWN = ("tuinstad", "bedrijven", "haven")
@@ -209,9 +210,10 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     band = [(k, 1) for k in edge_lines(brick, asph)]
 
     def strip(lines, w):                # flat-ended, so nothing is cut beyond the last stone (w > 0 = left of the line)
-        return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2) for k in lines] or [Point(0, 0)])
+        # the plain buffer as well: single_sided fills the inside of a line that nearly closes
+        return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2).intersection(LineString(k).buffer(abs(w) + 0.05, join_style=2)) for k in lines] or [Point(0, 0)])
     return dict(C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
-                kerb=kerb, edging=edging, band=band,
+                kerb=kerb, edging=edging, band=band, asphalt_all=asph,
                 asphalt=asph.difference(strip([k for k, h in kerb if h], GUTTER_A - 0.01)),
                 brick=brick.difference(strip([k for k, h in kerb if not h], GUTTER_B - 0.01)).difference(strip([k for k, _ in band], BAND - 0.01)),
                 walk=P.difference(strip([k for k, _ in kerb], 0.01 - KERB)), lawn=G.difference(strip([k for k, _ in edging], 0.01 - EDGE)))
@@ -226,18 +228,25 @@ def main():
     tiles = load("street", "stad2", "tiles.json")
     frame = box(*map(float, a.box.split(","))) if a.box else None
     g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), None, frame)
+    markering.add(g)
+    g["asphalt"] = g["asphalt"].difference(g["red"])
     rr = lambda pts: [[round(x, 3), round(y, 3)] for x, y in pts]  # noqa: E731
     ring = lambda q: [rr(q.exterior.coords)] + [rr(i.coords) for i in q.interiors]  # noqa: E731
-    cells = {}
+    cells, hard = {}, prep(g["asphalt_all"])
+    tile_at = {(round(t["bounds"][0] / 100), round(t["bounds"][1] / 100)): k for k, t in tiles.items() if "bounds" in t}
     for k, t in tiles.items():
         if "bounds" not in t or (frame and not box(*t["bounds"]).intersects(frame)):
             continue
         tb = box(*t["bounds"])
-        c = cells[k] = {}
-        for name in ("asphalt", "brick", "walk"):
+        c = cells[k] = dict(district=t.get("district", ""))
+        for name in ("asphalt", "brick", "walk", "red"):
             c[name] = [(ring(h), round(ang, 4)) for h, ang in laid(g[name].intersection(tb), g["axes"])]
         c["mid"] = [(ring(h), round(ang, 4)) for e in g["exits"] for h, ang in laid(e["mid"].intersection(tb), g["axes"])]
         c["grass"], c["rest"] = ([ring(h) for h in parts(g[n].intersection(tb))] for n in ("lawn", "rest"))
+        mine = lambda q: k == tile_at.get((math.floor(q.centroid.x / 100), math.floor(q.centroid.y / 100)))  # noqa: E731, B023
+        c["lines"] = [(rr(q.exterior.coords), int(hard.contains(q.centroid))) for q in g["lines"] if mine(q)]      # paint and signs whole, in the tile of their middle
+        c["signs"] = [(round(x, 3), round(y, 3), round(a_, 4), kind) for x, y, a_, kind in g["signs"] if mine(Point(x, y))]
+        c["dips"] = [rr(q.exterior.coords) for q in g["dips"] if q.distance(tb) < 3]
         for name in ("kerb", "edging", "band"):
             c[name] = [(rr(s.coords), a) for ln, a in g[name] for s in parts(LineString(ln).intersection(tb), "LineString") if s.length > 0.1]
         for name in ("outer", "inner"):
@@ -246,6 +255,9 @@ def main():
     json.dump(cells, open(a.out, "w"))
     # keuring
     over = g["P"].intersection(g["C"]).area
+    seen = unary_union([g[n] for n in ("asphalt", "red", "brick", "walk", "lawn", "rest", "houses", "zones")])
+    holes = [q for q in parts(g["land"].difference(seen).buffer(-0.25, join_style=2)) if q.area > 0.3]
+    print("[grond3] holes:", [(round(q.centroid.x), round(q.centroid.y), round(q.area, 1)) for q in holes][:20], len(holes))
     assert over < 1.0, f"pavement on the road: {over:.1f} m2"
     assert g["C"].intersection(g["houses"]).area < 5.0 + 0.02 * g["C"].area / 1000, f"road through houses {g['C'].intersection(g['houses']).area:.0f} m2"
     print(f"[grond3] {len(cells)} tiles, {len(g['exits'])} raised exits, {len(g['flush'])} flush, kerb {sum(LineString(k).length for k, _ in g['kerb']) / 1000:.1f} km, "
