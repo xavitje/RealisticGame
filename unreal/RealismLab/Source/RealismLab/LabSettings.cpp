@@ -156,6 +156,8 @@ namespace
 		Q(TEXT("post"), TEXT("Post processing"), TEXT("Nabewerking"), 2, TEXT("Bloom, exposure and colour grading quality."), TEXT("Kwaliteit van gloed, belichting en kleurbewerking."));
 		Q(TEXT("shading"), TEXT("Materials"), TEXT("Materialen"), 1, TEXT("Detail in brick, skin, cloth and metal."), TEXT("Detail in baksteen, huid, stof en metaal."));
 		Q(TEXT("aa"), TEXT("Anti-aliasing"), TEXT("Anti-aliasing"), 1, TEXT("Smooths jagged edges."), TEXT("Maakt kartelranden glad."));
+		Opt(TEXT("clouds"), TEXT("Clouds"), TEXT("Wolken"), OO, 1, TEXT("Clouds with depth, and their shadows over the city."), TEXT("Wolken met diepte, en hun schaduw over de stad."));
+		Opt(TEXT("mist"), TEXT("Mist and light beams"), TEXT("Mist en lichtbundels"), OO, 1, TEXT("Haze around street lights, headlights and your torch at night."), TEXT("Waas rond lantaarns, koplampen en je lamp in het donker."));
 		Head(Graphics, TEXT("City life"), TEXT("Stadsleven"));
 		Opt(TEXT("crowd"), TEXT("Passers-by"), TEXT("Voorbijgangers"), {TEXT("Few"), TEXT("Weinig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Many"), TEXT("Veel")}, 2, TEXT("How many people walk the streets. Mostly uses the processor. Takes effect when the street loads again."), TEXT("Hoeveel mensen er over straat lopen. Kost vooral de processor. Gaat in als de wijk opnieuw laadt.")).Impact = 3;
 		Opt(TEXT("traffic"), TEXT("Traffic"), TEXT("Verkeer"), {TEXT("Quiet"), TEXT("Rustig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Busy"), TEXT("Druk")}, 1, TEXT("Cars and boats in the canals."), TEXT("Auto's en boten in de grachten.")).bLater = true;
@@ -484,8 +486,10 @@ void FLabSettings::ApplyLive()
 	if (GetInt(TEXT("dof")) == 0) SetCVar(TEXT("r.DepthOfFieldQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("chroma")) == 0) SetCVar(TEXT("r.SceneColorFringeQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("flare")) == 0) SetCVar(TEXT("r.LensFlareQuality"), 0, ECVF_SetByScalability);
+	if (GetInt(TEXT("mist")) == 0) SetCVar(TEXT("r.VolumetricFog"), 0, ECVF_SetByScalability);
 	const float Blur[] = {0.f, 0.2f, -1.f};       // -1: the post process volume's own amount
 	SetCVar(TEXT("r.MotionBlur.Amount"), Blur[FMath::Clamp(GetInt(TEXT("mblur")), 0, 2)], ECVF_SetByGameSetting);
+	SetCVar(TEXT("r.VolumetricCloud"), GetInt(TEXT("clouds")), ECVF_SetByGameSetting);
 	SetCVar(TEXT("r.FilmGrain"), GetInt(TEXT("grain")), ECVF_SetByGameSetting);
 	SetCVar(TEXT("r.Tonemapper.Sharpen"), Get(TEXT("sharp")) / 100.f, ECVF_SetByGameSetting);
 
