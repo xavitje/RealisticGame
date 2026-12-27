@@ -47,8 +47,8 @@ def main():
         o, e = a.get_actor_bounds(False)
         unreal.log_warning(f"[uitritten] {a.get_actor_label()} at {o.x / 100:.0f},{-o.y / 100:.0f} size {e.x / 50:.0f} x {e.y / 50:.0f} m, z to {(o.z + e.z) / 100:.2f}")
     unreal.EditorLoadingAndSavingUtils.save_packages(pkgs, False)
-    ext = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())) / "__ExternalActors__/Maps/Wereld"
-    disk = sum(TAG.encode() in q.read_bytes() for q in ext.rglob("*.uasset"))
+    content = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))
+    disk = sum((content / (p.get_name().replace("/Game/", "", 1) + ".uasset")).exists() for p in pkgs[len(gone):])
     assert disk == len(meshes), f"{disk} of {len(meshes)} on disk"
     unreal.log_warning(f"[uitritten] removed {len(gone)}, placed {len(meshes)}, on disk")
 
