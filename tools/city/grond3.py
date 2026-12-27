@@ -234,6 +234,16 @@ def main():
     ring = lambda q: [rr(q.exterior.coords)] + [rr(i.coords) for i in q.interiors]  # noqa: E731
     cells, hard = {}, prep(g["asphalt_all"])
     tile_at = {(round(t["bounds"][0] / 100), round(t["bounds"][1] / 100)): k for k, t in tiles.items() if "bounds" in t}
+    spot = lambda x, y: tile_at.get((math.floor(x / 100), math.floor(y / 100)))  # noqa: E731
+    paint, posts = {}, {}                                          # whole, in the tile of their middle
+    for q in g["lines"]:
+        m = q.centroid
+        paint.setdefault(spot(m.x, m.y), []).append((rr(q.exterior.coords), int(hard.contains(m))))
+    for x, y, a_, kind in g["signs"]:
+        posts.setdefault(spot(x, y), []).append((round(x, 3), round(y, 3), round(a_, 4), kind))
+    long = {n: [(LineString(ln), f) for ln, f in g[n]] for n in ("kerb", "edging", "band")}
+    long |= {n: [(LineString(ln), 0) for e in g["exits"] for ln in e[n]] for n in ("outer", "inner")}
+    find = {n: STRtree([ln for ln, _ in v]) for n, v in long.items()}
     for k, t in tiles.items():
         if "bounds" not in t or (frame and not box(*t["bounds"]).intersects(frame)):
             continue
@@ -243,14 +253,11 @@ def main():
             c[name] = [(ring(h), round(ang, 4)) for h, ang in laid(g[name].intersection(tb), g["axes"])]
         c["mid"] = [(ring(h), round(ang, 4)) for e in g["exits"] for h, ang in laid(e["mid"].intersection(tb), g["axes"])]
         c["grass"], c["rest"] = ([ring(h) for h in parts(g[n].intersection(tb))] for n in ("lawn", "rest"))
-        mine = lambda q: k == tile_at.get((math.floor(q.centroid.x / 100), math.floor(q.centroid.y / 100)))  # noqa: E731, B023
-        c["lines"] = [(rr(q.exterior.coords), int(hard.contains(q.centroid))) for q in g["lines"] if mine(q)]      # paint and signs whole, in the tile of their middle
-        c["signs"] = [(round(x, 3), round(y, 3), round(a_, 4), kind) for x, y, a_, kind in g["signs"] if mine(Point(x, y))]
+        c["lines"], c["signs"] = paint.get(k, []), posts.get(k, [])
         c["dips"] = [rr(q.exterior.coords) for q in g["dips"] if q.distance(tb) < 3]
-        for name in ("kerb", "edging", "band"):
-            c[name] = [(rr(s.coords), a) for ln, a in g[name] for s in parts(LineString(ln).intersection(tb), "LineString") if s.length > 0.1]
-        for name in ("outer", "inner"):
-            c[name] = [rr(s.coords) for e in g["exits"] for ln in e[name] for s in parts(LineString(ln).intersection(tb), "LineString") if s.length > 0.1]
+        for name, v in long.items():
+            cut = [(rr(s.coords), v[i][1]) for i in sorted(find[name].query(tb)) for s in parts(v[i][0].intersection(tb), "LineString") if s.length > 0.1]
+            c[name] = [ln for ln, _ in cut] if name in ("outer", "inner") else cut
         c["zones"] = [ring(q) for q in parts(g["zones"].intersection(tb.buffer(3)))]
     json.dump(cells, open(a.out, "w"))
     # keuring
