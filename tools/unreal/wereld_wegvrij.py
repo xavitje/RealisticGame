@@ -103,7 +103,7 @@ def main():
         return
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
-    pat, moved, stuck, wet, dirty = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0, []
+    pat, moved, stuck, wet, dirty = re.compile(r"^Stad2?_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0, []
     trees = [(a, a.get_actor_location()) for a in eas.get_all_level_actors() for g in [pat.match(a.get_actor_label())]
              if g and (not ONLY or g.group(1) in ONLY)]
     total, bad, spots = len(trees), [], []
