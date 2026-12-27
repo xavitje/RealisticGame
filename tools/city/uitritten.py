@@ -31,6 +31,7 @@ EXITS = {
     "nieuw2": ((-1550.0, -437.0), (-1550.0, -304.2), 12.0, 6.5, 0.3, 3.5, True, False),
 }
 IN, OVER, RISE = 4.0, 0.6, 22.0         # m: over the city asphalt, over the polder road, length of the slope
+FAR = {"snelweg": 10.0}                 # instead of OVER: the motorway crosses the seam at 40 degrees, its left lanes miss a corner
 
 
 def smooth(t):
@@ -41,7 +42,7 @@ def smooth(t):
 def stations(k):
     a, b, wa, wb, z, *_ = EXITS[k]
     n = math.dist(a, b)
-    ss = [-IN, 0.0, 2.0] + [2.0 + (n - RISE - 2.0) * i / 6 for i in range(1, 7)] + [n - RISE + RISE * i / 14 for i in range(1, 15)] + [n + OVER]
+    ss = [-IN, 0.0, 2.0] + [2.0 + (n - RISE - 2.0) * i / 6 for i in range(1, 7)] + [n - RISE + RISE * i / 14 for i in range(1, 15)] + [n + FAR.get(k, OVER)]
     out = []
     for s in ss:
         up = smooth((s - (n - RISE)) / RISE)
