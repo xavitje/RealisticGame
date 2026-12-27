@@ -182,6 +182,13 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     slivers = [q for q in parts(thin) if near_c.intersects(q) and near_s.intersects(q)]
     P = clean(unary_union([side] + slivers).difference(C).difference(zones).difference(water).intersection(land))
     G = clean(green.difference(P), 0.05)
+    # no crumbs of grass (Rafi 27-12): tips on street corners, strips under 1 m along a quay and lawns under 12 m2 are paved
+    whole = unary_union([q for q in parts(G) if q.area >= 12]) if not G.is_empty else G
+    wide_g = whole.buffer(-0.5).buffer(0.52, join_style=2)
+    crumbs = [q for q in parts(G.difference(wide_g)) if q.area > 1.0 or q.length > 4]
+    near_p = prep(unary_union([P, C]).buffer(0.06))
+    P = clean(unary_union([P] + [q.buffer(0.01) for q in crumbs if near_p.intersects(q)]).difference(C).difference(zones).difference(water).intersection(land))
+    G = clean(G.difference(unary_union(crumbs)).difference(P), 0.05)
     asph = clean(unary_union([r["g"] for r in roads if r["asphalt"]]).intersection(C).union(by[3]).union(by[4]).intersection(C))
     # a brick stub of a few metres between two asphalt roads (ring - parallel road) is asphalt as well; so are its round corners
     for biggest, touching in ((220, 2), (25, 1)):
@@ -258,15 +265,22 @@ def main():
     long = {n: [(LineString(ln), f) for ln, f in g[n]] for n in ("kerb", "edging", "band")}
     long |= {n: [(LineString(ln), 0) for e in g["exits"] for ln in e[n]] for n in ("outer", "inner")}
     find = {n: STRtree([ln for ln, _ in v]) for n, v in long.items()}
+    blocks = {}
+
+    def near_tile(n, tb):               # first the 500 m block: cutting every tile out of the whole city is slow
+        b = (n, tb.bounds[0] // 500, tb.bounds[1] // 500)
+        if b not in blocks:
+            blocks[b] = g[n].intersection(box(b[1] * 500 - 1, b[2] * 500 - 1, b[1] * 500 + 501, b[2] * 500 + 501))
+        return blocks[b].intersection(tb)
     for k, t in tiles.items():
         if "bounds" not in t or (frame and not box(*t["bounds"]).intersects(frame)):
             continue
         tb = box(*t["bounds"])
         c = cells[k] = dict(district=t.get("district", ""))
         for name in ("asphalt", "brick", "walk", "red"):
-            c[name] = [(ring(h), round(ang, 4)) for h, ang in laid(g[name].intersection(tb), g["axes"])]
+            c[name] = [(ring(h), round(ang, 4)) for h, ang in laid(near_tile(name, tb), g["axes"])]
         c["mid"] = [(ring(h), round(ang, 4)) for e in g["exits"] for h, ang in laid(e["mid"].intersection(tb), g["axes"])]
-        c["grass"], c["rest"] = ([ring(h) for h in parts(g[n].intersection(tb))] for n in ("lawn", "rest"))
+        c["grass"], c["rest"] = ([ring(h) for h in parts(near_tile(n, tb))] for n in ("lawn", "rest"))
         c["lines"], c["signs"] = paint.get(k, []), posts.get(k, [])
         c["dips"] = [rr(q.exterior.coords) for q in g["dips"] if q.distance(tb) < 3]
         for name, v in long.items():
