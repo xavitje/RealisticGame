@@ -2,7 +2,7 @@
 import SM_tile_<k>_grond, cut the old pavement, grass and road faces out of SM_tile_<k>, place Stad2_<k>_grond at the origin.
 
   LAB_KEYS=-6_-4,-5_-7 LAB_UEPROJ=D:/RealisticGame/unreal/RealismLab python tools/unreal/run_ue.py grond3 "Stoepen en straten" "wegen"
-      --timeout 1800 "--args=-EnablePlugins=Water,PCG,PCGGeometryScriptInterop -ExecutePythonScript=<repo>/tools/unreal/wereld_grond3.py"
+      --timeout 1800 "--args=-EnablePlugins=Water,PCG,PCGGeometryScriptInterop,GeometryScripting -ExecutePythonScript=<repo>/tools/unreal/wereld_grond3.py"
 No LAB_KEYS = every exported tile. A tile whose old ground is already gone is only re-imported (safe to run again).
 Undo: import the old tile FBX again (build_district.py, LAB_KEYS) and delete the actors tagged lab_grond3.
 Never run while another thread saves the Wereld.
@@ -35,24 +35,31 @@ def base(slot):
 
 def cut_old(sm, keep):
     """Delete the flat ground faces (all corners 3 cm under to 13 cm above the street) of the old tile mesh."""
+    assets, tri = unreal.GeometryScript_StaticMeshFunctions, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
+    slots = [str(m.material_slot_name) for m in sm.static_materials]
+    ids = [i for i, m in enumerate(slots) if base(m) in OLD - keep]
+    if not ids:
+        return 0
     dm = unreal.DynamicMesh()
-    dm, res = unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh(
-        sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(), unreal.GeometryScriptMeshReadLOD())
+    assets.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
+                                         unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
     b = sm.get_bounding_box()
-    dm, low = sel.select_mesh_elements_in_box(dm, unreal.Box(unreal.Vector(b.min.x - 1, b.min.y - 1, -3.0), unreal.Vector(b.max.x + 1, b.max.y + 1, 13.0)))
-    n = 0
-    ids = [i for i, s in enumerate(sm.static_materials) if base(s.material_slot_name) in OLD - keep]
-    both = None
-    for i in ids:
-        dm, one = sel.select_mesh_elements_by_material_id(dm, i)
-        both = one if both is None else sel.combine_mesh_selections(both, one, unreal.GeometryScriptCombineSelectionMode.ADD)
-    if both:
-        both = sel.combine_mesh_selections(both, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
-        dm, n = edits.delete_selected_triangles_from_mesh(dm, both)
+    _, low = sel.select_mesh_elements_in_box(dm, unreal.Box(unreal.Vector(b.min.x - 1, b.min.y - 1, -3.0), unreal.Vector(b.max.x + 1, b.max.y + 1, 13.0)), tri, False, 3)
+    _, old = sel.select_mesh_elements_by_material_id(dm, ids[0], tri)
+    for i in ids[1:]:
+        _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
+        _, old = sel.combine_mesh_selections(dm, old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
+    _, old = sel.combine_mesh_selections(dm, old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+    before = dm.get_triangle_count()
+    edits.delete_selected_triangles_from_mesh(dm, old)
+    n = before - dm.get_triangle_count()
     if n:
-        opt = unreal.GeometryScriptCopyMeshToAssetOptions()
-        opt.set_editor_property("emit_transaction", False)
-        unreal.GeometryScript_AssetUtils.copy_mesh_to_static_mesh(dm, sm, opt, unreal.GeometryScriptMeshWriteLOD())
+        o = unreal.GeometryScriptCopyMeshToAssetOptions()
+        for flag in ("enable_recompute_normals", "enable_recompute_tangents", "emit_transaction"):
+            o.set_editor_property(flag, False)
+        assets.copy_mesh_to_static_mesh(dm, sm, o, unreal.GeometryScriptMeshWriteLOD(), False)
+        assert [str(m.material_slot_name) for m in sm.static_materials] == slots, "material slots changed"
+        assert sm.get_editor_property("nanite_settings").enabled, "Nanite went off"
         eal.save_loaded_asset(sm, False)
     return n
 

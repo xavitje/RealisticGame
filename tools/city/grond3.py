@@ -163,33 +163,35 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
 
     # the carriageway with round corners (not where an exit runs through: there the kerb goes straight on)
     C0 = unary_union(list(by.values()))
-    C = C0
+    fillets, z03 = [], zones.buffer(0.3)
     keep_off = houses.buffer(FACADE, join_style=2)
     for k in (3, 2, 1):
         R = RADIUS[k]
         base = unary_union([by[j] for j in by if j >= k])
         for f in parts(base.buffer(R, quad_segs=12).buffer(-R, quad_segs=12).difference(base.buffer(0.01))):
-            if 0.15 < f.area < R * R * 0.6 and not (exits and f.intersects(zones.buffer(0.3))):
-                C = C.union(f.buffer(0.02).difference(keep_off))
+            if 0.15 < f.area < R * R * 0.6 and not (exits and f.intersects(z03)):
+                fillets.append(f.buffer(0.02))
+    C = C0.union(unary_union(fillets).difference(keep_off)) if fillets else C0
     C = clean(C.intersection(land).difference(water.buffer(0.02)).difference(zones))
 
     # pavement: what it was, plus the slivers of grass and brick between it and the road
     left = land.difference(side).difference(C).difference(zones).difference(houses)
     green = grass0.difference(side).difference(C).difference(zones)
     thin = left.difference(left.buffer(-SLIVER / 2, join_style=2).buffer(SLIVER / 2 + 0.02, join_style=2))
-    near_c, near_s = C.buffer(0.06), side.buffer(0.06)
-    slivers = [q for q in parts(thin) if q.intersects(near_c) and q.intersects(near_s)]
+    near_c, near_s = prep(C.buffer(0.06)), prep(side.buffer(0.06))
+    slivers = [q for q in parts(thin) if near_c.intersects(q) and near_s.intersects(q)]
     P = clean(unary_union([side] + slivers).difference(C).difference(zones).difference(water).intersection(land))
     G = clean(green.difference(P), 0.05)
     asph = clean(unary_union([r["g"] for r in roads if r["asphalt"]]).intersection(C).union(by[3]).union(by[4]).intersection(C))
-    # a brick stub of a few metres between two asphalt roads (ring - parallel road) is asphalt as well
-    for q in parts(C.difference(asph)):
-        if q.area < 220 and q.buffer(0.1).intersection(asph).area > 0 and len(parts(q.buffer(0.1).intersection(asph))) >= 2:
-            asph = asph.union(q.buffer(0.02).intersection(C))
-    # round corners on asphalt roads belong to the asphalt
-    for q in parts(C.difference(asph)):
-        if q.area < 25 and q.buffer(0.05).intersection(asph).area > 0:
-            asph = asph.union(q.buffer(0.02).intersection(C))
+    # a brick stub of a few metres between two asphalt roads (ring - parallel road) is asphalt as well; so are its round corners
+    for biggest, touching in ((220, 2), (25, 1)):
+        more = []
+        for q in parts(C.difference(asph)):
+            if q.area < biggest:
+                near = q.buffer(0.1)
+                if len(parts(near.intersection(shapely.clip_by_rect(asph, *near.bounds)))) >= touching:
+                    more.append(q.buffer(0.02))
+        asph = asph.union(unary_union(more).intersection(C)) if more else asph
     asph = clean(asph)
     brick = clean(C.difference(asph))
     rest = clean(land.difference(C).difference(P).difference(G).difference(zones).difference(houses.buffer(-0.3)))
@@ -197,11 +199,13 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     axes = sorted(((ln, r["w"], a, -r["rank"] - r["w"] / 100) for r in roads for ln, a in runs(r["ln"])), key=lambda a: a[3])
     ex = []
     for e in exits:
-        z, H = e["zone"], e["H"]
+        z = e["zone"]
+        near = box(*z.buffer(9).bounds)                       # only the streets round this exit: the whole network is slow
+        H, Cn = near.intersection(e["H"]), near.intersection(C)
         inner = z.difference(H.buffer(EXIT_W - BLOCK, join_style=2))
         outer = z.intersection(H.buffer(BLOCK, join_style=2))
         ex.append(dict(mid=z.difference(inner).difference(outer),
-                       outer=edge_lines(z, H), inner=edge_lines(z, C.difference(H.buffer(0.5)))))
+                       outer=edge_lines(z, H), inner=edge_lines(z, Cn.difference(H.buffer(0.5)))))
     # the surfaces make room for the kerb, gutter, edging and band that are swept along their edges
     wide = prep(asph.buffer(0.05))
     on_asphalt = lambda k: int(wide.contains(LineString(k).interpolate(0.5, normalized=True)))  # noqa: E731
@@ -228,8 +232,10 @@ def main():
     tiles = load("street", "stad2", "tiles.json")
     frame = box(*map(float, a.box.split(","))) if a.box else None
     g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), None, frame)
-    markering.add(g)
+    markering.add(g, [p for t in tiles.values() for p in t.get("added_lamps", [])])
     g["asphalt"] = g["asphalt"].difference(g["red"])
+    extra = g["C"].difference(unary_union([r["g"] for r in g["roads"]]).buffer(0.02))     # for wegvrij.py: lamps and trees keep off these too
+    corners = [q for q in parts(extra) if q.area > 0.05] + [q.buffer(0.3, join_style=2) for q in g["dips"]]
     rr = lambda pts: [[round(x, 3), round(y, 3)] for x, y in pts]  # noqa: E731
     ring = lambda q: [rr(q.exterior.coords)] + [rr(i.coords) for i in q.interiors]  # noqa: E731
     cells, hard = {}, prep(g["asphalt_all"])
@@ -260,6 +266,7 @@ def main():
             c[name] = [ln for ln, _ in cut] if name in ("outer", "inner") else cut
         c["zones"] = [ring(q) for q in parts(g["zones"].intersection(tb.buffer(3)))]
     json.dump(cells, open(a.out, "w"))
+    pathlib.Path(a.out).with_name("hoeken.json").write_text(json.dumps([rr(q.exterior.coords) for q in corners]))
     # keuring
     over = g["P"].intersection(g["C"]).area
     seen = unary_union([g[n] for n in ("asphalt", "red", "brick", "walk", "lawn", "rest", "houses", "zones")])

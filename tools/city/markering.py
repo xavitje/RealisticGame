@@ -10,6 +10,7 @@ import math
 from shapely import STRtree
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
+from shapely.prepared import prep
 
 LANE, LINE = 1.7, 0.10
 ZEBRA, ZEBRA_EVERY = 4.0, 140.0
@@ -44,17 +45,19 @@ def crossings(ln, H):
     return out
 
 
-def add(g):
+def add(g, lamps=()):
     C, P, asph, houses = g["C"], g["P"], g["asphalt_all"], g["houses"]
     roads = [r for r in g["roads"] if r["rank"] < 4]
     main = [r for r in roads if r["rank"] == 3]
     lines, red, dips, signs = [], [], [], []
-    solid = unary_union([houses, C]) if not C.is_empty else houses
-    stand = [Point(0, 0).buffer(0)]
+    road_in = prep(C.buffer(-0.1))
+    solid = unary_union([houses, C, g["zones"]])
+    stand, posts = [], STRtree([Point(p) for p in lamps] or [Point(1e9, 1e9)])          # a sign stands 1 m from any other post
 
     def sign(x, y, face, kind):
         p = Point(x, y)
-        if solid.distance(p) < 0.35 or min((p.distance(q) for q in stand), default=9) < 1.0 or not g["land"].contains(p):
+        if solid.distance(p) < 0.35 or min((p.distance(q) for q in stand), default=9) < 1.0 or \
+                len(posts.query(p, predicate="dwithin", distance=1.0)) or not g["land"].contains(p):
             return False
         stand.append(p)
         signs.append((x, y, math.atan2(face[1], face[0]), kind))
@@ -91,7 +94,7 @@ def add(g):
             for i in range(k):
                 b = -(0.45 + i * 1.0)
                 tri = Polygon([(q.x + n[0] * c + right[0] * d, q.y + n[1] * c + right[1] * d) for c, d in ((0.45, b), (0.45, b - 0.5), (0.95, b - 0.25))])
-                if C.buffer(-0.1).contains(tri):
+                if road_in.contains(tri):
                     lines.append(tri)
         if r["rank"] == 3 or (r["district"] in ("bedrijven", "haven")):
             for off in (1.0, 1.4, 1.9):
