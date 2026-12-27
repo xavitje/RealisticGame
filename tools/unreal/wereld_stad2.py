@@ -83,7 +83,7 @@ def main():
     keys = groups[GROUP] + [f"rand_{side}" for side in RAND.get(GROUP, "")
                             if (ROOT / "unreal" / "export" / "stad2" / f"tile_rand_{side}.json").exists()]
     if os.environ.get("LAB_KEYS"):      # test tiles first (Rafi 03-12): only these keys, own buildings stay put
-        every = {k for g in groups.values() for k in g}     # test tiles of several districts in one run (09-12)
+        every = {k for g in groups.values() for k in g} | {"museumplein"}     # test tiles of several districts in one run (09-12)
         keys = [k for k in os.environ["LAB_KEYS"].split(",") if k in every]
     exp = ROOT / "unreal" / "export" / "stad2"
     assert bwc.les.load_level(MAP), f"cannot load {MAP}"
@@ -127,6 +127,11 @@ def main():
                 n_f += suf == "_float"
                 got = True
         n_any += got     # 11-12: water-only harbour tiles have only a _float layer, no main mesh
+        if t.get("props"):       # museumplein: the statue (a museum prop that is already in the project)
+            for a in eas.get_all_level_actors():
+                if f"lab_props_{k}" in [str(x) for x in a.tags]:
+                    eas.destroy_actor(a)
+            bgc.museum_extras(eas, dict(props=t["props"]), tag=f"lab_props_{k}", far=True)
         for i, tr in enumerate(t["trees"]):
             tm = unreal.load_asset(f"/Game/Lab/Meshes/SM_tree_{tr['proto']}")
             if tm:

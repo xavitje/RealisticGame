@@ -28,6 +28,7 @@ WATER = (-711.0, 86.0, 115.5)                       # the canal head: nothing ea
 LANES = [((-760.0, 34.0), (-760.0, 154.8)), ((-760.0, 90.0), (-704.8, 82.9)), ((-760.0, 125.0), (-700.0, 116.8)),
          ((-787.0, 66.9), (-760.0, 60.0)), ((-783.5, 108.3), (-760.0, 101.0))]
 LANE_W = 6.4
+TILES = ("-8_0", "-8_1", "-7_0", "-7_1")            # the city tiles under it: build_tile.py clears the square there
 TILT = math.radians(-8.0)                           # the square's own direction
 POND = (-737.0, -731.0, 38.0, 74.0)                 # x0, x1, y0, y1
 FOUNTAIN = (-734.0, 105.0)
@@ -431,6 +432,23 @@ def build(coll, rng, trees=None):
                 p = a + d * (5.0 + i * 2.4) + s * nrm
                 if p.x < WATER[0] - 2 and not near_lane(p.x, p.y, 0.3):
                     sp.bollard(f"MP_paal{a.y:.0f}_{i}_{s}", (p.x, p.y, Z), m["pmats"], coll)
+
+
+def clear(objects):
+    """A city tile's own lamps, posts, dressing, bikes and weeds on the square go: the square brings its own."""
+    bpy.context.view_layer.update()                  # new objects still have matrix_world = identity
+    gone = []
+    for o in list(objects):
+        if o.parent or not (o.get("prop") or o.get("dun") or o.name.split("_")[0] in ("Lamp", "Post", "Dress", "Bike")):
+            continue
+        p = o.matrix_world.translation
+        if o.type == "MESH" and len(o.data.vertices):
+            p = sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+        if pl.inside(p, SQUARE):
+            gone += [o, *o.children_recursive]
+    for o in gone:
+        bpy.data.objects.remove(o)
+    return len(gone)
 
 
 def check():

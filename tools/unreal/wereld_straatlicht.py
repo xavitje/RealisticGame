@@ -34,6 +34,12 @@ sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
 SDL = unreal.SubobjectDataBlueprintFunctionLibrary
 
 
+def in_poly(p, poly):
+    x, y = p[:2]
+    return sum((a[1] > y) != (b[1] > y) and x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
+               for a, b in zip(poly, poly[1:] + poly[:1])) % 2 == 1
+
+
 def shop_points(scene, tile, done):
     """Light spots behind the shop windows of the tile's buildings (fronts of type winkel), as straatlicht.py."""
     out = []
@@ -128,12 +134,20 @@ def main():
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
     gone = 0
+    only = set(filter(None, os.environ.get("LAB_KEYS", "").split(",")))      # just these tiles (27-12)
     for a in eas.get_all_level_actors():
-        if TAG in [str(t) for t in a.tags]:
+        if TAG in [str(t) for t in a.tags] and (not only or a.get_actor_label()[len("Straatlicht_"):] in only):
             eas.destroy_actor(a)
             gone += 1
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
     scene = json.loads((ROOT / "assets" / "street" / "stad2" / "scene.json").read_text(encoding="utf-8"))
+    mpf = ROOT / "unreal" / "export" / "stad2" / "tile_museumplein.json"      # its lamps replace the plan's on the square
+    if mpf.exists():
+        mp = json.loads(mpf.read_text(encoding="utf-8"))
+        for t in tiles.values():
+            for key in ("lamps", "added_lamps"):
+                t[key] = [p for p in t[key] if not in_poly(p, mp["square"])]
+        tiles["museumplein"] = dict(lamps=mp["lamps"], added_lamps=[], buildings=[])
     mat, cyl = glow_material(), unreal.load_asset("/Engine/BasicShapes/Cylinder")
     seen, done = set(), set()
     n_a = n_l = n_s = 0
@@ -141,7 +155,7 @@ def main():
         lamps = [tuple(p) for p in t["lamps"] + t["added_lamps"] if tuple(p) not in seen]
         seen.update(lamps)
         shops = shop_points(scene, t, done)
-        if not lamps and not shops:
+        if (not lamps and not shops) or (only and k not in only):
             continue
         pts = lamps + shops
         cx, cy = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)

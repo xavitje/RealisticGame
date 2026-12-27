@@ -689,6 +689,13 @@ void ULabPlayerComponent::HoldOnFloor(ACharacter* C)
 		return;
 	}
 	NextFloorCheck = Now + 0.2;
+	if (Cast<ALabCar>(C->GetAttachParentActor()))
+	{
+		// Rafi 26-12: over the hole in the N201 this let go of him in his seat: he "fell" into the water and out again, and that gave
+		// him his own eyes back, inside the car. The car has its own floor check
+		bHeldNoFloor = false;
+		return;
+	}
 	UCharacterMovementComponent* M = C->GetCharacterMovement();
 	if (!M || M->MovementMode == MOVE_Flying)     // flying (the -LabRoute walk) needs no floor
 	{

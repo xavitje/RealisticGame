@@ -558,6 +558,10 @@ def main():
         for o in set(bpy.data.objects) - before:    # furniture in tile_<k>_props (own material budget), paving stays
             if not o.name.startswith(("PL_plein", "PL_band", "PL_hardsteen")):
                 o["prop"] = True
+    import museumplein as mp              # Rafi 26-12: the Museumplein is its own pseudo tile (museumplein_ue.py)
+    if a.name == "stad2" and a.tile in mp.TILES:
+        print(f"[tile] museumplein: {mp.clear(bpy.context.scene.objects)} tile props off the square", flush=True)
+        trees[:] = [t for t in trees if not plein.inside(t, mp.SQUARE)]
     t_build = time.time() - t0
 
     if a.save:

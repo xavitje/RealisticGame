@@ -54,7 +54,7 @@ def main():
     species = sorted(street)
     park = [s for s in PARK if s in protos] or list(protos)
     keys = os.environ.get("LAB_KEYS", "")
-    pat = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom(\d+)$")
+    pat = re.compile(r"^Stad2_(-?\d+_-?\d+|museumplein)_boom(\d+)$")
     district, tj = {}, {}
     revert = os.environ.get("LAB_REVERT") == "1"
     n, per, fails = 0, {}, []
@@ -89,7 +89,7 @@ def main():
         if district[k] in MIXED:
             s = park[h % len(park)]
         else:   # one species per street tile, variants mixed (salt s0: test tiles -9_0 linde, 1_5 and -2_-8 iep)
-            sp = street[species[zlib.crc32(f"s0:{k}".encode()) % len(species)]]
+            sp = street[tj[k].get("species") or species[zlib.crc32(f"s0:{k}".encode()) % len(species)]]
             s = sp[h % len(sp)]
         sm, sink = protos[s]
         loc, rot = bl.ue(tr["pos"]), a.get_actor_rotation()
@@ -103,6 +103,8 @@ def main():
         b.tags = tags
         b.set_editor_property("is_spatially_loaded", True)
         sc = 0.85 + 0.3 * ((h >> 8) % 1000) / 1000.0
+        if tr.get("height"):                     # Museumplein: young limes, the height of the approved render
+            sc = tr["height"] * 100.0 / (sm.get_bounding_box().max.z - sm.get_bounding_box().min.z)
         b.set_actor_scale3d(unreal.Vector(sc, sc, sc))
         n += 1
         per[s] = per.get(s, 0) + 1
