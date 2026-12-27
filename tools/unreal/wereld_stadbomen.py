@@ -20,10 +20,11 @@ import zlib
 import unreal
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "unreal"))
+sys.path[:0] = [str(ROOT / "tools" / "unreal"), str(ROOT / "tools" / "city")]
 os.environ["LAB_NO_AUTORUN"] = os.environ["LAB_WORLD_LIB"] = "1"     # import build_level/build_world_city as libraries only
 import build_level as bl          # noqa: E402
 import build_world_city as bwc    # noqa: E402
+import wegvrij  # noqa: E402
 
 G = "/Game/PolderTegels"
 PEXP = ROOT / "unreal" / "export" / "polder"
@@ -92,7 +93,10 @@ def main():
             sp = street[tj[k].get("species") or species[zlib.crc32(f"s0:{k}".encode()) % len(species)]]
             s = sp[h % len(sp)]
         sm, sink = protos[s]
-        loc, rot = bl.ue(tr["pos"]), a.get_actor_rotation()
+        x, y, z = tr["pos"]                       # 27-12: older tile jsons have trees on the asphalt
+        if k != "museumplein":
+            x, y = wegvrij.free(x, y, wegvrij.TREE) or (x, y)
+        loc, rot = bl.ue((x, y, z)), a.get_actor_rotation()
         loc.z -= sink * 100.0                    # the root flare in the soil (polder2.SINK, m -> cm), from the json spot
         b = eas.spawn_actor_from_object(sm, loc, rot)
         if not b:                                # 11-12: a spawn can fail; keep the old tree then, never lose a spot

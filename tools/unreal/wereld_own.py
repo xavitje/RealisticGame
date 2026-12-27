@@ -48,22 +48,27 @@ def shop(w, props, yaw):
 
 def main():
     info = json.loads((ROOT / "unreal" / "export" / NAME / f"{NAME}.json").read_text(encoding="utf-8"))
-    sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}")
-    assert sm, f"/Game/Stad/Meshes/SM_{NAME} not imported (import_basis.py with LAB_BUILDING={NAME})"
+    mesh = info.get("mesh", NAME)                  # a second shop with the same mesh (tools/buildings/winkel_kopie.py)
+    x, y, z, yaw = info.get("mesh_at", (0.0, 0.0, 0.0, 0.0))
+    spot = bwc.bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw)
+    sm = unreal.load_asset(f"/Game/Stad/Meshes/SM_{mesh}")
+    assert sm, f"/Game/Stad/Meshes/SM_{mesh} not imported (import_basis.py with LAB_BUILDING={mesh})"
     gone = 0
     for a in eas.get_all_level_actors():
         lab = a.get_actor_label()
         # also the building's doors, lamps, props and exposure volumes from an earlier district build (tag lab_stad,
         # labels <Name>_* / <name>_exposure_*; 13-12: 7 doors + 188 actors + 2 volumes of the museum)
+        if any(str(t).startswith("lab_own_") and str(t) != TAG for t in a.tags):
+            continue                               # another own building's (Supermarkt_* is not Supermarkt_nb_*)
         if lab == NAME.capitalize() or lab.startswith(NAME.capitalize() + "_") or lab.startswith(NAME + "_exposure") \
                 or a.actor_has_tag(TAG) or lab in REMOVE:
             eas.destroy_actor(a)
             gone += 1
-    a = bwc.mark(eas.spawn_actor_from_object(sm, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), NAME.capitalize())
+    a = bwc.mark(eas.spawn_actor_from_object(sm, *spot), NAME.capitalize())
     a.tags = list(a.tags) + [TAG]
-    glass = unreal.load_asset(f"/Game/Stad/Meshes/SM_{NAME}_glas") if f"{NAME}_glas" in info.get("triangles", {}) else None
+    glass = unreal.load_asset(f"/Game/Stad/Meshes/SM_{mesh}_glas") if f"{mesh}_glas" in info.get("triangles", {}) else None
     if glass:
-        g = bwc.mark(eas.spawn_actor_from_object(glass, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0)), f"{NAME.capitalize()}_glas")
+        g = bwc.mark(eas.spawn_actor_from_object(glass, *spot), f"{NAME.capitalize()}_glas")
         g.tags = list(g.tags) + [TAG]
     bgc.museum_extras(eas, info, tag=TAG, far=True)            # props + lamps
     for k, r in enumerate(info.get("exposure_rooms", [])):

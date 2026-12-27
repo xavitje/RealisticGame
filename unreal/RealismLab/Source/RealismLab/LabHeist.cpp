@@ -497,6 +497,15 @@ void ALabHeistState::Tick(float DeltaSeconds)
 					LC->SetVisibility(bNight);
 				}
 			}
+			else if (It->ActorHasTag(TEXT("lab_own_parkeergarage")))
+			{
+				// Rafi 27-12: tubes bright enough to see from a sunny street were a white blaze from a night street (EV 2)
+				if (ULightComponent* LC = It->FindComponentByClass<ULightComponent>())
+				{
+					const float Full = DayLumens.FindOrAdd(LC, LC->Intensity);
+					LC->SetIntensity(LogLerp(Full, Full / 14.f));
+				}
+			}
 		}
 		DarkRooms(bNight && CVarDarkRooms.GetValueOnGameThread());
 	}

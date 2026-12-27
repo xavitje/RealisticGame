@@ -8,7 +8,7 @@ import json
 import math
 import pathlib
 
-from shapely import STRtree
+from shapely import STRtree, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
@@ -41,12 +41,16 @@ def built_roads():
     wet = wet.difference(unary_union([LineString(r["line"]).buffer(r["width"] / 2 + 1.5, cap_style="square") for r in decks]))
     # a sliver of water along a quay is no gap in the road
     wet = MultiPolygon([p for p in getattr(wet.buffer(-1.0).buffer(1.0), "geoms", [wet]) if p.area > 20])
-    return [(r, lines(LineString(r["line"]).difference(wet))) for r in plan["roads"] + wijk["roads"] if len(r["line"]) > 1], wet
+    # the Wijk's streets run on in its data past its own ground, where the city plan built houses and the Museumplein over them
+    over = unary_union([outer(b["poly"]) for b in plan["blocks"] + plan["buildings"] + plan["squares"]])
+    return [(r, lines(LineString(r["line"]).difference(wet.union(over) if own else wet)))
+            for own, rs in ((False, plan["roads"]), (True, wijk["roads"])) for r in rs if len(r["line"]) > 1], wet
 
 
 def graph():
     roads, wet = built_roads()
     segs = [(g.simplify(0.4), r["kind"] in FAST) for r, gs in roads if r["kind"] in CAR for g in gs]
+    half = [0.0 if r["kind"] == "snelweg" else r["width"] / 2 + 3.0 for r, gs in roads if r["kind"] in CAR for g in gs]
     # a side street stops at the other road's edge: carry it on to that road's middle
     tree, links = STRtree([s for s, _ in segs]), []
     for i, (s, _) in enumerate(segs):
@@ -61,11 +65,18 @@ def graph():
                 link = LineString([end, o.interpolate(o.project(p))])
                 if not link.intersects(wet):
                     links.append(link)
+            for j in tree.query(p.buffer(12.0)):      # it also opens onto every other road whose asphalt it touches
+                o, d = segs[j][0], segs[j][0].distance(p)
+                if j != i and 0.01 < d < half[j] and not (best and j == best[1]):
+                    link = LineString([end, o.interpolate(o.project(p))])
+                    if not link.intersects(wet):
+                        links.append(link)
     fast = unary_union([s for s, f in segs if f]).buffer(0.5)
     ids, edges = {}, set()
     # 2 % further than the middle: exactly on the line would miss it by a rounding error
     over = [LineString([a, (a[0] + 1.02 * (b[0] - a[0]), a[1] + 1.02 * (b[1] - a[1]))]) for a, b in (k.coords for k in links)]
-    noded = unary_union([s for s, _ in segs] + over)
+    # on a 0.1 m grid: 27-12 a street ending 2 mm short of the N201 was not joined to it, the route drove past it
+    noded = union_all([s for s, _ in segs] + over, grid_size=0.1)
     for g in noded.geoms:
         pts = [ids.setdefault((round(x), round(y)), len(ids)) for x, y in g.coords]
         edges |= {(min(a, b), max(a, b)) for a, b in zip(pts, pts[1:]) if a != b}
