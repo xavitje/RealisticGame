@@ -28,6 +28,7 @@ WATER = (-711.0, 86.0, 115.5)                       # the canal head: nothing ea
 LANES = [((-760.0, 34.0), (-760.0, 154.8)), ((-760.0, 90.0), (-704.8, 82.9)), ((-760.0, 125.0), (-700.0, 116.8)),
          ((-787.0, 66.9), (-760.0, 60.0)), ((-783.5, 108.3), (-760.0, 101.0))]
 LANE_W = 6.4
+RAMP = 1.8                                          # m, from the square down to the street
 TILES = ("-8_0", "-8_1", "-7_0", "-7_1")            # the city tiles under it: build_tile.py clears the square there
 TILT = math.radians(-8.0)                           # the square's own direction
 POND = (-737.0, -731.0, 38.0, 74.0)                 # x0, x1, y0, y1
@@ -101,13 +102,16 @@ def terras(name, cx, cy, w, d, look, rgb, m, coll, rng):
 # ---------------------------------------------------------------------------- ground
 def ground(coll, m):
     pl.poly_face("MP_plein", SQUARE, Z, m["keper"], coll)
-    for (a, b), n in zip(LANES, range(9)):
+    slope = bmesh.new()
+    for (a, b), n in zip([lane_on_square(L, slope) for L in LANES], range(9)):
         bm = bmesh.new()
         pl.strip(bm, a, b, LANE_W, Z + 0.002 + n * 0.0004)
         bs.uv_world(bm)
         bs.mesh_obj(f"MP_rijloper{n}", bm, m["rijloper"], coll)
     bm = bmesh.new()
-    for a, b in LANES:                               # a bluestone band along both sides of every lane
+    bs.uv_world(slope)
+    bs.mesh_obj("MP_rijloper_helling", slope, m["rijloper"], coll)
+    for a, b in [lane_on_square(L) for L in LANES]:  # a bluestone band along both sides of every lane
         a, b = Vector(a), Vector(b)
         d = (b - a).normalized()
         nrm = Vector((-d.y, d.x)) * (LANE_W / 2 + 0.2)
@@ -150,6 +154,35 @@ def ground(coll, m):
             f.normal_flip()
     bs.uv_world(bm)
     bs.mesh_obj("MP_rand", bm, m["graniet"], coll)
+
+
+def lane_on_square(lane, slope=None):
+    """The lane cut off on the square's edge; into slope: a ramp from there to the street, which lies 13 cm lower (Rafi 27-12:
+    the lanes ended in a step, with their bands sticking out over the road)."""
+    ends = [Vector(p) for p in lane]
+    for i in (0, 1):
+        p, away = ends[i], (ends[i] - ends[1 - i]).normalized()
+        for a, b in zip(SQUARE, SQUARE[1:] + SQUARE[:1]):
+            a, b = Vector(a), Vector(b)
+            e = (b - a).normalized()
+            out = Vector((e.y, -e.x))
+            if out.dot(a - Vector((sum(q[0] for q in SQUARE) / 4, sum(q[1] for q in SQUARE) / 4))) < 0:
+                out = -out
+            if abs((p - a).dot(out)) > 3.0 or away.dot(out) < 0.5 or not 0 < (p - a).dot(e) < (b - a).length:
+                continue
+            ends[i] = p + away * ((a - p).dot(out) / away.dot(out))
+            if slope:
+                w = (LANE_W / 2 + 0.4) / abs(away.dot(out))
+                top = [ends[i] - e * w, ends[i] + e * w]
+                low = [top[0] + out * RAMP - e * 0.5, top[1] + out * RAMP + e * 0.5]
+                v = [slope.verts.new((*q, z)) for q, z in ((top[0], Z + 0.004), (top[1], Z + 0.004), (low[1], 0.004), (low[0], 0.004),
+                                                           (top[0] - e * 0.5, 0.004), (top[1] + e * 0.5, 0.004))]
+                for f in ((v[0], v[1], v[2], v[3]), (v[0], v[3], v[4]), (v[1], v[5], v[2])):
+                    f = slope.faces.new(f)
+                    f.normal_update()
+                    if f.normal.z < 0:
+                        f.normal_flip()
+    return tuple(ends[0]), tuple(ends[1])
 
 
 def near_lane_one(p, lane):

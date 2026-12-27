@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "tools" / "district"))
 import dress  # noqa: E402  (stad v2: nieuwbouw rows + street dressing)
 import tile_guard  # noqa: E402
 import winkels  # noqa: E402  (tools/facade: the shop types)
+import wegvrij  # noqa: E402
 
 
 # stad stap 3: the city's plots carry a front type (tools/city/city_scene.py); the Wijk's 3DBAG fronts have none
@@ -510,7 +511,8 @@ def main():
     for x, y in tile["added_trees"]:
         if rng.random() < 0.22:
             continue
-        trees.append((x + rng.uniform(-1.2, 1.2), y + rng.uniform(-1.2, 1.2)))
+        t = (x + rng.uniform(-1.2, 1.2), y + rng.uniform(-1.2, 1.2))
+        trees.append((wegvrij.free(*t, wegvrij.TREE) or (x, y)) if a.name == "stad2" else t)      # 27-12: shaken onto the asphalt
     trees = brs.keep_off_water(trees, wet)
     if tile["water"]:
         area = sum(abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(r[0], r[0][1:] + r[0][:1]))) / 2 for r in tile["water"])
