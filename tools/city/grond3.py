@@ -45,9 +45,15 @@ def parts(g, kind="Polygon"):
     return [q for q in getattr(g, "geoms", [g]) if q.geom_type == kind and not q.is_empty]
 
 
+def grow(g, d, **kw):
+    """buffer() with the outline and every hole on its own: GEOS 3.13.1 sometimes fills the hole of a whole road loop."""
+    solid = lambda ring, by: shapely.make_valid(Polygon(ring).buffer(by, **kw), method="structure", keep_collapsed=False)  # noqa: E731
+    return unary_union([solid(q.exterior, d).difference(unary_union([solid(h, -d) for h in q.interiors])) for q in parts(g)])
+
+
 def clean(g, eps=0.02):
     """Without hairs and pinholes from many booleans."""
-    return unary_union([q for q in parts(g.buffer(-eps, join_style=2).buffer(eps, join_style=2)) if q.area > 0.05])
+    return unary_union([q for q in parts(grow(grow(g, -eps, join_style=2), eps, join_style=2)) if q.area > 0.05])
 
 
 def runs(line, turn=8.0):
@@ -171,29 +177,30 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     # the carriageway with round corners (not where an exit runs through: there the kerb goes straight on)
     C0 = unary_union(list(by.values()))
     fillets, z03 = [], zones.buffer(0.3)
-    keep_off = houses.buffer(FACADE, join_style=2)
+    keep_off = houses.buffer(FACADE)                     # round: a sharp corner bit a notch out of the kerb
     for k in (3, 2, 1):
         R = RADIUS[k]
         base = unary_union([by[j] for j in by if j >= k])
-        for f in parts(base.buffer(R, quad_segs=12).buffer(-R, quad_segs=12).difference(base.buffer(0.01))):
+        full = grow(grow(base, R, quad_segs=12), -R, quad_segs=12)
+        for f in parts(full.difference(grow(base, 0.01))):
             if 0.15 < f.area < R * R * 0.6 and not (exits and f.intersects(z03)):
-                fillets.append(f.buffer(0.02))
+                fillets.append(f.buffer(0.02).intersection(full))    # not past the arc: that left a step in the kerb at both ends
     C = C0.union(unary_union(fillets).difference(keep_off)) if fillets else C0
     C = clean(C.intersection(land).difference(water.buffer(0.02)).difference(zones))
 
     # pavement: what it was, plus the slivers of grass and brick between it and the road
     left = land.difference(side).difference(C).difference(zones).difference(houses)
     green = grass0.difference(side).difference(C).difference(zones)
-    thin = left.difference(left.buffer(-SLIVER / 2, join_style=2).buffer(SLIVER / 2 + 0.02, join_style=2))
-    near_c, near_s = prep(C.buffer(0.06)), prep(side.buffer(0.06))
+    thin = left.difference(grow(grow(left, -SLIVER / 2, join_style=2), SLIVER / 2 + 0.02, join_style=2))
+    near_c, near_s = prep(grow(C, 0.06)), prep(grow(side, 0.06))
     slivers = [q for q in parts(thin) if near_c.intersects(q) and near_s.intersects(q)]
     P = clean(unary_union([side] + slivers).difference(C).difference(zones).difference(water).intersection(land))
     G = clean(green.difference(P), 0.05)
     # no crumbs of grass (Rafi 27-12): tips on street corners, strips under 1 m along a quay and lawns under 12 m2 are paved
     whole = unary_union([q for q in parts(G) if q.area >= 12]) if not G.is_empty else G
-    wide_g = whole.buffer(-0.5).buffer(0.52, join_style=2)
+    wide_g = grow(grow(whole, -0.5), 0.52, join_style=2)
     crumbs = [q for q in parts(G.difference(wide_g)) if q.area > 1.0 or q.length > 4]
-    near_p = prep(unary_union([P, C]).buffer(0.06))
+    near_p = prep(grow(unary_union([P, C]), 0.06))
     P = clean(unary_union([P] + [q.buffer(0.01) for q in crumbs if near_p.intersects(q)]).difference(C).difference(zones).difference(water).intersection(land))
     G = clean(G.difference(unary_union(crumbs)).difference(P), 0.05)
     asph = clean(unary_union([r["g"] for r in roads if r["asphalt"]]).intersection(C).union(by[3]).union(by[4]).intersection(C))

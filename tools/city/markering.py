@@ -50,7 +50,7 @@ def add(g, lamps=()):
     roads = [r for r in g["roads"] if r["rank"] < 4]
     main = [r for r in roads if r["rank"] == 3]
     lines, red, dips, signs = [], [], [], []
-    road_in = prep(C.buffer(-0.1))
+    road_in = prep(C)
     solid = unary_union([houses, C, g["zones"]])
     stand, posts = [], STRtree([Point(p) for p in lamps] or [Point(1e9, 1e9)])          # a sign stands 1 m from any other post
 
@@ -94,7 +94,7 @@ def add(g, lamps=()):
             for i in range(k):
                 b = -(0.45 + i * 1.0)
                 tri = Polygon([(q.x + n[0] * c + right[0] * d, q.y + n[1] * c + right[1] * d) for c, d in ((0.45, b), (0.45, b - 0.5), (0.95, b - 0.25))])
-                if road_in.contains(tri):
+                if road_in.contains(tri.buffer(0.1)):
                     lines.append(tri)
         if r["rank"] == 3 or (r["district"] in ("bedrijven", "haven")):
             for off in (1.0, 1.4, 1.9):
@@ -197,5 +197,5 @@ def add(g, lamps=()):
     g.update(lines=lines, red=red, dips=dips, signs=signs)
     # keuring: no sign on the road or in a house, no paint next to the asphalt
     tree = STRtree([Point(s[:2]) for s in signs]) if signs else None
-    assert tree is None or not len(tree.query(C.buffer(0.25), predicate="intersects")), "a sign on the road"
+    assert tree is None or not len(tree.query(C, predicate="dwithin", distance=0.25)), "a sign on the road"
     return g

@@ -107,12 +107,13 @@ def stations(pts, step):
             keep.append(p)
     if len(keep) < 2:
         return []
-    # corners of more than 20 degrees and the ends are fixed; in between the stones run evenly over the bends
+    # corners of more than 20 degrees, the ends and where a straight (a leg over 1.5 m) meets a bend are fixed; in between the stones run evenly over the bends
     fix = [0]
     for i in range(1, len(keep) - 1):
         a0 = math.atan2(keep[i][1] - keep[i - 1][1], keep[i][0] - keep[i - 1][0])
         a1 = math.atan2(keep[i + 1][1] - keep[i][1], keep[i + 1][0] - keep[i][0])
-        if abs((a1 - a0 + math.pi) % (2 * math.pi) - math.pi) > math.radians(20):
+        if abs((a1 - a0 + math.pi) % (2 * math.pi) - math.pi) > math.radians(20) or \
+                max(math.dist(keep[i], keep[i - 1]), math.dist(keep[i], keep[i + 1])) > 1.5:
             fix.append(i)
     fix.append(len(keep) - 1)
     pos = []
