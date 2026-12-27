@@ -1,0 +1,257 @@
+"""Rafi 27-12 ("alle wegovergangen moeten kloppen, gras mooi in lijn"): the ground of the stad2 city as real Dutch streets.
+
+  python tools/city/grond3.py [--box x0,y0,x1,y1]     -> assets/street/stad2/grond3.json   (needs shapely)
+  tools/district/grond3_mesh.py builds the meshes from it (own mesh per tile, apart from the houses).
+
+What the old ground (city_scene2 + build_tile: flat polygons of pavement, grass and asphalt) lacked, and this makes:
+  - the leftover sliver between pavement and road was grass on nearly every street: it is pavement now, up to the kerb
+  - kerbs (13/15 x 25 concrete kerbstone), a gutter course, a low edging where grass meets a road
+  - round corners at junctions (closing of the carriageway: 3-4 m in the city, 8 m on main roads)
+  - a side street that meets a road of a higher class crosses the main road's pavement over a raised exit
+    (uitritconstructie, CROW: 0.5 m sloping blocks on both sides, 8 cm high, slope 1:6): that settles who gives way
+    and hides the change from brick to asphalt; where there is no pavement, brick and asphalt meet on a flush concrete band
+  - bricks and tiles laid along the street instead of along the world axes
+"""
+import argparse
+import json
+import math
+import pathlib
+import sys
+
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.prepared import prep
+from shapely.ops import linemerge, unary_union
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "city"))
+ST = ROOT / "assets" / "street" / "stad2"
+RANK = dict(snelweg=4, ring=3, parallel=3, hoofdweg=3, kade=2, straat=2, woonerf=1)
+NEW_TOWN = ("tuinstad", "bedrijven", "haven")
+RADIUS = {3: 8.0, 2: 4.0, 1: 3.0}
+EXIT_W, BLOCK = 3.0, 0.5          # the raised exit: 0.5 m blocks, 2 m pavement, 0.5 m blocks
+SLIVER = 1.7                      # m: grass narrower than this along a pavement is pavement
+KERB, GUTTER_A, GUTTER_B, EDGE, BAND = 0.13, 0.20, 0.31, 0.10, 0.20    # m: kerb, concrete / brick gutter, edging, flush band
+FACADE = 1.2                      # m of pavement a round corner leaves in front of a house
+
+
+def polys(items):
+    return [Polygon(p[0], p[1:]).buffer(0) for p in items or [] if p and len(p[0]) > 3]
+
+
+def parts(g, kind="Polygon"):
+    return [q for q in getattr(g, "geoms", [g]) if q.geom_type == kind and not q.is_empty]
+
+
+def clean(g, eps=0.02):
+    """Without hairs and pinholes from many booleans."""
+    return unary_union([q for q in parts(g.buffer(-eps, join_style=2).buffer(eps, join_style=2)) if q.area > 0.05])
+
+
+def runs(line, turn=8.0):
+    """The road axis as (nearly) straight runs: [(LineString, angle)]."""
+    pts, out = list(line.coords), []
+    cur = [pts[0], pts[1]]
+    for p in pts[2:]:
+        a0 = math.atan2(cur[-1][1] - cur[0][1], cur[-1][0] - cur[0][0])
+        a1 = math.atan2(p[1] - cur[-1][1], p[0] - cur[-1][0])
+        if abs((a1 - a0 + math.pi) % (2 * math.pi) - math.pi) > math.radians(turn):
+            out.append(cur)
+            cur = [cur[-1], p]
+        else:
+            cur.append(p)
+    out.append(cur)
+    return [(LineString(c), math.atan2(c[-1][1] - c[0][1], c[-1][0] - c[0][0])) for c in out]
+
+
+def laid(area, axes):
+    """Split a paved area over the street axes it lies along: [(polygon, angle)]. The first (highest) road wins a junction."""
+    out, tree = [], STRtree([a[0] for a in axes])
+    for q in parts(area):
+        near = sorted(tree.query(q.buffer(12.0)), key=lambda i: axes[i][3])
+        rest = q
+        for i in near:
+            ln, w, ang, _ = axes[i]
+            zone = ln.buffer(w / 2 + 7.0, cap_style="square")
+            hit = rest.intersection(zone)
+            if hit.area < 0.5:
+                continue
+            out += [(h, ang) for h in parts(hit)]
+            rest = rest.difference(zone)
+            if rest.is_empty:
+                break
+        if near and not rest.is_empty:
+            best = min(near, key=lambda i: axes[i][0].distance(rest))
+            out += [(h, axes[best][2]) for h in parts(rest)]
+        elif not rest.is_empty:
+            out += [(h, 0.0) for h in parts(rest)]
+    return out
+
+
+def edge_lines(area, other, near=0.03, shortest=0.25):
+    """The boundary of area where it touches other, as polylines with area on their LEFT."""
+    if area.is_empty or other.is_empty:
+        return []
+    ln = area.boundary.intersection(other.buffer(near))
+    ln = linemerge(ln) if ln.geom_type == "MultiLineString" else ln
+    out = []
+    for s in parts(ln, "LineString"):
+        s = s.simplify(0.01)
+        if s.length < shortest:
+            continue
+        c = list(s.coords)                                    # the buffer leaves a hook of `near` round a corner at the ends
+        while len(c) > 2 and math.dist(c[0], c[1]) < near * 2:
+            c = c[1:]
+        while len(c) > 2 and math.dist(c[-1], c[-2]) < near * 2:
+            c = c[:-1]
+        s = LineString(c)
+        a, b = s.interpolate(s.length / 2 - 0.05), s.interpolate(s.length / 2 + 0.05)
+        d = a.distance(b) or 1
+        left = Point((a.x + b.x) / 2 - (b.y - a.y) / d * 0.05, (a.y + b.y) / 2 + (b.x - a.x) / d * 0.05)
+        out.append(list(s.coords) if area.contains(left) else list(s.coords)[::-1])
+    return out
+
+
+def build(plan, tiles, scene, wijk_scene, frame=None):
+    cut = frame or box(-2500, -2500, 2500, 2500)
+
+    def layer(name):
+        return unary_union([q for t in tiles.values() if "bounds" in t and box(*t["bounds"]).intersects(cut) for q in polys(t.get(name))])
+    land, side, grass0, water = (layer(n) for n in ("land", "sidewalks", "grass", "water"))
+    foot = [Polygon([p[:2] for p in r]).buffer(0) for b in scene["buildings"] for r in b["roof"] if len(r) > 2]
+    for r in scene["rows"]:
+        (ax, ay), (bx, by) = r["a"], r["b"]
+        L = math.dist(r["a"], r["b"])
+        ix, iy = -(by - ay) / L * r["depth"], (bx - ax) / L * r["depth"]
+        foot.append(Polygon([(ax, ay), (bx, by), (bx + ix, by + iy), (ax + ix, ay + iy)]).buffer(0))
+    houses = unary_union([q for q in foot if q.intersects(cut)])
+    dist = [(d["id"], Polygon(d["poly"][0]) if isinstance(d["poly"][0][0], (list, tuple)) else Polygon(d["poly"])) for d in plan["districts"]]
+
+    roads = []
+    for r in plan["roads"]:
+        if len(r["line"]) < 2 or not LineString(r["line"]).buffer(20).intersects(cut):
+            continue
+        ln = LineString(r["line"])
+        mid = ln.interpolate(0.5, normalized=True)
+        d = min(dist, key=lambda x: x[1].distance(mid))[0]
+        rank = RANK[r["kind"]]
+        roads.append(dict(ln=ln, w=r["width"], rank=rank, kind=r["kind"], district=d, asphalt=rank >= 3 or (r["kind"] != "woonerf" and d in NEW_TOWN),
+                          g=ln.buffer(r["width"] / 2, cap_style="flat", join_style="round")))
+    by = {k: unary_union([r["g"] for r in roads if r["rank"] == k]).intersection(land) for k in (4, 3, 2, 1)}
+
+    # raised exits: the lower road where it leaves the edge of a higher one, if a pavement runs on at both sides of it
+    exits, flush, taken = [], [], Polygon()
+    for lo, hi in ((2, 3), (1, 3), (1, 2)):
+        H = unary_union([by[k] for k in by if k >= hi])
+        ring = H.buffer(EXIT_W, join_style=2).difference(H)
+        for q in parts(by[lo].intersection(ring).difference(taken.buffer(0.2))):
+            if q.area < 8:
+                continue
+            H_edge = q.buffer(0.02).intersection(H.boundary)
+            if H_edge.length < 3:
+                continue
+            walk = [w for w in parts(side.intersection(q.buffer(1.8))) if w.area > 0.8]
+            sides = {(w.representative_point().distance(Point(H_edge.interpolate(0) if H_edge.geom_type == "LineString" else H_edge.geoms[0].interpolate(0))) < H_edge.length / 2) for w in walk}
+            if len(walk) >= 2 and len(sides) == 2:
+                exits.append(dict(zone=q, H=H))
+                taken = taken.union(q)
+            else:
+                flush.append(q)
+    zones = unary_union([e["zone"] for e in exits]) if exits else Polygon()
+
+    # the carriageway with round corners (not where an exit runs through: there the kerb goes straight on)
+    C0 = unary_union(list(by.values()))
+    C = C0
+    keep_off = houses.buffer(FACADE, join_style=2)
+    for k in (3, 2, 1):
+        R = RADIUS[k]
+        base = unary_union([by[j] for j in by if j >= k])
+        for f in parts(base.buffer(R, quad_segs=12).buffer(-R, quad_segs=12).difference(base.buffer(0.01))):
+            if 0.15 < f.area < R * R * 0.6 and not (exits and f.intersects(zones.buffer(0.3))):
+                C = C.union(f.buffer(0.02).difference(keep_off))
+    C = clean(C.intersection(land).difference(water.buffer(0.02)).difference(zones))
+
+    # pavement: what it was, plus the slivers of grass and brick between it and the road
+    left = land.difference(side).difference(C).difference(zones).difference(houses)
+    green = grass0.difference(side).difference(C).difference(zones)
+    thin = left.difference(left.buffer(-SLIVER / 2, join_style=2).buffer(SLIVER / 2 + 0.02, join_style=2))
+    near_c, near_s = C.buffer(0.06), side.buffer(0.06)
+    slivers = [q for q in parts(thin) if q.intersects(near_c) and q.intersects(near_s)]
+    P = clean(unary_union([side] + slivers).difference(C).difference(zones).difference(water).intersection(land))
+    G = clean(green.difference(P), 0.05)
+    asph = clean(unary_union([r["g"] for r in roads if r["asphalt"]]).intersection(C).union(by[3]).union(by[4]).intersection(C))
+    # a brick stub of a few metres between two asphalt roads (ring - parallel road) is asphalt as well
+    for q in parts(C.difference(asph)):
+        if q.area < 220 and q.buffer(0.1).intersection(asph).area > 0 and len(parts(q.buffer(0.1).intersection(asph))) >= 2:
+            asph = asph.union(q.buffer(0.02).intersection(C))
+    # round corners on asphalt roads belong to the asphalt
+    for q in parts(C.difference(asph)):
+        if q.area < 25 and q.buffer(0.05).intersection(asph).area > 0:
+            asph = asph.union(q.buffer(0.02).intersection(C))
+    asph = clean(asph)
+    brick = clean(C.difference(asph))
+    rest = clean(land.difference(C).difference(P).difference(G).difference(zones).difference(houses.buffer(-0.3)))
+
+    axes = sorted(((ln, r["w"], a, -r["rank"] - r["w"] / 100) for r in roads for ln, a in runs(r["ln"])), key=lambda a: a[3])
+    ex = []
+    for e in exits:
+        z, H = e["zone"], e["H"]
+        inner = z.difference(H.buffer(EXIT_W - BLOCK, join_style=2))
+        outer = z.intersection(H.buffer(BLOCK, join_style=2))
+        ex.append(dict(mid=z.difference(inner).difference(outer),
+                       outer=edge_lines(z, H), inner=edge_lines(z, C.difference(H.buffer(0.5)))))
+    # the surfaces make room for the kerb, gutter, edging and band that are swept along their edges
+    wide = prep(asph.buffer(0.05))
+    on_asphalt = lambda k: int(wide.contains(LineString(k).interpolate(0.5, normalized=True)))  # noqa: E731
+    kerb = [(k, on_asphalt(k)) for k in edge_lines(C, P)]
+    edging = [(k, on_asphalt(k)) for k in edge_lines(C, G)]
+    band = [(k, 1) for k in edge_lines(brick, asph)]
+
+    def strip(lines, w):                # flat-ended, so nothing is cut beyond the last stone (w > 0 = left of the line)
+        return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2) for k in lines] or [Point(0, 0)])
+    return dict(C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
+                kerb=kerb, edging=edging, band=band,
+                asphalt=asph.difference(strip([k for k, h in kerb if h], GUTTER_A - 0.01)),
+                brick=brick.difference(strip([k for k, h in kerb if not h], GUTTER_B - 0.01)).difference(strip([k for k, _ in band], BAND - 0.01)),
+                walk=P.difference(strip([k for k, _ in kerb], 0.01 - KERB)), lawn=G.difference(strip([k for k, _ in edging], 0.01 - EDGE)))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--box")
+    ap.add_argument("--out", default=str(ST / "grond3.json"))
+    a = ap.parse_args()
+    load = lambda *p: json.loads(ROOT.joinpath("assets", *p).read_text(encoding="utf-8"))  # noqa: E731
+    tiles = load("street", "stad2", "tiles.json")
+    frame = box(*map(float, a.box.split(","))) if a.box else None
+    g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), None, frame)
+    rr = lambda pts: [[round(x, 3), round(y, 3)] for x, y in pts]  # noqa: E731
+    ring = lambda q: [rr(q.exterior.coords)] + [rr(i.coords) for i in q.interiors]  # noqa: E731
+    cells = {}
+    for k, t in tiles.items():
+        if "bounds" not in t or (frame and not box(*t["bounds"]).intersects(frame)):
+            continue
+        tb = box(*t["bounds"])
+        c = cells[k] = {}
+        for name in ("asphalt", "brick", "walk"):
+            c[name] = [(ring(h), round(ang, 4)) for h, ang in laid(g[name].intersection(tb), g["axes"])]
+        c["mid"] = [(ring(h), round(ang, 4)) for e in g["exits"] for h, ang in laid(e["mid"].intersection(tb), g["axes"])]
+        c["grass"], c["rest"] = ([ring(h) for h in parts(g[n].intersection(tb))] for n in ("lawn", "rest"))
+        for name in ("kerb", "edging", "band"):
+            c[name] = [(rr(s.coords), a) for ln, a in g[name] for s in parts(LineString(ln).intersection(tb), "LineString") if s.length > 0.1]
+        for name in ("outer", "inner"):
+            c[name] = [rr(s.coords) for e in g["exits"] for ln in e[name] for s in parts(LineString(ln).intersection(tb), "LineString") if s.length > 0.1]
+        c["zones"] = [ring(q) for q in parts(g["zones"].intersection(tb.buffer(3)))]
+    json.dump(cells, open(a.out, "w"))
+    # keuring
+    over = g["P"].intersection(g["C"]).area
+    assert over < 1.0, f"pavement on the road: {over:.1f} m2"
+    assert g["C"].intersection(g["houses"]).area < 5.0 + 0.02 * g["C"].area / 1000, f"road through houses {g['C'].intersection(g['houses']).area:.0f} m2"
+    print(f"[grond3] {len(cells)} tiles, {len(g['exits'])} raised exits, {len(g['flush'])} flush, kerb {sum(LineString(k).length for k, _ in g['kerb']) / 1000:.1f} km, "
+          f"edging {sum(LineString(k).length for k, _ in g['edging']) / 1000:.1f} km, band {len(g['band'])}")
+    return g
+
+
+if __name__ == "__main__":
+    main()
