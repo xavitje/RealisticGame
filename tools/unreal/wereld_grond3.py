@@ -35,7 +35,7 @@ def base(slot):
 
 def cut_old(sm, keep):
     """Delete the flat ground faces (all corners 3 cm under to 13 cm above the street) of the old tile mesh."""
-    assets, tri = unreal.GeometryScript_StaticMeshFunctions, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
+    assets, tri = unreal.GeometryScript_AssetUtils, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
     slots = [str(m.material_slot_name) for m in sm.static_materials]
     ids = [i for i, m in enumerate(slots) if base(m) in OLD - keep]
     if not ids:
@@ -48,8 +48,8 @@ def cut_old(sm, keep):
     _, old = sel.select_mesh_elements_by_material_id(dm, ids[0], tri)
     for i in ids[1:]:
         _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
-        _, old = sel.combine_mesh_selections(dm, old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
-    _, old = sel.combine_mesh_selections(dm, old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+        old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
+    old = sel.combine_mesh_selections(old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
     before = dm.get_triangle_count()
     edits.delete_selected_triangles_from_mesh(dm, old)
     n = before - dm.get_triangle_count()
