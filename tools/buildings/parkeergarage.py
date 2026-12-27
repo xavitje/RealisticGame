@@ -362,7 +362,7 @@ def export(b, pr):
     # inside it is lit by the tubes: a fixed exposure like a lamp-lit room (EV 9.5 as the museum's staff entrance);
     # the open roof deck stays outside the zone and keeps the street's daylight exposure
     zt = LEVELS[-1] - SLAB
-    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=8.0, ev100_min=4.0)]   # by night the lamps burn 14x lower (LabHeist.cpp), the camera follows.  7.5: at 9.5 the deck was near black in -game (07-12)
+    info["exposure_rooms"] = [dict(name="binnen", centre=city((L / 2, DP / 2, zt / 2)), size=[L, DP, zt], ev100=8.0, ev100_min=4.0)]   # by night the lamps burn 14x lower and this goes down with them (LabHeist.cpp).  7.5: at 9.5 the deck was near black in -game (07-12)
     pr.for_unreal(out)
     (out / "parkeergarage.json").write_text(json.dumps(info, indent=1, default=str), encoding="utf-8")
     print(f"[parkeergarage] export: {info['triangles']} triangles, {len(used)} materials", flush=True)

@@ -1,6 +1,7 @@
 """Several Wereld scripts in one editor session: loading the whole map takes ~10 minutes each time.
   LAB_KETEN=wereld_stad2,wereld_stadbomen,... python tools/unreal/run_ue.py keten "Keten" "x" --timeout 5400
       "--args=-ExecutePythonScript=<repo>/tools/unreal/wereld_keten.py"
+An item NAME=value sets that variable for the scripts after it ("LAB_KEYS=": all tiles again).
 The map is loaded once; the scripts' own load and quit calls do nothing. A script that fails stops the chain (nothing after it runs)."""
 import os
 import pathlib
@@ -40,6 +41,9 @@ _lib = unreal.SystemLibrary
 unreal.SystemLibrary = _Lib()
 try:
     for name in os.environ["LAB_KETEN"].split(","):
+        if "=" in name:
+            os.environ.update([name.split("=", 1)])
+            continue
         runpy.run_path(str(HERE / f"{name}.py"), run_name="__main__")
         unreal.log_warning(f"[keten] {name} done")
 except BaseException:

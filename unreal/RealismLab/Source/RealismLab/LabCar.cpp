@@ -519,7 +519,18 @@ void ALabCar::Tick(float Dt)
 	{
 		FRotator Look = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
 		Look.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
+		// Rafi 27-12, "rijden is nog steeds niet soepel": the camera stayed where the mouse had left it, so every corner had to be
+		// steered twice. After a second without mouse it swings back behind the car (not in reverse)
+		const float Ahead = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Body->GetForwardVector());
+		LookIdle = Look.Equals(LookWas, 0.01f) ? LookIdle + Dt : 0.f;
+		if (LookIdle > 1.f && Ahead > 200.f)
+		{
+			const float Ease = FMath::GetMappedRangeValueClamped(FVector2D(200.f, 1200.f), FVector2D(0.8f, 3.f), Ahead) * FMath::Min(1.f, LookIdle - 1.f);
+			Look = FMath::RInterpTo(Look, FRotator(-8.f, Body->GetForwardVector().Rotation().Yaw, 0.f), Dt, Ease);
+		}
 		LocalPC->SetControlRotation(Look);
+		LookWas = LocalPC->GetControlRotation();
+		LookWas.Pitch = FMath::Clamp(FRotator::NormalizeAxis(LookWas.Pitch), -70.f, 8.f);
 		Arm->SetWorldRotation(Look);
 		if (!HasAuthority())
 		{
@@ -678,6 +689,13 @@ void ALabCar::Tick(float Dt)
 	if (HasAuthority() && Body->IsSimulatingPhysics())
 	{
 		InWater(Dt);
+	}
+	static const bool bTrace = FParse::Param(FCommandLine::Get(), TEXT("LabCarTrace"));      // tests: every frame, to measure judder
+	if (bTrace && LocalPC.IsValid())
+	{
+		const FVector L = GetActorLocation(), C = Cam->GetComponentLocation();
+		UE_LOG(LogTemp, Warning, TEXT("[trace] %.4f %.5f %.1f %.1f %.2f %.1f %.1f %.2f %.2f %.2f %.2f %.1f"), GetWorld()->GetTimeSeconds(), Dt, L.X, L.Y, L.Z,
+			C.X, C.Y, C.Z, GetActorRotation().Yaw, GetActorRotation().Pitch, Cam->GetComponentRotation().Yaw, Speed);
 	}
 	static const bool bLog = FParse::Param(FCommandLine::Get(), TEXT("LabCarLog"));      // tests: once a second in the log
 	if (bLog && FMath::FloorToInt(GetWorld()->GetTimeSeconds()) != FMath::FloorToInt(GetWorld()->GetTimeSeconds() - Dt))

@@ -3,7 +3,7 @@ meshes: their triangles are moved (or deleted) in the asset itself, so 250 tiles
 Idempotent: a post that has gone from its old spot is skipped.
   python tools/unreal/run_ue.py wegvrij "Wereld weg vrij" "palen en bomen" --timeout 7200
       "--args=-EnablePlugins=GeometryScripting -ExecutePythonScript=<repo>/tools/unreal/wereld_wegvrij.py"
-LAB_KEYS=<k,k>: only these tiles. LAB_TREES=0: only the posts. Then wereld_straatlicht.py (the lights)."""
+LAB_KEYS=<k,k>: only these tiles. LAB_TREES=0: only the posts, LAB_LAMPS=0: only the trees. Then wereld_straatlicht.py (the lights)."""
 import json
 import os
 import pathlib
@@ -20,7 +20,7 @@ import build_world_city as bwc  # noqa: E402
 import wegvrij  # noqa: E402
 
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-GS_A = unreal.GeometryScript_StaticMeshFunctions
+GS_A = unreal.GeometryScript_AssetUtils
 GS_S = unreal.GeometryScript_MeshSelection
 GS_T = unreal.GeometryScript_MeshTransforms
 GS_E = unreal.GeometryScript_MeshEdits
@@ -35,8 +35,8 @@ def lamps(key, moves):
     pole = [i for i, m in enumerate(sm.static_materials)
             if "Prop_pole" in slots[i] or (m.material_interface and "Prop_pole" in m.material_interface.get_name())]
     if not pole:
-        unreal.log_warning(f"[wegvrij] {key}: no pole material in {slots[:8]}")
-        return None
+        unreal.log_warning(f"[wegvrij] {key}: no pole material, everything inside the post's box counts; slots {slots}")
+        pole = list(range(len(slots)))
     dm = unreal.DynamicMesh()
     GS_A.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
                                        unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
@@ -45,21 +45,23 @@ def lamps(key, moves):
     _, metal = GS_S.select_mesh_elements_by_material_id(dm, pole[0], tri)
     for i in pole[1:]:
         _, more = GS_S.select_mesh_elements_by_material_id(dm, i, tri)
-        _, metal = GS_S.combine_mesh_selections(dm, metal, more, unreal.GeometryScriptCombineSelectionMode.ADD)
+        metal = GS_S.combine_mesh_selections(metal, more, unreal.GeometryScriptCombineSelectionMode.ADD)
     gone = None
     for (x, y), to in moves:
         c = unreal.Vector(x * 100, -y * 100, 0)
         box = unreal.Box(c - unreal.Vector(32, 32, 10), c + unreal.Vector(32, 32, 520))
         _, near = GS_S.select_mesh_elements_in_box(dm, box, tri, False, 3)
-        _, post = GS_S.combine_mesh_selections(dm, metal, near, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+        post = GS_S.combine_mesh_selections(metal, near, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
         n = GS_S.get_mesh_selection_info(post)[1]
+        if ONLY:
+            unreal.log_warning(f"[wegvrij] {key} ({x}, {y}) -> {to}: {n} triangles")
         if n < 100:
             continue
         done += 1
         if to:
             GS_T.translate_mesh_selection(dm, post, unreal.Vector((to[0] - x) * 100, -(to[1] - y) * 100, 0))
         else:       # delete at the end: the ids in the other selections stay valid
-            gone = post if gone is None else GS_S.combine_mesh_selections(dm, gone, post, unreal.GeometryScriptCombineSelectionMode.ADD)[1]
+            gone = post if gone is None else GS_S.combine_mesh_selections(gone, post, unreal.GeometryScriptCombineSelectionMode.ADD)
     if not done:
         return 0
     if gone is not None:
@@ -78,7 +80,8 @@ def lamps(key, moves):
 
 
 def main():
-    moves = {k: v for k, v in json.loads((wegvrij.OUT / "lamp_moves.json").read_text(encoding="utf-8")).items() if not ONLY or k in ONLY}
+    moves = {k: v for k, v in json.loads((wegvrij.OUT / "lamp_moves.json").read_text(encoding="utf-8")).items() 
+             if (not ONLY or k in ONLY) and os.environ.get("LAB_LAMPS") != "0"}
     t0, n, missing = time.time(), 0, []
     for i, (k, m) in enumerate(moves.items()):
         r = lamps(k, m)
