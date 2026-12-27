@@ -80,6 +80,7 @@ static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 
 static TAutoConsoleVariable<float> CVarStars(TEXT("lab.Stars"), 2.f, TEXT("Brightness of the stars"));
 static TAutoConsoleVariable<float> CVarMoon(TEXT("lab.Moon"), 6.f, TEXT("Brightness of the moon"));
 static TAutoConsoleVariable<float> CVarNightClouds(TEXT("lab.NightClouds"), 6.f, TEXT("How much brighter moonlit clouds are than real ones, like lab.NightSky"));
+static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), 99.f, TEXT("Layout_GlobalCoverage of the engine's cloud material, higher = more cloud (99 = the material's own)"));
 static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 6.f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
 static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.15f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
 
@@ -299,6 +300,11 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 			{
 				Clouds->SetLayerBottomAltitude(1.5f);      // km: Dutch fair-weather cumulus
 				Clouds->SetLayerHeight(3.f);
+				if (Clouds->Material)
+				{
+					CloudMat = UMaterialInstanceDynamic::Create(Clouds->Material, this);
+					Clouds->SetMaterial(CloudMat);
+				}
 			}
 		}
 		if (Light)
@@ -345,6 +351,10 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 			Light->CloudScatteredLuminanceScale = Glow;
 			Light->MarkRenderStateDirty();
 		}
+	}
+	if (CloudMat && CVarCloudCover.GetValueOnGameThread() < 99.f)
+	{
+		CloudMat->SetScalarParameterValue(TEXT("Layout_GlobalCoverage"), CVarCloudCover.GetValueOnGameThread());
 	}
 	if (Dome.IsValid())
 	{

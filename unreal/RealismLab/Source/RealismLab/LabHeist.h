@@ -147,6 +147,7 @@ private:
 	TWeakObjectPtr<class UExponentialHeightFogComponent> Fog;
 	TWeakObjectPtr<class AStaticMeshActor> Dome;       // night only: stars and moon
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> DomeMat;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> CloudMat;
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;
