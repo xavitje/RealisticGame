@@ -40,8 +40,10 @@ def main():
         objs.append(gm.surface("G3_onder", [(r, 0.0) for r in tiles[k]["land"]], -0.06, bpy.data.materials["Real_asphalt"], coll))
         lo, hi = tiles[k]["bounds"][:2], tiles[k]["bounds"][2:]
         for o in objs:                                          # keuring: nothing outside the tile, nothing at a strange height
+            top = 3.5 if o.name in ("G3_palen", "G3_borden") else 0.2
+            slack = 4 if o.name.startswith("G3_verf") else 0.8        # a line belongs to the tile of its middle
             for v in o.data.vertices:
-                assert lo[0] - 0.8 < v.co.x < hi[0] + 0.8 and lo[1] - 0.8 < v.co.y < hi[1] + 0.8 and -0.5 < v.co.z < 0.2, (k, o.name, tuple(v.co))
+                assert lo[0] - slack < v.co.x < hi[0] + slack and lo[1] - slack < v.co.y < hi[1] + slack and -0.5 < v.co.z < top, (k, o.name, tuple(v.co))
             for m in o.data.materials:
                 mats[m.name] = export_ue.material_info(m)
         bpy.context.view_layer.update()

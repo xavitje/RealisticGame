@@ -94,7 +94,7 @@ def main():
         return
     assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
     bwc.load_all()
-    pat, moved, stuck, total = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0
+    pat, moved, stuck, total, dirty = re.compile(r"^Stad2_(-?\d+_-?\d+)_boom\d+$"), 0, 0, 0, []
     for a in eas.get_all_level_actors():
         g = pat.match(a.get_actor_label())
         if not g or (ONLY and g.group(1) not in ONLY):
@@ -106,13 +106,17 @@ def main():
             continue
         q = wegvrij.free(x, y, wegvrij.TREE)
         if not q:
-            stuck += 1
+            stuck += 1          # no room beside the road: this tree goes
+            dirty.append(a.get_package())
+            eas.destroy_actor(a)
             continue
         a.modify()                 # 26-12: without it a moved actor is not saved
         a.set_actor_location(unreal.Vector(q[0] * 100, -q[1] * 100, p.z), False, False)
         moved += 1
+    if dirty:
+        unreal.EditorLoadingAndSavingUtils.save_packages(dirty, False)
     unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    unreal.log_warning(f"[wegvrij] trees: {moved} of {total} moved off the road, {stuck} without a free spot; saved")
+    unreal.log_warning(f"[wegvrij] trees: {moved} of {total} moved off the road, {stuck} without a free spot removed; saved")
 
 
 main()

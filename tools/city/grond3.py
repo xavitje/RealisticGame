@@ -241,8 +241,16 @@ def main():
     cells, hard = {}, prep(g["asphalt_all"])
     tile_at = {(round(t["bounds"][0] / 100), round(t["bounds"][1] / 100)): k for k, t in tiles.items() if "bounds" in t}
     spot = lambda x, y: tile_at.get((math.floor(x / 100), math.floor(y / 100)))  # noqa: E731
-    paint, posts = {}, {}                                          # whole, in the tile of their middle
+    strips, paint, posts = [], {}, {}                                          # whole, in the tile of their middle
     for q in g["lines"]:
+        if q.length > 25:               # a long or closed strip in pieces of 10 m: no hole, and its middle lies on the line
+            x0, y0, x1, y1 = (int(v // 10) for v in q.bounds)
+            pieces = [p for i in range(x0, x1 + 1) for j in range(y0, y1 + 1) for p in parts(shapely.clip_by_rect(q, i * 10, j * 10, i * 10 + 10, j * 10 + 10))]
+        else:
+            pieces = [q]
+        strips += pieces
+    for q in strips:
+        assert not q.interiors, ("line with a hole", q.centroid)
         m = q.centroid
         paint.setdefault(spot(m.x, m.y), []).append((rr(q.exterior.coords), int(hard.contains(m))))
     for x, y, a_, kind in g["signs"]:
