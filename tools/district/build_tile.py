@@ -478,7 +478,7 @@ def main():
     tiles_m = bs.lib("stoeptegels", "Real_tiles", dirt=0.45, wear=0.3)
     if tile["land"]:   # the park lake has a sloped bank in front of the land's side (bank() below), no quay wall
         brs.poly_mesh("Land", tile["land"], 0.0, klinkers, coll, depth=-wz + 1.5,
-                      side_mat=bs.lib("slib", "Real_slib") if tile.get("bank") else brs.quay_wall())
+                      side_mat=bs.lib("slib", "Real_slib") if tile.get("bank") and not tile.get("kade") else brs.quay_wall())
     if tile.get("bank") or tile.get("reeds"):
         bank(tile, coll, rng)
     if tile["sidewalks"]:

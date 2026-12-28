@@ -1,6 +1,7 @@
 """27-12: posts measured in the tile meshes themselves, not from tiles.json: which stand on a road, which are not in tiles.json?
   LAB_KAART=0 LAB_KETEN=wereld_palen LAB_UIT=<json> [LAB_DEEL=0/2] [LAB_KLAAR=a.json,b.json]    read only, all Stad2 tiles
       (LAB_KLAAR: earlier results, their tiles are skipped)
+  LAB_FIETS=proef or weg [LAB_KEYS=] [LAB_DEEL=]   28-12: parked bicycles with a wheel on the road: count them, or take them out of SM_tile_<k>_props
   LAB_RUIM=/Game/.../SM_tile_9_-10      clears that mesh: every loose thing (post, bicycle) on a road goes, the ground stays
 """
 import collections
@@ -98,6 +99,41 @@ def clear(path):
         unreal.log_warning(f"[palen] thing at {x:.1f},{y:.1f} size {size:.1f} top {max(f[3] for f in g):.1f} on road {on}: {sorted({slots[f[4]] for f in g})}")
         if on and size < 4:
             gone += [f[0] for f in g]
+    remove(path, sm, dm, slots, gone)
+
+
+def fietsen():
+    """A bicycle = its rubber (two tyres, 1.15 m apart); everything in the box round it goes with it. Racks (longer) stay."""
+    tiles = [k for k in os.environ.get("LAB_KEYS", "").split(",") if k] or sorted(json.loads((wegvrij.OUT / "tiles.json").read_text(encoding="utf-8")))
+    i, n = map(int, os.environ.get("LAB_DEEL", "0/1").split("/"))
+    seen = bad = 0
+    for j, k in enumerate(tiles[i::n]):
+        path = f"/Game/Stad2Tegels/Meshes/SM_tile_{k}_props"
+        if not unreal.EditorAssetLibrary.does_asset_exist(path):
+            continue
+        sm, dm = load(path)
+        slots, boxes = [str(m.material_slot_name) for m in sm.static_materials], []
+        for g in clusters(list(middles(dm, [i for i, m in enumerate(slots) if m.startswith("Prop_rubber")], 3))):
+            low = [f for f in g if f[3] < 0.12]
+            if not low or not 1.2 < max(math.dist(p[1:3], q[1:3]) for p in low[::4] for q in low[::4]) < 2.2:
+                continue
+            seen += 1
+            if max(wegvrij.depth(f[1], f[2], 0)[0] for f in low[::4]) > 0.1:
+                p, q = max(((p, q) for p in low[::4] for q in low[::4]), key=lambda c: math.dist(c[0][1:3], c[1][1:3]))
+                boxes.append(((p[1] + q[1]) / 2, (p[2] + q[2]) / 2, math.atan2(q[2] - p[2], q[1] - p[1])))
+                unreal.log_warning(f"[fiets] {k}: on the road at {boxes[-1][0]:.1f},{boxes[-1][1]:.1f}")
+        bad += len(boxes)
+        if boxes and os.environ["LAB_FIETS"] == "weg":
+            def on(f):
+                return f[3] < 1.3 and any(abs((f[1] - x) * math.cos(a) + (f[2] - y) * math.sin(a)) < 1.05
+                                          and abs((f[2] - y) * math.cos(a) - (f[1] - x) * math.sin(a)) < 0.45 for x, y, a in boxes)
+            remove(path, sm, dm, slots, [f[0] for f in middles(dm, range(len(slots))) if on(f)])
+        if j % 10 == 9:
+            unreal.SystemLibrary.collect_garbage()
+    unreal.log_warning(f"[fiets] {seen} parked bicycles, {bad} with a wheel on the road")
+
+
+def remove(path, sm, dm, slots, gone):
     n = dm.get_triangle_count()
     if gone:
         s = pick(SEL.convert_index_array_to_mesh_selection(dm, gone, TRI), unreal.GeometryScriptMeshSelection)
@@ -112,5 +148,5 @@ def clear(path):
     unreal.log_warning(f"[palen] {path}: {len(gone)} of {n} faces removed, saved")
 
 
-clear(os.environ["LAB_RUIM"]) if os.environ.get("LAB_RUIM") else report()
+clear(os.environ["LAB_RUIM"]) if os.environ.get("LAB_RUIM") else fietsen() if os.environ.get("LAB_FIETS") else report()
 unreal.SystemLibrary.quit_editor()
