@@ -148,7 +148,8 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     def layer(name):
         return unary_union([q for t in tiles.values() if "bounds" in t and box(*t["bounds"]).intersects(cut) for q in polys(t.get(name))])
     land, side, grass0, water = (layer(n) for n in ("land", "sidewalks", "grass", "water"))
-    brug = bridges(plan, land.union(unary_union(polys(wijk_scene["land"]))), unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])]))
+    # not the Wijk's own land: at Werfweg 3 that runs 5 m further than the ground in the game, the bridge ended in the water (28-12)
+    brug = bridges(plan, land, unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])]))
     # the bridge's pavements (2.2 m each side) land on the quay's pavement, not on its lawn
     side = side.union(unary_union([LineString(b["line"]).buffer(b["width"] / 2 + 2.2, cap_style="square") for b in brug if b["kind"] == "hoofdweg"]).intersection(land))
     foot = [Polygon([p[:2] for p in r]).buffer(0) for b in scene["buildings"] for r in b["roof"] if len(r) > 2]
