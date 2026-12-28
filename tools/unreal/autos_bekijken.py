@@ -1,6 +1,6 @@
 """28-12: look at Epic's City Sample Vehicles before anything goes into the game (measurements and daylight photos; nothing is saved).
 Runs in the loose project D:/RG_voertuigen, which needs the same renderer settings as RealismLab (no virtual textures, no VSM):
-  UnrealEditor.exe <project> -ExecutePythonScript=<repo>/tools/unreal/autos_bekijken.py      (LAB_AUTOS=vehicle02,vehicle10: only those)
+  UnrealEditor.exe <project> "-ExecCmds=py <repo>/tools/unreal/autos_bekijken.py"      (LAB_AUTOS=vehicle02,vehicle10: only those; -ExecutePythonScript quits before the photos)
 Writes Saved/autos.json (sizes, triangles, Nanite, slots, wheel centres) and Saved/Screenshots/WindowsEditor/auto_<vehicle>_<view>.png,
 then quits. Views: voor, achter (3/4), neus, kont (badges and plate), zij (wheels in the arches)."""
 import json
@@ -78,7 +78,7 @@ def setup():
     spawn(unreal.SkyAtmosphere)
     names = sorted(p.rstrip("/").split("/")[-1] for p in eal.list_assets(ROOT, recursive=False, include_folder=True) if "/vehicle" in p and p.endswith("/"))
     names = [n for n in names if not ONLY or any(n.startswith(o) for o in ONLY)]
-    floor = spawn(unreal.StaticMeshActor, V(1000 * len(names), 0, 0))
+    floor = spawn(unreal.StaticMeshActor, V(1000 * len(names), 0, 1))       # 1 cm up: the start map has its own floor at 0
     floor.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"))
     floor.set_actor_scale3d(V(30 * len(names) + 60, 100, 1))
     data, shots = {}, []
