@@ -1,5 +1,5 @@
 """Round 3 (28-12): rain and wet streets.
-  MPC_Weer (Nat = how wet, Regen = how hard it rains; LabHeist.cpp RainTick sets them) and M_Regen, the falling drops.
+  MPC_Weer (Nat = how wet, Regen = how hard it rains, Dag = 1 by day, 0 at night; LabHeist.cpp RainTick sets them) and M_Regen, the falling drops.
   M_Scan is also on walls, roofs and floors indoors (4776 instances in Stad2Tegels alone), so it stays as it is: next to each
   M_Scan and M_ScanMoss comes a copy (M_ScanNat, M_ScanMossNat) with a wet layer between its nodes and its outputs, and only
   the instances of streets and pavements hang under it. LAB_TERUG=1 hangs them back. Run it again after build_district.py
@@ -13,7 +13,7 @@ import unreal
 
 DST = "/Game/Lab/Sky"
 DRY = os.environ.get("LAB_DROOG") == "1"
-STREET = re.compile(r"klinker|asphalt|asfalt|tiles|tegel|stoep|fietsrood|trottoirband|inrit", re.I)
+STREET = re.compile(r"klinker|asphalt|asfalt|tiles|tegel|stoep|fietsrood|trottoirband|inrit|bridge_deck|bridge_stone|brug_.*beton|_erf", re.I)
 INDOORS = re.compile(r"/(museum|basis|interieur|winkel|supermarkt|garage)[^/]*/", re.I)
 eal, mel, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -52,10 +52,10 @@ def weather():
     if c is None:
         c = at.create_asset("MPC_Weer", DST, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
         ps = []
-        for n in ("Nat", "Regen"):
+        for n in ("Nat", "Regen", "Dag"):
             p = unreal.CollectionScalarParameter()
             p.set_editor_property("parameter_name", n)
-            p.set_editor_property("default_value", 0.0)
+            p.set_editor_property("default_value", 1.0 if n == "Dag" else 0.0)
             ps.append(p)
         c.set_editor_property("scalar_parameters", ps)
         eal.save_loaded_asset(c)
@@ -125,6 +125,18 @@ if (Hard > 0.0 && pool > 0.0)
 return float4(wet, pool, ring * 0.25);
 """
 
+# Rafi 28-12 (Mafia, GTA V next to ours): our streets lay pale and even as sand in the sun, theirs are dark and worn. By
+# night they stay as light as they were: Rafi likes that warm look
+WORN = """
+struct FWorn { float r(float2 p) { return frac(sin(dot(fmod(p, 512.0), float2(127.1, 311.7))) * 43758.5453); }
+  float n(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(r(i), r(i + float2(1, 0)), f.x), lerp(r(i + float2(0, 1)), r(i + 1.0), f.x), f.y); } } H;
+float big = H.n(WP.xy / 1100.0), mid = H.n(WP.xy / 240.0 + 7.0), fine = H.n(WP.xy / 45.0 + 3.0);
+float worn = lerp(0.74, 1.14, 0.5 * big + 0.35 * mid + 0.15 * fine);
+worn *= 1.0 - 0.35 * smoothstep(0.72, 0.9, mid) * smoothstep(0.35, 0.7, fine);      // stains
+C *= worn * lerp(float3(1, 1, 1), Tone, Day);
+"""
+
 
 def wet(m, mpc):
     base, rough, nor = (mel.get_material_property_input_node(m, p) for p in (MP.MP_BASE_COLOR, MP.MP_ROUGHNESS, MP.MP_NORMAL))
@@ -140,7 +152,10 @@ def wet(m, mpc):
         })
     k = (mask, "")
     # water in the stone darkens it and makes it shine; a puddle is a mirror with rings in it
-    c = custom(m, 1000, 0, "nat kleur", F3, "return C * lerp(1.0, 0.55, M.x) * lerp(1.0, 0.7, M.x * M.y);", {"C": (base, pins[0]), "M": k})
+    c = custom(m, 1000, 0, "nat kleur", F3, WORN + "return C * lerp(1.0, 0.55, M.x) * lerp(1.0, 0.7, M.x * M.y);", {
+        "C": (base, pins[0]), "M": k, "WP": flat(m, unreal.MaterialExpressionWorldPosition, 300, -300), "Day": par("Dag", -200),
+        "Tone": (expr(m, unreal.MaterialExpressionVectorParameter, 300, -100, parameter_name="Dagkleur",
+                      default_value=unreal.LinearColor(0.75, 0.75, 0.76, 1)), "")})
     r = custom(m, 1000, 200, "nat glans", F1, "return lerp(lerp(R, 0.12 + 0.3 * R, M.x), 0.03, M.x * M.y);", {"R": (rough, pins[1]), "M": k})
     n = custom(m, 1000, 400, "nat vlak", F3, "return normalize(lerp(float3(N.xy * lerp(1.0, 0.7, M.x), N.z), float3(M.zw, 1.0), M.x * M.y));",
                {"N": (nor, pins[2]), "M": k})
@@ -157,7 +172,7 @@ DRIES = ("M_Scan", "M_ScanMoss")
 streets = []                                        # (instance, the dry master it hangs or hung under)
 for d in reg.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "MaterialInstanceConstant"), True):
     path = str(d.package_name)
-    if not path.startswith("/Game/") or not STREET.search(str(d.asset_name)) or INDOORS.search(path):
+    if not path.startswith("/Game/") or not STREET.search(str(d.asset_name)) or INDOORS.search(path) or re.search("basis|museum", str(d.asset_name), re.I):
         continue
     mi = d.get_asset()
     root = mi.get_editor_property("parent") if mi else None
@@ -178,5 +193,7 @@ if not DRY:
     for mi, dry in streets:
         mel.set_material_instance_parent(mi, unreal.load_asset(dry if BACK else dry + "Nat"))
         mel.update_material_instance(mi)
+        if not BACK and re.search("klinker", mi.get_name(), re.I):      # baked clay: red-brown, not sand
+            mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(0.62, 0.50, 0.47, 1))
         eal.save_loaded_asset(mi)
 unreal.log_warning(f"[regen] done: {len(streets)} instances under {len({d for _, d in streets})} masters")

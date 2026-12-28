@@ -92,6 +92,7 @@ static TAutoConsoleVariable<float> CVarMoonGlow(TEXT("lab.MoonGlow"), 0.4f, TEXT
 static TAutoConsoleVariable<float> CVarRain(TEXT("lab.Rain"), -1.f, TEXT("Rain: 0 = never, 1 = pouring, -1 = the weather decides (set on the server)"));
 static TAutoConsoleVariable<float> CVarRainCover(TEXT("lab.RainCover"), 0.4f, TEXT("lab.CloudCover while it pours"));
 static TAutoConsoleVariable<float> CVarWet(TEXT("lab.Wet"), -1.f, TEXT("How wet the streets are, 0..1 (-1 = follows the rain)"));
+static TAutoConsoleVariable<int32> CVarWetSsr(TEXT("lab.WetReflections"), 2, TEXT("r.SSR.Quality on wet streets while the menu's Reflections are Low or Medium (0 = none)"));
 
 /** Where the moon stands: high in the south-west. The light shines this way. */
 static const FRotator MoonLight(-40.f, 135.f, 0.f);
@@ -492,6 +493,19 @@ void ALabHeistState::RainTick(float DeltaSeconds)
 		const float ForcedWet = CVarWet.GetValueOnGameThread();
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Nat"), ForcedWet >= 0.f ? ForcedWet : Wet);
 		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Regen"), Rain);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Dag"), FMath::SmoothStep(-8.f, 12.f, 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f)));      // 1 - Dark in Tick
+	}
+	// wet streets need reflections: with the menu's Reflections at Low or Medium there are none at all, so the cheap ones of
+	// what is on the screen come on while it is wet (only at those: from High on Lumen does it)
+	static IConsoleVariable* Menu = IConsoleManager::Get().FindConsoleVariable(TEXT("sg.ReflectionQuality"));
+	static IConsoleVariable* Ssr = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SSR.Quality"));
+	if (Menu && Ssr && Menu->GetInt() <= 1)
+	{
+		const int32 Want = Wet > 0.05f || CVarWet.GetValueOnGameThread() > 0.f ? CVarWetSsr.GetValueOnGameThread() : 0;
+		if (Ssr->GetInt() != Want)
+		{
+			Ssr->Set(Want, ECVF_SetByScalability);
+		}
 	}
 	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
 	if (Drizzle.IsValid() && Cam)
@@ -499,7 +513,12 @@ void ALabHeistState::RainTick(float DeltaSeconds)
 		// shortcut: under a roof no drop is drawn at all, also not outside the window; a height map of the roofs when that shows
 		const FVector Eye = Cam->GetCameraLocation();
 		FHitResult Roof;
-		const bool bRoof = Rain > 0.f && GetWorld()->LineTraceSingleByChannel(Roof, Eye, Eye + FVector(0.f, 0.f, 3000.f), ECC_Visibility, FCollisionQueryParams(NAME_None, false, UGameplayStatics::GetPlayerPawn(this, 0)));
+		const FCollisionQueryParams Not(NAME_None, false, UGameplayStatics::GetPlayerPawn(this, 0));
+		bool bRoof = Rain > 0.f;
+		for (const FVector2D D : {FVector2D(150.f, 0.f), FVector2D(-150.f, 0.f), FVector2D(0.f, 150.f), FVector2D(0.f, -150.f)})      // all four: a branch or a lamp post is no roof
+		{
+			bRoof = bRoof && GetWorld()->LineTraceSingleByChannel(Roof, Eye, Eye + FVector(D, 3000.f), ECC_Visibility, Not);
+		}
 		Drizzle->SetActorLocation(Eye);
 		Drizzle->SetActorHiddenInGame(Rain <= 0.f || bRoof);
 		if (RainSound)

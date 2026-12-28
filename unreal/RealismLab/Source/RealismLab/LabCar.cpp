@@ -119,6 +119,26 @@ void ALabCar::Build()
 		}
 	}
 	Lamps.Reset();
+	// Rafi 28-12 (GTA V next to ours): its lamps stayed dull plastic while it drove. The lenses are plain colours of
+	// M_CarFlat (assets/life/cars/<car>/car.json): clear red at the back, pale and polished in front
+	Lenses.Reset();
+	for (int32 i = 0; BodyMesh && i < Body->GetNumMaterials(); ++i)
+	{
+		FLinearColor C;
+		float Emit = 0.f, Rough = 1.f, Metal = 1.f;
+		UMaterialInterface* M = BodyMesh->GetMaterial(i);
+		if (M && M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), C) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Emit")), Emit) && Emit == 0.f
+			&& M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rough")), Rough) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Metal")), Metal) && Metal < 0.5f)
+		{
+			const bool bTail = C.R > 0.25f && C.G < 0.05f && C.B < 0.05f;
+			if (bTail || (C.GetMin() > 0.55f && Rough < 0.15f))
+			{
+				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
+				Body->SetMaterial(i, D);
+				Lenses.Add(D, bTail ? 6.f / C.R : 20.f);
+			}
+		}
+	}
 	if (BodyMesh)
 	{
 		const FBox B = BodyMesh->GetBoundingBox();
@@ -141,6 +161,23 @@ void ALabCar::Build()
 			L->RegisterComponent();
 			Lamps.Add(L);
 		}
+	}
+}
+
+void ALabCar::ShowLights()
+{
+	const bool bOn = !bFlooded && (Driver || bSelfDriving);
+	for (USpotLightComponent* L : Lamps)
+	{
+		if (L)
+		{
+			L->SetVisibility(bOn);
+			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
+		}
+	}
+	for (const auto& L : Lenses)
+	{
+		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value : 0.f);
 	}
 }
 
@@ -294,14 +331,7 @@ void ALabCar::OnRep_Lights()
 		UAudioComponent* C = UGameplayStatics::SpawnSoundAtLocation(this, S, GetActorLocation(), FRotator::ZeroRotator, 1.f, 1.f, 0.f, A);
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s splash (%s, %s)"), *GetName(), S ? TEXT("sound ok") : TEXT("NO SOUND"), C && C->IsPlaying() ? TEXT("playing") : TEXT("not playing"));
 	}
-	for (USpotLightComponent* L : Lamps)
-	{
-		if (L)
-		{
-			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
-			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
-		}
-	}
+	ShowLights();
 	if (bBlue && Blue.Num() == 0)
 	{
 		// the bar of the Touran (cm, measured on the mesh): a blue block left and right of the white middle
@@ -421,14 +451,7 @@ void ALabCar::OnRep_Driver()
 		ULabPlayerComponent* L = Old->GetPawn() ? Old->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
 		L && L->IsFirstPerson() ? L->ApplyView() : Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
 	}
-	for (USpotLightComponent* L : Lamps)
-	{
-		if (L)
-		{
-			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
-			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
-		}
-	}
+	ShowLights();
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
 	APlayerController* PC = Driver && Driver->IsLocallyControlled() ? Cast<APlayerController>(Driver->GetController()) : nullptr;
 	if (PC && !LocalPC.IsValid())
