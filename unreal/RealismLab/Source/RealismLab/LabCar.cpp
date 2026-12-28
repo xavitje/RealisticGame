@@ -28,6 +28,8 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
+static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 3.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
+
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
 
 namespace
@@ -117,6 +119,31 @@ void ALabCar::Build()
 		}
 	}
 	Lamps.Reset();
+	// Rafi 28-12 (GTA V next to ours): its lamps stayed dull plastic while it drove. The lenses are plain colours of
+	// M_CarFlat (assets/life/cars/<car>/car.json): clear red at the back, pale and polished in front
+	Lenses.Reset();
+	for (int32 i = 0; BodyMesh && i < Body->GetNumMaterials(); ++i)
+	{
+		FLinearColor C;
+		float Emit = 0.f, Rough = 1.f, Metallic = 1.f;
+		UMaterialInterface* M = BodyMesh->GetMaterial(i);
+		if (M && M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), C) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Emit")), Emit) && Emit == 0.f
+			&& M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rough")), Rough) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Metal")), Metallic) && Metallic < 0.5f)
+		{
+			const bool bTail = C.R > 0.25f && C.G < 0.05f && C.B < 0.05f && Rough < 0.9f;      // rougher red = a reflector in the bumper
+			if (bTail || (C.GetMin() > 0.55f && Rough < 0.15f))
+			{
+				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
+				Body->SetMaterial(i, D);
+				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
+				if (!bTail)
+				{
+					D->SetVectorParameterValue(TEXT("Color"), C * 0.25f);      // by day clear glass over a dark housing, not a white plate
+				}
+				Lenses.Add(D, bTail ? 0.9f / C.R : 4.8f);      // the night camera is fixed at EV 2: more is a flat white lamp
+			}
+		}
+	}
 	if (BodyMesh)
 	{
 		const FBox B = BodyMesh->GetBoundingBox();
@@ -129,7 +156,7 @@ void ALabCar::Build()
 			// cone with inverse-square falloff burnt out the first metres (15-12). Hence no inverse square: lux in the beam
 			L->bUseInverseSquaredFalloff = false;
 			L->SetLightFalloffExponent(2.f);
-			L->SetIntensity(14.f);
+			L->SetIntensity(8.f);           // was 14: walls 30 m on burnt out white (28-12)
 			L->SetAttenuationRadius(6000.f);
 			L->SetInnerConeAngle(8.f);
 			L->SetOuterConeAngle(24.f);
@@ -139,6 +166,23 @@ void ALabCar::Build()
 			L->RegisterComponent();
 			Lamps.Add(L);
 		}
+	}
+}
+
+void ALabCar::ShowLights()
+{
+	const bool bOn = !bFlooded && (Driver || bSelfDriving);
+	for (USpotLightComponent* L : Lamps)
+	{
+		if (L)
+		{
+			L->SetVisibility(bOn);
+			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
+		}
+	}
+	for (const auto& L : Lenses)
+	{
+		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value : 0.f);
 	}
 }
 
@@ -292,13 +336,7 @@ void ALabCar::OnRep_Lights()
 		UAudioComponent* C = UGameplayStatics::SpawnSoundAtLocation(this, S, GetActorLocation(), FRotator::ZeroRotator, 1.f, 1.f, 0.f, A);
 		UE_LOG(LogTemp, Warning, TEXT("[lab] %s splash (%s, %s)"), *GetName(), S ? TEXT("sound ok") : TEXT("NO SOUND"), C && C->IsPlaying() ? TEXT("playing") : TEXT("not playing"));
 	}
-	for (USpotLightComponent* L : Lamps)
-	{
-		if (L)
-		{
-			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
-		}
-	}
+	ShowLights();
 	if (bBlue && Blue.Num() == 0)
 	{
 		// the bar of the Touran (cm, measured on the mesh): a blue block left and right of the white middle
@@ -418,13 +456,7 @@ void ALabCar::OnRep_Driver()
 		ULabPlayerComponent* L = Old->GetPawn() ? Old->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
 		L && L->IsFirstPerson() ? L->ApplyView() : Old->SetViewTargetWithBlend(Old->GetPawn(), 0.3f);
 	}
-	for (USpotLightComponent* L : Lamps)
-	{
-		if (L)
-		{
-			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
-		}
-	}
+	ShowLights();
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
 	APlayerController* PC = Driver && Driver->IsLocallyControlled() ? Cast<APlayerController>(Driver->GetController()) : nullptr;
 	if (PC && !LocalPC.IsValid())

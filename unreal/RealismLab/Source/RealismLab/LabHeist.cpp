@@ -17,6 +17,8 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/VolumetricCloudComponent.h"
+#include "Components/AudioComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/PointLightComponent.h"
@@ -74,7 +76,7 @@ static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), true, T
 // saturation stay as they are: Rafi rejected a cooler white balance as grey and unreal
 static TAutoConsoleVariable<float> CVarNightSky(TEXT("lab.NightSky"), 6.f, TEXT("How much brighter the moonlit sky is than the real one, so the roofs stand out against it (1 = real, black)"));
 static TAutoConsoleVariable<float> CVarNightBloom(TEXT("lab.NightBloom"), 1.f, TEXT("Glow around the lamps at night (engine default 0.675)"));
-static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.75f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
+static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.6f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
 static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 0.85f, TEXT("Local exposure by day: highlight contrast, lower = softer sunlit walls (1 = off)"));
 // round 2 (Rafi 27-12: clouds, stars and mist)
 static TAutoConsoleVariable<float> CVarStars(TEXT("lab.Stars"), 2.f, TEXT("Brightness of the stars"));
@@ -83,6 +85,21 @@ static TAutoConsoleVariable<float> CVarNightClouds(TEXT("lab.NightClouds"), 2.f,
 static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), -0.1f, TEXT("Cloud_GlobalCoverage of the engine's cloud material, higher = more cloud (99 = the material's own)"));
 static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 1.5f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
 static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.05f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
+// round 3 (Rafi 28-12: a better evening sky, like GTA V and Red Dead Redemption 2; rain and wet streets)
+static TAutoConsoleVariable<float> CVarDayExposure(TEXT("lab.DayExposure"), -0.5f, TEXT("Exposure bias by day (-0.5 = the level's own)"));
+static TAutoConsoleVariable<float> CVarDayMin(TEXT("lab.DayMin"), 2048.f, TEXT("How dark a view by day may open up the camera, cd/m2 (1024 = the level's own: a street in the sun is nearly white)"));
+static TAutoConsoleVariable<float> CVarDusk(TEXT("lab.Dusk"), 1.f, TEXT("Brightness of the afterglow after sunset and before sunrise (0 = off)"));
+static TAutoConsoleVariable<float> CVarDuskFill(TEXT("lab.DuskFill"), 20.f, TEXT("How much extra light the twilight sky gives the ground, times the night's (3: facades stayed black)"));
+static TAutoConsoleVariable<float> CVarMoonGlow(TEXT("lab.MoonGlow"), 0.4f, TEXT("How strongly clouds light up round the moon, times the day's (1 = a big grey glow)"));
+static TAutoConsoleVariable<float> CVarRain(TEXT("lab.Rain"), -1.f, TEXT("Rain: 0 = never, 1 = pouring, -1 = the weather decides (set on the server)"));
+static TAutoConsoleVariable<float> CVarRainCover(TEXT("lab.RainCover"), 0.4f, TEXT("lab.CloudCover while it pours"));
+static TAutoConsoleVariable<float> CVarWet(TEXT("lab.Wet"), -1.f, TEXT("How wet the streets are, 0..1 (-1 = follows the rain)"));
+static TAutoConsoleVariable<int32> CVarWetSsr(TEXT("lab.WetReflections"), 2, TEXT("r.SSR.Quality on wet streets while the menu's Reflections are Low (0 = none)"));
+
+/** Where the moon stands: high in the south-west. The light shines this way. */
+static const FRotator MoonLight(-40.f, 135.f, 0.f);
+/** The sun is this far under the horizon when its light becomes the moon's: both are out then, so nobody sees it turn. */
+static constexpr float MoonFrom = -4.5f;
 
 namespace
 {
@@ -347,7 +364,12 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 	if (Light)
 	{
 		// the clouds do not follow the atmosphere's lab.NightSky factor: without this black holes in a blue sky
-		const FLinearColor Glow = FMath::Lerp(FLinearColor::White, FLinearColor::White * CVarNightClouds.GetValueOnGameThread(), 1.f - FMath::SmoothStep(-2.f, 3.f, Elev));
+		FLinearColor Glow = FMath::Lerp(FLinearColor::White, FLinearColor::White * CVarNightClouds.GetValueOnGameThread(), 1.f - FMath::SmoothStep(-2.f, 3.f, Elev));
+		if (Elev > MoonFrom)
+		{
+			// a low sun lights them pure red (28-12: dirty red clouds); blue sky light makes real ones salmon and violet
+			Glow *= FMath::Lerp(FLinearColor::White, FLinearColor(0.8f, 1.5f, 3.5f), 1.f - FMath::SmoothStep(0.f, 8.f, Elev));
+		}
 		const bool bCloudShadow = Elev > 0.f;      // nobody sees them by moonlight, and they cost 2 ms
 		if (!Light->CloudScatteredLuminanceScale.Equals(Glow) || Light->bCastCloudShadows != bCloudShadow)
 		{
@@ -359,29 +381,44 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 	if (Light)
 	{
 		// under the horizon this light is deep red: the morning mist glowed like fire. The moon may light it again
-		Light->SetVolumetricScatteringIntensity(FMath::Max(FMath::SmoothStep(-1.f, 4.f, Elev), 1.f - FMath::SmoothStep(-14.f, -8.f, Elev)));
+		Light->SetVolumetricScatteringIntensity(Elev < MoonFrom ? 1.f : FMath::SmoothStep(-1.f, 4.f, Elev));
 	}
 	if (CloudMat && CVarCloudCover.GetValueOnGameThread() < 99.f)
 	{
-		CloudMat->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), CVarCloudCover.GetValueOnGameThread());
+		CloudMat->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), FMath::Lerp(CVarCloudCover.GetValueOnGameThread(), CVarRainCover.GetValueOnGameThread(), Rain));
+		// moonlight straight through a cloud: the day's forward scattering made one big grey glow of it (28-12)
+		FLinearColor Phase;
+		if (CloudMat->Parent && CloudMat->Parent->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Phase_Controls")), Phase))
+		{
+			const float Less = Elev < MoonFrom ? CVarMoonGlow.GetValueOnGameThread() : 1.f;
+			CloudMat->SetVectorParameterValue(TEXT("Phase_Controls"), FLinearColor(Phase.R * Less, Phase.G * Less, Phase.B, Phase.A));
+		}
 	}
 	if (Dome.IsValid())
 	{
-		// the sun has set and the same light is the moon now (Tick)
-		const bool bMoon = Elev < -1.f;
-		Dome->SetActorHiddenInGame(!bMoon);
-		if (bMoon && Sun.IsValid())
+		// from a low sun on: the night's exposure and sky factor fade the real sky from 4 deg already, and at 19:00 it was
+		// black (28-12). The afterglow takes over as it fades, and is gone when the sun is 16 deg under
+		const bool bSunset = Elev < 4.5f;
+		Dome->SetActorHiddenInGame(!bSunset);
+		if (bSunset && Night.IsValid())
 		{
 			const float In = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
-			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-Sun->GetActorForwardVector()));
-			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * CVarStars.GetValueOnGameThread());
-			DomeMat->SetScalarParameterValue(TEXT("Moon"), In * CVarMoon.GetValueOnGameThread());
+			const float Glow = (1.f - FMath::SmoothStep(-0.5f, 4.5f, Elev)) * FMath::SmoothStep(-16.f, -5.f, Elev) * FMath::Lerp(1.f, 0.35f, Rain);
+			const float Warm = FMath::SmoothStep(-9.f, -1.f, Elev);
+			const float Show = 0.12f + 0.6f * FMath::Pow(1.f - Warm, 4.f);      // measured (28-12): darker every minute, no pale pink at 19:00 and no dip at 19:18
+			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-MoonLight.Vector()));
+			DomeMat->SetVectorParameterValue(TEXT("SunDir"), FLinearColor(-FRotator(0.f, 15.f * Hour - 105.f, 0.f).Vector()));
+			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * (1.f - Rain) * CVarStars.GetValueOnGameThread());
+			DomeMat->SetScalarParameterValue(TEXT("Moon"), In * (1.f - Rain) * CVarMoon.GetValueOnGameThread());
+			// its colours are as seen on the screen: over 0.18 (middle grey) times what the camera makes middle grey now
+			DomeMat->SetScalarParameterValue(TEXT("Dusk"), CVarDusk.GetValueOnGameThread() * Show * Glow * 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / 0.18f);
+			DomeMat->SetScalarParameterValue(TEXT("Warm"), Warm);
 		}
 	}
 	if (Fog.IsValid())
 	{
 		// mist gathers over cold water and grass before sunrise and burns off by ten; a trace of it all night
-		const float Mist = FMath::Max(0.15f * Dark, FMath::SmoothStep(4.f, 6.f, Hour) * (1.f - FMath::SmoothStep(8.f, 10.f, Hour)));
+		const float Mist = FMath::Max3(0.15f * Dark, 0.3f * Rain, FMath::SmoothStep(4.f, 6.f, Hour) * (1.f - FMath::SmoothStep(8.f, 10.f, Hour)));
 		const float Haze = FMath::Max(1.f, CVarNightHaze.GetValueOnGameThread() * FMath::Max(Dark, Mist));
 		const bool bVolumetric = CVarNightHaze.GetValueOnGameThread() > 0.f && (Dark > 0.f || Mist > 0.f);      // by day it only costs time
 		Fog->SetSecondFogDensity(Mist * CVarMorningMist.GetValueOnGameThread());
@@ -393,9 +430,114 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 	}
 }
 
+void ALabHeistState::RainTick(float DeltaSeconds)
+{
+	const float Forced = CVarRain.GetValueOnGameThread();
+	if (HasAuthority())
+	{
+		// every three game hours the weather may turn: about one in three is wet, as in a Dutch autumn
+		if (const int32 Part = FMath::FloorToInt32(Hour / 3.f); Part != RainPart)
+		{
+			RolledRain = RainPart >= 0 && FMath::FRand() < 0.35f ? FMath::FRandRange(0.4f, 1.f) : 0.f;      // a game starts dry
+			RainPart = Part;
+		}
+		RainGoal = Forced >= 0.f ? FMath::Min(Forced, 1.f) : RolledRain;
+	}
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	Rain = FMath::FInterpConstantTo(Rain, RainGoal, DeltaSeconds, 1.f / 15.f);
+	// wet within a minute, dry again after four game hours
+	Wet = FMath::Clamp(Wet + DeltaSeconds * (Rain > 0.05f ? Rain / 45.f : -1.f / 240.f), 0.f, 1.f);
+	if (!bRainMade)
+	{
+		bRainMade = true;
+		Weer = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Lab/Sky/MPC_Weer.MPC_Weer"));
+		UStaticMesh* Card = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Sky/M_Regen.M_Regen"));
+		FActorSpawnParameters P;
+		P.ObjectFlags |= RF_Transient;
+		if (AActor* A = Card && M ? GetWorld()->SpawnActor<AActor>(P) : nullptr)
+		{
+			// the material puts each card on its own falling drop round the camera; 40 m large here only so none is culled
+			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(A);
+			C->SetMobility(EComponentMobility::Movable);
+			C->SetStaticMesh(Card);
+			C->SetMaterial(0, M);
+			C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			C->SetCastShadow(false);
+			C->bAffectDynamicIndirectLighting = false;
+			C->bAffectDistanceFieldLighting = false;
+			C->NumCustomDataFloats = 1;
+			A->SetRootComponent(C);
+			C->RegisterComponent();
+			constexpr int32 Drops = 4000;
+			TArray<FTransform> T;
+			T.Init(FTransform(FQuat::Identity, FVector::ZeroVector, FVector(40.f)), Drops);
+			C->AddInstances(T, false);
+			for (int32 i = 0; i < Drops; ++i)
+			{
+				C->SetCustomDataValue(i, 0, float(i), i == Drops - 1);
+			}
+			if (USoundBase* S = LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Regen.S_Regen"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+			{
+				RainSound = NewObject<UAudioComponent>(A);
+				RainSound->SetSound(S);
+				RainSound->bAllowSpatialization = false;
+				RainSound->SetVolumeMultiplier(0.f);
+				RainSound->RegisterComponent();
+				RainSound->Play();
+			}
+			Drizzle = A;
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] rain: collection %s, drops %s, sound %s"), Weer ? TEXT("found") : TEXT("missing"), Drizzle.IsValid() ? TEXT("made") : TEXT("missing"), RainSound ? TEXT("found") : TEXT("missing"));
+	}
+	if (Weer)
+	{
+		const float ForcedWet = CVarWet.GetValueOnGameThread();
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Nat"), ForcedWet >= 0.f ? ForcedWet : Wet);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Regen"), Rain);
+		UKismetMaterialLibrary::SetScalarParameterValue(this, Weer, TEXT("Dag"), FMath::SmoothStep(-8.f, 12.f, 60.f * FMath::Sin(PI * (Hour - 7.f) / 12.f)));      // 1 - Dark in Tick
+	}
+	// wet streets need reflections: with the menu's Reflections at Low there are none at all, so the cheap ones of what is on
+	// the screen come on while it is wet. Medium has them always (28-12: this switched them off when dry, the canal went dull);
+	// from High on Lumen does it
+	static IConsoleVariable* Menu = IConsoleManager::Get().FindConsoleVariable(TEXT("sg.ReflectionQuality"));
+	static IConsoleVariable* Ssr = IConsoleManager::Get().FindConsoleVariable(TEXT("r.SSR.Quality"));
+	if (Menu && Ssr && Menu->GetInt() <= 1)
+	{
+		const int32 Want = Menu->GetInt() == 1 ? 2 : Wet > 0.05f || CVarWet.GetValueOnGameThread() > 0.f ? CVarWetSsr.GetValueOnGameThread() : 0;
+		if (Ssr->GetInt() != Want)
+		{
+			Ssr->Set(Want, ECVF_SetByScalability);
+		}
+	}
+	const APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0);
+	if (Drizzle.IsValid() && Cam)
+	{
+		// shortcut: under a roof no drop is drawn at all, also not outside the window; a height map of the roofs when that shows
+		const FVector Eye = Cam->GetCameraLocation();
+		FHitResult Roof;
+		const FCollisionQueryParams Not(NAME_None, false, UGameplayStatics::GetPlayerPawn(this, 0));
+		bool bRoof = Rain > 0.f;
+		for (const FVector2D D : {FVector2D(150.f, 0.f), FVector2D(-150.f, 0.f), FVector2D(0.f, 150.f), FVector2D(0.f, -150.f)})      // all four: a branch or a lamp post is no roof
+		{
+			bRoof = bRoof && GetWorld()->LineTraceSingleByChannel(Roof, Eye, Eye + FVector(D, 3000.f), ECC_Visibility, Not);
+		}
+		Drizzle->SetActorLocation(Eye);
+		Drizzle->SetActorHiddenInGame(Rain <= 0.f || bRoof);
+		if (RainSound)
+		{
+			RainSound->SetVolumeMultiplier(FMath::FInterpTo(RainSound->VolumeMultiplier, Rain * (bRoof ? 0.25f : 1.f), DeltaSeconds, 3.f));
+		}
+	}
+}
+
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	RainTick(DeltaSeconds);
 #if !UE_BUILD_SHIPPING
 	// tests: -LabCmdFile=<file>: run the console commands written there, one per line, then delete it (no window focus needed)
 	static FString CmdFile;
@@ -568,12 +710,13 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	if (Sun.IsValid())
 	{
 		ULightComponent* C = Sun->GetLightComponent();
-		// under the horizon the same light is the moon: high in the south-west, faint and blue. It climbs back up from where
-		// the sun set (26-12: a jump to 40 deg at 19:03 flashed the sky from black to bright blue)
-		const float Moon = 1.f - FMath::SmoothStep(-8.f, -1.f, Elev);
-		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 135.f, Moon), 0.f));
-		C->SetIntensity(LogLerp(SunLux, 0.08f));
-		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
+		// under the horizon the same light is the moon. It turns while both are out: 28-12 it rose from where the sun had
+		// set, a second, brown sunset after a black moment at 19:04. The afterglow (SkyTick) fills the sky meanwhile
+		const bool bMoon = Elev < MoonFrom;
+		const float Out = bMoon ? 1.f - FMath::SmoothStep(-10.f, MoonFrom, Elev) : FMath::SmoothStep(MoonFrom, -1.f, Elev);
+		Sun->SetActorRotation(bMoon ? MoonLight : FRotator(-Elev, 15.f * Hour - 105.f, 0.f));
+		C->SetIntensity(LogLerp(SunLux, 0.08f) * FMath::Max(Out, 0.001f) * FMath::Lerp(1.f, 0.25f, Rain));
+		C->SetLightColor(bMoon ? FLinearColor(0.6f, 0.7f, 1.f) : SunColor);
 	}
 	if (Tijd)
 	{
@@ -582,13 +725,14 @@ void ALabHeistState::Tick(float DeltaSeconds)
 	}
 	if (Sky.IsValid())
 	{
-		Sky->GetLightComponent()->SetIntensity(LogLerp(SkyIntensity, 0.05f));
+		const float Dusk = FMath::SmoothStep(-16.f, -5.f, Elev) * (1.f - FMath::SmoothStep(-2.f, 3.f, Elev));      // 28-12: the polder was black at 6:45
+		Sky->GetLightComponent()->SetIntensity(LogLerp(SkyIntensity, 0.05f) * FMath::Lerp(1.f, CVarDuskFill.GetValueOnGameThread(), Dusk));
 	}
 	if (Air.IsValid())
 	{
 		// from sunset on, or the sky first goes black under the night exposure and only then blue
 		const float Moonlit = 1.f - FMath::SmoothStep(-2.f, 3.f, Elev);
-		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, FLinearColor(0.87f, 1.23f, 0.92f) * CVarNightSky.GetValueOnGameThread(), Moonlit));
+		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, (Elev < MoonFrom ? FLinearColor(0.87f, 1.23f, 0.92f) : FLinearColor::White) * CVarNightSky.GetValueOnGameThread(), Moonlit));
 	}
 	SkyTick(Elev, Dark);
 	if (Night.IsValid())
@@ -596,14 +740,18 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// twilight: the camera adapts (between the night street, EV 2, and a closing upper limit) so the fading light never
 		// leaves a black picture (14-12: a fixed exposure halfway went black before the street lights came on); full
 		// night fixed at EV 2 (auto exposure would brighten the street until the lit windows clip)
-		Night->Settings.AutoExposureMinBrightness = 0.125f * FMath::Pow(2.f, 2.f);
-		Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
+		// K: from the day's own limits to these in a quarter of an hour; at once the street doubled in brightness at 18:14 (28-12)
+		const float K = FMath::Min(1.f, Dark / 0.11f), DayMax = 5792.6f;      // the Wereld's own
+		// a low sun leaves the street in shadow: at 18:10 it was nearly black with the noon limit, so that opens to 512 by then
+		const float DayMin = 512.f * FMath::Pow(FMath::Max(1.f, CVarDayMin.GetValueOnGameThread()) / 512.f, FMath::SmoothStep(12.f, 35.f, Elev));
+		Night->Settings.AutoExposureMinBrightness = DayMin * FMath::Pow(0.5f / DayMin, K);
+		Night->Settings.AutoExposureMaxBrightness = DayMax * FMath::Pow(0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / DayMax, K);
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
 		// back to none at night
-		Night->Settings.AutoExposureBias = FMath::Lerp(-2.8f, 0.f, Dark);    // 0 at night: the night look as tuned
+		Night->Settings.AutoExposureBias = FMath::Lerp(FMath::Lerp(CVarDayExposure.GetValueOnGameThread(), -2.8f, K), 0.f, Dark);    // 0 at night: the night look as tuned
 		FPostProcessSettings& S = Night->Settings;
-		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure = S.bOverride_AutoExposureMinBrightness =
-			S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = Dark > 0.f;       // by day the level's own exposure, untouched
+		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure =
+			S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = S.bOverride_AutoExposureMinBrightness = true;
 		S.BloomIntensity = FMath::Lerp(0.675f, CVarNightBloom.GetValueOnGameThread(), Dark);
 		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
 		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
@@ -1235,6 +1383,7 @@ void ALabHeistState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ALabHeistState, bMuseumClosed);
 	DOREPLIFETIME(ALabHeistState, Hour);
+	DOREPLIFETIME(ALabHeistState, RainGoal);
 	DOREPLIFETIME(ALabHeistState, bAlarm);
 	DOREPLIFETIME(ALabHeistState, AlarmAt);
 	DOREPLIFETIME(ALabHeistState, AlarmWhy);

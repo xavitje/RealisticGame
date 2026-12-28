@@ -148,6 +148,15 @@ private:
 	TWeakObjectPtr<class AStaticMeshActor> Dome;       // night only: stars and moon
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> DomeMat;
 	UPROPERTY(Transient) TObjectPtr<class UMaterialInstanceDynamic> CloudMat;
+	// round 3 (28-12): rain and wet streets, the same for every player. The materials read Nat and Regen from MPC_Weer
+	void RainTick(float DeltaSeconds);
+	UPROPERTY(Replicated) float RainGoal = 0.f;
+	float Rain = 0.f, Wet = 0.f, RolledRain = 0.f;      // each machine eases to RainGoal
+	int32 RainPart = -1;
+	bool bRainMade = false;
+	TWeakObjectPtr<AActor> Drizzle;
+	UPROPERTY(Transient) TObjectPtr<class UAudioComponent> RainSound;
+	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Weer;
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;

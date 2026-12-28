@@ -61,6 +61,8 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Cam;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Lamps;
+	UPROPERTY() TMap<TObjectPtr<class UMaterialInstanceDynamic>, float> Lenses;      // and how bright each glows
+	void ShowLights();
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
