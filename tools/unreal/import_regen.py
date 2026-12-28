@@ -172,7 +172,7 @@ DRIES = ("M_Scan", "M_ScanMoss")
 streets = []                                        # (instance, the dry master it hangs or hung under)
 for d in reg.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "MaterialInstanceConstant"), True):
     path = str(d.package_name)
-    if not path.startswith("/Game/") or not STREET.search(str(d.asset_name)) or INDOORS.search(path) or re.search("basis|museum", str(d.asset_name), re.I):
+    if not path.startswith("/Game/") or not STREET.search(str(d.asset_name)) or INDOORS.search(path) or re.search("basis|museum|AB_tegel", str(d.asset_name), re.I):
         continue
     mi = d.get_asset()
     root = mi.get_editor_property("parent") if mi else None

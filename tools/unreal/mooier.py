@@ -37,6 +37,8 @@ def flat(m, cls, y):
 
 
 def lacquer(m):
+    if m.get_editor_property("shading_model") == unreal.MaterialShadingModel.MSM_CLEAR_COAT:
+        return
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
     # the coat itself stays at its defaults (full coat, roughness 0.1): Python does not know those two outputs
     for y, (prop, v) in enumerate(((MP.MP_METALLIC, 0.2), (MP.MP_ROUGHNESS, 0.4))):
@@ -100,8 +102,8 @@ weer = unreal.load_asset("/Game/Lab/Sky/MPC_Weer")
 assert weer, "run import_regen.py first"
 waters = [d.get_asset() for d in reg.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "Material")) if str(d.asset_name) == "M_Water"]
 for m in waters:
-    tex = [t for t in mel.get_used_textures(m) if "ripple" in t.get_name().lower()]
-    assert tex, f"{m.get_path_name()}: no ripple texture"
+    tex = [unreal.load_asset(m.get_path_name().split("/Materials/")[0] + "/Textures/T_T_WaterRipple")]      # get_used_textures is empty in a commandlet
+    assert tex[0], f"{m.get_path_name()}: no ripple texture"
     while (left := mel.get_num_material_expressions(m)):       # one call skips nodes: it deletes from the list it walks
         mel.delete_all_material_expressions(m)
         assert mel.get_num_material_expressions(m) < left, m.get_path_name()
