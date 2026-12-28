@@ -163,7 +163,7 @@ def museum_extras(eas, info, tag=None, far=False):
     museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
     so the scale is the height in m) and the doors (AMuseumDoor: rollers open with the button inside, the staff door
     with a code)."""
-    if not (info.get("props") or info.get("doors")):
+    if not (info.get("props") or info.get("doors") or info.get("lamps")):
         return
     n, groups = 0, {}
     for p in info.get("props", []):
