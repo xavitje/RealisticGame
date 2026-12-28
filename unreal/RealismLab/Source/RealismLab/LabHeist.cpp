@@ -743,8 +743,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
 		// back to none at night
-		const float Day = CVarDayExposure.GetValueOnGameThread();
-		Night->Settings.AutoExposureBias = Dark > 0.f ? FMath::Lerp(-2.8f + Day, 0.f, Dark) : Day;    // 0 at night: the night look as tuned
+		Night->Settings.AutoExposureBias = Dark > 0.f ? FMath::Lerp(-2.8f, 0.f, Dark) : CVarDayExposure.GetValueOnGameThread();    // 0 at night: the night look as tuned
 		FPostProcessSettings& S = Night->Settings;
 		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure =
 			S.bOverride_AutoExposureMaxBrightness = Dark > 0.f;       // by day the level's own exposure, but for lab.DayExposure and lab.DayMin
