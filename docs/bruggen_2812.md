@@ -73,3 +73,15 @@ Daarna gevonden en opgelost met `tools/unreal/wereld_gazon_laag.py` (`LAB_STAP4=
 - Wie deze drie tegels (SM_tile_<k>) opnieuw importeert, moet dit script daarna weer draaien.
 
 Reservekopie: `D:\RG_backup\wegen_2812`.
+
+Fietsen: `wereld_fiets_vrij.py` haalde vier fietsen en de bloemen van de rijbaan (3_-4 en 0_-5). Terug: SM_tile_<k>_props uit de reservekopie.
+
+Klinkers: die van de nieuwe straten (`Stad2Tegels/MI_Real_klinkers`) waren paars. Hun Tint (0.50 0.40 0.70) is blauwer dan die van de oude straten (0.72 0.58 0.55), en Dagkleur kwam daar gelijk overheen. `import_regen.py` rekent Dagkleur nu uit de Tint, zodat Tint x Dagkleur overal gelijk is. De kleurnaad bij brug 10 is daarmee ook weg.
+
+### Open: zwarte schaduw (voor de grafische thread)
+
+Kalverstraat 5, 12:00, zelfde camera (`fotos_2812/schaduwproef_kalverstraat.jpg`). Bijna zwarte pixels: na 20 s 39%, na 90 s 17%, `lab.DayMin 256` 2%, `lab.DayShadows 0.3` 4%, Lumen-GI uit 2%.
+
+- Zonder Lumen-GI verlicht de hemel de straat gewoon; met Lumen komt er bijna niets binnen. Op de gevel zit een zwart gat met rechte randen, en in de bocht bij (428,420) een zwarte vlek met rechte randen (er ligt daar maar een laag asfalt).
+- `lab.DayMin 2048` (ronde 3) laat de camera in zo'n straat niet verder open, dus wat er weinig is wordt zwart. DayMin en DayShadows verlichten het gevolg, niet de oorzaak in Lumen.
+- Niet uitgezocht: waarom Lumen hier zo weinig licht geeft. Er is niets aan het licht veranderd.
