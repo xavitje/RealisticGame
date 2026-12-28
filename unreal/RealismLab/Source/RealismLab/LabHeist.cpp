@@ -86,6 +86,7 @@ static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), -0.1f,
 static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 1.5f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
 static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.05f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
 // round 3 (Rafi 28-12: a better evening sky, like GTA V and Red Dead Redemption 2; rain and wet streets)
+static TAutoConsoleVariable<float> CVarDayExposure(TEXT("lab.DayExposure"), 0.f, TEXT("Stops lighter or darker by day; the level is at 0, sunlit streets are nearly white there"));
 static TAutoConsoleVariable<float> CVarDusk(TEXT("lab.Dusk"), 1.f, TEXT("Brightness of the afterglow after sunset and before sunrise (0 = off)"));
 static TAutoConsoleVariable<float> CVarDuskFill(TEXT("lab.DuskFill"), 3.f, TEXT("How much extra light the twilight sky gives the ground, times the night's"));
 static TAutoConsoleVariable<float> CVarMoonGlow(TEXT("lab.MoonGlow"), 0.4f, TEXT("How strongly clouds light up round the moon, times the day's (1 = a big grey glow)"));
@@ -741,10 +742,12 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
 		// back to none at night
-		Night->Settings.AutoExposureBias = FMath::Lerp(-2.8f, 0.f, Dark);    // 0 at night: the night look as tuned
+		const float Day = CVarDayExposure.GetValueOnGameThread();
+		Night->Settings.AutoExposureBias = Dark > 0.f ? FMath::Lerp(-2.8f + Day, 0.f, Dark) : Day;    // 0 at night: the night look as tuned
 		FPostProcessSettings& S = Night->Settings;
 		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure = S.bOverride_AutoExposureMinBrightness =
-			S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = Dark > 0.f;       // by day the level's own exposure, untouched
+			S.bOverride_AutoExposureMaxBrightness = Dark > 0.f;       // by day the level's own exposure, but for lab.DayExposure
+		S.bOverride_AutoExposureBias = true;
 		S.BloomIntensity = FMath::Lerp(0.675f, CVarNightBloom.GetValueOnGameThread(), Dark);
 		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
 		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
