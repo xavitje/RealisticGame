@@ -29,6 +29,45 @@ for x, y in PTS:
             z, ign = z - 4, []
         else:
             ign = ign + [h["hit_actor"]]
+# the faces themselves, without collision (28-12: the traces found only water, also on streets)
+SP, IDX = unreal.GeometryScript_MeshSpatial, {}
+
+
+def pick(r, kind):
+    return next(v for v in (r if isinstance(r, tuple) else (r,)) if isinstance(v, kind))
+
+
+def bvh(sm):
+    if sm.get_path_name() not in IDX:
+        dm = unreal.DynamicMesh()
+        unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
+                                                                       unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
+        IDX[sm.get_path_name()] = dm, pick(SP.build_bvh_for_mesh(dm), unreal.GeometryScriptDynamicMeshBVH)
+    return IDX[sm.get_path_name()]
+
+
+faces = 0
+for a in actors:
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        if not c.static_mesh or isinstance(c, unreal.InstancedStaticMeshComponent):
+            continue
+        t, b = c.get_world_transform(), c.static_mesh.get_bounding_box()
+        for x, y in PTS:
+            top, low = (t.inverse_transform_location(unreal.Vector(x * 100, -y * 100, z)) for z in (300, -300))
+            if not (b.min.x <= top.x <= b.max.x and b.min.y <= top.y <= b.max.y and low.z <= b.max.z and top.z >= b.min.z):
+                continue
+            dm, tree = bvh(c.static_mesh)
+            z = 300.0
+            for _ in range(6):                       # every face between 3 m above and 3 m below the street
+                q = t.inverse_transform_location(unreal.Vector(x * 100, -y * 100, z))
+                h = pick(SP.find_nearest_ray_intersection_with_mesh(dm, tree, q, (low - top).normal(), unreal.GeometryScriptSpatialQueryOptions()), unreal.GeometryScriptRayHitResult)
+                z = t.transform_location(h.hit_position).z if h.hit else -999
+                if z < -300:
+                    break
+                faces += 1
+                unreal.log_warning(f"[prik] face {x:.0f},{y:.0f} z {z / 100:.3f} {a.get_actor_label()} {c.static_mesh.get_name()} collision {c.get_collision_enabled()}")
+                z -= 0.5
+assert faces, "no face under any point: this script is blind"
 for a in actors:
     o, e = a.get_actor_bounds(False)
     if max(e.x, e.y) < 30000 or max(e.x, e.y) > 1e7:

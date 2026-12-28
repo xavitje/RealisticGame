@@ -34,11 +34,23 @@ Goedgekeurd door Rafi op 28-12 ("Ja, in het spel"). Reservekopie van alles wat i
 `build_district.py` stopte halverwege een import en had toen zeven gedeelde hoofdmaterialen van Stad2Tegels opnieuw gemaakt zonder hun Nanite- en instancing-vlag. De vlaggen staan er weer op en alle 4776 instanties hebben hun hoofdmateriaal. Nieuwe stand `LAB_MI=blijf` laadt een stuk in zonder gedeelde materialen aan te raken: gebruik die voortaan voor losse stukken.
 
 ## Open
-- Kleine oversteken zonder brug: (-491,-106)-(-450,-108), (-488,328)-(-465,318) en (-472,-126): open water.
+- Kleine oversteken zonder brug: gedicht of overbrugd met brug 10, zie onder.
 - (-488.8,-331.6): gracht met kade, geen brug. (-20,-430): gewone straat.
 - Twee lampen op het Museumplein blijven 's nachts donker: ze zitten in een samengevoegd model zonder licht op die plek.
 - Snelweg bij stuk 9_-10: loopt door, klein kleurverschil op de naad.
-- Een deel van de straatbomen heeft witte, blokkerige bladeren (kaartjes zonder doorzichtigheid). Was er al: foto's van 12:09 (voor de mislukte import van 12:41) en 14:42 zijn gelijk. Oorzaak niet uitgezocht.
+- Witte, blokkerige bladeren van de straatiepen: opgelost, zie onder.
 - Langs de rivierkade in stuk 5_-11 ligt een smalle strook gazon die lichter is dan de weide ernaast; welk materiaal dat is, is niet nagekeken.
 - De nieuwe controlefoto van een gewone straat (straat_1/2) mislukte: de camera stond in het water. De straten bij brug 3 en 8 zien er goed uit.
 - Zwemmen over de oude grasstrook in de haven is niet echt gezwommen: op twee foto's drijft de speler op die plek in open water.
+
+# 28-12 avond: brug 10 (Prinsengracht), bladeren, dubbele grond
+- **Brug 10** (-471,-114): mesh, 4 lampen en grond van -5_-1, -5_-2 en -5_3. Volgorde: `import_basis` (LAB_KEYS), `import_map`, `wereld_grond3` (mesh, dan plaats), `wereld_twee_lagen`, `wereld_brug10_vrij`, `wereld_own`.
+- **Dubbele grond:** 36 stukken `Stad2_<k>_grond` lagen op z 0 op de nog levende oude `Tile_<k>` van /Game/Wijk. Ze staan nu 6 mm hoger (`wereld_twee_lagen.py`; opnieuw draaien na `wereld_grond3`). Terug: LAB_STAP2=terug.
+- **Los spul:** 2 auto's, 2 bomen en 6 bootjes verplaatst (`wereld_brug10_vrij.py`, terug: LAB_STAP3=terug). 2 fietsen uit `/Game/Wijk/Meshes/SM_tile_-5_-2` gehaald (`brug10_fiets.py`): in de Wijk-tegels zitten straat en fietsen in één mesh en heet het frame `Bike_...`, niet `Prop_...`.
+- **Straatiepen** (`iep_blad.py`, `iep_lods.py`): materiaal kreeg zijn uitgeknipte blaadjes terug. LOD 1-3 zijn nu de helft, een kwart en een achtste van de eigen bladkaartjes, zoveel groter dat de kroon vol blijft. Na `tree_lods.py` opnieuw draaien.
+- **Lampen Museumplein:** 4 lichten zonder paal en geen paal zonder licht binnen 75 m (`wereld_pleinlampen`).
+- Reservekopie: `D:\RG_backup\brug10_2812`.
+- Bouwen duurt op de harde schijf een kwartier door het lezen van de PCH van 2,5 GB; eerst `cat` op dat bestand scheelt.
+- **Proefritten** (alleen rechtuit, zonder bijsturen): brug 10 heen en terug zonder hobbel, 77 fps. 13 stukken stad en polder: 10 goed. straat_1 en straat_6 niet helemaal gereden, want de auto startte scheef. straat_8 (Grensstraat, 432,456) loopt tegen een huis.
+- **Open, wegen door oude huizen:** in `stadsplan_v2.json` lopen 14 wegen door huizen van de oude binnenstad (eigen scene grachtengordel_oost). In `LabRoads.inl` gaan 26 routestukken meer dan 4 m door zo'n huis, dus de route kan je tegen een gevel sturen. Op foto loopt het wegdek zichtbaar tegen huizen aan bij weg 248, 250 en 299. Bij 9, 100, 340, 344 en 513 staat er een gevel op de lijn van de weg, maar dat kan er als gewone T-splitsing uitzien. 303, 316 en 504: straat loopt ernaast door. 341 en 346 onduidelijk, 465 niet gefotografeerd. Niets aan veranderd.
+- Foto's: `docs/fotos_2812`.

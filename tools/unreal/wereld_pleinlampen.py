@@ -1,4 +1,4 @@
-"""Read only: every lamp light and every actor with a lamp post within LAB_STRAAL m (default 75) of LAB_PUNT (default the Museumplein), to find posts
+"""Read only: every lamp light and every actor with a lamp post within LAB_STRAAL m (default 75) of LAB_PLEIN (default the Museumplein), to find posts
 without a light.  LAB_KETEN=wereld_pleinlampen (wereld_keten.py, GeometryScripting)
 A post = faces of a pole material over 2.5 m high; it is dark when no light hangs within 1.5 m."""
 import math
@@ -7,7 +7,7 @@ import os
 import unreal
 
 A, Q, SEL, TRI = unreal.GeometryScript_AssetUtils, unreal.GeometryScript_MeshQueries, unreal.GeometryScript_MeshSelection, unreal.GeometryScriptMeshSelectionType.TRIANGLES
-PX, PY = map(float, os.environ.get("LAB_PUNT", "-745,92").split(","))
+PX, PY = map(float, os.environ.get("LAB_PLEIN", "-745,92").split(","))
 R = float(os.environ.get("LAB_STRAAL", "75"))
 
 
