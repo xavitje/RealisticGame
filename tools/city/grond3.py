@@ -34,6 +34,10 @@ RADIUS = {3: 8.0, 2: 4.0, 1: 3.0}
 EXIT_W, BLOCK = 3.0, 0.5          # the raised exit: 0.5 m blocks, 2 m pavement, 0.5 m blocks
 SLIVER = 1.7                      # m: grass narrower than this along a pavement is pavement
 KERB, GUTTER_A, GUTTER_B, EDGE, BAND = 0.13, 0.20, 0.31, 0.10, 0.20    # m: kerb, concrete / brick gutter, edging, flush band
+# where a city canal meets the old town's the quay had a corner missing, right in the road along it (28-12)
+QUAY_FILL = [[(-496.0, -100.0), (-496.0, -109.5), (-492.5, -109.7), (-476.5, -101.2), (-479.0, -98.0)],
+             [(-490.0, 346.0), (-496.0, 345.0), (-496.0, 328.0), (-492.5, 326.2), (-480.0, 325.8), (-477.0, 330.0)],
+             [(-467.967, -128.182), (-477.428, -123.384), (-476.5, -126.5), (-469.5, -130.0)]]          # a hollow in the shore under the bridge's end
 FACADE = 1.2                      # m of pavement a round corner leaves in front of a house
 
 
@@ -120,25 +124,27 @@ def edge_lines(area, other, near=0.03, shortest=0.25):
     return out
 
 
-def bridges(plan, land, water):
+def bridges(plan, land, water, old_town):
     """Main roads over open water between two quays: where the road's middle and both its sides (12 m or so apart) leave the land.
+    And the one street between the old town's canals and the city's: Museumdwarsstraat 3 over the Prinsengracht.
     The Amstelweg has its own bridge (tools/buildings/kade.py). -> bruggen.json, for tools/buildings/bruggen.py."""
     out = []
     for r in plan["roads"]:
-        if r["kind"] not in ("hoofdweg", "ring", "parallel") or r["name"] == "Amstelweg":
+        gracht = r["name"] == "aansluiting" and r["line"][0] == [-473.51, -132.04]
+        if not gracht and (r["kind"] not in ("hoofdweg", "ring", "parallel") or r["name"] == "Amstelweg"):
             continue
-        ln = LineString(r["line"])
-        for q in parts(ln.intersection(water).difference(land.buffer(0.05)), "LineString"):
-            if not 40 < q.length < 80:
+        ln, ground = LineString(r["line"]), land.union(old_town) if gracht else land
+        for q in parts(ln.intersection(water).difference(ground.buffer(0.05)), "LineString"):
+            if not (15 < q.length < 40 if gracht else 40 < q.length < 80):
                 continue
             (ax, ay), (bx, by) = q.coords[0], q.coords[-1]
             ux, uy = (bx - ax) / q.length, (by - ay) / q.length
             ends = []                                  # quay to quay, 5 m left and right of the axis: the quays lie askew
             for o in (-5.0, 5.0):
-                side = LineString([(ax - ux * 9 - uy * o, ay - uy * 9 + ux * o), (bx + ux * 9 - uy * o, by + uy * 9 + ux * o)]).difference(land)
+                side = LineString([(ax - ux * 9 - uy * o, ay - uy * 9 + ux * o), (bx + ux * 9 - uy * o, by + uy * 9 + ux * o)]).difference(ground)
                 m = max(parts(side, "LineString"), key=lambda s: s.length)
                 ends.append([[round(v, 3) for v in m.coords[i]] for i in (0, -1)])
-            out.append(dict(name=r["name"], kind=r["kind"], width=r["width"], line=[[ax, ay], [bx, by]], right=ends[0], left=ends[1]))
+            out.append(dict(name=r["name"], kind=r["kind"], width=r["width"], line=[[ax, ay], [bx, by]], right=ends[0], left=ends[1], **(dict(quay=QUAY_FILL) if gracht else {})))
     return out
 
 
@@ -148,10 +154,11 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     def layer(name):
         return unary_union([q for t in tiles.values() if "bounds" in t and box(*t["bounds"]).intersects(cut) for q in polys(t.get(name))])
     land, side, grass0, water = (layer(n) for n in ("land", "sidewalks", "grass", "water"))
+    land = land.union(unary_union([Polygon(q) for q in QUAY_FILL]).difference(unary_union(polys(wijk_scene["land"]))).intersection(cut))
     # not the Wijk's own land: at Werfweg 3 that runs 5 m further than the ground in the game, the bridge ended in the water (28-12)
-    brug = bridges(plan, land, unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])]))
+    brug = bridges(plan, land, unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])] + polys(wijk_scene["water"])), unary_union(polys(wijk_scene["land"])))
     # the bridge's pavements (2.2 m each side) land on the quay's pavement, not on its lawn
-    side = side.union(unary_union([LineString(b["line"]).buffer(b["width"] / 2 + 2.2, cap_style="square") for b in brug if b["kind"] == "hoofdweg"]).intersection(land))
+    side = side.union(unary_union([LineString(b["line"]).buffer(b["width"] / 2 + 2.2, cap_style="square") for b in brug if b["kind"] in ("hoofdweg", "straat")]).intersection(land))
     foot = [Polygon([p[:2] for p in r]).buffer(0) for b in scene["buildings"] for r in b["roof"] if len(r) > 2]
     for r in scene["rows"]:
         (ax, ay), (bx, by) = r["a"], r["b"]

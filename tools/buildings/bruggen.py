@@ -5,6 +5,8 @@
 
 - City roads over the Amstel: low brick bridge with three arches, piers with cutwaters, sandstone rings, iron railing and lamps: the family of the
   Amstelweg's bridge (kade.py), now with the road's own cycle lanes and a pavement on both sides.
+- The street over the Prinsengracht (nr. 10): the same family, lower, with the street's own clinkers; the two corners of
+  quay that were missing beside it and at the Herengracht ("quay") come with it.
 - Ring and parallel road: a plain concrete girder bridge as in Dutch ring roads: flat slab with edge beams, two rows of round piers, steel railing;
   the 2x2 ring also has a guard rail along the edge.
 The quays lie askew to the road: everything is built straight and then sheared, so that both ends lie exactly along their quay.
@@ -26,6 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 for sub in ("facade", "room", "lookdev", "materials", "aging", "buildings", "street", "district"):
     sys.path.insert(0, str(ROOT / "tools" / sub))
 import bridge as br  # noqa: E402
+import build_real_street as brs  # noqa: E402
 import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
 import grond3_mesh as gm  # noqa: E402
@@ -42,7 +45,8 @@ LANE, LINE = 1.7, 0.10                # as tools/city/markering.py
 class Brug:
     """One bridge: u along it from its middle, w to the left, both sheared at the ends."""
     def __init__(self, d):
-        self.d, self.brick = d, d["kind"] == "hoofdweg"
+        self.d, self.street = d, d["kind"] == "straat"
+        self.brick, self.hump = d["kind"] in ("hoofdweg", "straat"), 0.75 if self.street else HUMP
         (ax, ay), (bx, by) = d["line"]
         self.L = math.dist(*d["line"])
         self.dx, self.dy = (bx - ax) / self.L, (by - ay) / self.L
@@ -67,7 +71,7 @@ class Brug:
     def z(self, u):
         """Deck height: the street's at both ends, without a kink there."""
         t = max(0.0, 1.0 - (2 * u / self.L) ** 2)
-        return HUMP * t ** 1.35
+        return self.hump * t ** 1.35
 
 
 def lay(b, f, br_, xs, w0, w1, dz, mat, thick=0.06):
@@ -108,6 +112,9 @@ def railing(b, f, br_, xs, w, base, mat, brick):
 def road(b, f, q, xs, m):
     """Carriageway with the same paint as the road on both quays (markering.py)."""
     W, L = q.d["width"] / 2, q.L
+    if q.street:                                                 # clinkers, no paint
+        lay(b, f, q, xs, -W, W, 0.0, m["brick"])
+        return
     if q.brick:
         red = W - LANE - 0.2                                     # the lane plus the strip beside it, as on the quay
         lay(b, f, q, xs, -red, red, 0.02, m["asphalt"])
@@ -223,6 +230,14 @@ def materials():
                 steel=bs.lib("metaal_geverfd", "Brug_staal", color=(0.36, 0.38, 0.39), wear=0.2, rust=0.15, paint=1.0, dirt=0.3))
 
 
+def quay_corners(b, d):
+    """The missing corners of quay as the quays themselves (build_tile.py); the paving on top is the tile's (grond3.py)."""
+    before = set(b.coll.objects)
+    for ring in d["quay"]:
+        brs.poly_mesh(b.name("Brug_kade"), [[ring]], -0.03, brs.quay_wall(), b.coll, depth=-WATER + 1.5)
+    b.objs += [o for o in b.coll.objects if o not in before]
+
+
 def build(d, coll, m, rng):
     q, b = Brug(d), B(coll)
     f = F(*q.mid, q.dx, q.dy)
@@ -235,6 +250,8 @@ def build(d, coll, m, rng):
                 u, w = q.local(v.co)
                 v.co.x += (q.warp(u, w) - u) * q.dx
                 v.co.y += (q.warp(u, w) - u) * q.dy
+    if q.street:
+        quay_corners(b, d)
     posts = [f.p(q.warp(u, w), w, q.z(u) + 0.12) for u, w in lamps]
     sp = street_props.materials()
     for k, p in enumerate(posts):
@@ -268,7 +285,13 @@ def context(coll, q, f, m, cells):
     wall = bs.lib("baksteen_donker", "Ctx_wall", dirt=0.7)
     for i, c in enumerate(cells):
         gm.build(c, coll, seed=i)
-    for s, i in ((-1, 0), (1, 1)):
+    if q.street:                                                  # the real shores: the city's tiles and the old town
+        load = lambda *p: json.loads(ROOT.joinpath("assets", "street", *p).read_text(encoding="utf-8"))      # noqa: E731
+        tiles, k = load("stad2", "tiles.json"), (math.floor(x / 100), math.floor(y / 100))
+        near = [t for n, t in tiles.items() if "bounds" in t and all(abs(int(v) - c) < 2 for v, c in zip(n.split("_"), k))]
+        brs.poly_mesh("Ctx_stad", [r for t in near for r in t["land"]], -0.02, m["brick"], coll, depth=1.6, side_mat=brs.quay_wall())
+        brs.poly_mesh("Ctx_wijk", load("grachtengordel_oost", "scene.json")["land"], -0.01, m["brick"], coll, depth=1.6, side_mat=brs.quay_wall())
+    for s, i in () if q.street else ((-1, 0), (1, 1)):
         bm = bmesh.new()
         e = lambda w: q.warp(s * q.L / 2, w)                       # noqa: E731
         pts = [(e(-70), -70), (e(70), 70), (e(70) + s * 90, 70), (e(-70) + s * 90, -70)]
@@ -294,7 +317,7 @@ def main():
     a = ap.parse_args(argv)
     st2 = ROOT / "assets" / "street" / "stad2"
     todo = json.loads((st2 / "bruggen.json").read_text(encoding="utf-8"))
-    assert len(todo) == 9, len(todo)
+    assert len(todo) == 10, len(todo)
     out = pathlib.Path(a.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     for k, d in enumerate(todo, 1):

@@ -7,12 +7,15 @@ import collections
 import json
 import math
 import pathlib
+import sys
 
 from shapely import STRtree, union_all
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon
 from shapely.ops import unary_union
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "city"))
+from grond3 import QUAY_FILL  # noqa: E402
 OUT = ROOT / "unreal" / "RealismLab" / "Source" / "RealismLab" / "LabRoads.inl"
 CAR = {"residential", "service", "straat", "woonerf", "hoofdweg", "kade", "ring", "parallel", "snelweg"}
 FAST = {"hoofdweg", "ring", "parallel", "snelweg"}
@@ -38,7 +41,7 @@ def lines(g):
 def built_roads():
     """[(road, [LineString, ...])]: what is left of every road, in scene metres."""
     plan, wijk, stad2 = load("city", "stadsplan_v2.json"), load("street", "grachtengordel_oost", "scene.json"), load("street", "stad2", "scene.json")
-    land = unary_union([outer(p) for p in wijk["land"]] + [outer(p) for p in plan["piers"]])
+    land = unary_union([outer(p) for p in wijk["land"]] + [outer(p) for p in plan["piers"]] + [Polygon(q) for q in QUAY_FILL])
     wet = unary_union([outer(w["poly"] if isinstance(w, dict) else w) for w in plan["water"] + wijk["water"] + plan["sea"]]).difference(land)
     decks = [r for r in wijk["roads"] + stad2["roads"] if r.get("bridge") and len(r["line"]) > 1] + OWN_BRIDGES
     wet = wet.difference(unary_union([LineString(r["line"]).buffer(r["width"] / 2 + 1.5, cap_style="square") for r in decks]))
