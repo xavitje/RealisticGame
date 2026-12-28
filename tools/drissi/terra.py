@@ -166,7 +166,7 @@ def build(step=.02):
         *[move(auto(lathe([(.040, .006), (.044, .006), (.044, -.0), (.038, -.0), (.038, -.02), (0, -.02)], "chroom", 28, axis="z")), t=(x, 0, ztop(x) + .003)) for x in (-.09, -.19)],
         auto(box((-.46, 0, .87), (.34, .24, .10), "leer", bev=.03)),
         both(door_card(-.24, .68, .55, lambda x: 1.30, .825, .81, "dash", "stof", "leer2")), both(door_card(-1.40, -.29, .55, lambda x: 1.305, .825, .81, "dash", "stof", "leer2")),
-        pedals(.72, .40, .56), mirror_in((.47, 0, 1.58)),
+        pedals(.72, .40, .56), mirror_in((.40, 0, 1.555)),
         tub(-2.10, 1.02, .55, .84, zside=1.0, roofz=1.42, w1=.78, w2=.66, front_z=1.2, bulk=1.30),
     ]
     return dict(body=b, cabin=join(c, *rack), lining=lining(c), liners=ar, ext=join(*ext), interior=join(*inn))

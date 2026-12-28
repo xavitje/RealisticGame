@@ -122,6 +122,7 @@ def skin(m, poly, view, where=None):
     def h(p):
         z = L(p)
         return np.where(np.isnan(z), K(p), z)
+    h.off = lambda p: np.linalg.norm(q[K.tree.query(p)[1]] - p, axis=1)      # distance to the nearest point of the skin
     return h, f, ax, o3
 
 
@@ -136,7 +137,7 @@ def ribs(m, poly, view, lines, r, mat, lift=.0, where=None):
         l = np.c_[np.interp(k, t, l[:, 0]), np.interp(k, t, l[:, 1])]
         P3 = np.zeros((len(l), 3))
         P3[:, ax] = l
-        inn = f(P3) < 0
+        inn = (f(P3) < 0) & (h.off(l) < .018)                        # never past the edge of the car
         for run in np.split(np.arange(len(l)), np.where(np.diff(inn.astype(int)))[0] + 1):
             if not inn[run[0]] or len(run) < 3:
                 continue
@@ -196,3 +197,15 @@ def settle(c, b, C, depth=.006, reach=.07):
     w, i = cKDTree(c.V[e][ok][:, :2]).query(c.V[:, :2], k=6)
     w = 1 / (w + .01) ** 2
     c.V[:, 2] -= (dz[i] * w).sum(1) / w.sum(1) * np.exp(-(np.maximum(d, 0) / reach) ** 1.5)
+
+
+def build(C, step=.02):
+    """Build a car module and tuck the front of its dashboard under the windscreen. Use this, not C.build()."""
+    from scipy.interpolate import LinearNDInterpolator
+    P = C.build(step)
+    c, i, front = P["cabin"], P["interior"], C.CABIN[0][0][0]
+    k = c.N[:, 2] > .05
+    top = LinearNDInterpolator(np.round(c.V[k][:, :2], 5), c.V[k][:, 2])(i.V[:, :2]) - .025
+    hit = (i.V[:, 0] > front - .35) & (i.V[:, 2] > top) & (i.V[:, 2] < top + .10)     # NaN (outside the cabin) never hits
+    i.V[hit, 2] = top[hit]
+    return P

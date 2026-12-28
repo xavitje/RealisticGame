@@ -8,7 +8,8 @@ car, views = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "hero,side,fron
 out = os.environ.get("OUT", "/home/user/w/out"); os.makedirs(out, exist_ok=True)
 t = time.time()
 C = importlib.import_module(car)
-P = C.build(float(os.environ.get("STEP", .02)))
+import shell
+P = shell.build(C, float(os.environ.get("STEP", .02)))
 import mats
 from surf import move, join, rot
 M = mats.make(**C.SPEC["kleur"])
