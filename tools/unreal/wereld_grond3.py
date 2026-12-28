@@ -75,6 +75,10 @@ def cut_old(sm, keep, land):
         _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
         old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
     old = sel.combine_mesh_selections(old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
+    if sm.get_name() == "SM_tile_4_-3":              # 28-12: the narrow old bridge beside Werfweg 3 makes room for brug_9 (tools/buildings/bruggen.py)
+        for i in [i for i, m in enumerate(slots) if base(m).startswith("Bridge_")]:
+            _, one = sel.select_mesh_elements_by_material_id(dm, i, tri)
+            old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
     edge = off_land(dm, old, land)
     if edge:
         old = sel.combine_mesh_selections(old, edge, unreal.GeometryScriptCombineSelectionMode.SUBTRACT)
