@@ -89,7 +89,7 @@ static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.05
 static TAutoConsoleVariable<float> CVarDayExposure(TEXT("lab.DayExposure"), -0.5f, TEXT("Exposure bias by day (-0.5 = the level's own)"));
 static TAutoConsoleVariable<float> CVarDayMin(TEXT("lab.DayMin"), 2048.f, TEXT("How dark a view by day may open up the camera, cd/m2 (1024 = the level's own: a street in the sun is nearly white)"));
 static TAutoConsoleVariable<float> CVarDusk(TEXT("lab.Dusk"), 1.f, TEXT("Brightness of the afterglow after sunset and before sunrise (0 = off)"));
-static TAutoConsoleVariable<float> CVarDuskFill(TEXT("lab.DuskFill"), 3.f, TEXT("How much extra light the twilight sky gives the ground, times the night's"));
+static TAutoConsoleVariable<float> CVarDuskFill(TEXT("lab.DuskFill"), 20.f, TEXT("How much extra light the twilight sky gives the ground, times the night's (3: facades stayed black)"));
 static TAutoConsoleVariable<float> CVarMoonGlow(TEXT("lab.MoonGlow"), 0.4f, TEXT("How strongly clouds light up round the moon, times the day's (1 = a big grey glow)"));
 static TAutoConsoleVariable<float> CVarRain(TEXT("lab.Rain"), -1.f, TEXT("Rain: 0 = never, 1 = pouring, -1 = the weather decides (set on the server)"));
 static TAutoConsoleVariable<float> CVarRainCover(TEXT("lab.RainCover"), 0.4f, TEXT("lab.CloudCover while it pours"));
