@@ -739,15 +739,16 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// twilight: the camera adapts (between the night street, EV 2, and a closing upper limit) so the fading light never
 		// leaves a black picture (14-12: a fixed exposure halfway went black before the street lights came on); full
 		// night fixed at EV 2 (auto exposure would brighten the street until the lit windows clip)
-		Night->Settings.AutoExposureMinBrightness = Dark > 0.f ? 0.125f * FMath::Pow(2.f, 2.f) : CVarDayMin.GetValueOnGameThread();
-		Night->Settings.AutoExposureMaxBrightness = 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark));
+		// K: from the day's own limits to these in a quarter of an hour; at once the street doubled in brightness at 18:14 (28-12)
+		const float K = FMath::Min(1.f, Dark / 0.11f), DayMin = FMath::Max(1.f, CVarDayMin.GetValueOnGameThread()), DayMax = 5792.6f;      // the Wereld's own
+		Night->Settings.AutoExposureMinBrightness = DayMin * FMath::Pow(0.5f / DayMin, K);
+		Night->Settings.AutoExposureMaxBrightness = DayMax * FMath::Pow(0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / DayMax, K);
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
 		// back to none at night
-		Night->Settings.AutoExposureBias = Dark > 0.f ? FMath::Lerp(-2.8f, 0.f, Dark) : CVarDayExposure.GetValueOnGameThread();    // 0 at night: the night look as tuned
+		Night->Settings.AutoExposureBias = FMath::Lerp(FMath::Lerp(CVarDayExposure.GetValueOnGameThread(), -2.8f, K), 0.f, Dark);    // 0 at night: the night look as tuned
 		FPostProcessSettings& S = Night->Settings;
 		S.bOverride_AutoExposureMethod = S.bOverride_AutoExposureApplyPhysicalCameraExposure =
-			S.bOverride_AutoExposureMaxBrightness = Dark > 0.f;       // by day the level's own exposure, but for lab.DayExposure and lab.DayMin
-		S.bOverride_AutoExposureBias = S.bOverride_AutoExposureMinBrightness = true;
+			S.bOverride_AutoExposureMaxBrightness = S.bOverride_AutoExposureBias = S.bOverride_AutoExposureMinBrightness = true;
 		S.BloomIntensity = FMath::Lerp(0.675f, CVarNightBloom.GetValueOnGameThread(), Dark);
 		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
 		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
