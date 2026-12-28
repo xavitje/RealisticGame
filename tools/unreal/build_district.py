@@ -46,7 +46,7 @@ FIELD = dict(P_wei=("Grass001", "Grass002", 0.4, 2.0, 28, (0.84, 0.95, 0.74)),  
              P_beton=("asphalt_04", "concrete_floor_02", -0.6, 3.0, 9, (0.9, 0.9, 0.9)),
              RB_grind=("asphalt_04", "concrete_floor_02", -0.3, 3.0, 6, (0.85, 0.85, 0.85)))
 DESAT = 0.35       # grass scans desaturated toward the yellow-green of the Blender meadows
-LEAFY = ("leaf", "lf_", "twig", "blad", "needle", "m_branch")   # scan images that are cards (alpha); the rest is bark
+LEAFY = ("leaf", "lf_", "twig", "blad", "needle", "m_branch", "foliage", "cluster")   # scan images that are cards (alpha); the rest is bark
 eal = unreal.EditorAssetLibrary
 # cameras (local m, as in niveau 6): the niveau 6 views of the Reguliersgracht + views of the rest of the district
 CAMS = {

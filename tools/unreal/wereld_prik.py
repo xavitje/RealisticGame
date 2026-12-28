@@ -9,17 +9,26 @@ actors = eas.get_all_level_actors()
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 PTS = [tuple(map(float, s.split(",")[:2])) for s in os.environ["LAB_PUNT"].split(";")]
 for x, y in PTS:
-    z = 6000.0
-    for _ in range(12):
-        hit = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x * 100, -y * 100, z), unreal.Vector(x * 100, -y * 100, -2000), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
-                                                     True, [], unreal.DrawDebugTrace.NONE, True)
+    z, ign = 6000.0, []
+    for _ in range(40):
+        low = z - 4 if ign else -2000          # after a hit: other actors at the same height (two grounds in one plane flicker)
+        hit = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x * 100, -y * 100, z), unreal.Vector(x * 100, -y * 100, low), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                     True, ign, unreal.DrawDebugTrace.NONE, True)
         if hit is None:
-            break
+            if not ign:
+                break
+            z, ign = low, []
+            continue
         h = hit.to_dict()
         m = h["hit_component"].get_material(0) if h["hit_component"] else None
-        unreal.log_warning(f"[prik] {x:.0f},{y:.0f} z {h['impact_point'].z / 100:.2f} {h['hit_actor'].get_actor_label() if h['hit_actor'] else '?'} "
-                           f"{h['phys_mat'].get_name() if h['phys_mat'] else ''} first material {m.get_name() if m else ''}")
-        z = h["impact_point"].z - 1
+        unreal.log_warning(f"[prik] {x:.0f},{y:.0f} z {h['impact_point'].z / 100:.3f} {h['hit_actor'].get_actor_label() if h['hit_actor'] else '?'} "
+                           f"{h['phys_mat'].get_name() if h['phys_mat'] else ''} first material {m.get_name() if m else ''}{' SAME HEIGHT' if ign else ''}")
+        if not ign:
+            z = h["impact_point"].z + 2
+        if not h["hit_actor"]:
+            z, ign = z - 4, []
+        else:
+            ign = ign + [h["hit_actor"]]
 for a in actors:
     o, e = a.get_actor_bounds(False)
     if max(e.x, e.y) < 30000 or max(e.x, e.y) > 1e7:
