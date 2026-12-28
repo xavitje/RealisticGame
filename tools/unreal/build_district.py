@@ -79,6 +79,34 @@ def stage_assets():
     mats = {}
     for t in infos:
         mats.update(t["materials"])
+    import_tiles(existing() if os.environ.get("LAB_MI") == "blijf" else materials(mats))
+
+
+def existing():
+    """LAB_MI=blijf (28-12): the material instances as they are in the game, nothing rewritten; only the masters' usage flags
+    are checked. For LAB_KEYS only."""
+    for path in eal.list_assets(f"{G}/Materials", recursive=False):
+        m = unreal.load_asset(path)
+        if isinstance(m, unreal.Material):
+            for use in (unreal.MaterialUsage.MATUSAGE_NANITE, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES):
+                unreal.MaterialEditingLibrary.set_material_usage(m, use)
+            unreal.MaterialEditingLibrary.recompile_material(m)
+            eal.save_loaded_asset(m, False)
+            unreal.log_warning(f"[ue] {m.get_name()}: nanite {m.get_editor_property('used_with_nanite')}, "
+                               f"ism {m.get_editor_property('used_with_instanced_static_meshes')}")
+    keys, old = set(os.environ["LAB_KEYS"].split(",")), {}
+    mats = {b for k in keys for b in json.loads((EXP / f"tile_{k}.json").read_text(encoding="utf-8"))["materials"]}
+    for k in keys:                 # equal materials share one instance under the first one's name: ask the mesh that is there now
+        for layer in ("", "_float", "_props"):
+            sm = unreal.load_asset(f"{G}/Meshes/SM_tile_{k}{layer}")
+            old.update({str(s.material_slot_name): s.material_interface for s in sm.static_materials} if sm else {})
+    mi = {b: old.get(b) or unreal.load_asset(f"{G}/Materials/Instances/MI_{''.join(ch if ch.isalnum() else '_' for ch in b)}") for b in mats}
+    gone = [b for b, m in mi.items() if m is None]
+    assert not gone, f"no instance in the game for {gone}"
+    return mi
+
+
+def materials(mats):
     masters = dict(M_Scan=bl.master_scan(), M_ScanMoss=bl.master_scan_moss(), M_Paint=bl.master_paint(), M_Simple=bl.master_simple(), M_Plant=bl.master_simple("M_Plant", plant=True),
                    M_Glass=bl.master_glass(), M_Leaf=bl.master_leaf(), M_Water=bl.master_water(bl.ripple_texture()),
                    M_Bark=bl.master_bark(), M_BagWall=bl.master_bag_wall(), M_Field=bl.master_field(),
@@ -166,6 +194,10 @@ def stage_assets():
         else:
             mi[bname] = masters[m]
     unreal.log_warning(f"[ue] {len(mi)} material instances")
+    return mi
+
+
+def import_tiles(mi):
     safe = {"".join(ch if ch.isalnum() else "_" for ch in k): k for k in mi}
     n = 0
     content = pathlib.Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()))

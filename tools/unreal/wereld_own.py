@@ -21,6 +21,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_grey_city as bgc  # noqa: E402
 import build_world_city as bwc  # noqa: E402
+os.environ["LAB_LIGHT_LIB"] = "1"
+import wereld_straatlicht as straatlicht  # noqa: E402
+del os.environ["LAB_LIGHT_LIB"]
 
 NAMES = os.environ.get("LAB_OWN", "parkeergarage").split(",")      # one or more buildings: the world loads once
 NAME, TAG = NAMES[0], f"lab_own_{NAMES[0]}"
@@ -71,6 +74,17 @@ def main():
         g = bwc.mark(eas.spawn_actor_from_object(glass, *spot), f"{NAME.capitalize()}_glas")
         g.tags = list(g.tags) + [TAG]
     bgc.museum_extras(eas, info, tag=TAG, far=True)            # props + lamps
+    if NAME.startswith("brug_") and info.get("lamps"):          # the lantern glass glows at night like the street lamps' (28-12)
+        g = eas.spawn_actor_from_class(unreal.StaticMeshActor, bwc.bl.ue(info["lamps"][0]))
+        g.set_actor_label(f"{NAME.capitalize()}_gloed")
+        g.tags = [TAG]
+        g.static_mesh_component.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        h = straatlicht.add(g, unreal.HierarchicalInstancedStaticMeshComponent)
+        h.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cylinder"))
+        h.set_material(0, straatlicht.glow_material())
+        h.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+        h.set_editor_property("cast_shadow", False)
+        h.add_instances([unreal.Transform(bwc.bl.ue(q), unreal.Rotator(0, 0, 0), unreal.Vector(0.41, 0.41, 0.3)) for q in info["lamps"]], False, True)
     for k, r in enumerate(info.get("exposure_rooms", [])):
         v = bgc.room_exposure(eas, NAME, info["yaw_deg"], r, priority=1.0 + k)
         v.tags = list(v.tags) + [TAG]

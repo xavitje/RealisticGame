@@ -615,13 +615,21 @@ void ALabHeistState::Tick(float DeltaSeconds)
 					LC->SetVolumetricScatteringIntensity(1.f);      // saved at 0 from before there was haze to light up
 				}
 			}
-			else if (It->ActorHasTag(TEXT("lab_own_parkeergarage")))
+			else if (It->ActorHasTag(TEXT("lab_own_parkeergarage")) || It->ActorHasTag(TEXT("lab_own_supermarkt")) || It->ActorHasTag(TEXT("lab_own_supermarkt_nb")))
 			{
-				// Rafi 27-12: tubes bright enough to see from a sunny street were a white blaze from a night street (EV 2)
+				// Rafi 27-12: tubes bright enough to see from a sunny street were a white blaze from a night street (EV 2). The
+				// room's own exposure goes down with them, so inside it looks the same by night
+				constexpr float Dim = 14.f;
 				if (ULightComponent* LC = It->FindComponentByClass<ULightComponent>())
 				{
-					const float Full = DayLumens.FindOrAdd(LC, LC->Intensity);
-					LC->SetIntensity(LogLerp(Full, Full / 14.f));
+					const float Full = DayLevels.FindOrAdd(*It, FVector2f(LC->Intensity, 0.f)).X;
+					LC->SetIntensity(LogLerp(Full, Full / Dim));
+				}
+				else if (APostProcessVolume* V = Cast<APostProcessVolume>(*It))
+				{
+					const FVector2f Full = DayLevels.FindOrAdd(V, FVector2f(V->Settings.AutoExposureMinBrightness, V->Settings.AutoExposureMaxBrightness));
+					V->Settings.AutoExposureMinBrightness = LogLerp(Full.X, Full.X / Dim);
+					V->Settings.AutoExposureMaxBrightness = LogLerp(Full.Y, Full.Y / Dim);
 				}
 			}
 		}

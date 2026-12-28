@@ -151,7 +151,7 @@ private:
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
 	bool bNightLights = false;
-	TMap<TWeakObjectPtr<class ULightComponent>, float> DayLumens;      // the car park's lamps as saved
+	TMap<TWeakObjectPtr<AActor>, FVector2f> DayLevels;      // lamps (lumens) and exposure rooms (min, max) as saved
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Tijd;   // MPC_Tijd.Nacht: lit windows, lamp glass
 	UPROPERTY(Replicated) int32 NoteSpot = -1;      // which place the note with the code lies in (modulo their number)
 	bool bNotePlaced = false;

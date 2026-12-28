@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets" / "street" / "stad2"
 LAMP, TREE = 0.45, 0.9          # m beside the road's edge
 CELL = 50.0
-_grid = None
+_grid = _corner = _wet = None
 
 
 def segments():
@@ -46,6 +46,30 @@ def _near(x, y):
     return _grid.get((math.floor(x / CELL), math.floor(y / CELL)), ())
 
 
+def _corners(x, y):
+    """Paving outside the straight roads: round corners and zebra landings (grond3.py writes hoeken.json), rings near the point."""
+    global _corner
+    if _corner is None:
+        _corner = collections.defaultdict(list)
+        f = OUT / "hoeken.json"
+        for r in json.loads(f.read_text(encoding="utf-8")) if f.exists() else []:
+            xs, ys = [q[0] for q in r], [q[1] for q in r]
+            for i in range(math.floor((min(xs) - 2) / CELL), math.floor((max(xs) + 2) / CELL) + 1):
+                for j in range(math.floor((min(ys) - 2) / CELL), math.floor((max(ys) + 2) / CELL) + 1):
+                    _corner[i, j].append(r)
+    return _corner.get((math.floor(x / CELL), math.floor(y / CELL)), ())
+
+
+def _ring_depth(x, y, ring, margin):
+    """As depth(), for one closed ring."""
+    d, px, py = min((math.hypot(x - qx, y - qy), qx, qy) for (ax, ay), (bx, by) in zip(ring, ring[1:])
+                    for L2 in [(bx - ax) ** 2 + (by - ay) ** 2 or 1.0]
+                    for t in [max(0.0, min(1.0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2))]
+                    for qx, qy in [(ax + (bx - ax) * t, ay + (by - ay) * t)])
+    s = -1 if inside((x, y), ring) else 1
+    return margin - s * d, s * (x - px) / (d or 1), s * (y - py) / (d or 1)
+
+
 def depth(x, y, margin):
     """How far (m) the point lies inside the worst road (plus margin), and the way out; 0 = beside every road."""
     worst = (0.0, 0.0, 0.0)
@@ -53,25 +77,47 @@ def depth(x, y, margin):
         L = math.dist((ax, ay), (bx, by))
         ux, uy = (bx - ax) / L, (by - ay) / L
         t = (x - ax) * ux + (y - ay) * uy
-        if (t < 0 and first) or (t > L and last):       # a road ends flat
+        over = -t if t < 0 and first else t - L if t > L and last else 0
+        if over:                                        # a road ends flat: only the margin beyond it
+            side = abs((x - ax) * uy - (y - ay) * ux)
+            if min(margin - over, h + margin - side) > worst[0] + 1e-6:
+                worst = (margin - over, *((-ux, -uy) if t < 0 else (ux, uy)))
             continue
         t = max(0.0, min(L, t))
         ox, oy = x - ax - ux * t, y - ay - uy * t
         d = math.hypot(ox, oy)
         if h + margin - d > worst[0] + 1e-6:
             worst = (h + margin - d, *((ox / d, oy / d) if d > 1e-6 else (-uy, ux)))
+    for ring in _corners(x, y):
+        worst = max(worst, _ring_depth(x, y, ring, margin))
     return worst
 
 
-def free(x, y, margin):
-    """The nearest place beside all roads (at most 12 m off), or None. A point that is free already stays exactly where it is."""
-    if depth(x, y, margin)[0] < 0.01:
+def dry(x, y, room=0.4):
+    """On land and in no house, with room (m) around it: the quay edge and a facade keep that distance."""
+    global _wet
+    if _wet is None:
+        _wet = collections.defaultdict(list)
+        scene = json.loads((OUT / "scene.json").read_text(encoding="utf-8"))
+        for r in [w[0] if isinstance(w[0][0], list) else w for w in scene["water"]] + [b["roof"][0] for b in scene["buildings"]]:
+            r = [q[:2] for q in r]
+            xs, ys = [q[0] for q in r], [q[1] for q in r]
+            for i in range(math.floor((min(xs) - 1) / CELL), math.floor((max(xs) + 1) / CELL) + 1):
+                for j in range(math.floor((min(ys) - 1) / CELL), math.floor((max(ys) + 1) / CELL) + 1):
+                    _wet[i, j].append(r)
+    return not any(inside((x + a, y + b), r) for r in _wet.get((math.floor(x / CELL), math.floor(y / CELL)), ())
+                   for a, b in ((0, 0), (room, 0), (-room, 0), (0, room), (0, -room)))
+
+
+def free(x, y, margin, ok=lambda *q: True, reach=12):
+    """The nearest place beside all roads (at most reach m off) that is ok, or None. A point that is free already stays exactly where it is."""
+    if depth(x, y, margin)[0] < 0.01 and ok(x, y):
         return x, y
-    for r in [0.25 * i for i in range(1, 49)]:
+    for r in [0.25 * i for i in range(1, reach * 4 + 1)]:
         n = max(8, int(r * 12))
         for k in range(n):
             q = x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n)
-            if depth(*q, margin)[0] < 0.01:
+            if depth(*q, margin)[0] < 0.01 and ok(*q):
                 return round(q[0], 2), round(q[1], 2)
     return None
 
