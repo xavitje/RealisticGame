@@ -404,7 +404,7 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 			const float In = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
 			const float Glow = (1.f - FMath::SmoothStep(-0.5f, 4.5f, Elev)) * FMath::SmoothStep(-16.f, -5.f, Elev) * FMath::Lerp(1.f, 0.35f, Rain);
 			const float Warm = FMath::SmoothStep(-9.f, -1.f, Elev);
-			const float Show = FMath::Lerp(0.9f, 0.35f, FMath::Min(1.f, 2.f * Warm));      // at full strength 19:15 was brighter than 19:05
+			const float Show = FMath::Lerp(0.8f, 0.12f, FMath::Min(1.f, 2.f * Warm));      // at 0.35 the whole sunset was pale pink, nearly white at 19:00
 			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-MoonLight.Vector()));
 			DomeMat->SetVectorParameterValue(TEXT("SunDir"), FLinearColor(-FRotator(0.f, 15.f * Hour - 105.f, 0.f).Vector()));
 			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * (1.f - Rain) * CVarStars.GetValueOnGameThread());

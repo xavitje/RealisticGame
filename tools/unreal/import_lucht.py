@@ -80,10 +80,10 @@ float h = saturate(d.z);
 float t = dot(normalize(d.xy + 0.0001), normalize(SunDir.xy)) * 0.5 + 0.5;
 t *= t;
 float3 zenith = lerp(float3(0.010, 0.026, 0.075), float3(0.035, 0.075, 0.19), Warm);
-float3 low = lerp(lerp(float3(0.022, 0.045, 0.105), float3(0.20, 0.125, 0.17), Warm),
+float3 low = lerp(lerp(float3(0.022, 0.045, 0.105), float3(0.16, 0.12, 0.17), Warm),
                   lerp(float3(0.13, 0.065, 0.045), float3(0.80, 0.32, 0.11), Warm), t);
 float3 glow = lerp(zenith, low, exp(-h * lerp(3.5, 6.0, t)));
-glow += float3(0.22, 0.06, 0.10) * Warm * t * exp(-pow(abs(h - 0.22) / 0.12, 2.0));
+glow += float3(0.13, 0.04, 0.05) * Warm * t * exp(-pow(abs(h - 0.22) / 0.12, 2.0));
 return Sky + c + glow * Dusk + Disc * step(0.99, Warm);      // the setting sun itself; later that light is the moon
 """)
 for e, n in zip((sky, cam, moon_dir, stars, moon, t_stars, t_moon, sun_dir, dusk, warm, disc), NAMES):
