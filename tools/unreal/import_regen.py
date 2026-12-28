@@ -193,7 +193,11 @@ if not DRY:
     for mi, dry in streets:
         mel.set_material_instance_parent(mi, unreal.load_asset(dry if BACK else dry + "Nat"))
         if not BACK and re.search("klinker|Bridge_deck", mi.get_name(), re.I):      # baked clay: red-brown (0.13, 0.085, 0.065), not yellow sand
-            mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(0.52, 0.44, 0.66, 1))
+            t = mel.get_material_instance_vector_parameter_value(mi, "Tint")             # Tint times Dagkleur is the same on every floor_klinkers: the new streets have a bluer Tint and went purple
+            tex = mel.get_material_instance_texture_parameter_value(mi, "Diff")
+            c = [w / v for w, v in zip((0.374, 0.255, 0.363), (t.r, t.g, t.b))] if "floor_klinkers" in tex.get_name() else (0.52, 0.44, 0.66)      # another brick photo keeps the plain day tone
+            mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(*c, 1))
+            unreal.log_warning(f"[regen] klinker {mi.get_path_name()} tint {t.r:.2f} {t.g:.2f} {t.b:.2f} dagkleur {c[0]:.2f} {c[1]:.2f} {c[2]:.2f} {tex.get_name()}")
         mel.update_material_instance(mi)
         eal.save_loaded_asset(mi)
 unreal.log_warning(f"[regen] done: {len(streets)} instances under {len({d for _, d in streets})} masters")

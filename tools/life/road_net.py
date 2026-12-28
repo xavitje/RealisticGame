@@ -49,6 +49,9 @@ def built_roads():
     wet = MultiPolygon([p for p in getattr(wet.buffer(-1.0).buffer(1.0), "geoms", [wet]) if p.area > 20])
     # the Wijk's streets run on in its data past its own ground, where the city plan built houses and the Museumplein over them
     over = unary_union([outer(b["poly"]) for b in plan["blocks"] + plan["buildings"] + plan["squares"]])
+    # its data also has streets that run under a house; in the game that house is solid (28-12: the route led into a front)
+    homes = unary_union([Polygon([q[:2] for q in ring]).buffer(0) for b in wijk["buildings"] for ring in b["roof"] if len(ring) > 2]).buffer(-0.5)
+    wet = unary_union([wet, homes])
     return [(r, lines(LineString(r["line"]).difference(wet.union(over) if own else wet)))
             for own, rs in ((False, plan["roads"]), (True, wijk["roads"])) for r in rs if len(r["line"]) > 1], wet
 

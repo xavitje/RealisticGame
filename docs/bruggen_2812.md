@@ -54,3 +54,34 @@ Goedgekeurd door Rafi op 28-12 ("Ja, in het spel"). Reservekopie van alles wat i
 - **Proefritten** (alleen rechtuit, zonder bijsturen): brug 10 heen en terug zonder hobbel, 77 fps. 13 stukken stad en polder: 10 goed. straat_1 en straat_6 niet helemaal gereden, want de auto startte scheef. straat_8 (Grensstraat, 432,456) loopt tegen een huis.
 - **Open, wegen door oude huizen:** in `stadsplan_v2.json` lopen 14 wegen door huizen van de oude binnenstad (eigen scene grachtengordel_oost). In `LabRoads.inl` gaan 26 routestukken meer dan 4 m door zo'n huis, dus de route kan je tegen een gevel sturen. Op foto loopt het wegdek zichtbaar tegen huizen aan bij weg 248, 250 en 299. Bij 9, 100, 340, 344 en 513 staat er een gevel op de lijn van de weg, maar dat kan er als gewone T-splitsing uitzien. 303, 316 en 504: straat loopt ernaast door. 341 en 346 onduidelijk, 465 niet gefotografeerd. Niets aan veranderd.
 - Foto's: `docs/fotos_2812`.
+
+## Wegen tegen huizen van de oude stad (28-12 laat in het spel gezet)
+
+Veertien wegen van het plan liepen door huizen van de oude stad. Ze eindigen er nu voor, met een stoep en paaltjes; waar de weg weg is, ligt gras.
+De route (LabRoads.inl) gaat ook niet meer door een oud huis; de C++ is daarvoor opnieuw gebouwd.
+
+- Grond opnieuw (build_grond3 + wereld_grond3, daarna wereld_twee_lagen): 0_-5, 3_-4, 4_-4, -5_0, 2_5, 3_5, 4_3, 4_4, 3_4, 5_4
+- Lampen (wereld_wegvrij met LAB_KEYS, EEN keer, LAB_TREES=0; daarna wereld_straatlicht): 3_-4, 8_0, 6_3, -5_-2, -10_-1, -10_-4, -2_6, 6_-3, 4_4
+- Controle: weg_check 0 van 20002 lampen, bomen en borden op de weg.
+
+In het spel gezet: alle tien tegels grond, de tien lampen, `wereld_twee_lagen` (5 van 36 tegels opgetild), `import_regen`. De lampstap NIET nog een keer draaien.
+
+Daarna gevonden en opgelost met `tools/unreal/wereld_gazon_laag.py` (`LAB_STAP4=terug` zet het terug):
+
+- Het gazon van de nieuwbouwblokken (`NB_gras` in SM_tile_4_4, 4_3 en 3_-4) lag op 3 cm, het nieuwe asfalt op 2 cm: gras over de bocht. Het gazon ligt nu 2 cm lager.
+- Vijf bomen stonden op de rijbaan (Stad2_4_4_boom38, Stad2_3_-4_boom27 en 38, SM_tree_833 en 836); ze staan er nu naast. Oude plekken: `assets/street/stad2/gazon_bomen.json`.
+- Wie deze drie tegels (SM_tile_<k>) opnieuw importeert, moet dit script daarna weer draaien.
+
+Reservekopie: `D:\RG_backup\wegen_2812`.
+
+Fietsen: `wereld_fiets_vrij.py` haalde vier fietsen en de bloemen van de rijbaan (3_-4 en 0_-5). Terug: SM_tile_<k>_props uit de reservekopie.
+
+Klinkers: die van de nieuwe straten (`Stad2Tegels/MI_Real_klinkers`) waren paars. Hun Tint (0.50 0.40 0.70) is blauwer dan die van de oude straten (0.72 0.58 0.55), en Dagkleur kwam daar gelijk overheen. `import_regen.py` rekent Dagkleur nu uit de Tint, zodat Tint x Dagkleur overal gelijk is. De kleurnaad bij brug 10 is daarmee ook weg.
+
+### Open: zwarte schaduw (voor de grafische thread)
+
+Kalverstraat 5, 12:00, zelfde camera (`fotos_2812/schaduwproef_kalverstraat.jpg`). Bijna zwarte pixels: na 20 s 39%, na 90 s 17%, `lab.DayMin 256` 2%, `lab.DayShadows 0.3` 4%, Lumen-GI uit 2%.
+
+- Zonder Lumen-GI verlicht de hemel de straat gewoon; met Lumen komt er bijna niets binnen. Op de gevel zit een zwart gat met rechte randen, en in de bocht bij (428,420) een zwarte vlek met rechte randen (er ligt daar maar een laag asfalt).
+- `lab.DayMin 2048` (ronde 3) laat de camera in zo'n straat niet verder open, dus wat er weinig is wordt zwart. DayMin en DayShadows verlichten het gevolg, niet de oorzaak in Lumen.
+- Niet uitgezocht: waarom Lumen hier zo weinig licht geeft. Er is niets aan het licht veranderd.
