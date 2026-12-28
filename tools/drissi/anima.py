@@ -78,7 +78,7 @@ def build(step=.02):
     ar = arches(b, HUBS, R)
     trim_wide(ar, b, HUBS, R)
     sill = [(1.07, .955, .120), (.6, .97, .112), (0, .965, .110), (-.6, .98, .112), (-1.07, .985, .125)]
-    ext = [*light, *skins,
+    ext = [*light, *skins[:3],
         blade([(1.87, .985, .112), (2.08, .915, .106), (2.27, .70, .103), (2.42, .37, .101), (2.46, 0, .100), (2.42, -.37, .101), (2.27, -.70, .103), (2.08, -.915, .106), (1.87, -.985, .112)], .36, .014, "carbon"),
         both(blade(sill, .20, .018, "carbon")),
         blade([(-2.16, -.86, .685), (-2.30, -.69, .715), (-2.41, 0, .725), (-2.30, .69, .715), (-2.16, .86, .685)], .09, .012, "paint"),
@@ -111,7 +111,7 @@ def build(step=.02):
         pedals(1.00, .345, .15), mirror_in((.68, 0, .97)),
         tub(-.54, 1.28, .13, .75, roofz=1.0, w1=.62, w2=.40, front_z=.68),
     ]
-    return dict(body=b, cabin=c, lining=lining(c), liners=ar, ext=join(*ext), interior=join(*inn))
+    return dict(body=b, cabin=join(c, skins[3]), lining=lining(c), liners=ar, ext=join(*ext), interior=join(*inn))
 
 
 def wheels():
