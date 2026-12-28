@@ -1,5 +1,6 @@
 """27-12: posts measured in the tile meshes themselves, not from tiles.json: which stand on a road, which are not in tiles.json?
-  LAB_KAART=0 LAB_KETEN=wereld_palen LAB_UIT=<json> [LAB_DEEL=0/2]    read only, all Stad2 tiles
+  LAB_KAART=0 LAB_KETEN=wereld_palen LAB_UIT=<json> [LAB_DEEL=0/2] [LAB_KLAAR=a.json,b.json]    read only, all Stad2 tiles
+      (LAB_KLAAR: earlier results, their tiles are skipped)
   LAB_RUIM=/Game/.../SM_tile_9_-10      clears that mesh: every loose thing (post, bicycle) on a road goes, the ground stays
 """
 import collections
@@ -59,8 +60,9 @@ def clusters(points, cell=0.4):
 def report():
     tiles = json.loads((wegvrij.OUT / "tiles.json").read_text(encoding="utf-8"))
     i, n = map(int, os.environ.get("LAB_DEEL", "0/1").split("/"))
+    done = {k for f in os.environ.get("LAB_KLAAR", "").split(",") if f for k in json.loads(pathlib.Path(f).read_text(encoding="utf-8"))}
     out = {}
-    for j, k in enumerate(sorted(tiles)[i::n]):
+    for j, k in enumerate(sorted(set(tiles) - done)[i::n]):
         path = f"/Game/Stad2Tegels/Meshes/SM_tile_{k}"
         if not unreal.EditorAssetLibrary.does_asset_exist(path):
             continue
