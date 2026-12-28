@@ -23,7 +23,7 @@ for v in views:
     inside = v.startswith("in")
     O["cabin"].hide_render = O["lining"].hide_render = v == "in_open"
     k = float(os.environ.get('BIG', 1)); size = (int(size[0] * k), int(size[1] * k))
-    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=1.6 if v == 'in_dash' else .9 if inside else 0)
+    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=C.SPEC.get('ev', 1.6) if v == 'in_dash' else .9 if inside else 0)
 print("done", round(time.time() - t, 1))
 import compare
 views = [v for v in views if v in bl.VIEWS and not v.startswith("in")]

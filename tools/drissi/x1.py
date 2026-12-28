@@ -36,7 +36,7 @@ CABIN = [
 ]
 KLEUR = dict(paint=(.105, .11, .12), flake=.75, rough=.24, cabine=(.012, .013, .016), leer=(.020, .020, .022), leer2=(.016, .016, .018), dash=(.014, .014, .016), naad=(.75, .20, .03),
              velg=(.020, .020, .022), klauw=(.85, .22, .02), accent=(.85, .24, .03), lijn=(.85, .24, .03), sfeer=(1, .22, .02), stof=(.02, .02, .022))
-SPEC = dict(kleur=KLEUR)
+SPEC = dict(ev=3, kleur=KLEUR)
 VIEWS = dict(in_dash=((-.40, -.02, .86), (.47, .06, .60), 18, (900, 600)))
 
 

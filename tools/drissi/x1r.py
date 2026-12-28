@@ -2,7 +2,7 @@
 import x1
 from x1 import BODY, CABIN, HUBS, R, HALF, VIEWS, wheels
 
-SPEC = dict(kleur={**x1.KLEUR, "paint": (.045, .048, .054)})
+SPEC = dict(ev=3, kleur={**x1.KLEUR, "paint": (.045, .048, .054)})
 
 
 def build(step=.02):
