@@ -174,6 +174,17 @@ def clip(name, src, a, b, rumble=60, fade=0.03):
     print(name, round(len(x) / SR, 2), "s")
 
 
+def tyres(src, a, b):
+    """Sliding tyres that keep squealing at one loudness, as a loop."""
+    x = read(src, 150)[int((a - 0.6) * SR):int((b + 0.6) * SR)]
+    k = int(SR * 0.2)
+    x = x / (np.sqrt(np.convolve(x ** 2, np.ones(k) / k, "same")) + 1e-6)
+    s = loop(x, int(0.6 * SR), int((0.6 + b - a) * SR), 0.4)
+    assert abs(s[0] - s[-1]) < level(s), "a click at the seam"
+    save("S_Banden", s)
+    print("tyres", round(len(s) / SR, 2), "s")
+
+
 if __name__ == "__main__":
     rain()
     siren()
@@ -190,3 +201,8 @@ if __name__ == "__main__":
     clip("S_Scanner", d + "scanner.mp3", 0.0, None, fade=0.005)
     clip("S_Eten", d + "eten.mp3", 0.2, 3.2)
     clip("S_Wekker", d + "wekker.mp3", 2.0, 5.0)
+    d = "freesound_2812/"                                                             # the cars (Rafi 28-12)
+    clip("S_AutoDeurOpen", d + "deur.mp3", 0.75, 1.75)
+    clip("S_AutoDeurDicht", d + "deur.mp3", 2.95, 3.8)
+    clip("S_AutoStart", d + "start.mp3", 0.0, 2.2, fade=0.4)                          # its fade out runs into the idling loop
+    tyres(d + "banden.mp3", 7.4, 10.3)

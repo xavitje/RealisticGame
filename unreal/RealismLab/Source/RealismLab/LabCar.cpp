@@ -327,6 +327,7 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	DOREPLIFETIME(ALabCar, bSelfDriving);
 	DOREPLIFETIME(ALabCar, bFlooded);
 	DOREPLIFETIME(ALabCar, bBraking);
+	DOREPLIFETIME(ALabCar, Skid);
 	DOREPLIFETIME_CONDITION(ALabCar, Was, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, Paint, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);
@@ -436,6 +437,19 @@ void ALabCar::OnRep_Lights()
 	}
 }
 
+void ALabCar::Play(const TCHAR* Sound, float Delay)
+{
+	FTimerHandle T;
+	GetWorldTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this, Name = FString(Sound)]()
+	{
+		USoundAttenuation* A = NewObject<USoundAttenuation>(this);
+		A->Attenuation.AttenuationShapeExtents = FVector(300.f);
+		A->Attenuation.FalloffDistance = 2500.f;
+		UGameplayStatics::SpawnSoundAttached(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Lab/Fx/%s.%s"), *Name, *Name)), Body, NAME_None,
+			FVector(0.f, 0.f, 100.f), EAttachLocation::KeepRelativeOffset, true, 0.7f, 1.f, 0.f, A);
+	}), FMath::Max(0.01f, Delay), false);
+}
+
 void ALabCar::OnRep_Driver()
 {
 	// every machine: the MetaHuman bodies (their own actors) of the driver and passengers hidden while they sit in the car
@@ -461,18 +475,34 @@ void ALabCar::OnRep_Driver()
 			}
 		}
 	};
+	const bool bHad = Seated.ContainsByPredicate([](const TWeakObjectPtr<APawn>& P) { return P.IsValid(); });
 	for (const TWeakObjectPtr<APawn>& P : Seated)
 	{
 		if (P.IsValid() && !Now.Contains(P.Get()))
 		{
 			Show(P.Get(), false);
+			if (!bFlooded)
+			{
+				Play(TEXT("S_AutoDeurOpen"), 0.f);
+				Play(TEXT("S_AutoDeurDicht"), 0.7f);
+			}
 		}
 	}
+	const TArray<TWeakObjectPtr<APawn>> Before = MoveTemp(Seated);
 	Seated.Reset();
 	for (APawn* P : Now)
 	{
 		if (P)
 		{
+			if (!Before.Contains(P))
+			{
+				Play(TEXT("S_AutoDeurDicht"), 0.f);
+				if (P == Driver && !bHad)
+				{
+					Play(TEXT("S_AutoStart"), 0.25f);
+					EngineFrom = GetWorld()->GetTimeSeconds() + 1.2;
+				}
+			}
 			Show(P, true);
 			Seated.Add(P);
 		}
@@ -637,8 +667,27 @@ void ALabCar::Tick(float Dt)
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Fwd);       // cm/s, + forward
 	// only the driver's machine and the server know the gas
-	Engine.Update(Body, GetModel().ToString(), (Driver || bSelfDriving) && !bFlooded, Speed,
+	Engine.Update(Body, GetModel().ToString(), (Driver || bSelfDriving) && !bFlooded && GetWorld()->GetTimeSeconds() >= EngineFrom, Speed,
 		(HasAuthority() || LocalPC.IsValid()) && Throttle * Speed > -50.f ? FMath::Abs(Throttle) : 0.f, Dt);
+	if (Skid > 0.05f && !Tyres)
+	{
+		Tyres = NewObject<UAudioComponent>(this);
+		Tyres->SetupAttachment(Body);
+		Tyres->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Banden.S_Banden")));      // loops
+		Tyres->bAutoDestroy = false;
+		Tyres->bOverrideAttenuation = true;
+		Tyres->AttenuationOverrides.bAttenuate = Tyres->AttenuationOverrides.bSpatialize = true;
+		Tyres->AttenuationOverrides.AttenuationShapeExtents = FVector(400.f);
+		Tyres->AttenuationOverrides.FalloffDistance = 6000.f;
+		Tyres->RegisterComponent();
+		Tyres->Play();
+	}
+	if (Tyres)
+	{
+		TyreLoud = FMath::FInterpTo(TyreLoud, Skid, Dt, 10.f);
+		Tyres->SetVolumeMultiplier(FMath::Max(0.001f, 0.6f * TyreLoud));
+		Tyres->SetPitchMultiplier(0.85f + 0.3f * TyreLoud);
+	}
 	if (HasAuthority())
 	{
 		MeetPeople(Dt, X);
@@ -698,6 +747,7 @@ void ALabCar::Tick(float Dt)
 	{
 		Q.AddIgnoredActor(Driver);
 	}
+	float Slide = 0.f;      // cm/s, the worst wheel
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		const bool bFront = i < 2, bLeft = (i % 2) == 0;
@@ -765,9 +815,15 @@ void ALabCar::Tick(float Dt)
 		{
 			Along = -VAlong * MassKg * 0.02f;                                      // rolling and engine drag
 		}
+		Slide = FMath::Max(Slide, FMath::Max(FMath::Abs(FVector::DotProduct(V, WSide)), bHandbrake && !bFront && !bLocked ? FMath::Abs(VAlong) : 0.f));
 		// the friction circle: grip shared between sideways and along
 		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
 		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
+	}
+	if (HasAuthority())
+	{
+		// shortcut: squeals on grass too, look at the surface under the wheel when that bothers
+		Skid = FMath::GetMappedRangeValueClamped(FVector2D(120.f, 500.f), FVector2D(0.f, 1.f), Slide);
 	}
 	if (bAuth)
 	{

@@ -87,6 +87,11 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
 	FLabEngineSound Engine;
+	UPROPERTY() TObjectPtr<class UAudioComponent> Tyres;
+	UPROPERTY(Replicated) float Skid = 0.f;       // 0..1: how much the tyres slide, for their squeal
+	float TyreLoud = 0.f;
+	double EngineFrom = 0.0;                      // it turns over first
+	void Play(const TCHAR* Sound, float Delay);
 	UPROPERTY(Replicated) bool bWasDriven = false;
 	/** The scenery it replaced, by name: that stays hidden on every machine, also when its part of the world streams in again. */
 	UPROPERTY(ReplicatedUsing = OnRep_Was) FName Was;

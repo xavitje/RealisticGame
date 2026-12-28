@@ -5,7 +5,8 @@ import unreal
 
 for name, loop in (("S_Regen", True), ("S_Siren", True), ("S_CarSplash", False), ("S_Swim", True), ("S_ChainGrip", False), ("S_ChainCut", False),
                    ("S_MotorDiesel_Laag", True), ("S_MotorDiesel_Hoog", True), ("S_MotorBenzine_Laag", True), ("S_MotorBenzine_Hoog", True),
-                   ("S_Wekker", False), ("S_Kassalade", False), ("S_Winkelbel", False), ("S_Scanner", False), ("S_Eten", False)):
+                   ("S_Wekker", False), ("S_Kassalade", False), ("S_Winkelbel", False), ("S_Scanner", False), ("S_Eten", False),
+                   ("S_AutoDeurOpen", False), ("S_AutoDeurDicht", False), ("S_AutoStart", False), ("S_Banden", True)):
     t = unreal.AssetImportTask()
     t.filename, t.destination_path = str(Path(__file__).resolve().parents[2] / f"assets/props/combat_fx/{name}.wav"), "/Game/Lab/Fx"
     t.automated, t.replace_existing, t.save = True, True, True

@@ -88,3 +88,6 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | mounted_fluorescent_lights | https://polyhaven.com/a/mounted_fluorescent_lights | Ulan Cabanilla | CC0 | - |
 | BarberShopChair_01 | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | - |
 | ornate_mirror_01 | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | - |
+| S_AutoDeurOpen/Dicht (geluid) | https://freesound.org/people/DCPoke/sounds/387982/ | DCPoke | CC0 | - |
+| S_AutoStart (geluid) | https://freesound.org/people/RutgerMuller/sounds/50898/ | RutgerMuller | CC0 | - |
+| S_Banden (geluid) | https://freesound.org/people/craigsmith/sounds/438638/ | craigsmith | CC0 | - |
