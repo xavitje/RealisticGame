@@ -382,7 +382,8 @@ def build():
         for part in parts(r["line"].difference(wet)):
             if part.length > 25:
                 dry.append(dict(r, line=part))
-    roads = dry
+    # 28-12: a grid road that runs lengthwise in the Amstel is no bridge (Industrieweg 2 lay 558 m in the water)
+    roads = [r for r in dry if r["kind"] != "hoofdweg" or r["line"].intersection(all_water).length < 200]
     # border streets between neighbouring districts inside the ring
     inner = [k for k in D if k not in ("haven", "nieuwbouw")]
     for i, a in enumerate(inner):

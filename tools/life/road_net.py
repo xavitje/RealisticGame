@@ -23,6 +23,9 @@ def load(*p):
     return json.loads(ROOT.joinpath("assets", *p).read_text(encoding="utf-8"))
 
 
+OWN_BRIDGES += load("street", "stad2", "bruggen.json")                        # tools/buildings/bruggen.py
+
+
 def outer(poly):
     ring = poly[0] if isinstance(poly[0][0], (list, tuple)) else poly
     return Polygon(ring).buffer(0)

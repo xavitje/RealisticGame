@@ -120,12 +120,37 @@ def edge_lines(area, other, near=0.03, shortest=0.25):
     return out
 
 
+def bridges(plan, land, water):
+    """Main roads over open water between two quays: where the road's middle and both its sides (12 m or so apart) leave the land.
+    The Amstelweg has its own bridge (tools/buildings/kade.py). -> bruggen.json, for tools/buildings/bruggen.py."""
+    out = []
+    for r in plan["roads"]:
+        if r["kind"] not in ("hoofdweg", "ring", "parallel") or r["name"] == "Amstelweg":
+            continue
+        ln = LineString(r["line"])
+        for q in parts(ln.intersection(water).difference(land.buffer(0.05)), "LineString"):
+            if not 40 < q.length < 80:
+                continue
+            (ax, ay), (bx, by) = q.coords[0], q.coords[-1]
+            ux, uy = (bx - ax) / q.length, (by - ay) / q.length
+            ends = []                                  # quay to quay, 5 m left and right of the axis: the quays lie askew
+            for o in (-5.0, 5.0):
+                side = LineString([(ax - ux * 9 - uy * o, ay - uy * 9 + ux * o), (bx + ux * 9 - uy * o, by + uy * 9 + ux * o)]).difference(land)
+                m = max(parts(side, "LineString"), key=lambda s: s.length)
+                ends.append([[round(v, 3) for v in m.coords[i]] for i in (0, -1)])
+            out.append(dict(name=r["name"], kind=r["kind"], width=r["width"], line=[[ax, ay], [bx, by]], right=ends[0], left=ends[1]))
+    return out
+
+
 def build(plan, tiles, scene, wijk_scene, frame=None):
     cut = frame or box(-2500, -2500, 2500, 2500)
 
     def layer(name):
         return unary_union([q for t in tiles.values() if "bounds" in t and box(*t["bounds"]).intersects(cut) for q in polys(t.get(name))])
     land, side, grass0, water = (layer(n) for n in ("land", "sidewalks", "grass", "water"))
+    brug = bridges(plan, land.union(unary_union(polys(wijk_scene["land"]))), unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])]))
+    # the bridge's pavements (2.2 m each side) land on the quay's pavement, not on its lawn
+    side = side.union(unary_union([LineString(b["line"]).buffer(b["width"] / 2 + 2.2, cap_style="square") for b in brug if b["kind"] == "hoofdweg"]).intersection(land))
     foot = [Polygon([p[:2] for p in r]).buffer(0) for b in scene["buildings"] for r in b["roof"] if len(r) > 2]
     for r in scene["rows"]:
         (ax, ay), (bx, by) = r["a"], r["b"]
@@ -237,7 +262,7 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     def strip(lines, w):                # flat-ended, so nothing is cut beyond the last stone (w > 0 = left of the line)
         # the plain buffer as well: single_sided fills the inside of a line that nearly closes
         return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2).intersection(LineString(k).buffer(abs(w) + 0.05, join_style=2)) for k in lines] or [Point(0, 0)])
-    return dict(wijk=[ln for ln, _ in wijk], C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
+    return dict(brug=brug, wijk=[ln for ln, _ in wijk], C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
                 kerb=kerb, edging=edging, band=band, asphalt_all=asph,
                 asphalt=asph.difference(strip([k for k, h in kerb if h], GUTTER_A - 0.01)),
                 brick=brick.difference(strip([k for k, h in kerb if not h], GUTTER_B - 0.01)).difference(strip([k for k, _ in band], BAND - 0.01)),
@@ -253,6 +278,8 @@ def main():
     tiles = load("street", "stad2", "tiles.json")
     frame = box(*map(float, a.box.split(","))) if a.box else None
     g = build(load("city", "stadsplan_v2.json"), tiles, load("street", "stad2", "scene.json"), load("street", "grachtengordel_oost", "scene.json"), frame)
+    if not frame:
+        (ST / "bruggen.json").write_text(json.dumps(g["brug"], indent=1), encoding="utf-8")
     markering.add(g, [p for t in tiles.values() for p in t.get("added_lamps", [])])
     g["asphalt"] = g["asphalt"].difference(g["red"])
     extra = g["C"].union(g["zones"]).difference(unary_union([r["g"] for r in g["roads"] if r["kind"] != "wijk"]).buffer(0.02))     # for wegvrij.py: lamps and trees keep off these too
