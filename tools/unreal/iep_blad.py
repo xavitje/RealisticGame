@@ -26,7 +26,8 @@ for scan in ("straat_iep_1", "straat_iep_3"):
         tex.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0, 0, 0, 0.33))
         eal.save_loaded_asset(tex)
         mel.set_material_instance_parent(mi, leaf)
-        assert mel.set_material_instance_texture_parameter_value(mi, "Diff", tex)
+        mel.set_material_instance_texture_parameter_value(mi, "Diff", tex)      # its return value is always False: read it back
+        assert mel.get_material_instance_texture_parameter_value(mi, "Diff") == tex, mi.get_name()
         mel.set_material_instance_vector_parameter_value(mi, "Tint", unreal.LinearColor(0.8, 0.82, 0.78, 1))
         for k, v in dict(Trans=0.25, Rough=0.8, Spec=0.25).items():
             mel.set_material_instance_scalar_parameter_value(mi, k, v)
