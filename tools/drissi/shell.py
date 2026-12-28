@@ -10,6 +10,8 @@ def arches(b, hubs, R, gap=.03, inner=.56, fold=.035, mat="paint", flare=None):
         k = len(m)
         b.sink(m, fold, None, mat, along=(0, -1, 0))
         b.drop(np.r_[m, np.zeros(len(b.F) - k, bool)])
+        c = b.V[b.F].mean(1)                                         # the open lower edge got a fold too: a strip across the wheel
+        b.drop((np.hypot(c[:, 0] - x, c[:, 2] - R) < R + gap - .008) & (np.abs(c[:, 1]) > inner))
         a = np.linspace(-.35, np.pi + .35, 40)
         r = R + gap + .012
         for sg in (1, -1):
@@ -73,6 +75,14 @@ def recess(m, poly, view, d, mat="zwart", wall=None, where=None, along=None):
     k = m.inside(outline(poly, view), where)
     m.sink(k, d, mat, wall, along)
     return k
+
+
+def merk(b, x, z, h, mat="chroom", text="DW"):
+    """Badge on the nose, laid on the skin."""
+    k = np.flatnonzero((np.abs(b.V[:, 1]) < .02) & (b.N[:, 0] > .02))
+    i = k[np.argmin((b.V[k, 0] - x) ** 2 + (b.V[k, 2] - z) ** 2)]
+    n = b.N[i]
+    return badge((b.V[i, 0] + .001 * n[0], 0, b.V[i, 2] + .001 * n[2]), text, h, mat, rot("y", -np.degrees(np.arctan2(n[2], n[0]))))
 
 
 EXTRA = []                                                          # loose parts made while cutting; build() collects them

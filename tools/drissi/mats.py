@@ -93,15 +93,15 @@ def make(paint=(.4, .01, .012), flake=.35, rough=.38, leer=(.25, .012, .012), le
          velg=(.035, .036, .04), klauw=(.5, .02, .02), koplamp=(1, 1, 1), achter=(1, .03, .02), scherm=(.15, .6, .9), alc=None, kenteken='DW-800-X', stof=(.2, .19, .17), carbon_paint=False, cabine=None, lijn=None, sfeer=None, lak=1., stof_op_lak=.55, grijs=(.15, .155, .16)):
     p = bl.principled
     M = dict(
-        paint=p("paint", paint, rough, flake, lak), paint2=p("paint2", cabine or (.012, .012, .014), .12, .0, 1), rubber=p("rubber", (.022, .022, .022), .85), velg=p("velg", velg, .40, .85, .2),
+        paint=p("paint", paint, rough, flake, lak), paint2=p("paint2", cabine or (.012, .012, .014), .12, .0, 1), rubber=p("rubber", (.022, .022, .022), .85), velg=p("velg", tuple(min(1, c * 1.8 + .02) for c in velg), .40, .85, .2),
         grijs=p("grijs", grijs, .5, .35), metaal2=p("metaal2", tuple(c * 2.2 for c in grijs), .38, .7), klauw=p("klauw", klauw, .35, 0, .8), remschijf=p("remschijf", (.32, .31, .30), .35, 1), chroom=p("chroom", (.62, .62, .62), .16, 1), metaal=p("metaal", (.42, .42, .43), .36, 1),
         uitlaat=p("uitlaat", (.35, .33, .31), .25, 1), zwart=p("zwart", (.012, .012, .013), .58), carbon=p("carbon", (.022, .022, .024), .38, .0, .7), rooster=p("rooster", (.012, .012, .013), .45, .3),
         accent=p("accent", accent, .3, .2, .8), lijn=p("lijn", lijn or accent, .3, .4, .6), spiegel=p("spiegel", (.8, .82, .85), .02, 1),
         lamp_voor=p("lamp_voor", (.9, .9, .9), .2, emit=koplamp, power=5), lamp_achter=p("lamp_achter", (.5, .01, .01), .2, emit=achter, power=7), lamp_huis=p("lamp_huis", (.02, .02, .024), .15, .5, 1),
         koplens=p("koplens", (.75, .8, .88), .04, .75, 1), knipper=p("knipper", (.9, .3, .02), .25),
-        leer=p("leer", leer, .55), leer2=p("leer2", leer2, .58), dash=p("dash", dash, .68), alcantara=p("alcantara", alc or tuple(.5 * c + .008 for c in leer2), .95), geborsteld=p("geborsteld", (.42, .42, .43), .34, 1), luidspreker=p("luidspreker", (.03, .03, .032), .5, .6), glans=p("glans", (.006, .006, .007), .12, 0, .6), naad=p("naad", naad, .6), stof=p("stof", stof, .9), tapijt=p("tapijt", (.012, .012, .013), .95), hemel=p("hemel", (.03, .03, .032), .9),
+        leer=p("leer", leer, .55), leer2=p("leer2", leer2, .58), dash=p("dash", dash, .68), alcantara=p("alcantara", alc or tuple(.5 * c + .008 for c in leer2), .95), geborsteld=p("geborsteld", (.42, .42, .43), .34, 1), luidspreker=p("luidspreker", (.03, .03, .032), .5, .6), glans=p("glans", (.006, .006, .007), .12, 0, .6), naad=p("naad", naad, .6), stof=p("stof", stof, .9), tapijt=p("tapijt", (.028, .028, .030), .95), hemel=p("hemel", (.03, .03, .032), .9),
         riem=p("riem", (.55, .01, .01), .6), wijzerplaat=p("wijzerplaat", (.01, .01, .012), .4), wijzer=p("wijzer", (.8, .8, .8), .4, emit=(1, 1, 1), power=.8), naald=p("naald", (.9, .1, .02), .4, emit=(1, .12, .02), power=1.5),
-        schermglas=p("schermglas", (.006, .008, .012), .06, 0, 1), sfeer=p("sfeer", sfeer or accent, .4, emit=sfeer or accent, power=3),
+        schermglas=p("schermglas", (.006, .008, .012), .06, 0, 1), sfeer=p("sfeer", sfeer or accent, .4, emit=sfeer or accent, power=.9),
     )
     for n, c in dict(wit=(.8, .9, 1), rood=(1, .06, .04), groen=(.1, .8, .3), blauw=(.1, .35, 1), accent=accent).items():
         M["scherm_" + n] = p("scherm_" + n, c, .4, emit=c, power=1.6)

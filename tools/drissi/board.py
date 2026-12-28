@@ -17,5 +17,5 @@ def put(v, x, y, w, h):
     d.rectangle((x, y, x + w - 1, y + h - 1), outline=(60, 66, 72))
 put("hero", g, 140, 1500, 670); put("in_dash", 1548, 140, 828, 648); put("in_open", 1548, 812, 828, 649)
 put("rear34", g, 834, 738, 331); put("side", 786, 834, 738, 331)
-put("front", g, 1189, 484, 272); put("rear", 532, 1189, 484, 272); put("top", 1040, 1189, 484, 272)
+put("neus", g, 1189, 484, 272); put("rear_wiel", 532, 1189, 484, 272); put("in_pook", 1040, 1189, 484, 272)
 B.save(f"{O}/{car}_blad.jpg", quality=91)

@@ -114,6 +114,12 @@ def street(hdr, turn=0., strength=1.0, sun=1.0):
     L(g.outputs["Position"], ln.inputs[0]); L(ln.outputs["Value"], mr.inputs["Value"]); L(mr.outputs[0], mx.inputs[0]); L(b.outputs[0], mx.inputs[1]); L(tr.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0])
     bpy.ops.mesh.primitive_circle_add(vertices=96, radius=14, fill_type="NGON")
     bpy.context.object.data.materials.append(m)
+    maps = [n for t in (w.node_tree, m.node_tree) for n in t.nodes if n.type == "MAPPING"]
+
+    def turned(deg):
+        for n in maps:
+            n.inputs["Rotation"].default_value = (0, 0, math.radians(turn + deg))
+    return turned
 
 
 def fill(loc, tg, watt, size=.5):

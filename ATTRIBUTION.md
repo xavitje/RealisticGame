@@ -88,6 +88,7 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Niveau 8: meerkoet "Animated Coot for Game Enviornment (Water Bird)" | https://sketchfab.com/3d-models/379ec153fe2a427881ddf8be093253b5 | saltoc | CC BY 4.0 |
 | Niveau 8: looproutes, hoogtekaart, plan van mensen/auto's/vogels, kentekenplaat (`tools/life/`) | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van 3DBAG/OSM hierboven) |
 | Lettertypen Barlow en Barlow Condensed (menu's) – `unreal/RealismLab/Content/Lab/Fonts/*.ttf`, licentietekst in `OFL.txt` daarnaast | https://github.com/google/fonts/tree/main/ofl/barlow | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 |
+| `tools/drissi/tex/*.png` (leer, carbon, metaal, rubber, stof, tapijt) | ambientCG: Leather037, Leather026, Fabric004, Fabric030, Fabric061, Metal009, Rubber004, Plastic018A, Carpet012, Carpet016 | ambientCG | CC0 |
 | Alle renders in `renders/` en `media/` | Gegenereerd uit bovenstaande | Lowland Games | Eigen werk (HDRI's, textuur en referentiefoto CC0) |
 
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
