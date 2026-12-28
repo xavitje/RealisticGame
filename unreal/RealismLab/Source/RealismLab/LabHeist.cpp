@@ -13,6 +13,12 @@
 #include "Materials/MaterialParameterCollection.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/StaticMeshActor.h"
 #include "Components/PointLightComponent.h"
 #include "Components/RectLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -70,6 +76,13 @@ static TAutoConsoleVariable<float> CVarNightSky(TEXT("lab.NightSky"), 6.f, TEXT(
 static TAutoConsoleVariable<float> CVarNightBloom(TEXT("lab.NightBloom"), 1.f, TEXT("Glow around the lamps at night (engine default 0.675)"));
 static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.75f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
 static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 0.85f, TEXT("Local exposure by day: highlight contrast, lower = softer sunlit walls (1 = off)"));
+// round 2 (Rafi 27-12: clouds, stars and mist)
+static TAutoConsoleVariable<float> CVarStars(TEXT("lab.Stars"), 2.f, TEXT("Brightness of the stars"));
+static TAutoConsoleVariable<float> CVarMoon(TEXT("lab.Moon"), 0.6f, TEXT("Brightness of the moon"));
+static TAutoConsoleVariable<float> CVarNightClouds(TEXT("lab.NightClouds"), 2.f, TEXT("How much brighter moonlit clouds are than real ones, like lab.NightSky"));
+static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), -0.1f, TEXT("Cloud_GlobalCoverage of the engine's cloud material, higher = more cloud (99 = the material's own)"));
+static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 1.5f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
+static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.05f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
 
 namespace
 {
@@ -268,6 +281,118 @@ void ALabHeistState::BeginPlay()
 // <Name>_Politie: MetaHuman in the approved police uniform (tools/people/make_police_uniform.py)
 static const TCHAR* const PoliceNames[] = {TEXT("Bram"), TEXT("Daan"), TEXT("Sem"), TEXT("Youssef")};
 
+void ALabHeistState::SkyTick(float Elev, float Dark)
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	UDirectionalLightComponent* Light = Sun.IsValid() ? Cast<UDirectionalLightComponent>(Sun->GetLightComponent()) : nullptr;
+	if (!bSkyMade)
+	{
+		bSkyMade = true;
+		FActorSpawnParameters P;
+		P.ObjectFlags |= RF_Transient;
+		if (AVolumetricCloud* C = GetWorld()->SpawnActor<AVolumetricCloud>(P))
+		{
+			Clouds = C->FindComponentByClass<UVolumetricCloudComponent>();
+			if (Clouds.IsValid())
+			{
+				Clouds->SetLayerBottomAltitude(1.5f);      // km: Dutch fair-weather cumulus
+				Clouds->SetLayerHeight(3.f);
+				Clouds->SetViewSampleCountScale(0.5f);         // half the samples: 28-12 the full number cost 2 to 3 ms
+				Clouds->SetShadowViewSampleCountScale(0.5f);
+				if (UMaterialInterface* CloudBase = Clouds->Material.LoadSynchronous())
+				{
+					CloudMat = UMaterialInstanceDynamic::Create(CloudBase, this);
+					Clouds->SetMaterial(CloudMat);
+				}
+			}
+		}
+		if (Light)
+		{
+			Light->CloudShadowMapResolutionScale = 0.5f;
+			Light->CloudShadowRaySampleCountScale = 0.5f;
+		}
+		TActorIterator<AExponentialHeightFog> F(GetWorld());
+		Fog = F ? F->GetComponent() : nullptr;
+		if (Fog.IsValid())
+		{
+			Fog->SetVolumetricFogScatteringDistribution(0.5f);
+			Fog->SetVolumetricFogDistance(6000.f);
+			Fog->SetSecondFogHeightFalloff(4.f);           // half as thick every 2.5 m up
+			Fog->SetSecondFogHeightOffset(0.f);
+		}
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Sky/M_Nachthemel.M_Nachthemel"));
+		if (Ball && M)
+		{
+			P.CustomPreSpawnInitialization = [](AActor* A) { CastChecked<AStaticMeshActor>(A)->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); };
+			if (AStaticMeshActor* D = GetWorld()->SpawnActor<AStaticMeshActor>(P))
+			{
+				UStaticMeshComponent* C = D->GetStaticMeshComponent();
+				DomeMat = UMaterialInstanceDynamic::Create(M, this);
+				D->SetActorEnableCollision(false);      // on the actor: a static mesh actor takes the collision of its mesh back, and the ball threw the player into the sky
+				C->SetCastShadow(false);
+				C->bAffectDynamicIndirectLighting = false;
+				C->bAffectDistanceFieldLighting = false;
+				C->SetStaticMesh(Ball);
+				C->SetMaterial(0, DomeMat);
+				D->SetActorScale3D(FVector(800000.f));     // 400 km: behind the clouds down to the horizon
+				Dome = D;
+			}
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[heist] sky: clouds %s, fog %s, stars %s"), Clouds.IsValid() ? TEXT("made") : TEXT("missing"), Fog.IsValid() ? TEXT("found") : TEXT("missing"), Dome.IsValid() ? TEXT("made") : TEXT("missing"));
+	}
+	if (Light)
+	{
+		// the clouds do not follow the atmosphere's lab.NightSky factor: without this black holes in a blue sky
+		const FLinearColor Glow = FMath::Lerp(FLinearColor::White, FLinearColor::White * CVarNightClouds.GetValueOnGameThread(), 1.f - FMath::SmoothStep(-2.f, 3.f, Elev));
+		const bool bCloudShadow = Elev > 0.f;      // nobody sees them by moonlight, and they cost 2 ms
+		if (!Light->CloudScatteredLuminanceScale.Equals(Glow) || Light->bCastCloudShadows != bCloudShadow)
+		{
+			Light->bCastCloudShadows = bCloudShadow;
+			Light->CloudScatteredLuminanceScale = Glow;
+			Light->MarkRenderStateDirty();
+		}
+	}
+	if (Light)
+	{
+		// under the horizon this light is deep red: the morning mist glowed like fire. The moon may light it again
+		Light->SetVolumetricScatteringIntensity(FMath::Max(FMath::SmoothStep(-1.f, 4.f, Elev), 1.f - FMath::SmoothStep(-14.f, -8.f, Elev)));
+	}
+	if (CloudMat && CVarCloudCover.GetValueOnGameThread() < 99.f)
+	{
+		CloudMat->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), CVarCloudCover.GetValueOnGameThread());
+	}
+	if (Dome.IsValid())
+	{
+		// the sun has set and the same light is the moon now (Tick)
+		const bool bMoon = Elev < -1.f;
+		Dome->SetActorHiddenInGame(!bMoon);
+		if (bMoon && Sun.IsValid())
+		{
+			const float In = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
+			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-Sun->GetActorForwardVector()));
+			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * CVarStars.GetValueOnGameThread());
+			DomeMat->SetScalarParameterValue(TEXT("Moon"), In * CVarMoon.GetValueOnGameThread());
+		}
+	}
+	if (Fog.IsValid())
+	{
+		// mist gathers over cold water and grass before sunrise and burns off by ten; a trace of it all night
+		const float Mist = FMath::Max(0.15f * Dark, FMath::SmoothStep(4.f, 6.f, Hour) * (1.f - FMath::SmoothStep(8.f, 10.f, Hour)));
+		const float Haze = FMath::Max(1.f, CVarNightHaze.GetValueOnGameThread() * FMath::Max(Dark, Mist));
+		const bool bVolumetric = CVarNightHaze.GetValueOnGameThread() > 0.f && (Dark > 0.f || Mist > 0.f);      // by day it only costs time
+		Fog->SetSecondFogDensity(Mist * CVarMorningMist.GetValueOnGameThread());
+		Fog->SetVolumetricFogExtinctionScale(Haze);
+		if (Fog->bEnableVolumetricFog != bVolumetric)
+		{
+			Fog->SetVolumetricFog(bVolumetric);
+		}
+	}
+}
+
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -446,7 +571,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// under the horizon the same light is the moon: high in the south-west, faint and blue. It climbs back up from where
 		// the sun set (26-12: a jump to 40 deg at 19:03 flashed the sky from black to bright blue)
 		const float Moon = 1.f - FMath::SmoothStep(-8.f, -1.f, Elev);
-		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 200.f, Moon), 0.f));
+		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 135.f, Moon), 0.f));
 		C->SetIntensity(LogLerp(SunLux, 0.08f));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}
@@ -465,6 +590,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		const float Moonlit = 1.f - FMath::SmoothStep(-2.f, 3.f, Elev);
 		Air->SetSkyLuminanceFactor(FMath::Lerp(FLinearColor::White, FLinearColor(0.87f, 1.23f, 0.92f) * CVarNightSky.GetValueOnGameThread(), Moonlit));
 	}
+	SkyTick(Elev, Dark);
 	if (Night.IsValid())
 	{
 		// twilight: the camera adapts (between the night street, EV 2, and a closing upper limit) so the fading light never
@@ -495,6 +621,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				for (ULightComponent* LC : Lights)
 				{
 					LC->SetVisibility(bNight);
+					LC->SetVolumetricScatteringIntensity(1.f);      // saved at 0 from before there was haze to light up
 				}
 			}
 			else if (It->ActorHasTag(TEXT("lab_own_parkeergarage")) || It->ActorHasTag(TEXT("lab_own_supermarkt")) || It->ActorHasTag(TEXT("lab_own_supermarkt_nb")))
