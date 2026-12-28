@@ -76,7 +76,7 @@ static TAutoConsoleVariable<bool> CVarDarkRooms(TEXT("heist.DarkRooms"), true, T
 // saturation stay as they are: Rafi rejected a cooler white balance as grey and unreal
 static TAutoConsoleVariable<float> CVarNightSky(TEXT("lab.NightSky"), 6.f, TEXT("How much brighter the moonlit sky is than the real one, so the roofs stand out against it (1 = real, black)"));
 static TAutoConsoleVariable<float> CVarNightBloom(TEXT("lab.NightBloom"), 1.f, TEXT("Glow around the lamps at night (engine default 0.675)"));
-static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.75f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
+static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.6f, TEXT("Local exposure by day: shadow contrast, lower = lighter shadows (1 = off)"));
 static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 0.85f, TEXT("Local exposure by day: highlight contrast, lower = softer sunlit walls (1 = off)"));
 // round 2 (Rafi 27-12: clouds, stars and mist)
 static TAutoConsoleVariable<float> CVarStars(TEXT("lab.Stars"), 2.f, TEXT("Brightness of the stars"));
@@ -740,7 +740,9 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// leaves a black picture (14-12: a fixed exposure halfway went black before the street lights came on); full
 		// night fixed at EV 2 (auto exposure would brighten the street until the lit windows clip)
 		// K: from the day's own limits to these in a quarter of an hour; at once the street doubled in brightness at 18:14 (28-12)
-		const float K = FMath::Min(1.f, Dark / 0.11f), DayMin = FMath::Max(1.f, CVarDayMin.GetValueOnGameThread()), DayMax = 5792.6f;      // the Wereld's own
+		const float K = FMath::Min(1.f, Dark / 0.11f), DayMax = 5792.6f;      // the Wereld's own
+		// a low sun leaves the street in shadow: at 18:10 it was nearly black with the noon limit, so that opens to 512 by then
+		const float DayMin = 512.f * FMath::Pow(FMath::Max(1.f, CVarDayMin.GetValueOnGameThread()) / 512.f, FMath::SmoothStep(12.f, 35.f, Elev));
 		Night->Settings.AutoExposureMinBrightness = DayMin * FMath::Pow(0.5f / DayMin, K);
 		Night->Settings.AutoExposureMaxBrightness = DayMax * FMath::Pow(0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / DayMax, K);
 		// the level's day exposure sits ~2.8 EV under what the histogram aims for (14-12: a white flash as twilight began);
