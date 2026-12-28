@@ -52,7 +52,10 @@ t_moon = expr(unreal.MaterialExpressionTextureObject, 600, texture=unreal.load_a
               sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_ALPHA)
 NAMES = ("Sky", "Cam", "MoonDir", "Stars", "Moon", "TStars", "TMoon")
 hlsl = expr(unreal.MaterialExpressionCustom, 100, description="stars and moon", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-hlsl.set_editor_property("inputs", [unreal.CustomInput(input_name=n) for n in NAMES])
+inputs = [unreal.CustomInput() for _ in NAMES]
+for i, n in zip(inputs, NAMES):
+    i.set_editor_property("input_name", n)
+hlsl.set_editor_property("inputs", inputs)
 hlsl.set_editor_property("code", """
 float3 d = -normalize(Cam);
 float2 uv = float2(frac(atan2(d.y, d.x) / 6.2831853 + 1.0), acos(clamp(d.z, -1.0, 1.0)) / 3.14159265);

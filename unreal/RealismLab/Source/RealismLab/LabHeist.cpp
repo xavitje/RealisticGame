@@ -78,11 +78,11 @@ static TAutoConsoleVariable<float> CVarDayShadows(TEXT("lab.DayShadows"), 0.75f,
 static TAutoConsoleVariable<float> CVarDayHighlights(TEXT("lab.DayHighlights"), 0.85f, TEXT("Local exposure by day: highlight contrast, lower = softer sunlit walls (1 = off)"));
 // round 2 (Rafi 27-12: clouds, stars and mist)
 static TAutoConsoleVariable<float> CVarStars(TEXT("lab.Stars"), 2.f, TEXT("Brightness of the stars"));
-static TAutoConsoleVariable<float> CVarMoon(TEXT("lab.Moon"), 6.f, TEXT("Brightness of the moon"));
-static TAutoConsoleVariable<float> CVarNightClouds(TEXT("lab.NightClouds"), 6.f, TEXT("How much brighter moonlit clouds are than real ones, like lab.NightSky"));
-static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), 99.f, TEXT("Layout_GlobalCoverage of the engine's cloud material, higher = more cloud (99 = the material's own)"));
-static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 6.f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
-static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.15f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
+static TAutoConsoleVariable<float> CVarMoon(TEXT("lab.Moon"), 0.6f, TEXT("Brightness of the moon"));
+static TAutoConsoleVariable<float> CVarNightClouds(TEXT("lab.NightClouds"), 2.f, TEXT("How much brighter moonlit clouds are than real ones, like lab.NightSky"));
+static TAutoConsoleVariable<float> CVarCloudCover(TEXT("lab.CloudCover"), -0.1f, TEXT("Cloud_GlobalCoverage of the engine's cloud material, higher = more cloud (99 = the material's own)"));
+static TAutoConsoleVariable<float> CVarNightHaze(TEXT("lab.NightHaze"), 1.5f, TEXT("Haze near the camera at night, times the day's: the glow around lamps and torches (0 = off)"));
+static TAutoConsoleVariable<float> CVarMorningMist(TEXT("lab.MorningMist"), 0.05f, TEXT("Density of the low mist over canal and polder in the early morning (0 = off)"));
 
 namespace
 {
@@ -300,17 +300,19 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 			{
 				Clouds->SetLayerBottomAltitude(1.5f);      // km: Dutch fair-weather cumulus
 				Clouds->SetLayerHeight(3.f);
-				if (Clouds->Material)
+				Clouds->SetViewSampleCountScale(0.5f);         // half the samples: 28-12 the full number cost 2 to 3 ms
+				Clouds->SetShadowViewSampleCountScale(0.5f);
+				if (UMaterialInterface* CloudBase = Clouds->Material.LoadSynchronous())
 				{
-					CloudMat = UMaterialInstanceDynamic::Create(Clouds->Material, this);
+					CloudMat = UMaterialInstanceDynamic::Create(CloudBase, this);
 					Clouds->SetMaterial(CloudMat);
 				}
 			}
 		}
 		if (Light)
 		{
-			Light->bCastCloudShadows = true;
-			Light->MarkRenderStateDirty();
+			Light->CloudShadowMapResolutionScale = 0.5f;
+			Light->CloudShadowRaySampleCountScale = 0.5f;
 		}
 		TActorIterator<AExponentialHeightFog> F(GetWorld());
 		Fog = F ? F->GetComponent() : nullptr;
@@ -325,12 +327,12 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 		UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Sky/M_Nachthemel.M_Nachthemel"));
 		if (Ball && M)
 		{
-			P.CustomPreSpawnInitalization = [](AActor* A) { CastChecked<AStaticMeshActor>(A)->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); };
+			P.CustomPreSpawnInitialization = [](AActor* A) { CastChecked<AStaticMeshActor>(A)->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable); };
 			if (AStaticMeshActor* D = GetWorld()->SpawnActor<AStaticMeshActor>(P))
 			{
 				UStaticMeshComponent* C = D->GetStaticMeshComponent();
 				DomeMat = UMaterialInstanceDynamic::Create(M, this);
-				C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				D->SetActorEnableCollision(false);      // on the actor: a static mesh actor takes the collision of its mesh back, and the ball threw the player into the sky
 				C->SetCastShadow(false);
 				C->bAffectDynamicIndirectLighting = false;
 				C->bAffectDistanceFieldLighting = false;
@@ -345,16 +347,23 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 	if (Light)
 	{
 		// the clouds do not follow the atmosphere's lab.NightSky factor: without this black holes in a blue sky
-		const FLinearColor Glow = FMath::Lerp(FLinearColor::White, FLinearColor(0.87f, 1.23f, 0.92f) * CVarNightClouds.GetValueOnGameThread(), 1.f - FMath::SmoothStep(-2.f, 3.f, Elev));
-		if (!Light->CloudScatteredLuminanceScale.Equals(Glow))
+		const FLinearColor Glow = FMath::Lerp(FLinearColor::White, FLinearColor::White * CVarNightClouds.GetValueOnGameThread(), 1.f - FMath::SmoothStep(-2.f, 3.f, Elev));
+		const bool bCloudShadow = Elev > 0.f;      // nobody sees them by moonlight, and they cost 2 ms
+		if (!Light->CloudScatteredLuminanceScale.Equals(Glow) || Light->bCastCloudShadows != bCloudShadow)
 		{
+			Light->bCastCloudShadows = bCloudShadow;
 			Light->CloudScatteredLuminanceScale = Glow;
 			Light->MarkRenderStateDirty();
 		}
 	}
+	if (Light)
+	{
+		// under the horizon this light is deep red: the morning mist glowed like fire. The moon may light it again
+		Light->SetVolumetricScatteringIntensity(FMath::Max(FMath::SmoothStep(-1.f, 4.f, Elev), 1.f - FMath::SmoothStep(-14.f, -8.f, Elev)));
+	}
 	if (CloudMat && CVarCloudCover.GetValueOnGameThread() < 99.f)
 	{
-		CloudMat->SetScalarParameterValue(TEXT("Layout_GlobalCoverage"), CVarCloudCover.GetValueOnGameThread());
+		CloudMat->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), CVarCloudCover.GetValueOnGameThread());
 	}
 	if (Dome.IsValid())
 	{
@@ -562,7 +571,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		// under the horizon the same light is the moon: high in the south-west, faint and blue. It climbs back up from where
 		// the sun set (26-12: a jump to 40 deg at 19:03 flashed the sky from black to bright blue)
 		const float Moon = 1.f - FMath::SmoothStep(-8.f, -1.f, Elev);
-		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 200.f, Moon), 0.f));
+		Sun->SetActorRotation(FRotator(FMath::Lerp(-FMath::Max(Elev, -1.f), -40.f, Moon), FMath::Lerp(15.f * Hour - 105.f, 135.f, Moon), 0.f));
 		C->SetIntensity(LogLerp(SunLux, 0.08f));
 		C->SetLightColor(FMath::Lerp(SunColor, FLinearColor(0.6f, 0.7f, 1.f), Dark));
 	}

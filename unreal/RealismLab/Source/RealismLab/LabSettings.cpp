@@ -486,7 +486,9 @@ void FLabSettings::ApplyLive()
 	if (GetInt(TEXT("dof")) == 0) SetCVar(TEXT("r.DepthOfFieldQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("chroma")) == 0) SetCVar(TEXT("r.SceneColorFringeQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("flare")) == 0) SetCVar(TEXT("r.LensFlareQuality"), 0, ECVF_SetByScalability);
-	if (GetInt(TEXT("mist")) == 0) SetCVar(TEXT("r.VolumetricFog"), 0, ECVF_SetByScalability);
+	SetCVar(TEXT("r.VolumetricFog"), GetInt(TEXT("mist")), ECVF_SetByScalability);      // on means on: low shadows turn it off
+	SetCVar(TEXT("r.VolumetricFog.GridPixelSize"), 16, ECVF_SetByScalability);
+	SetCVar(TEXT("r.VolumetricFog.GridSizeZ"), 64, ECVF_SetByScalability);
 	const float Blur[] = {0.f, 0.2f, -1.f};       // -1: the post process volume's own amount
 	SetCVar(TEXT("r.MotionBlur.Amount"), Blur[FMath::Clamp(GetInt(TEXT("mblur")), 0, 2)], ECVF_SetByGameSetting);
 	SetCVar(TEXT("r.VolumetricCloud"), GetInt(TEXT("clouds")), ECVF_SetByGameSetting);
