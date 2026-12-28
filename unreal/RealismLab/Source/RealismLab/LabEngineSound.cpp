@@ -1,6 +1,7 @@
 #include "LabEngineSound.h"
 
 #include "Components/AudioComponent.h"
+#include "LabCar.h"
 #include "Sound/SoundBase.h"
 
 float FLabEngineSound::RpmAt(float Kmh, float Load)
@@ -35,7 +36,12 @@ void FLabEngineSound::Update(USceneComponent* On, const FString& Model, bool bRu
 	}
 	if (!Low.IsValid())
 	{
-		bDiesel = Model.Contains(TEXT("busje")) || Model.Contains(TEXT("politie"));
+		FString N = Model;
+		N.RemoveFromStart(TEXT("SM_"));      // the traffic gives its mesh
+		N.RemoveFromEnd(TEXT("_body"));
+		const FLabCarSpec* S = ALabCar::Spec(N);
+		bDiesel = S && S->bDiesel;
+		Pitch = S ? S->Pitch : 1.f;
 		auto Make = [&](const TCHAR* Part)
 		{
 			const FString N = FString::Printf(TEXT("S_Motor%s_%s"), bDiesel ? TEXT("Diesel") : TEXT("Benzine"), Part);
@@ -66,7 +72,7 @@ void FLabEngineSound::Update(USceneComponent* On, const FString& Model, bool bRu
 	const float Mix = FMath::SmoothStep(1000.f, 2000.f, Rpm);
 	const float Loud = FMath::Lerp(0.55f, 1.f, Load);
 	Low->SetVolumeMultiplier(FMath::Max(0.001f, FMath::Sqrt(1.f - Mix) * Loud));
-	Low->SetPitchMultiplier(FMath::Clamp(Rpm / LowRpm, 0.5f, 2.f));
+	Low->SetPitchMultiplier(FMath::Clamp(Rpm / LowRpm, 0.5f, 2.f) * Pitch);
 	High->SetVolumeMultiplier(FMath::Max(0.001f, FMath::Sqrt(Mix) * Loud));
-	High->SetPitchMultiplier(FMath::Clamp(Rpm / HighRpm, 0.4f, 2.f));
+	High->SetPitchMultiplier(FMath::Clamp(Rpm / HighRpm, 0.4f, 2.f) * Pitch);
 }

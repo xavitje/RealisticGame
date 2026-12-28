@@ -9,6 +9,19 @@
 #include "LabEngineSound.h"
 #include "LabCar.generated.h"
 
+/** What differs per model (cm, kg, kW). One table, LabCar.cpp; a model without a row cannot be driven. */
+struct FLabCarSpec
+{
+	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r and, parked, _full
+	float Front, Rear, Half, Radius;        // the axles from the middle, half the track, the wheel (assets/life/cars/<Name>/car.json)
+	float MassKg, PowerKw, TopKmh, MaxG;    // MaxG: the hardest it pulls away, in g
+	int32 Drive;                            // 0 front wheels, 1 rear, 2 all four
+	bool bDiesel;
+	float Pitch;                            // of the engine sound: a small engine sounds higher, a big one lower
+	const TCHAR* En;
+	const TCHAR* Nl;
+};
+
 UCLASS()
 class REALISMLAB_API ALabCar : public APawn
 {
@@ -43,8 +56,13 @@ public:
 	bool IsFlooded() const { return bFlooded; }
 	/** Builds the components from BodyMesh/WheelMesh/WheelAt (call after setting them on a spawned car). */
 	void Build();
-	/** Server: a car of model /Game/Life/CarsLean/<Name> (hubs from assets/life/cars/<Name>/car.json). */
-	static ALabCar* SpawnModel(UWorld* World, const FString& Name, float FrontX, float RearX, float HalfTrack, float Radius, const FTransform& T);
+	static const FLabCarSpec* Spec(const FString& Model);
+	/** Server: a car of one of the models; InPlaceOf = the parked or driving scenery it takes over (see Take). */
+	static ALabCar* SpawnModel(UWorld* World, const FString& Name, const FTransform& T, AActor* InPlaceOf = nullptr);
+	/** Rafi 28-12, "elke auto in de game rijdbaar": the parked cars and the traffic are plain meshes. The one within reach of At
+	 *  (cm from its box), and, on the server, the real car that takes its place: same model, same paint. */
+	static AActor* SceneryNear(const UWorld* World, const FVector& At, float Reach);
+	static ALabCar* Take(AActor* Scenery);
 	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
 	void DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived);
 	/** Server: the blue lights of a police car; the siren sounds with them while it drives itself (until a player gets in). */
@@ -54,6 +72,8 @@ public:
 	virtual void OnConstruction(const FTransform& T) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void OnRep_ReplicatedMovement() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
@@ -68,6 +88,17 @@ private:
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
 	FLabEngineSound Engine;
 	UPROPERTY(Replicated) bool bWasDriven = false;
+	/** The scenery it replaced, by name: that stays hidden on every machine, also when its part of the world streams in again. */
+	UPROPERTY(ReplicatedUsing = OnRep_Was) FName Was;
+	UPROPERTY(ReplicatedUsing = OnRep_Model) TObjectPtr<class UMaterialInterface> Paint;      // none: the model's own
+	UFUNCTION() void OnRep_Was() { HideWas(nullptr); }
+	void HideWas(class ULevel* Only);
+	void OnLevelAdded(class ULevel* Level, UWorld* World);
+	FDelegateHandle LevelHandle;
+	const FLabCarSpec* Own = nullptr;             // its row in the table
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Tails;      // those of Lenses that are brake lights too
+	UPROPERTY(ReplicatedUsing = OnRep_Braking) bool bBraking = false;
+	UFUNCTION() void OnRep_Braking() { ShowLights(); }
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bSelfDriving = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bFlooded = false;

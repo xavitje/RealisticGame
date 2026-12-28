@@ -10,6 +10,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "LabCar.h"
 #include "LabHeist.h"
 #include "LabKeypadInput.h"
 #include "Kismet/KismetRenderingLibrary.h"
@@ -45,25 +46,12 @@ namespace
 		return Name == INDEX_NONE ? FString() : FString(LabStreetNames[Name]);
 	}
 
-	/** Make and colour of a car model (assets/life/cars). */
+	/** What a car model is called (no makes: Rafi 28-12). */
 	FString CarName(FName Model)
 	{
-		struct FCar { const TCHAR* Model; const TCHAR* En; const TCHAR* Nl; };
-		static const FCar Cars[] = {
-			{TEXT("vlucht_octavia"), TEXT("Skoda Octavia, dark grey"), TEXT("Skoda Octavia, donkergrijs")},
-			{TEXT("politie_touran"), TEXT("Volkswagen Touran, police"), TEXT("Volkswagen Touran, politie")},
-			{TEXT("volvo_s90"), TEXT("Volvo S90"), TEXT("Volvo S90")},
-			{TEXT("audi_q8"), TEXT("Audi RS Q8"), TEXT("Audi RS Q8")},
-			{TEXT("kever"), TEXT("Volkswagen Beetle"), TEXT("Volkswagen Kever")},
-			{TEXT("vwbus"), TEXT("Volkswagen camper van"), TEXT("Volkswagenbusje")},
-			{TEXT("busje"), TEXT("Delivery van"), TEXT("Bestelbus")},
-		};
-		for (const FCar& C : Cars)
+		if (const FLabCarSpec* S = ALabCar::Spec(Model.ToString()))
 		{
-			if (Model == C.Model)
-			{
-				return FLabSettings::L(C.En, C.Nl);
-			}
+			return FLabSettings::L(S->En, S->Nl);
 		}
 		return Model.ToString().Replace(TEXT("_"), TEXT(" "));      // a new model: its own name until it is in the list
 	}

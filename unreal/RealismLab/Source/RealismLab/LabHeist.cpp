@@ -586,7 +586,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			{
 				continue;
 			}
-			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
+			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
 			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s (place %d)"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString(), i);
 			break;
 		}
@@ -1048,7 +1048,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	}
 	Algo::Reverse(Best);
 	const float Run = (Best.Num() - 1) * 500.f;
-	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f,
+	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"),
 		FTransform((Best[1] - Best[0]).GetSafeNormal2D().Rotation(), Best[0] + FVector(0.f, 0.f, 60.f))) : nullptr;
 	if (!Car)
 	{

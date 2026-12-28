@@ -6,6 +6,9 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/Level.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/StaticMeshActor.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -37,6 +40,24 @@ namespace
 	constexpr float Gravity = 980.f;        // cm/s2
 	constexpr float Travel = 18.f;          // suspension travel above the wheel's rest position (cm)
 	constexpr float Sag = 8.f;              // how far the springs sink under the car's own weight (cm)
+
+	const FLabCarSpec Specs[] = {
+		// name, front, rear, half track, radius, kg, kW, km/h, g, drive, diesel, pitch, names
+		{TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, 1450.f, 110.f, 215.f, 0.46f, 0, false, 1.f, TEXT("Estate car, dark grey"), TEXT("Stationwagen, donkergrijs")},
+		{TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f, 1700.f, 125.f, 205.f, 0.46f, 0, true, 1.f, TEXT("Police car"), TEXT("Politieauto")},
+	};
+
+	/** SM_<model>_<part> -> <model>, empty when it is not that part of a car. */
+	FString ModelOf(const UStaticMesh* M, const TCHAR* Part)
+	{
+		FString N = GetNameSafe(M);
+		return N.RemoveFromStart(TEXT("SM_")) && N.RemoveFromEnd(Part) ? N : FString();
+	}
+}
+
+const FLabCarSpec* ALabCar::Spec(const FString& Model)
+{
+	return Algo::FindBy(Specs, Model, [](const FLabCarSpec& S) { return FString(S.Name); });
 }
 
 ALabCar::ALabCar()
@@ -81,6 +102,19 @@ void ALabCar::Build()
 	{
 		Body->SetStaticMesh(BodyMesh);
 	}
+	Own = Spec(GetModel().ToString());
+	if (Own)
+	{
+		MassKg = Own->MassKg;
+		TopSpeedKmh = Own->TopKmh;
+	}
+	for (int32 i = 0; Paint && BodyMesh && i < BodyMesh->GetStaticMaterials().Num(); ++i)
+	{
+		if (BodyMesh->GetStaticMaterials()[i].MaterialSlotName.ToString().Contains(TEXT("paint")))
+		{
+			Body->SetMaterial(i, Paint);
+		}
+	}
 	Body->SetMassOverrideInKg(NAME_None, MassKg, true);
 	// sheet metal slides: with the default 0.7 a car between a house and a lamp post held itself fast, also in reverse (20-12)
 	UPhysicalMaterial* Metal = NewObject<UPhysicalMaterial>(this);
@@ -122,6 +156,7 @@ void ALabCar::Build()
 	// Rafi 28-12 (GTA V next to ours): its lamps stayed dull plastic while it drove. The lenses are plain colours of
 	// M_CarFlat (assets/life/cars/<car>/car.json): clear red at the back, pale and polished in front
 	Lenses.Reset();
+	Tails.Reset();
 	for (int32 i = 0; BodyMesh && i < Body->GetNumMaterials(); ++i)
 	{
 		FLinearColor C;
@@ -136,7 +171,11 @@ void ALabCar::Build()
 				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 				Body->SetMaterial(i, D);
 				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
-				if (!bTail)
+				if (bTail)
+				{
+					Tails.Add(D);
+				}
+				else
 				{
 					D->SetVectorParameterValue(TEXT("Color"), C * 0.25f);      // by day clear glass over a dark housing, not a white plate
 				}
@@ -182,7 +221,7 @@ void ALabCar::ShowLights()
 	}
 	for (const auto& L : Lenses)
 	{
-		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value : 0.f);
+		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value * (bBraking && Tails.Contains(L.Key) ? 3.f : 1.f) : 0.f);
 	}
 }
 
@@ -287,6 +326,9 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	DOREPLIFETIME(ALabCar, bWasDriven);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
 	DOREPLIFETIME(ALabCar, bFlooded);
+	DOREPLIFETIME(ALabCar, bBraking);
+	DOREPLIFETIME_CONDITION(ALabCar, Was, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, Paint, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ALabCar, BodyMesh, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, WheelMesh, COND_InitialOnly);
@@ -618,6 +660,11 @@ void ALabCar::Tick(float Dt)
 			}
 		}
 	}
+	if (const bool bNow = Driver && Speed > 30.f && (Throttle < 0.f || bHandbrake); HasAuthority() && bNow != bBraking)
+	{
+		bBraking = bNow;
+		ShowLights();
+	}
 	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
 	if (HasAuthority() && !Driver && AutoWay.Num() > 0)
 	{
@@ -640,6 +687,11 @@ void ALabCar::Tick(float Dt)
 	const float K = Load / Sag;
 	const float Damp = 2.f * FMath::Sqrt(K * MassKg / WheelAt.Num()) * 0.35f;
 	const float TopSpeed = TopSpeedKmh / 0.036f;
+	// the engine: as hard as it may pull away, further on no more than its power gives, and against the wind until its top speed
+	const float Mps = FMath::Max(1.f, FMath::Abs(Speed) * 0.01f), Watt = (Own ? Own->PowerKw : 100.f) * 850.f;      // 15 % lost on the way to the wheels
+	const float Pull = FMath::Min(MassKg * Gravity * (Own ? Own->MaxG : 0.46f), Watt / Mps * 100.f);      // kg cm/s2
+	const float Wind = Watt * FMath::Square(Mps) / FMath::Cube(TopSpeed * 0.01f) * 100.f;
+	const int32 Drive = Own ? Own->Drive : 0;
 	const bool bLocked = bHandbrake && !Driver && AutoWay.Num() == 0;       // parked: all four wheels hold (15-12: an officer walked one away)
 	FCollisionQueryParams Q(TEXT("LabCarWheel"), false, this);
 	if (Driver)
@@ -700,11 +752,10 @@ void ALabCar::Tick(float Dt)
 		{
 			Along = -FMath::Sign(VAlong) * Grip * 0.9f;                            // braking
 		}
-		else if (bFront && FMath::Abs(Throttle) > 0.f)
+		else if (FMath::Abs(Throttle) > 0.f && (Drive == 2 || bFront == (Drive == 0)))
 		{
-			const float Max = Throttle > 0.f ? TopSpeed : TopSpeed * 0.2f;         // reverse up to ~35 km/h
-			const float Left = FMath::Clamp(1.f - FMath::Abs(Speed) / Max, 0.f, 1.f);
-			Along = Throttle * MassKg * 450.f * 0.5f * Left;                       // ~0-100 in 8 s, two driven wheels
+			const float Slow = Throttle > 0.f ? 1.f : FMath::Clamp(1.f - FMath::Abs(Speed) / 1000.f, 0.f, 1.f);      // reverse up to ~35 km/h
+			Along = Throttle * Pull * Slow / (Drive == 2 ? 4.f : 2.f);
 		}
 		else if (Throttle == 0.f && FMath::Abs(VAlong) < 60.f)
 		{
@@ -717,6 +768,10 @@ void ALabCar::Tick(float Dt)
 		// the friction circle: grip shared between sideways and along
 		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
 		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
+	}
+	if (bAuth)
+	{
+		Body->AddForce(-Fwd * FMath::Sign(Speed) * Wind);
 	}
 	if (HasAuthority() && Body->IsSimulatingPhysics())
 	{
@@ -931,8 +986,85 @@ void ALabCar::AutoDrive(float Speed)
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
 }
 
-ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, float Front, float Rear, float Half, float R, const FTransform& T)
+AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach)
 {
+	TArray<FOverlapResult> Hits;
+	World->OverlapMultiByObjectType(Hits, At, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(Reach));
+	for (const FOverlapResult& H : Hits)
+	{
+		const AStaticMeshActor* A = Cast<AStaticMeshActor>(H.GetActor());
+		const UStaticMesh* M = A && !A->IsHidden() ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+		// the wheels of the traffic are actors of their own, attached to the body
+		if (const AStaticMeshActor* Up = A ? Cast<AStaticMeshActor>(A->GetAttachParentActor()) : nullptr)
+		{
+			A = Up;
+			M = Up->GetStaticMeshComponent()->GetStaticMesh();
+		}
+		if (M && (Spec(ModelOf(M, TEXT("_full"))) || Spec(ModelOf(M, TEXT("_body")))))
+		{
+			return const_cast<AStaticMeshActor*>(A);
+		}
+	}
+	return nullptr;
+}
+
+ALabCar* ALabCar::Take(AActor* Scenery)
+{
+	const AStaticMeshActor* A = Cast<AStaticMeshActor>(Scenery);
+	const UStaticMesh* M = A ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	const FString Full = ModelOf(M, TEXT("_full"));
+	return M ? SpawnModel(A->GetWorld(), Full.IsEmpty() ? ModelOf(M, TEXT("_body")) : Full, FTransform(A->GetActorRotation(), A->GetActorLocation()), Scenery) : nullptr;
+}
+
+void ALabCar::HideWas(ULevel* Only)
+{
+	for (ULevel* L : GetWorld()->GetLevels())
+	{
+		AActor* A = !Was.IsNone() && L && (!Only || L == Only) ? FindObjectFast<AActor>(L, Was) : nullptr;
+		if (!A)
+		{
+			continue;
+		}
+		TArray<AActor*> All;
+		A->GetAttachedActors(All);
+		All.Add(A);
+		for (AActor* X : All)
+		{
+			X->SetActorHiddenInGame(true);
+			X->SetActorEnableCollision(false);
+		}
+	}
+}
+
+void ALabCar::OnLevelAdded(ULevel* Level, UWorld* World)
+{
+	if (World == GetWorld())
+	{
+		HideWas(Level);
+	}
+}
+
+void ALabCar::BeginPlay()
+{
+	Super::BeginPlay();
+	LevelHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &ALabCar::OnLevelAdded);
+	HideWas(nullptr);
+}
+
+void ALabCar::EndPlay(const EEndPlayReason::Type Reason)
+{
+	FWorldDelegates::LevelAddedToWorld.Remove(LevelHandle);
+	Super::EndPlay(Reason);
+}
+
+ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& T, AActor* InPlaceOf)
+{
+	const FLabCarSpec* S = Spec(N);
+	if (!S)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] no car model %s"), *N);
+		return nullptr;
+	}
 	auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
 	ALabCar* Car = World ? World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn) : nullptr;
 	if (!Car)
@@ -942,29 +1074,41 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, float Front, float
 	Car->BodyMesh = Mesh(TEXT("body"));
 	Car->WheelMesh = Mesh(TEXT("wheel_l"));
 	Car->WheelMeshR = Mesh(TEXT("wheel_r"));
+	const float Front = S->Front, Rear = S->Rear, Half = S->Half, R = S->Radius;
 	Car->WheelRadius = R;
 	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
 	Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
+	if (const AStaticMeshActor* A = Cast<AStaticMeshActor>(InPlaceOf))
+	{
+		Car->Was = A->GetFName();
+		const UStaticMeshComponent* C = A->GetStaticMeshComponent();
+		for (const FName Slot : C->GetMaterialSlotNames())
+		{
+			if (Slot.ToString().Contains(TEXT("paint")))
+			{
+				Car->Paint = C->GetMaterialByName(Slot);
+			}
+		}
+		Car->HideWas(nullptr);      // before it lands: the two would push each other away
+	}
 	Car->FinishSpawning(T);
 	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
 	return Car;
 }
 
-// lab.car <name> <front axle X> <rear axle X> <half track> <radius> (cm): a drivable car 8 m ahead, from the meshes
-// /Game/Life/CarsLean/<name>/SM_<name>_body, _wheel_l, _wheel_r (assets/life/cars/<name>/car.json has the hubs).
-// e.g. lab.car vlucht_octavia 134.2 -122.7 73 32
+// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car vlucht_octavia
 static FAutoConsoleCommandWithWorldAndArgs GLabCar(
-	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name> <front X> <rear X> <half track> <radius>"),
+	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 		APawn* P = PC ? PC->GetPawn() : nullptr;
-		if (!P || Args.Num() < 5 || World->GetNetMode() == NM_Client)
+		if (!P || Args.Num() < 1 || World->GetNetMode() == NM_Client)
 		{
 			return;
 		}
 		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
-		ALabCar::SpawnModel(World, Args[0], FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), T);
+		ALabCar::SpawnModel(World, Args[0], T);
 	}));
 
 // test of running people over: lab.officers <cm> puts the two nearest guards or officers that far ahead of the last car
