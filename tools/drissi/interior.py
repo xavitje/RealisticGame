@@ -224,10 +224,10 @@ def door_card(xr, xf, zb, zt, y0, y1, top="dash", mid="leer", low="leer2", trim=
     m = grid(G, mid)
     if m.N[:, 1].sum() > 0:
         m.N, m.F = -m.N, m.F[:, ::-1]
-    c, _ = m.centres()
-    u = (c[:, 0] - xr) / (xf - xr)
-    q = (c[:, 2] - zb) / (np.array([f(x) for x in c[:, 0]]) - zb)
-    m.M = np.where(q > .70 + .10 * u, top, np.where(q > .26 + .05 * u, cloth or mid, low)).astype(object)
+    qu = lambda V: ((V[:, 2] - zb) / (np.array([f(x) for x in V[:, 0]]) - zb), (V[:, 0] - xr) / (xf - xr))
+    m.M[:] = cloth or mid                                           # cut along the trim lines: straight material borders
+    k = m.inside(lambda V: (lambda q, u: .7253 + .0778 * u - q)(*qu(V))); m.M[k] = top
+    k = m.inside(lambda V: (lambda q, u: q - .2873 - .0455 * u)(*qu(V))); m.M[k] = low
     from scipy.interpolate import RegularGridInterpolator as RG
     gi = RG((np.linspace(0, 1, 48), np.linspace(0, 1, 40)), G)
     at = lambda uu, qq, off=0.0: gi((uu, qq)) - [0, off, 0]

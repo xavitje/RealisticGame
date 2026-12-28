@@ -39,7 +39,7 @@ SPEC = dict(kleur=dict(paint=(.46, .33, .18), flake=.15, rough=.42, lak=.25, cab
                        velg=(.085, .087, .09), klauw=(.03, .03, .03), accent=(.6, .35, .1), stof=(.21, .17, .12), scherm=(.05, .75, .62), sfeer=(.9, .5, .2), grijs=(.15, .155, .16)))
 
 
-def flare(b, x, w=.115, out=.040, a0=-12, a1=192):
+def flare(b, x, w=.115, out=.040, a0=9, a1=171):
     """Wide grey wheel arch lying on the body side."""
     r0 = R + GAP - .006
     box_ = [(x - r0 - w - .1, .3), (x + r0 + w + .1, .3), (x + r0 + w + .1, 1.4), (x - r0 - w - .1, 1.4)]
@@ -63,7 +63,9 @@ def flare(b, x, w=.115, out=.040, a0=-12, a1=192):
 
 
 def bumper(P, prof, mat="grijs", n=60):
-    return auto(tube(curve(P, n), prof, mat, up=(0, 0, 1)), 40)
+    """Bumper bar that gets lower towards the wheels."""
+    C = curve(P, n)
+    return auto(tube(C, prof, mat, up=(0, 0, 1), scale=1.08 - .42 * np.abs(np.linspace(-1, 1, len(C))) ** 3), 40)
 
 
 def build(step=.02):
@@ -112,19 +114,19 @@ def build(step=.02):
     ar = arches(b, HUBS, R, gap=GAP, inner=.52, mat="zwart")
     trim_wide(ar, b, HUBS, R)
     pf = rounded([(.075, .115), (-.055, .105), (-.075, .06), (-.075, -.06), (-.04, -.115), (.075, -.10)], .015)
-    front_ = [(1.96, .99, .66), (2.10, .95, .665), (2.24, .82, .675), (2.315, .60, .68), (2.335, 0, .68), (2.315, -.60, .68), (2.24, -.82, .675), (2.10, -.95, .665), (1.96, -.99, .66)]
+    front_ = [(1.99, .975, .735), (2.10, .935, .725), (2.23, .81, .695), (2.315, .60, .68), (2.335, 0, .68), (2.315, -.60, .68), (2.23, -.81, .695), (2.10, -.935, .725), (1.99, -.975, .735)]
     back_ = [(x * -1 - .10, y, z + .02) for x, y, z in front_]
     pf2 = pf * [-1, 1]
     # roof rack
-    zr, x0, x1, yr = 1.87, .10, -1.72, .56
+    zr, x0, x1, yr = 1.835, .10, -1.72, .56
     sq = lambda s: RECT(s, s, .3)
     fr = rounded([(x0, yr), (x1, yr), (x1, -yr), (x0, -yr)], .10, 8)
     rack = [auto(tube([(x, y, zr + dz) for x, y in fr], sq(.032), "zwart", closed=True)) for dz in (0, .075)]
     rack += [auto(box((x, s * yr, zr + .037), (.03, .02, .075), "zwart")) for x in np.linspace(x0 - .12, x1 + .12, 5) for s in (1, -1)]
     rack += [auto(box((x, 0, zr - .004), (.075, 2 * yr, .018), "zwart", bev=.003)) for x in np.linspace(x0 - .10, x1 + .08, 14)]
-    rack += [both(auto(box((x, .53, zr - .055), (.10, .05, .08), "zwart", bev=.006))) for x in (-.05, -.80, -1.55)]
+    rack += [both(auto(box((x, .53, zr - .045), (.10, .05, .07), "zwart", bev=.006))) for x in (-.05, -.80, -1.55)]
     rack += [auto(box((x0 + .055, 0, zr + .035), (.05, 1.02, .062), "zwart", bev=.008)), *[box((x0 + .083, y, zr + .035), (.004, .062, .036), "lamp_voor", bev=.001) for y in np.linspace(-.455, .455, 13)]]
-    ext = [*line, *fl, *rack,
+    ext = [*line, *fl,
         bumper(front_, pf * [1.15, 1.05]), bumper(back_, pf2 * [1.0, 1.05]),
         auto(box((2.385, 0, .675), (.06, .62, .15), "metaal2", bev=.015)), auto(box((2.33, 0, .555), (.10, .80, .045), "metaal2", rot("y", 25), bev=.01)),
         both(auto(box((2.402, .40, .690), (.05, .085, .16), "zwart", bev=.01))),
@@ -136,6 +138,8 @@ def build(step=.02):
         auto(move(plate(rounded([(-2.02, .60), (-2.21, .56), (-2.24, .50), (-2.24, -.50), (-2.21, -.56), (-2.02, -.60)], .03), .03, "paint"), rot("y", 0), (0, 0, 1.705))),
         both(mirror((.66, 1.04, 1.40), (.15, .24, .155), (.02, -.16, -.10))),
         floor((2.0, 1.75, 1.0, -1.0, -1.8, -2.2), (.6, .50, .88, .88, .50, .6), .48),
+        auto(box((2.27, 0, .53), (.16, 1.30, .05), "metaal2", rot("y", 32), bev=.012)), auto(box((-2.36, 0, .53), (.16, 1.30, .05), "metaal2", rot("y", -32), bev=.012)),
+        strip([(2.408, -.55, .765), (2.425, 0, .765), (2.408, .55, .765)], .010, .014, "metaal2"),
         # ladder frame, axles and diffs: visible from outside under a high car
         both(auto(box((0, .42, .43), (4.0, .08, .12), "zwart"))),
         *[move(auto(lathe([(0, .80), (.045, .80), (.045, -.80), (0, -.80)], "zwart", 20)), t=(x, 0, R)) for x in HUBS],
@@ -165,11 +169,11 @@ def build(step=.02):
         pedals(.72, .40, .56), mirror_in((.47, 0, 1.58)),
         tub(-2.10, 1.02, .55, .84, zside=1.0, roofz=1.42, w1=.78, w2=.66, front_z=1.2, bulk=1.30),
     ]
-    return dict(body=b, cabin=c, lining=lining(c), liners=ar, ext=join(*ext), interior=join(*inn))
+    return dict(body=b, cabin=join(c, *rack), lining=lining(c), liners=ar, ext=join(*ext), interior=join(*inn))
 
 
-VIEWS = dict(hero=((7.9, 4.8, 1.75), (.05, 0, .88), 66, (960, 430)), side=((0, 13, 1.1), (0, 0, .92), 82, (960, 430)), rear34=((-7.9, 4.8, 1.75), (-.05, 0, .88), 66, (960, 430)),
-             front=((13, 0, 1.3), (0, 0, .93), 138, (640, 360)), rear=((-13, 0, 1.4), (0, 0, .93), 138, (640, 360)),
+VIEWS = dict(hero=((7.9, 4.8, 1.75), (.05, 0, .86), 58, (960, 430)), side=((0, 13, 1.1), (0, 0, .86), 78, (960, 430)), rear34=((-7.9, 4.8, 1.75), (-.05, 0, .86), 58, (960, 430)),
+             front=((13, 0, 1.3), (0, 0, .92), 118, (640, 360)), rear=((-13, 0, 1.4), (0, 0, .92), 118, (640, 360)),
              in_dash=((-.62, -.02, 1.52), (.33, .10, 1.14), 20, (900, 600)), in_open=((-1.6, -2.3, 2.65), (-.38, .05, .92), 34, (900, 600)))
 
 

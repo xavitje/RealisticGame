@@ -127,7 +127,7 @@ def wheel(R=.362, W=.27, rim=.262, style="twin", n=5, col="velg", lip="velg", ac
             for i in range(m):
                 a = 2 * np.pi * i / m
                 for s in (-1, 1):
-                    S.append(spoke([(r * np.cos(b), yo - .01 - .02 * (1 - r / rim), r * np.sin(b)) for r, b in zip(np.linspace(r0, r1, 6), a + s * np.linspace(0, tw, 6))], .008, .05, col))
+                    S.append(spoke([(r * np.cos(b), yo - .01 - .02 * (1 - r / rim), r * np.sin(b)) for r, b in zip(np.linspace(r0, r1, 6), a + s * np.linspace(0, tw, 6))], .0105, .05, "metaal2"))
         S.append(auto(lathe([(.0, yo - .002), (.085, yo - .002), (.11, yo - .015), (.11, yo - .07), (0, yo - .07)], col, 48)))
     o += S
     yc = yo - dish
