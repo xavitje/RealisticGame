@@ -1,7 +1,9 @@
 """Round 3 (28-12): rain and wet streets.
   MPC_Weer (Nat = how wet, Regen = how hard it rains; LabHeist.cpp RainTick sets them) and M_Regen, the falling drops.
-  Every M_Scan and M_ScanMoss gets a wet layer between its own nodes and its outputs (nothing else in it changes), off by
-  default; the instances of streets and pavements get Nat = 1. Safe to run again.
+  M_Scan is also on walls, roofs and floors indoors (4776 instances in Stad2Tegels alone), so it stays as it is: next to each
+  M_Scan and M_ScanMoss comes a copy (M_ScanNat, M_ScanMossNat) with a wet layer between its nodes and its outputs, and only
+  the instances of streets and pavements hang under it. LAB_TERUG=1 hangs them back. Run it again after build_district.py
+  or wereld_grond3.py: those hang streets under M_Scan again.
   python tools/unreal/run_ue.py regen "Regen" "importeren" --cmd tools/unreal/import_regen.py --timeout 3600
   LAB_DROOG=1 only lists the materials and instances it would touch."""
 import os
@@ -11,7 +13,7 @@ import unreal
 
 DST = "/Game/Lab/Sky"
 DRY = os.environ.get("LAB_DROOG") == "1"
-STREET = re.compile(r"klinker|asphalt|asfalt|tiles|tegel|stoep", re.I)
+STREET = re.compile(r"klinker|asphalt|asfalt|tiles|tegel|stoep|fietsrood|trottoirband|inrit", re.I)
 INDOORS = re.compile(r"/(museum|basis|interieur|winkel|supermarkt|garage)[^/]*/", re.I)
 eal, mel, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 at = unreal.AssetToolsHelpers.get_asset_tools()
@@ -102,7 +104,7 @@ MASK = """
 struct FNat { float r(float2 p) { return frac(sin(dot(fmod(p, 512.0), float2(127.1, 311.7))) * 43758.5453); }
   float n(float2 p) { float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
     return lerp(lerp(r(i), r(i + float2(1, 0)), f.x), lerp(r(i + float2(0, 1)), r(i + 1.0), f.x), f.y); } } H;
-float wet = Wet * Street * smoothstep(0.85, 0.97, Up.z);
+float wet = Wet * smoothstep(0.85, 0.97, Up.z);
 if (wet <= 0.001) return float4(0, 0, 0, 0);
 // puddles where the street has sunk: patches of 2 to 4 m with ragged edges, more of them the wetter it is
 float low = 0.65 * H.n(WP.xy / 260.0) + 0.25 * H.n(WP.xy / 85.0) + 0.10 * H.n(WP.xy / 22.0);
@@ -125,10 +127,7 @@ return float4(wet, pool, ring * 0.25);
 
 
 def wet(m, mpc):
-    """True if the layer was added; a second run leaves a done material alone."""
     base, rough, nor = (mel.get_material_property_input_node(m, p) for p in (MP.MP_BASE_COLOR, MP.MP_ROUGHNESS, MP.MP_NORMAL))
-    if isinstance(base, unreal.MaterialExpressionCustom) and base.get_editor_property("description") == "nat kleur":
-        return False
     assert base and rough and nor, f"{m.get_path_name()}: an output has no node"
     assert m.get_editor_property("tangent_space_normal"), m.get_path_name()
     pins = [mel.get_material_property_input_node_output_name(m, p) for p in (MP.MP_BASE_COLOR, MP.MP_ROUGHNESS, MP.MP_NORMAL)]
@@ -138,7 +137,7 @@ def wet(m, mpc):
         "Up": (expr(m, unreal.MaterialExpressionVertexNormalWS, 300, 800), ""),
         "Wet": par("Nat", 900), "Hard": par("Regen", 1000),
         "T": (expr(m, unreal.MaterialExpressionTime, 300, 1100), ""),
-        "Street": (expr(m, unreal.MaterialExpressionScalarParameter, 300, 1200, parameter_name="Nat", default_value=0.0), "")})
+        })
     k = (mask, "")
     # water in the stone darkens it and makes it shine; a puddle is a mirror with rings in it
     c = custom(m, 1000, 0, "nat kleur", F3, "return C * lerp(1.0, 0.55, M.x) * lerp(1.0, 0.7, M.x * M.y);", {"C": (base, pins[0]), "M": k})
@@ -149,31 +148,35 @@ def wet(m, mpc):
         assert mel.connect_material_property(e, "", p), p
     mel.recompile_material(m)
     eal.save_loaded_asset(m)
-    return True
 
 
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
 reg.scan_paths_synchronous(["/Game"], True)
-masters, streets = {}, []
+BACK = os.environ.get("LAB_TERUG") == "1"
+DRIES = ("M_Scan", "M_ScanMoss")
+streets = []                                        # (instance, the dry master it hangs or hung under)
 for d in reg.get_assets_by_class(unreal.TopLevelAssetPath("/Script/Engine", "MaterialInstanceConstant"), True):
     path = str(d.package_name)
     if not path.startswith("/Game/") or not STREET.search(str(d.asset_name)) or INDOORS.search(path):
         continue
     mi = d.get_asset()
-    root = mi.get_base_material() if mi else None
-    if root and root.get_name() in ("M_Scan", "M_ScanMoss") and root.get_path_name().startswith("/Game/"):
-        masters[root.get_path_name()] = root
-        streets.append(mi)
-for p in masters:
-    unreal.log_warning(f"[regen] master {p}")
-for mi in streets:
-    unreal.log_warning(f"[regen] straat {mi.get_path_name()}")
-if not DRY:
+    root = mi.get_editor_property("parent") if mi else None
+    dry = root.get_path_name().split(".")[0] if root else ""
+    dry = dry[:-3] if dry.endswith("Nat") else dry
+    if dry.startswith("/Game/") and dry.rsplit("/", 1)[1] in DRIES:
+        streets.append((mi, dry))
+        unreal.log_warning(f"[regen] straat {mi.get_path_name()} ({root.get_name()})")
+if not DRY and not BACK:
     weer = weather()
     drops(weer)
-    for m in masters.values():
-        unreal.log_warning(f"[regen] {m.get_path_name()}: {'nat gemaakt' if wet(m, weer) else 'was al nat'}")
-    for mi in streets:
-        mel.set_material_instance_scalar_parameter_value(mi, "Nat", 1.0)
+    for dry in {d for _, d in streets}:
+        if not eal.does_asset_exist(dry + "Nat"):
+            assert eal.duplicate_asset(dry, dry + "Nat"), dry
+            wet(unreal.load_asset(dry + "Nat"), weer)
+            unreal.log_warning(f"[regen] {dry}Nat gemaakt")
+if not DRY:
+    for mi, dry in streets:
+        mel.set_material_instance_parent(mi, unreal.load_asset(dry if BACK else dry + "Nat"))
+        mel.update_material_instance(mi)
         eal.save_loaded_asset(mi)
-unreal.log_warning(f"[regen] done: {len(masters)} masters, {len(streets)} instances")
+unreal.log_warning(f"[regen] done: {len(streets)} instances under {len({d for _, d in streets})} masters")
