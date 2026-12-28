@@ -1,6 +1,6 @@
 """Real recordings (Rafi 15-12: "Geluiden A allemaal") -> game sounds in assets/props/combat_fx, replacing siren_fx.py and
 splash_fx.py. Sources: assets/props_ext/geluid (assets/props_ext/LICENTIES.md), read with ffmpeg.
-  python tools/props/real_fx.py        -> S_Siren, S_CarSplash, S_Swim, S_ChainGrip, S_ChainCut, the engines, alarm clock and shop .wav, then tools/unreal/import_siren.py"""
+  python tools/props/real_fx.py        -> S_Regen, S_Siren, S_CarSplash, S_Swim, S_ChainGrip, S_ChainCut, the engines, alarm clock and shop .wav, then tools/unreal/import_siren.py"""
 import subprocess
 from pathlib import Path
 
@@ -121,6 +121,20 @@ def chain():
     print("chain: snap at", round(i / SR, 3), "s, cut", round(len(cut) / SR, 2), "s")
 
 
+def rain():
+    """The 40 s of a rainy night in the city in which the least happens (no car or voice that comes back every round)."""
+    x = read(next(SRC.glob("regen_klankbeeld.*")).name)
+    a, long, fade = 2 * SR, 40 * SR, 3 * SR
+    power = (x[a:len(x) // SR * SR].reshape(-1, SR) ** 2).mean(1)          # per second
+    n = min(long // SR, len(power) - 1)
+    calm = [np.ptp(np.log10(power[i:i + n] + 1e-12)) for i in range(len(power) - n)]
+    i = a + int(np.argmin(calm)) * SR
+    s = loop(x, i, i + n * SR, fade / SR if i >= fade else 1.5)
+    assert abs(s[0] - s[-1]) < level(s), "a click at the seam"
+    save("S_Regen", s)
+    print("rain", n, "s from", round(i / SR), "s, loudness swings", round(10 * min(calm), 1), "dB")
+
+
 def pitch(x, lo, hi, win=0.4, hop=0.1):
     """The strongest tone between lo and hi Hz every hop seconds."""
     k, h = int(SR * win), int(SR * hop)
@@ -161,6 +175,7 @@ def clip(name, src, a, b, rumble=60, fade=0.03):
 
 
 if __name__ == "__main__":
+    rain()
     siren()
     car_splash()
     swim()
