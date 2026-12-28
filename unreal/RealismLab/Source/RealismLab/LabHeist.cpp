@@ -402,13 +402,15 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 		{
 			const float In = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
 			const float Glow = (1.f - FMath::SmoothStep(-0.5f, 4.5f, Elev)) * FMath::SmoothStep(-16.f, -5.f, Elev) * FMath::Lerp(1.f, 0.35f, Rain);
+			const float Warm = FMath::SmoothStep(-9.f, -1.f, Elev);
+			const float Show = FMath::Lerp(0.9f, 0.35f, FMath::Min(1.f, 2.f * Warm));      // at full strength 19:15 was brighter than 19:05
 			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-MoonLight.Vector()));
 			DomeMat->SetVectorParameterValue(TEXT("SunDir"), FLinearColor(-FRotator(0.f, 15.f * Hour - 105.f, 0.f).Vector()));
 			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * (1.f - Rain) * CVarStars.GetValueOnGameThread());
 			DomeMat->SetScalarParameterValue(TEXT("Moon"), In * (1.f - Rain) * CVarMoon.GetValueOnGameThread());
 			// its colours are as seen on the screen: over 0.18 (middle grey) times what the camera makes middle grey now
-			DomeMat->SetScalarParameterValue(TEXT("Dusk"), CVarDusk.GetValueOnGameThread() * Glow * 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / 0.18f);
-			DomeMat->SetScalarParameterValue(TEXT("Warm"), FMath::SmoothStep(-9.f, -1.f, Elev));
+			DomeMat->SetScalarParameterValue(TEXT("Dusk"), CVarDusk.GetValueOnGameThread() * Show * Glow * 0.125f * FMath::Pow(2.f, FMath::Lerp(13.3f, 2.f, Dark)) / 0.18f);
+			DomeMat->SetScalarParameterValue(TEXT("Warm"), Warm);
 		}
 	}
 	if (Fog.IsValid())

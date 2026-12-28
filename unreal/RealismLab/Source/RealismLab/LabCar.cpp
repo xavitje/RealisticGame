@@ -28,7 +28,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
-static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 6.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
+static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 3.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
 
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
 
@@ -136,7 +136,7 @@ void ALabCar::Build()
 				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 				Body->SetMaterial(i, D);
 				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
-				Lenses.Add(D, bTail ? 6.f / C.R : 20.f);
+				Lenses.Add(D, bTail ? 1.8f / C.R : 4.f);
 			}
 		}
 	}
@@ -152,7 +152,7 @@ void ALabCar::Build()
 			// cone with inverse-square falloff burnt out the first metres (15-12). Hence no inverse square: lux in the beam
 			L->bUseInverseSquaredFalloff = false;
 			L->SetLightFalloffExponent(2.f);
-			L->SetIntensity(14.f);
+			L->SetIntensity(8.f);           // was 14: walls 30 m on burnt out white (28-12)
 			L->SetAttenuationRadius(6000.f);
 			L->SetInnerConeAngle(8.f);
 			L->SetOuterConeAngle(24.f);

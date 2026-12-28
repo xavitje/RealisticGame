@@ -54,7 +54,12 @@ def lens(m):
         return
     glow = mel.get_material_property_input_node(m, MP.MP_EMISSIVE_COLOR)
     assert glow, m.get_path_name()
-    e = custom(m, 0, 450, "return E * lerp(1.0, P.x > 0.0 ? float3(1, 1, 1) : float3(0.5, 0, 0), Lens);", {
+    e = custom(m, 0, 450, """
+// a lamp has a bright heart where you look into it and a dim rim; the mirrors (the middle of the car) have none
+float3 front = lerp(0.35, 3.0, pow(saturate(dot(N, V)), 6.0));
+return E * lerp(1.0, P.x > 140.0 ? front : P.x < -140.0 ? float3(0.5, 0, 0) : 0.0, Lens);""", {
+        "N": (expr(m, unreal.MaterialExpressionPixelNormalWS, -250, 850), ""),
+        "V": (expr(m, unreal.MaterialExpressionCameraVectorWS, -250, 950), ""),
         "E": (glow, mel.get_material_property_input_node_output_name(m, MP.MP_EMISSIVE_COLOR)),
         "P": (expr(m, unreal.MaterialExpressionLocalPosition, -250, 600), ""),
         "Lens": (expr(m, unreal.MaterialExpressionScalarParameter, -250, 750, parameter_name="Lens"), "")})
