@@ -20,15 +20,15 @@ turned = bl.street(os.environ.get("HDR", "/home/user/w/hdr/wide4k.hdr"), float(o
 print("built", round(time.time() - t, 1), {k: len(m.F) for k, m in P.items()})
 for v in views:
     A = {**bl.VIEWS, **getattr(C, 'VIEWS', {})}['in_dash']
-    loc, tg, lens, size = {'in_pook': ((A[0][0] + .12, -.13, A[0][2] - .03), (A[1][0] - .26, .10, A[1][2] - .08), 27, (900, 600)), **bl.VIEWS, **getattr(C, "VIEWS", {}), 'rear_wiel': ((-4.2, 3.6, .75), (-1.45, .9, .36), 75, (900, 600)), 'neus': ((4.6, 2.6, .95), (1.75, .5, .5), 60, (900, 600))}[v]
+    loc, tg, lens, size = {'rear_wiel': ((-4.2, 3.6, .75), (-1.45, .9, .36), 75, (900, 600)), 'deur': ((.6, 3.4, 1.1), (-.55, .9, .62), 55, (900, 600)), 'neus': ((4.6, 2.6, .95), (1.75, .5, .5), 60, (900, 600)), 'in_pook': ((A[0][0] + .12, -.13, A[0][2] - .03), (A[1][0] - .26, .10, A[1][2] - .08), 27, (900, 600)), **bl.VIEWS, **getattr(C, "VIEWS", {})}[v]
     inside = v.startswith("in")
     if turned:
-        turned(180 if v.startswith("rear") else 0)                  # sun behind the camera
+        turned(180 if v.startswith(("rear", "side")) else 0)                  # sun behind the camera
     O["cabin"].hide_render = O["lining"].hide_render = v == "in_open"
     if v in ('in_dash', 'in_pook'):
         F_ = bl.fill((loc[0] + .1, loc[1], loc[2] + .12), (tg[0], tg[1], tg[2] - .05), float(os.environ.get('VUL', 16)) * (C.SPEC.get('ev', 1.6) / 1.6) ** 1.6)
     k = float(os.environ.get('BIG', 1)); size = (int(size[0] * k), int(size[1] * k))
-    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=float(os.environ.get('EV', 0)) + (1.4 if v in ('in_dash', 'in_pook') else .3 if inside else 0))
+    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=float(os.environ.get('EV', 0)) + (1.3 if v in ('in_dash', 'in_pook') else .3 if inside else 0))
     if v in ('in_dash', 'in_pook'):
         F_.hide_render = True
 print("done", round(time.time() - t, 1))

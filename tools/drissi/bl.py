@@ -148,6 +148,7 @@ def shoot(path, loc, target, lens=70, size=(900, 420), spp=48, exposure=0.0, thr
     s.render.engine = "CYCLES"
     s.cycles.samples, s.cycles.use_denoising, s.cycles.max_bounces = spp, True, 6
     s.cycles.use_adaptive_sampling = True
+    s.render.use_persistent_data = True
     s.render.threads_mode, s.render.threads = "FIXED", threads
     s.render.resolution_x, s.render.resolution_y = size
     s.view_settings.view_transform, s.view_settings.exposure = "Khronos PBR Neutral", exposure

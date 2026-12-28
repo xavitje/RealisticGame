@@ -277,6 +277,20 @@ def settle(c, b, C, depth=.006, reach=.07):
     c.V[:, 2] -= (dz[i] * w).sum(1) / w.sum(1) * np.exp(-(np.maximum(d, 0) / reach) ** 1.5)
 
 
+def verfijn(m, x, z, w, h, n=2):
+    """Split the side triangles around a small detail in four, n times, so its outline cuts cleanly."""
+    for _ in range(n):
+        c = m.V[m.F].mean(1)
+        k = (np.abs(c[:, 0] - x) < w / 2 + .03) & (np.abs(c[:, 2] - z) < h / 2 + .03) & (np.abs(c[:, 1]) > .5)
+        F = m.F[k]
+        e, inv = np.unique(np.sort(np.r_[F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]], 1), axis=0, return_inverse=True)
+        a, b, d = (len(m.V) + inv.reshape(-1)).reshape(3, -1)
+        N = m.N[e].mean(1)
+        m.V, m.N = np.r_[m.V, m.V[e].mean(1)], np.r_[m.N, N / np.linalg.norm(N, axis=1, keepdims=True)]
+        m.F = np.r_[m.F[~k], np.c_[F[:, 0], a, d], np.c_[a, F[:, 1], b], np.c_[d, b, F[:, 2]], np.c_[a, b, d]]
+        m.M = np.r_[m.M[~k], np.tile(m.M[k], 4)]
+
+
 move2 = lambda P, x, y: np.asarray(P) + [x, y]
 
 
@@ -287,7 +301,8 @@ def build(C, step=.02):
     P = C.build(step)
     S = getattr(C, "SPEC", {})
     for x, z, w, h_ in S.get("luikjes", ()):                       # flush door handle and filler flap: grooves in the skin
-        gap(P["body"], move2(rounded([(-w / 2, -h_ / 2), (w / 2, -h_ / 2), (w / 2, h_ / 2), (-w / 2, h_ / 2)], min(w, h_) * .35), x, z), "side", .003, .006, side(.5, .3))
+        verfijn(P["body"], x, z, w, h_)
+        gap(P["body"], move2(rounded([(-w / 2, -h_ / 2), (w / 2, -h_ / 2), (w / 2, h_ / 2), (-w / 2, h_ / 2)], min(w, h_) * .35), x, z), "side", .004, .006, side(.5, .3))
     e = [*EXTRA, *(wissers(P["cabin"], S.get("wissers", 2)) if S.get("wissers", 2) else []), *[kenteken(P, z, b) for b, z in S.get("platen", ())]]
     P["ext"] = join(P["ext"], *e)
     r = np.asarray(C.CABIN[0], float) + [-.03, 0, -.045]             # seal under the foot of the windscreen: no daylight past the ends of the dashboard
