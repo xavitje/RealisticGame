@@ -36,6 +36,12 @@ def add(name, mesh, mats):
         me.materials.append(mats[n])
     me.polygons.foreach_set("material_index", np.array([names.index(x) for x in M], dtype=np.int32))
     me.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    q = np.array([str(x).startswith("ui_") for x in M])          # pictures: quads of two triangles, see parts.picture
+    if q.any():
+        uv = np.zeros((len(F), 3, 2))
+        uv[np.flatnonzero(q)[0::2]] = [(0, 0), (1, 0), (1, 1)]
+        uv[np.flatnonzero(q)[1::2]] = [(0, 0), (1, 1), (0, 1)]
+        me.uv_layers.new(name="UVMap").data.foreach_set("uv", uv.reshape(-1))
     me.normals_split_custom_set_from_vertices(N.tolist())
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
@@ -72,6 +78,55 @@ def studio(bright=1.0):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(x, y, 3), scale=(.10, .10, 6))
         bpy.context.object.data.materials.append(bar)
     return L
+
+
+def street(hdr, turn=0., strength=1.0, sun=1.0):
+    """Daylight on a real street: the HDRI is the light and the view, and its own road is projected on the ground so shadows land on it."""
+    s = bpy.context.scene
+    w = s.world or bpy.data.worlds.new("w")
+    s.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    img = bpy.data.images.load(hdr, check_existing=True)
+    co, mp, im = N("ShaderNodeTexCoord"), N("ShaderNodeMapping"), N("ShaderNodeTexEnvironment")
+    im.image = img
+    mp.inputs["Rotation"].default_value = (0, 0, math.radians(turn))
+    L(co.outputs["Generated"], mp.inputs[0]); L(mp.outputs[0], im.inputs[0]); L(im.outputs[0], nt.nodes["Background"].inputs[0])
+    nt.nodes["Background"].inputs[1].default_value = strength
+    m = principled("straat", (.1, .1, .1), .85)
+    nt = m.node_tree
+    N, L = nt.nodes.new, nt.links.new
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    g, sb, mp, im, ml = N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeMapping"), N("ShaderNodeTexEnvironment"), N("ShaderNodeVectorMath")
+    sb.operation, sb.inputs[1].default_value = "SUBTRACT", (0, 0, 1.7)
+    mp.vector_type, mp.inputs["Rotation"].default_value = "POINT", (0, 0, math.radians(turn))
+    im.image = img
+    ml.operation, ml.inputs["Scale"].default_value = "SCALE", sun
+    no = N("ShaderNodeTexNoise"); no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = 90, 4
+    bp = N("ShaderNodeBump"); bp.inputs["Distance"].default_value = .004
+    L(g.outputs["Position"], sb.inputs[0]); L(sb.outputs[0], mp.inputs[0]); L(mp.outputs[0], im.inputs[0]); L(im.outputs[0], ml.inputs[0]); L(ml.outputs[0], b.inputs["Base Color"])
+    L(g.outputs["Position"], no.inputs["Vector"]); L(no.outputs[0], bp.inputs["Height"]); L(bp.outputs[0], b.inputs["Normal"])
+    ln, mr, tr, mx = N("ShaderNodeVectorMath"), N("ShaderNodeMapRange"), N("ShaderNodeBsdfTransparent"), N("ShaderNodeMixShader")      # further away the photo itself takes over
+    ln.operation, mr.interpolation_type = "LENGTH", "SMOOTHSTEP"
+    mr.inputs["From Min"].default_value, mr.inputs["From Max"].default_value = 5, 13
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    L(g.outputs["Position"], ln.inputs[0]); L(ln.outputs["Value"], mr.inputs["Value"]); L(mr.outputs[0], mx.inputs[0]); L(b.outputs[0], mx.inputs[1]); L(tr.outputs[0], mx.inputs[2]); L(mx.outputs[0], out.inputs[0])
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=14, fill_type="NGON")
+    bpy.context.object.data.materials.append(m)
+
+
+def fill(loc, tg, watt, size=.5):
+    """Soft photographer's light for inside the cabin."""
+    import mathutils
+    d = bpy.data.lights.new("vul", "AREA")
+    d.size, d.energy = size, watt
+    o = bpy.data.objects.new("vul", d)
+    o.location = loc
+    o.rotation_euler = (mathutils.Vector(tg) - mathutils.Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    o.visible_camera = o.visible_glossy = False
+    bpy.context.collection.objects.link(o)
+    return o
 
 
 def shoot(path, loc, target, lens=70, size=(900, 420), spp=48, exposure=0.0, threads=4):

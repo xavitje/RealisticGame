@@ -11,6 +11,12 @@ def box(c, s, mat, R=None, bev=.0):
     return move(m, R, c)
 
 
+def picture(w, h, name, c=(0, 0, 0)):
+    """Image slot ui_<name> on a quad facing +z, x to the right, y up. Never mirror it: the corners carry the image."""
+    V = np.array([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], float) + np.asarray(c, float)
+    return Mesh(V, np.tile([0, 0, 1.], (4, 1)), np.array([(0, 1, 2), (0, 2, 3)]), np.array(["ui_" + name] * 2, dtype=object))
+
+
 def flat(m):
     """Hard edges: own corners and face normals per triangle."""
     V = m.V[m.F]
@@ -72,8 +78,13 @@ def wheel(R=.362, W=.27, rim=.262, style="twin", n=5, col="velg", lip="velg", ac
     tread = []
     for g in np.linspace(-.62, .62, 4) * h:
         tread += [(R, g - .008), (R - .007, g - .006), (R - .007, g + .006), (R, g + .008)]
-    side = [(rim - .004, -h * .80), (rim + .006, -h * .92), ((R + rim) / 2, -h * 1.0), (R - .022, -h * .95), (R - .006, -h * .84)]
+    mid = (R + rim) / 2
+    side = [(rim - .004, -h * .80), (rim + .004, -h * .90), (rim + .009, -h * .955), (rim + .013, -h * .930), (rim + .017, -h * .965), (mid - .004, -h * 1.0), (mid + .006, -h * 1.0), (mid + .014, -h * .985), (mid + .0155, -h * .970), (mid + .017, -h * .980), (R - .022, -h * .95), (R - .006, -h * .84)]
     o.append(auto(lathe(side + tread + [(r, -y) for r, y in side[::-1]], "rubber", 96), 30))
+    o.append(move(picture(2 * R, 2 * R, "band"), rot("x", -90) @ rot("z", 180), (0, h * 1.0 + .0008, 0)))
+    for i in range(72):                                             # sipes across the shoulders
+        for s in (-1, 1):
+            o.append(move(box((0, s * h * .74, R - .0012), (.0028, h * .20, .0040), "zwart", bev=.0003), rot("z", 0) if False else rot("y", 5 * i + (2.5 if s > 0 else 0))))
     y0 = h * .82
     o.append(auto(lathe([(rim - .012, -y0), (rim + .004, -y0), (rim + .004, y0 + .004), (rim - .006, y0 + .008), (rim - .014, y0), (rim - .020, y0 - .03),
                     (rim - .034, y0 - .06), (rim - .034, -y0 + .02), (rim - .012, -y0)], lip, 96), 40))
@@ -141,6 +152,15 @@ def wheel(R=.362, W=.27, rim=.262, style="twin", n=5, col="velg", lip="velg", ac
         yd = -.005
         o.append(auto(lathe([(.07, yd + .016), (.075, yd + .016), (.198, yd + .016), (.200, yd + .012), (.200, yd - .012), (.198, yd - .016), (.07, yd - .016)], "remschijf", 64)))
         o.append(auto(lathe([(0, yd + .05), (.075, yd + .05), (.082, yd + .014), (0, yd + .014)], "zwart", 32)))
+        for i in range(12):                                         # drilled in swept rows
+            for j in range(4):
+                a, q = 2 * np.pi * i / 12 + .13 * j, .100 + .026 * j
+                o.append(lathe([(0, .0), (.0040, .0)], "zwart", 8, (q * np.cos(a), yd + .0164, q * np.sin(a))))
+        for i in range(10):
+            a = 2 * np.pi * (i + .5) / 10
+            o.append(auto(lathe([(0, .004), (.004, .004), (.005, .0)], "chroom", 8, (.070 * np.cos(a), yd + .049, .070 * np.sin(a)))))
+    v = np.radians(63)                                              # valve
+    o.append(auto(tube([(q * np.cos(v), y0 + .004 - .012 * i, q * np.sin(v)) for i, q in enumerate((rim - .035, rim - .012))], [(.0032 * np.cos(t), .0032 * np.sin(t)) for t in np.linspace(0, 6.28, 9)[:-1]], "zwart", up=(0, 1, 0))))
     o.append(auto(lathe([(0, -y0 + .035), (rim - .03, -y0 + .035), (rim - .03, -y0 + .03), (0, -y0 + .03)], "zwart", 48)))
     return join(*o)
 
@@ -162,7 +182,13 @@ def caliper(hub, y, col, R=.20, front=True):
     A = a0 + np.linspace(-.42, .42, 9)
     pth = [((R - .018) * np.cos(a), 0, (R - .018) * np.sin(a)) for a in A]
     m = tube(pth, RECT(.075, .06, .3), col, up=(0, 1, 0), scale=1 - .25 * np.abs(np.linspace(-1, 1, 9)) ** 3)
-    return move(auto(m), t=(hub[0], y, hub[2]))
+    ex = []
+    for i in (2, 4, 6):                                             # pistons, bridge and bolts on the outside
+        q = np.array([(R - .018) * np.cos(A[i]), .030, (R - .018) * np.sin(A[i])])
+        ex.append(auto(lathe([(0, .006), (.013, .006), (.017, .003), (.018, -.004)], col, 24, q)))
+    for i in (0, 8):
+        ex.append(auto(lathe([(0, .008), (.006, .008), (.0075, .004), (.0075, -.02)], "chroom", 8, ((R - .018) * np.cos(A[i]), .022, (R - .018) * np.sin(A[i])))))
+    return move(join(auto(m), *ex), t=(hub[0], y, hub[2]))
 
 
 def mirror(at, size=(.12, .20, .11), stalk=(-.02, -.13, -.07), col="paint", thin=False):

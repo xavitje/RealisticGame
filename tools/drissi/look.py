@@ -16,14 +16,18 @@ M = mats.make(**C.SPEC["kleur"])
 w = C.wheels()
 P["wheels"] = join(*[move(w, rot("z", 0 if s > 0 else 180), (x, s * C.HALF, C.R)) for x in C.HUBS for s in (1, -1)])
 O = {k: bl.add(k, m, M) for k, m in P.items()}
-bl.studio()
+bl.street(os.environ.get("HDR", "/home/user/w/hdr/wide4k.hdr"), float(os.environ.get("TURN", 0)), float(os.environ.get("STR", 1)), float(os.environ.get("SUN", .5))) if not os.environ.get("STUDIO") else bl.studio()
 print("built", round(time.time() - t, 1), {k: len(m.F) for k, m in P.items()})
 for v in views:
     loc, tg, lens, size = {**bl.VIEWS, **getattr(C, "VIEWS", {})}[v]
     inside = v.startswith("in")
     O["cabin"].hide_render = O["lining"].hide_render = v == "in_open"
+    if v == 'in_dash':
+        F_ = bl.fill((loc[0] + .1, loc[1], loc[2] + .12), (tg[0], tg[1], tg[2] - .05), float(os.environ.get('VUL', 16)))
     k = float(os.environ.get('BIG', 1)); size = (int(size[0] * k), int(size[1] * k))
-    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=C.SPEC.get('ev', 1.6) if v == 'in_dash' else .9 if inside else 0)
+    bl.shoot(f"{out}/{car}_{v}.jpg", loc, tg, lens, size, int(os.environ.get('SPP', 24)), exposure=float(os.environ.get('EV', 0)) + (1.4 if v == 'in_dash' else .3 if inside else 0))
+    if v == 'in_dash':
+        F_.hide_render = True
 print("done", round(time.time() - t, 1))
 import compare
 views = [v for v in views if v in bl.VIEWS and not v.startswith("in")]

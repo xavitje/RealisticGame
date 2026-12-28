@@ -33,7 +33,7 @@ CABIN = [
  [(-1.45,0,.88),(-1.45,.22,.88),(-1.45,.36,.875),(-1.45,.49,.868),(-1.45,.61,.86)],
  [(-1.86,0,.815),(-1.86,.14,.815),(-1.86,.25,.815),(-1.86,.34,.813),(-1.86,.42,.81)],
 ]
-SPEC = dict(ev=3.2, kleur=dict(paint=(.052, .054, .058), flake=.55, rough=.46, lak=.12, cabine=(.012, .012, .013), leer=(.018, .018, .020), leer2=(.022, .022, .024), dash=(.016, .016, .018), naad=(.50, .33, .10),
+SPEC = dict(platen=((True, .42),), luikjes=((-.27, .64, .17, .026),), ev=3.2, kleur=dict(paint=(.052, .054, .058), flake=.55, rough=.46, lak=.12, cabine=(.012, .012, .013), leer=(.018, .018, .020), leer2=(.022, .022, .024), dash=(.016, .016, .018), naad=(.50, .33, .10),
                        velg=(.022, .021, .020), klauw=(.42, .27, .08), accent=(.62, .42, .14), lijn=(.62, .42, .14), scherm=(.06, .85, .62), sfeer=(.06, .7, .5)))
 
 
@@ -98,10 +98,10 @@ def build(step=.02):
         *[move(seat("sport"), t=(sx, s * sy, .13)) for s in (1, -1)],
         dash(.64, .755, .725, .36, .02, "dash", "carbon", "leer", .74, .06), con,
         move(steering("yoke", .165, "leer2", "metaal", accent="accent"), rot("y", -20), (.40, .36, .665)),
-        *[move(screen(.17, .105, "scherm", "gauge"), FACE(16) @ rot("y", a), (.572, y, .785)) for y, a in ((.47, 0), (.25, 0))],
+        *[move(screen(.17, .105, "scherm", k), FACE(16), (.572, y, .785)) for y, k in ((.47, "gauge"), (.25, "gauge2"))],
         move(screen(.11, .17, "scherm", "apps"), rot("y", -tilt) @ rot("z", -90), (.33, 0, ztop(.33) + .012)),
-        *[move(knob(.016, .016, "accent"), rot("y", -tilt), (x, y, ztop(x))) for x, y in ((.14, .035), (.14, -.035), (.07, 0))],
-        *[move(vent(.12, .032), FACE(12), (.65, y, .705)) for y in (-.62, .64)],
+        move(pook("leer2"), rot("y", -tilt), (.135, 0, ztop(.135) + .002)), move(startknop(.015), LIG(tilt), (.01, .038, ztop(.01))), move(knob(.015, .015, ring="accent"), LIG(tilt), (.01, -.038, ztop(.01))), move(knoppenrij(4, .11, .020, "toets_b"), LIG(tilt), (-.05, 0, ztop(-.05) + .004)), move(armsteun(.26, .21, .045), rot("y", -4), (-.27, 0, ztop(-.27))), op(knoppenrij(6, .17, .022, "toets_a"), .0, out=.008),
+        *[op(vent(.13, .040), y) for y in (-.62, .62, .185, -.185)],
         both(door_card(-.42, .70, .15, lambda x: .76 + .09 * np.clip((.6 - x) / 1.0, 0, 1), .76, .69, "dash", "leer", "carbon")),
         pedals(.94, .36, .15), mirror_in((.62, 0, .96)),
         tub(-.60, 1.22, .13, .76, roofz=1.0, front_z=.68),

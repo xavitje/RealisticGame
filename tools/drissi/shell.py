@@ -75,11 +75,79 @@ def recess(m, poly, view, d, mat="zwart", wall=None, where=None, along=None):
     return k
 
 
-def lamp(m, house, light, view, where, d=.012, mat="lamp_voor", glass=False):
-    """Dark housing sunk into the skin with lit elements in it."""
-    recess(m, house, view, d, "lamp_huis", "zwart", where)
+EXTRA = []                                                          # loose parts made while cutting; build() collects them
+
+
+def lamp(m, house, light, view, where, d=.012, mat="lamp_voor", glass=True):
+    """Housing sunk into the skin with lit elements, projector lenses and a clear cover that keeps the shape of the body."""
+    k = m.inside(outline(house, view), where)
+    u, inv = np.unique(m.F[k], return_inverse=True)
+    cover = Mesh(m.V[u] - m.N[u] * .0008, m.N[u].copy(), inv.reshape(-1, 3), np.array(["glas"] * k.sum(), dtype=object))
+    recess(m, house, view, d + .016, "lamp_huis", "zwart", where)
     for l in light:
         paint_in(m, l, view, mat, where)
+    if not glass or view != "front":
+        return
+    H = np.asarray(house)
+    y0, y1 = H[:, 0].min(), H[:, 0].max()
+    o = [cover]
+    from scipy.spatial import cKDTree
+    T = cKDTree(cover.V[:, 1:])
+    inside, lit = outline(house, view), [outline(l, view) for l in light]
+    g = np.array([(0, y, z) for y in np.linspace(y0, y1, 60) for z in np.linspace(H[:, 1].min(), H[:, 1].max(), 30)])
+    free = np.minimum(-inside(g), np.min([f(g) for f in lit], 0)) if light else -inside(g)      # room around each spot, outside the strip light
+    for _ in range(3):
+        i = int(np.argmax(free))
+        r = min(.017, free[i] * .85)
+        if r < .006:
+            break
+        j = T.query(g[i, 1:])[1]
+        n, p = cover.N[j], cover.V[j]
+        Z = (n + [2, 0, 0]) / np.linalg.norm(n + [2, 0, 0])
+        X = np.cross([0, 0, 1], Z); X /= np.linalg.norm(X)
+        q = np.linspace(0, np.pi / 2, 8)
+        lens = join(auto(lathe([(r * 1.0, -.014), (r, -.002), (r * .93, .0), (r * .84, -.003)], "chroom", 32, axis="z")), lathe(np.c_[r * .85 * np.sin(q), r * .45 * np.cos(q) - .006], "koplens", 28, axis="z"))
+        o.append(both(move(lens, np.c_[X, np.cross(Z, X), Z], p - n * .010)))
+        free = np.minimum(free, np.hypot(g[:, 1] - g[i, 1], g[:, 2] - g[i, 2]) - r * 1.25)
+    EXTRA.extend(o)
+
+
+def wissers(c, n=2):
+    """Wipers parked along the foot of the windscreen, resting on the glass."""
+    from scipy.interpolate import LinearNDInterpolator
+    f = c.F[(c.M == "glas") | (c.M == "glas_donker")]
+    k = np.unique(f)
+    k = k[(c.N[k, 0] > .10) & (c.N[k, 2] > .2)]
+    V = c.V[k]
+    k, V = k[V[:, 0] > V[:, 0].max() - .75], V[V[:, 0] > V[:, 0].max() - .75]
+    z, half = LinearNDInterpolator(V[:, :2], V[:, 2]), np.abs(V[:, 1]).max()
+    foot = lambda y: V[np.abs(V[:, 1] - y) < .03][:, 0].max()
+    o = []
+    for a, b in ([(.62, -.06), (-.02, -.70)] if n == 2 else [(.60, -.55)]):
+        ys = np.linspace(a, b, 26) * half
+        x = np.array([foot(y) for y in ys])
+        x = np.polyval(np.polyfit(ys, x, 3), ys) - np.linspace(.022, .070, 26)
+        p = np.c_[x, ys, z(np.c_[x, ys])]
+        p = p[~np.isnan(p[:, 2])]
+        if len(p) < 8:
+            continue
+        o += [auto(tube(p + [0, 0, .003], RECT(.005, .008), "rubber", up=(0, 0, 1))), auto(tube(p + [0, 0, .010], RECT(.012, .006), "zwart", scale=.55 + .45 * np.sin(np.linspace(.15, np.pi - .15, len(p))), up=(0, 0, 1)))]
+        m_ = p[len(p) // 2]
+        piv = p[0] + [foot(p[0, 1]) - p[0, 0] + .015, 0, 0]; piv[2] -= .012
+        o.append(auto(tube(curve([piv, piv * .5 + m_ * .5 + [0, 0, .022], m_ + [0, 0, .016]], 10), RECT(.016, .007), "zwart", scale=np.linspace(1.2, .8, len(curve([piv, piv * .5 + m_ * .5 + [0, 0, .022], m_ + [0, 0, .016]], 10))), up=(0, 0, 1))))
+        o.append(auto(lathe([(0, .012), (.010, .011), (.013, .006), (.013, -.01)], "zwart", 20, piv, "z")))
+    return o
+
+
+def kenteken(P, z, back=True):
+    """Dutch plate in a black holder, flat against the furthest point of the nose or tail at height z."""
+    V = np.concatenate([P[k].V for k in ("body", "ext")])
+    s = -1 if back else 1
+    k = (np.abs(V[:, 1]) < .255) & (np.abs(V[:, 2] - z) < .05)
+    x = s * (s * V[k][:, 0]).max() + s * .010
+    R_ = np.array([[0, 0, s], [s, 0, 0], [0, 1, 0]], float)
+    pl = join(plate(RECT(.532, .122, .1), .012, "zwart"), picture(.520, .110, "plaat", (0, 0, .0068)))
+    return move(pl, R_, (x, 0, z))
 
 
 front = lambda x0: (lambda c, n: (c[:, 0] > x0) & (n[:, 0] > .05))
@@ -199,10 +267,22 @@ def settle(c, b, C, depth=.006, reach=.07):
     c.V[:, 2] -= (dz[i] * w).sum(1) / w.sum(1) * np.exp(-(np.maximum(d, 0) / reach) ** 1.5)
 
 
+move2 = lambda P, x, y: np.asarray(P) + [x, y]
+
+
 def build(C, step=.02):
     """Build a car module and tuck the front of its dashboard under the windscreen. Use this, not C.build()."""
     from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+    EXTRA.clear()
     P = C.build(step)
+    S = getattr(C, "SPEC", {})
+    for x, z, w, h_ in S.get("luikjes", ()):                       # flush door handle and filler flap: grooves in the skin
+        gap(P["body"], move2(rounded([(-w / 2, -h_ / 2), (w / 2, -h_ / 2), (w / 2, h_ / 2), (-w / 2, h_ / 2)], min(w, h_) * .35), x, z), "side", .003, .006, side(.5, .3))
+    e = [*EXTRA, *(wissers(P["cabin"], S.get("wissers", 2)) if S.get("wissers", 2) else []), *[kenteken(P, z, b) for b, z in S.get("platen", ())]]
+    P["ext"] = join(P["ext"], *e)
+    r = np.asarray(C.CABIN[0], float) + [-.03, 0, -.045]             # seal under the foot of the windscreen: no daylight past the ends of the dashboard
+    r = np.r_[r, np.asarray(C.CABIN[1], float)[-1:] + [0, -.012, -.040]]
+    P["interior"] = join(P["interior"], both(tube(curve(r, 30), [(.03 * np.cos(q), .03 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 10, endpoint=False)], "zwart", up=(0, 0, 1))))
     c, i, front = P["cabin"], P["interior"], C.CABIN[0][0][0]
     k = c.N[:, 2] > .05
     q, z = np.round(c.V[k][:, :2], 5), c.V[k][:, 2]

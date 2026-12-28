@@ -36,7 +36,7 @@ CABIN = [
 ]
 KLEUR = dict(paint=(.105, .11, .12), flake=.75, rough=.24, cabine=(.012, .013, .016), leer=(.020, .020, .022), leer2=(.016, .016, .018), dash=(.014, .014, .016), naad=(.75, .20, .03),
              velg=(.020, .020, .022), klauw=(.85, .22, .02), accent=(.85, .24, .03), lijn=(.85, .24, .03), sfeer=(1, .22, .02), stof=(.02, .02, .022))
-SPEC = dict(ev=3, kleur=KLEUR)
+SPEC = dict(platen=((True, .42),), luikjes=((-.27, .60, .17, .026),), wissers=1, ev=3, kleur=KLEUR)
 VIEWS = dict(in_dash=((-.40, -.02, .86), (.47, .06, .60), 18, (900, 600)))
 
 
@@ -138,16 +138,16 @@ def cockpit(race):
          both(door_card(-.42, .70, .13, lambda x: .67 + .06 * np.clip((.6 - x) / 1.0, 0, 1), .655, .60, "dash", "leer", "leer2", glow="sfeer")),
          pedals(.94, .315, .13), tub(-.58, 1.20, .11, .66, roofz=.93, zside=.55, w1=.55, w2=.36, front_z=.58)]
     if race:
-        o += [*[move(dial(r, ring="chroom", mark="wijzer"), FACE(14), (.590, y, z)) for r, y, z in ((.040, .085, .695), (.052, -.015, .705), (.040, -.115, .695))],
+        o += [*[move(dial(r, i, v), FACE(14), (.590, y, z)) for r, y, z, i, v in ((.040, .085, .695, "olie", .5), (.052, -.015, .705, "toeren", .1), (.040, -.115, .695, "temp", .4))],
               move(screen(.12, .06, "scherm_accent", "gauge"), FACE(16), (.545, .315, .715)),
               *[move(join(auto(lathe([(0, .004), (.010, .004), (.011, 0)], "zwart", 16, axis="z")), auto(tube([(0, 0, 0), (0, .004, .022)], RECT(.006, .006), "chroom", up=(1, 0, 0)))), rot("y", -tilt), (x, y, ztop(x) + .002)) for x in (.50, .44) for y in (-.045, -.015, .015, .045)],
-              *[move(knob(.018, .020, "metaal", "lijn"), rot("y", -tilt), (x, 0, ztop(x))) for x in (.34, .24, .14, .04)]]
+              *[move(knob(.018, .020, "metaal", "lijn"), rot("y", -tilt), (x, 0, ztop(x))) for x in (.36,)], move(sequentieel(), rot("y", -tilt), (.24, 0, ztop(.24) + .002)), move(startknop(.016), LIG(tilt), (.13, .03, ztop(.13))), move(knob(.015, .016, ring="lijn"), LIG(tilt), (.13, -.03, ztop(.13))), move(knoppenrij(4, .11, .022, "race"), LIG(tilt), (.07, 0, ztop(.07) + .004))]
     else:
-        o += [*[move(dial(r), FACE(16), (.535, y, z)) for r, y, z in ((.038, .405, .705), (.048, .315, .715), (.038, .225, .705))],
+        o += [*[move(dial(r, i, v), FACE(16), (.535, y, z)) for r, y, z, i, v in ((.036, .408, .705, "temp", .42), (.048, .315, .715, "toeren", .1), (.036, .222, .705, "benzine", .8))],
               move(screen(.23, .135, "scherm", "apps"), FACE(12), (.545, -.03, .735)), mirror_in((.58, 0, .90)),
-              *[move(knob(.024, .024, "chroom", "lijn"), rot("y", -tilt), (x, 0, ztop(x))) for x in (.46, .35, .24)],
-              move(knob(.016, .020, "chroom", "lijn"), rot("y", -tilt), (.13, 0, ztop(.13))),
-              *[move(vent(.10, .032), FACE(12), (.63, y, .665)) for y in (-.45, .505)]]
+              *[move(knob(.022, .022, "geborsteld", "lijn"), LIG(tilt), (x, 0, ztop(x))) for x in (.48, .40)], move(pook("leer2", glow="lijn"), rot("y", -tilt), (.27, 0, ztop(.27) + .002)), move(startknop(.015), LIG(tilt), (.155, .028, ztop(.155))), move(knoppenrij(4, .10, .020, "toets_b"), LIG(tilt), (.09, 0, ztop(.09) + .004)),
+              move(knob(.014, .015, "geborsteld", "lijn"), LIG(tilt), (.155, -.028, ztop(.155))), move(armsteun(.26, .17, .04), rot("y", -5), (-.12, 0, ztop(-.12))),
+              *[op(vent(.11, .038), y) for y in (-.47, .505)]]
     return join(*o)
 
 

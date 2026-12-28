@@ -33,7 +33,7 @@ CABIN = [
  [(-1.5,0,.875),(-1.5,.12,.87),(-1.5,.20,.86),(-1.5,.27,.84),(-1.5,.34,.82)],
  [(-1.95,0,.775),(-1.95,.05,.775),(-1.95,.09,.772),(-1.95,.13,.768),(-1.95,.17,.765)],
 ]
-SPEC = dict(ev=3, kleur=dict(paint=(.006, .030, .16), flake=.55, rough=.22, cabine=(.010, .012, .016), leer=(.030, .032, .036), leer2=(.012, .012, .014), dash=(.012, .013, .016), naad=(.03, .25, .8),
+SPEC = dict(platen=((True, .42),), luikjes=((-.27, .64, .17, .026),), ev=3, kleur=dict(paint=(.006, .030, .16), flake=.55, rough=.22, cabine=(.010, .012, .016), leer=(.030, .032, .036), leer2=(.012, .012, .014), dash=(.012, .013, .016), naad=(.03, .25, .8),
                        velg=(.028, .030, .034), klauw=(.02, .10, .5), accent=(.05, .22, .75), lijn=(1, .05, .12), scherm=(.08, .45, 1), sfeer=(.03, .25, 1)))
 
 
@@ -103,10 +103,10 @@ def build(step=.02):
         strip([(.700 - .08 * (y / .69) ** 2 - .035, y, .690) for y in y_], .006, .006, "sfeer", up=(1, 0, 0)),
         both(strip([(.62, .108, .585), (.2, .125, .475), (-.32, .138, .33)], .006, .006, "sfeer")),
         move(steering("flat", .165, "leer2", "metaal", accent="sfeer"), rot("y", -20), (.46, .345, .655)),
-        move(screen(.30, .09, "scherm", "gauge"), FACE(16), (.630, .345, .775)),
+        move(binnacle(.33, .130, .045, .05), FACE(16), (.640, .345, .757)), move(screen(.28, .09, "scherm", "gauge"), FACE(16), (.628, .345, .757)),
         move(screen(.24, .10, "scherm", "map"), FACE(16), (.655, 0, .725)),
-        *[move(knob(.016, .016, ring="sfeer"), rot("y", -tilt), (x, y, ztop(x))) for x, y in ((.20, .0), (.10, .0))],
-        *[move(vent(.12, .030), FACE(12), (.70, y, .700)) for y in (-.56, .58)],
+        move(pook("leer2"), rot("y", -tilt), (.20, 0, ztop(.20) + .002)), move(startknop(.015), LIG(tilt), (.08, .034, ztop(.08))), move(knob(.015, .015, ring="sfeer"), LIG(tilt), (.08, -.034, ztop(.08))), move(knoppenrij(4, .11, .020, "toets_b"), LIG(tilt), (.02, 0, ztop(.02) + .004)), move(knoppenrij(6, .14, .020, "toets_a"), LIG(tilt), (.36, 0, ztop(.36) + .004)), move(armsteun(.26, .19, .04), rot("y", -4), (-.20, 0, ztop(-.20))),
+        *[op(vent(.13, .036), y) for y in (-.57, .60)],
         both(door_card(-.36, .76, .14, lambda x: .76 + .08 * np.clip((.6 - x) / 1.0, 0, 1), .745, .70, "dash", "leer", "carbon", glow="sfeer")),
         pedals(1.00, .345, .15), mirror_in((.68, 0, .97)),
         tub(-.54, 1.28, .13, .75, roofz=1.0, w1=.62, w2=.40, front_z=.68),

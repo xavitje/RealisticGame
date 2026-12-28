@@ -35,7 +35,7 @@ CABIN = [
  [(-2.24,0,1.50),(-2.23,.32,1.495),(-2.20,.55,1.48),(-2.13,.68,1.42),(-2.07,.80,1.305)],
  [(-2.35,0,1.285),(-2.34,.33,1.285),(-2.30,.58,1.285),(-2.24,.70,1.285),(-2.17,.775,1.285)],
 ]
-SPEC = dict(ev=2.6, kleur=dict(paint=(.46, .33, .18), flake=.15, rough=.42, lak=.25, cabine=(.012, .012, .013), leer=(.030, .031, .032), leer2=(.030, .031, .032), dash=(.040, .042, .044), naad=(.35, .28, .18),
+SPEC = dict(platen=((True, .78), (False, .62)), luikjes=((-.18, 1.10, .19, .030), (-1.22, 1.10, .19, .030)), ev=2.6, kleur=dict(paint=(.46, .33, .18), flake=.15, rough=.42, lak=.25, cabine=(.012, .012, .013), leer=(.030, .031, .032), leer2=(.030, .031, .032), dash=(.040, .042, .044), naad=(.35, .28, .18),
                        velg=(.085, .087, .09), klauw=(.03, .03, .03), accent=(.6, .35, .1), stof=(.21, .17, .12), scherm=(.05, .75, .62), sfeer=(.9, .5, .2), grijs=(.15, .155, .16)))
 
 
@@ -155,16 +155,16 @@ def build(step=.02):
         *[move(seat("comfort", "stof", "leer"), t=(-.18, s * .40, .58)) for s in (1, -1)], *[move(seat("comfort", "stof", "leer"), np.diag([1, 1.05, .95]), (-1.10, s * .36, .58)) for s in (1, -1)],
         dash(.42, 1.27, .80, .40, .03, "stof", "dash", "leer", .62, .02), con,
         move(steering("round", .190, "leer2", "metaal"), rot("y", -24), (.16, .40, 1.13)),
-        move(auto(box((0, 0, -.012), (.37, .15, .024), "zwart", bev=.02)), FACE(12), (.352, .40, 1.265)),
-        *[move(dial(.058, "schermglas", "scherm", "zwart", "naald"), FACE(12), (.334, y, 1.268)) for y in (.49, .31)],
+        move(binnacle(.34, .165, .055, .06, mat="dash"), FACE(12), (.362, .40, 1.262)),
+        *[move(dial(.056, i, v), FACE(12), (.350, y, 1.260)) for y, i, v in ((.472, "kmh", 0), (.328, "toeren", .1))],
         move(auto(box((0, 0, -.012), (.30, .20, .024), "zwart", bev=.012)), FACE(12), (.375, 0, 1.235)), move(screen(.26, .155, "scherm", "map"), FACE(12), (.360, 0, 1.245)),
         *[move(knob(.024, .026, "metaal", "lijn"), FACE(10), (.395, y, 1.075)) for y in (-.075, 0, .075)],
-        *[move(auto(box((0, 0, 0), (.022, .016, .010), "schermglas" if i != 2 else "scherm_rood", bev=.002)), FACE(10), (.394, (i - 2) * .038, 1.125)) for i in range(5)],
+        move(knoppenrij(6, .21, .026, "toets_a"), FACE(10), (.394, 0, 1.128)),
         *[move(vent(.085, .15), FACE(10), (.395, y, 1.17)) for y in (.70, -.70)], *[move(vent(.05, .16), FACE(10), (.375, y, 1.235)) for y in (.195, -.195)],
         both(strip([(.40, .62, 1.10), (.35, .62, 1.12), (.35, .62, 1.22), (.40, .62, 1.24)], .025, .025, "leer2", up=(0, 1, 0))) if False else strip([(.41, -.28, 1.10), (.355, -.30, 1.105), (.35, -.55, 1.115), (.41, -.57, 1.12)], .022, .026, "metaal"),
-        move(join(auto(box((0, 0, .035), (.03, .03, .07), "leer2", bev=.008)), auto(box((-.005, 0, .085), (.085, .055, .045), "leer2", bev=.016))), t=(.06, 0, ztop(.06))),
-        *[move(auto(lathe([(.040, .006), (.044, .006), (.044, -.0), (.038, -.0), (.038, -.02), (0, -.02)], "chroom", 28, axis="z")), t=(x, 0, ztop(x) + .003)) for x in (-.09, -.19)],
-        auto(box((-.46, 0, .87), (.34, .24, .10), "leer", bev=.03)),
+        move(pook("leer2"), rot("y", -tilt), (.13, 0, ztop(.13) + .002)), move(startknop(.017), LIG(tilt), (.0, .05, ztop(.0))), *[move(tuimel(1 - 2 * (i % 2)), LIG(tilt), (.0, -.02 - i * .025, ztop(.0))) for i in range(3)],
+        move(cupholder(.040, 2), rot("y", -tilt), (-.14, 0, ztop(-.14) + .002)),
+        move(armsteun(.36, .26, .10), t=(-.46, 0, ztop(-.46))),
         both(door_card(-.24, .68, .55, lambda x: 1.30, .825, .81, "dash", "stof", "leer2")), both(door_card(-1.40, -.29, .55, lambda x: 1.305, .825, .81, "dash", "stof", "leer2")),
         pedals(.72, .40, .56), mirror_in((.40, 0, 1.555)),
         tub(-2.10, 1.02, .55, .84, zside=1.0, roofz=1.42, w1=.78, w2=.66, front_z=1.2, bulk=1.30),
