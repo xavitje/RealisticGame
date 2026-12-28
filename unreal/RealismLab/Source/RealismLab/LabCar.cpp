@@ -130,11 +130,12 @@ void ALabCar::Build()
 		if (M && M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), C) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Emit")), Emit) && Emit == 0.f
 			&& M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rough")), Rough) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Metal")), Metal) && Metal < 0.5f)
 		{
-			const bool bTail = C.R > 0.25f && C.G < 0.05f && C.B < 0.05f;
+			const bool bTail = C.R > 0.25f && C.G < 0.05f && C.B < 0.05f && Rough < 0.9f;      // rougher red = a reflector in the bumper
 			if (bTail || (C.GetMin() > 0.55f && Rough < 0.15f))
 			{
 				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 				Body->SetMaterial(i, D);
+				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
 				Lenses.Add(D, bTail ? 6.f / C.R : 20.f);
 			}
 		}

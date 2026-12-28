@@ -134,7 +134,7 @@ struct FWorn { float r(float2 p) { return frac(sin(dot(fmod(p, 512.0), float2(12
 float big = H.n(WP.xy / 1100.0), mid = H.n(WP.xy / 240.0 + 7.0), fine = H.n(WP.xy / 45.0 + 3.0);
 float worn = lerp(0.74, 1.14, 0.5 * big + 0.35 * mid + 0.15 * fine);
 worn *= 1.0 - 0.35 * smoothstep(0.72, 0.9, mid) * smoothstep(0.35, 0.7, fine);      // stains
-C *= worn * lerp(float3(1, 1, 1), Tone, Day);
+C *= lerp(float3(1, 1, 1), worn * Tone, Day);
 """
 
 

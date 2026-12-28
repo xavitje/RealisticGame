@@ -38,13 +38,30 @@ def flat(m, cls, y):
 
 def lacquer(m):
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_CLEAR_COAT)
-    for y, (prop, v) in enumerate(((MP.MP_METALLIC, 0.2), (MP.MP_ROUGHNESS, 0.4), (MP.MP_CUSTOM_DATA0, 1.0), (MP.MP_CUSTOM_DATA1, 0.03))):
+    # the coat itself stays at its defaults (full coat, roughness 0.1): Python does not know those two outputs
+    for y, (prop, v) in enumerate(((MP.MP_METALLIC, 0.2), (MP.MP_ROUGHNESS, 0.4))):
         assert mel.connect_material_property(expr(m, unreal.MaterialExpressionConstant, -700, 700 + 80 * y, r=v), "", prop), prop
     mel.recompile_material(m)
     eal.save_loaded_asset(m)
     unreal.log_warning(f"[mooier] lak {m.get_path_name()}")
 
 
+def lens(m):
+    """The Octavia has one glass for the headlights and over its tail lamps: white in front (+X), red at the back."""
+    if "Lens" in [str(n) for n in mel.get_scalar_parameter_names(m)]:
+        return
+    glow = mel.get_material_property_input_node(m, MP.MP_EMISSIVE_COLOR)
+    assert glow, m.get_path_name()
+    e = custom(m, 0, 450, "return E * lerp(1.0, P.x > 0.0 ? float3(1, 1, 1) : float3(0.5, 0, 0), Lens);", {
+        "E": (glow, mel.get_material_property_input_node_output_name(m, MP.MP_EMISSIVE_COLOR)),
+        "P": (expr(m, unreal.MaterialExpressionLocalPosition, -250, 600), ""),
+        "Lens": (expr(m, unreal.MaterialExpressionScalarParameter, -250, 750, parameter_name="Lens"), "")})
+    assert mel.connect_material_property(e, "", MP.MP_EMISSIVE_COLOR)
+    mel.recompile_material(m)
+    eal.save_loaded_asset(m)
+
+
+lens(unreal.load_asset(f"{MAT}/M_CarFlat"))
 lacquer(unreal.load_asset(f"{MAT}/M_CarPaint"))
 for src, dst, car in (("M_CarFlat", "M_CarLak", "vlucht_octavia"), ("M_CarMap", "M_CarLakMap", "politie_touran")):
     if not eal.does_asset_exist(f"{MAT}/{dst}"):
@@ -85,7 +102,9 @@ waters = [d.get_asset() for d in reg.get_assets_by_class(unreal.TopLevelAssetPat
 for m in waters:
     tex = [t for t in mel.get_used_textures(m) if "ripple" in t.get_name().lower()]
     assert tex, f"{m.get_path_name()}: no ripple texture"
-    mel.delete_all_material_expressions(m)
+    while (left := mel.get_num_material_expressions(m)):       # one call skips nodes: it deletes from the list it walks
+        mel.delete_all_material_expressions(m)
+        assert mel.get_num_material_expressions(m) < left, m.get_path_name()
     m.set_editor_property("tangent_space_normal", False)      # one flow over all the water planes, whatever way they lie
     wp = flat(m, unreal.MaterialExpressionWorldPosition, 0)
     xy = expr(m, unreal.MaterialExpressionComponentMask, -700, 0, r=True, g=True, b=False, a=False)
