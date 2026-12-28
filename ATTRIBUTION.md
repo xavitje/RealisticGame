@@ -130,3 +130,4 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
 in `refs/<naam>.json` (allemaal geschreven door `tools/fetch_assets.py`; `--ref` weigert alles wat niet CC0 is).
 | Lettertypen Barlow en Barlow Condensed (menu's) – `unreal/RealismLab/Content/Lab/Fonts/*.ttf`, licentietekst in `OFL.txt` daarnaast | https://github.com/google/fonts/tree/main/ofl/barlow | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 |
+| Merkloze auto's (gekozen 28-12, nog niet gedownload en nog niet in het spel): City Sample Vehicles | https://www.fab.com/listings/2909157b-ddfa-4cef-a925-69dc2467021f | Epic Games | Fab Standard License (https://www.fab.com/eula), UE-Only Content. Gelezen 28-12: gebruik in een verkocht spel mag, aanpassen mag, naamsvermelding niet verplicht; los doorverkopen of doorgeven mag niet |

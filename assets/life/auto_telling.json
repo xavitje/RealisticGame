@@ -1,0 +1,86 @@
+{
+ "bron": "kaartbestanden Wereld, 28-12; 29953 actorbestanden",
+ "soort": "losse StaticMeshActor met tag leven; geen ISM/HISM en geen ALabCar in de kaart opgeslagen",
+ "modellen": {
+  "audi_q8": {
+   "los_geparkeerd": 46,
+   "rijdend": 0
+  },
+  "busje": {
+   "los_geparkeerd": 115,
+   "rijdend": 3
+  },
+  "kever": {
+   "los_geparkeerd": 58,
+   "rijdend": 1
+  },
+  "volvo_s90": {
+   "los_geparkeerd": 155,
+   "rijdend": 0
+  },
+  "vwbus": {
+   "los_geparkeerd": 51,
+   "rijdend": 0
+  }
+ },
+ "ingebakken": [
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_4_-10",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_5_-7",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_6_-4",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_6_-6",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_7_-6",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_7_-8",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  },
+  {
+   "mesh": "/Game/Stad2Tegels/Meshes/SM_tile_8_-4",
+   "kenmerk": [
+    "car_paint",
+    "kenteken"
+   ],
+   "geplaatst": 3
+  }
+ ],
+ "lak": "per auto een MI_CarPaint_<nr> uit /Game/Life/Materials (build_life.py); welk nummer per auto is niet geteld",
+ "ingebakken_let_op": "gevonden op slotnamen car_paint/kenteken in de eerste 128 KB van elk meshbestand; geplaatst = aantal actorbestanden dat naar de mesh verwijst; modellen en aantallen per tegel nog niet bekeken"
+}
