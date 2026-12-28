@@ -14,12 +14,17 @@ from wegvrij import inside
 
 F = OUT / "tiles.json"
 tiles = json.loads(F.read_text(encoding="utf-8"))
-water = unary_union([multi(w["poly"]) for w in json.loads(PLAN.read_text(encoding="utf-8"))["water"] if w["name"] == "Amstel"])      # not the harbour: the sea takes over there
+plan = json.loads(PLAN.read_text(encoding="utf-8"))["water"]
+water, haven = multi(next(w["poly"] for w in plan if w["name"] == "Amstel")), unary_union([multi(w["poly"]) for w in plan if w["name"] != "Amstel"])
 done = []
 for k, t in tiles.items():
     if not t.get("meadow"):
         continue
     lawn = unary_union([Polygon(r[0], r[1:]).buffer(0) for r in t["meadow"]])
+    if haven.intersection(lawn).area > 1.0:      # a 1-12 m strip of lawn lay in the water between the harbour and the sea: no bank there
+        lawn = lawn.difference(haven)
+        t["meadow"] = cs.rings0(lawn)
+        done.append((k, "harbour"))
     wet = water.intersection(lawn)
     if wet.area < 1.0:
         continue
