@@ -136,7 +136,7 @@ void ALabCar::Build()
 				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 				Body->SetMaterial(i, D);
 				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
-				Lenses.Add(D, bTail ? 1.8f / C.R : 4.f);
+				Lenses.Add(D, bTail ? 0.9f / C.R : 1.2f);      // the night camera is fixed at EV 2: more is a flat white lamp
 			}
 		}
 	}
