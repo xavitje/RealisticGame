@@ -38,6 +38,8 @@ KERB, GUTTER_A, GUTTER_B, EDGE, BAND = 0.13, 0.20, 0.31, 0.10, 0.20    # m: kerb
 QUAY_FILL = [[(-496.0, -100.0), (-496.0, -109.5), (-492.5, -109.7), (-476.5, -101.2), (-479.0, -98.0)],
              [(-490.0, 346.0), (-496.0, 345.0), (-496.0, 328.0), (-492.5, 326.2), (-480.0, 325.8), (-477.0, 330.0)],
              [(-467.967, -128.182), (-477.428, -123.384), (-476.5, -126.5), (-469.5, -130.0)]]          # a hollow in the shore under the bridge's end
+# lawn again where a planned street ran into a house of the old town and went (28-12): Kalverstraat 5, Grensstraat, Kalverstraat 3
+ROAD_GONE = [box(262, 511, 382, 526.5), box(424, 424, 436.5, 486), box(400, 424, 425, 441)]
 FACADE = 1.2                      # m of pavement a round corner leaves in front of a house
 
 
@@ -154,6 +156,7 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     def layer(name):
         return unary_union([q for t in tiles.values() if "bounds" in t and box(*t["bounds"]).intersects(cut) for q in polys(t.get(name))])
     land, side, grass0, water = (layer(n) for n in ("land", "sidewalks", "grass", "water"))
+    grass0 = grass0.union(unary_union(ROAD_GONE).intersection(cut).intersection(land))
     land = land.union(unary_union([Polygon(q) for q in QUAY_FILL]).difference(unary_union(polys(wijk_scene["land"]))).intersection(cut))
     # not the Wijk's own land: at Werfweg 3 that runs 5 m further than the ground in the game, the bridge ended in the water (28-12)
     brug = bridges(plan, land, unary_union([water] + [q for w in plan["water"] for q in polys([w["poly"]])] + polys(wijk_scene["water"])), unary_union(polys(wijk_scene["land"])))

@@ -54,3 +54,12 @@ Goedgekeurd door Rafi op 28-12 ("Ja, in het spel"). Reservekopie van alles wat i
 - **Proefritten** (alleen rechtuit, zonder bijsturen): brug 10 heen en terug zonder hobbel, 77 fps. 13 stukken stad en polder: 10 goed. straat_1 en straat_6 niet helemaal gereden, want de auto startte scheef. straat_8 (Grensstraat, 432,456) loopt tegen een huis.
 - **Open, wegen door oude huizen:** in `stadsplan_v2.json` lopen 14 wegen door huizen van de oude binnenstad (eigen scene grachtengordel_oost). In `LabRoads.inl` gaan 26 routestukken meer dan 4 m door zo'n huis, dus de route kan je tegen een gevel sturen. Op foto loopt het wegdek zichtbaar tegen huizen aan bij weg 248, 250 en 299. Bij 9, 100, 340, 344 en 513 staat er een gevel op de lijn van de weg, maar dat kan er als gewone T-splitsing uitzien. 303, 316 en 504: straat loopt ernaast door. 341 en 346 onduidelijk, 465 niet gefotografeerd. Niets aan veranderd.
 - Foto's: `docs/fotos_2812`.
+
+## Wegen tegen huizen van de oude stad (29-12 in het spel te zetten)
+
+Veertien wegen van het plan liepen door huizen van de oude stad. Ze eindigen er nu voor, met een stoep en paaltjes; waar de weg weg is, ligt gras.
+De route (LabRoads.inl) gaat ook niet meer door een oud huis; dat vraagt een nieuwe C++-build.
+
+- Grond opnieuw (build_grond3 + wereld_grond3, daarna wereld_twee_lagen): 0_-5, 3_-4, 4_-4, -5_0, 2_5, 3_5, 4_3, 4_4, 3_4, 5_4
+- Lampen (wereld_wegvrij met LAB_KEYS, EEN keer, LAB_TREES=0; daarna wereld_straatlicht): 3_-4, 8_0, 6_3, -5_-2, -10_-1, -10_-4, -2_6, 6_-3, 4_4
+- Controle: weg_check 0 van 20002 lampen, bomen en borden op de weg.
