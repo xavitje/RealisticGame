@@ -201,11 +201,13 @@ def settle(c, b, C, depth=.006, reach=.07):
 
 def build(C, step=.02):
     """Build a car module and tuck the front of its dashboard under the windscreen. Use this, not C.build()."""
-    from scipy.interpolate import LinearNDInterpolator
+    from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
     P = C.build(step)
     c, i, front = P["cabin"], P["interior"], C.CABIN[0][0][0]
     k = c.N[:, 2] > .05
-    top = LinearNDInterpolator(np.round(c.V[k][:, :2], 5), c.V[k][:, 2])(i.V[:, :2]) - .025
-    hit = (i.V[:, 0] > front - .35) & (i.V[:, 2] > top) & (i.V[:, 2] < top + .10)     # NaN (outside the cabin) never hits
+    q, z = np.round(c.V[k][:, :2], 5), c.V[k][:, 2]
+    top = LinearNDInterpolator(q, z)(i.V[:, :2])
+    top = np.where(np.isnan(top), NearestNDInterpolator(q, z)(i.V[:, :2]), top) - .025      # corners beside the glass follow its edge
+    hit = (i.V[:, 0] > front - .35) & (i.V[:, 2] > top) & (i.V[:, 2] < top + .10)
     i.V[hit, 2] = top[hit]
     return P
