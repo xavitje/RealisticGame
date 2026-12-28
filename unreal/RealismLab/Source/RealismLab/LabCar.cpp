@@ -28,6 +28,8 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
+static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 6.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
+
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
 
 namespace
@@ -297,6 +299,7 @@ void ALabCar::OnRep_Lights()
 		if (L)
 		{
 			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
+			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
 		}
 	}
 	if (bBlue && Blue.Num() == 0)
@@ -423,6 +426,7 @@ void ALabCar::OnRep_Driver()
 		if (L)
 		{
 			L->SetVisibility(!bFlooded && (Driver || bSelfDriving));
+			L->SetVolumetricScatteringIntensity(CVarBeam.GetValueOnGameThread());
 		}
 	}
 	// the driver's own machine: the car's keys over his walking keys (a higher priority eats W/A/S/D/E), its camera
