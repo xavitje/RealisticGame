@@ -193,7 +193,7 @@ if not DRY:
     for mi, dry in streets:
         mel.set_material_instance_parent(mi, unreal.load_asset(dry if BACK else dry + "Nat"))
         mel.update_material_instance(mi)
-        if not BACK and re.search("klinker", mi.get_name(), re.I):      # baked clay: red-brown, not sand
-            mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(0.62, 0.50, 0.47, 1))
+        if not BACK and re.search("klinker", mi.get_name(), re.I):      # baked clay: red-brown (0.13, 0.085, 0.065), not yellow sand
+            mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(0.52, 0.44, 0.66, 1))
         eal.save_loaded_asset(mi)
 unreal.log_warning(f"[regen] done: {len(streets)} instances under {len({d for _, d in streets})} masters")
