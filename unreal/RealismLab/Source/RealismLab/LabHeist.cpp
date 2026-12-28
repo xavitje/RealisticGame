@@ -394,13 +394,14 @@ void ALabHeistState::SkyTick(float Elev, float Dark)
 	}
 	if (Dome.IsValid())
 	{
-		// from sunset on; the afterglow takes over as the sun's own light fades, and is gone when it is 16 deg under
-		const bool bSunset = Elev < -0.5f;
+		// from a low sun on: the night's exposure and sky factor fade the real sky from 4 deg already, and at 19:00 it was
+		// black (28-12). The afterglow takes over as it fades, and is gone when the sun is 16 deg under
+		const bool bSunset = Elev < 4.5f;
 		Dome->SetActorHiddenInGame(!bSunset);
 		if (bSunset && Night.IsValid())
 		{
 			const float In = 1.f - FMath::SmoothStep(-8.f, -2.f, Elev);
-			const float Glow = (1.f - FMath::SmoothStep(-3.5f, -0.5f, Elev)) * FMath::SmoothStep(-16.f, -5.f, Elev) * FMath::Lerp(1.f, 0.35f, Rain);
+			const float Glow = (1.f - FMath::SmoothStep(-0.5f, 4.5f, Elev)) * FMath::SmoothStep(-16.f, -5.f, Elev) * FMath::Lerp(1.f, 0.35f, Rain);
 			DomeMat->SetVectorParameterValue(TEXT("MoonDir"), FLinearColor(-MoonLight.Vector()));
 			DomeMat->SetVectorParameterValue(TEXT("SunDir"), FLinearColor(-FRotator(0.f, 15.f * Hour - 105.f, 0.f).Vector()));
 			DomeMat->SetScalarParameterValue(TEXT("Stars"), In * (1.f - Rain) * CVarStars.GetValueOnGameThread());

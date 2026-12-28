@@ -53,7 +53,8 @@ t_moon = expr(unreal.MaterialExpressionTextureObject, 600, texture=unreal.load_a
 sun_dir = expr(unreal.MaterialExpressionVectorParameter, 700, parameter_name="SunDir", default_value=unreal.LinearColor(1, 0, 0, 0))
 dusk = expr(unreal.MaterialExpressionScalarParameter, 850, parameter_name="Dusk", default_value=0.0)
 warm = expr(unreal.MaterialExpressionScalarParameter, 950, parameter_name="Warm", default_value=1.0)
-NAMES = ("Sky", "Cam", "MoonDir", "Stars", "Moon", "TStars", "TMoon", "SunDir", "Dusk", "Warm")
+disc = expr(unreal.MaterialExpressionSkyAtmosphereLightDiskLuminance, 1050)
+NAMES = ("Sky", "Cam", "MoonDir", "Stars", "Moon", "TStars", "TMoon", "SunDir", "Dusk", "Warm", "Disc")
 hlsl = expr(unreal.MaterialExpressionCustom, 100, description="stars and moon", output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
 inputs = [unreal.CustomInput() for _ in NAMES]
 for i, n in zip(inputs, NAMES):
@@ -83,9 +84,9 @@ float3 low = lerp(lerp(float3(0.022, 0.045, 0.105), float3(0.20, 0.125, 0.17), W
                   lerp(float3(0.13, 0.065, 0.045), float3(0.80, 0.32, 0.11), Warm), t);
 float3 glow = lerp(zenith, low, exp(-h * lerp(3.5, 6.0, t)));
 glow += float3(0.22, 0.06, 0.10) * Warm * t * exp(-pow(abs(h - 0.22) / 0.12, 2.0));
-return Sky + c + glow * Dusk;
+return Sky + c + glow * Dusk + Disc * step(0.99, Warm);      // the setting sun itself; later that light is the moon
 """)
-for e, n in zip((sky, cam, moon_dir, stars, moon, t_stars, t_moon, sun_dir, dusk, warm), NAMES):
+for e, n in zip((sky, cam, moon_dir, stars, moon, t_stars, t_moon, sun_dir, dusk, warm, disc), NAMES):
     assert mel.connect_material_expressions(e, "", hlsl, n), n
 assert mel.connect_material_property(hlsl, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 mel.recompile_material(m)
