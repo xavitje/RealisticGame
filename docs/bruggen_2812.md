@@ -51,3 +51,6 @@ Goedgekeurd door Rafi op 28-12 ("Ja, in het spel"). Reservekopie van alles wat i
 - **Lampen Museumplein:** 4 lichten zonder paal en geen paal zonder licht binnen 75 m (`wereld_pleinlampen`).
 - Reservekopie: `D:\RG_backup\brug10_2812`.
 - Bouwen duurt op de harde schijf een kwartier door het lezen van de PCH van 2,5 GB; eerst `cat` op dat bestand scheelt.
+- **Proefritten** (alleen rechtuit, zonder bijsturen): brug 10 heen en terug zonder hobbel, 77 fps. 13 stukken stad en polder: 10 goed. straat_1 en straat_6 niet helemaal gereden, want de auto startte scheef. straat_8 (Grensstraat, 432,456) loopt tegen een huis.
+- **Open, wegen door oude huizen:** in `stadsplan_v2.json` lopen 14 wegen door huizen van de oude binnenstad (eigen scene grachtengordel_oost). In `LabRoads.inl` gaan 26 routestukken meer dan 4 m door zo'n huis, dus de route kan je tegen een gevel sturen. Op foto loopt het wegdek zichtbaar tegen huizen aan bij weg 248, 250 en 299. Bij 9, 100, 340, 344 en 513 staat er een gevel op de lijn van de weg, maar dat kan er als gewone T-splitsing uitzien. 303, 316 en 504: straat loopt ernaast door. 341 en 346 onduidelijk, 465 niet gefotografeerd. Niets aan veranderd.
+- Foto's: `docs/fotos_2812`.
