@@ -43,7 +43,7 @@ SLAB = 0.3
 # city 0 so the pavement slab that reaches into the plot (the front is skewed -12°) stays under it
 FLOOR_Z = 0.15
 PAVE, ROAD = 0.12 - FLOOR_Z, -FLOOR_Z               # in the garage frame
-COLS_X = [7.5 * i for i in range(7)]            # 0 .. 45
+COLS_X = [9.7 if i == 1 else 7.5 * i for i in range(7)]            # 0 .. 45; the second line stood in the way out and at the foot of every ramp (Rafi 29-12)
 COLS_Y = [7.0 * i for i in range(11)]           # 0 .. 70
 LANES = [(1.0, 4.6), (4.6, 8.2)]
 RY0, RY1 = 20.0, 50.0                           # ramp ends
@@ -223,7 +223,7 @@ def entrance(b, m):
     for x in (2.8, 7.4, 11.0):                     # tube fittings for the entrance lights (export: canopy spots)
         b.box("Lamp", (x - 0.6, -1.28, 3.0 - SLAB - 0.28), (x + 0.6, -1.12, 3.0 - SLAB - 0.2), m.lamp)
     # driveway: from the road (ROAD) up to the floor over the pavement in front of both lanes
-    b.prism("Driveway", F(10.2, 0.0, 0.0, 1.0), [(-3.5, ROAD - 0.03), (0.0, ROAD - 0.03), (0.0, 0.0), (-3.5, ROAD)], 0.0, 9.7,
+    b.prism("Driveway", F(9.9, 0.0, 0.0, 1.0), [(-3.5, ROAD - 0.03), (0.0, ROAD - 0.03), (0.0, 0.0), (-3.5, ROAD)], 0.0, 9.4,
             m.deck)
 
 
@@ -271,6 +271,7 @@ def lamps():
     return out
 
 
+ARM = 2.9 * 1.4 / 3.125          # m from the barrier's axle to the joint in its arm (museum_props.ARM_JOINT)
 ROOF_POSTS = [(x, y) for x in (12.0, 24.0, 36.0) for y in (8.0, 25.0, 45.0, 62.0)]
 
 
@@ -293,12 +294,14 @@ def props(pr):
     # Sketchfab CC BY: barrier on each island, arm across the lane (the model's arm points along -y: yaw -90 -> -x;
     # scaled to a 1.4 m cabinet the arm is 3.6 m and the cabinet sits 1.52 m from the bbox centre)
     for x0, x1 in ((1.0, 4.6), (5.6, 9.2)):
-        pr.put("slagboom", x1 + 0.5 - 1.52, 4.7, 0.15, -90.0, height=1.4)
+        pr.put("slagboom:kast", x1 + 0.5, 4.67, 0.15, -90.0, height=1.4)
+        for part, d in (("arm", 0.0), ("knik", ARM)):          # the game lifts them (LabBarrier.cpp)
+            pr.put(f"slagboom:{part}", x1 + 0.498 - d, 4.975, 1.244, -90.0, height=1.4)
     pr.put("automaat", 4.6 + 0.5, 3.3, 0.15, -90.0, height=1.5)   # ticket machine facing the entrance lane
     pr.put("hokje", 12.2, 3.2, 0.0, -90.0)                     # attendant booth, windows to the lanes (camera off)
     for x in (39.0, 40.4):                                    # pay machines against the stair tower
         pr.put("automaat", x, ST[3] + 0.55, 0.0, 180.0, height=1.5)
-    for k, (x, y) in enumerate(((10.4, -1.6), (10.5, -0.9), (10.4, -0.2))):   # cones beside the exit
+    for k, (x, y) in enumerate(((13.0, -1.6), (13.1, -0.9), (13.0, -0.2))):   # cones beside the exit, clear of the bend of its kerb
         pr.put("pion", x, y, PAVE, 20.0 * k)
 
 
@@ -353,8 +356,11 @@ def export(b, pr):
     canopy = [(x, -1.2, 3.0 - SLAB - 0.35) for x in (2.8, 7.4, 11.0)]     # entrance lights under the canopy:
     # the ground floor was black from the sunny street (-game 09-12); real garages light their entrance
     spots = lamps() + [(x, y, LEVELS[-1] + 4.5) for x, y in ROOF_POSTS] + canopy
+    put = pr.to_json(to_city, theta)
+    arms = [p for p in put if p["name"] in ("slagboom_arm", "slagboom_knik")]
     info = dict(yaw_deg=math.degrees(theta), lamps=[city(p) for p in spots], lamp_lm=6000.0, lamp_k=5000.0,
-                lamp_label="Parkeergarage_Lamp", props=pr.to_json(to_city, theta), triangles={},
+                lamp_label="Parkeergarage_Lamp", props=[p for p in put if p not in arms], triangles={},
+                barriers=[dict(p, joint=ARM) for p in arms if p["name"] == "slagboom_arm"],
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used})
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
     info["triangles"]["parkeergarage"] = export_ue.export_group("parkeergarage", real["parkeergarage"], out,

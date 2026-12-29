@@ -188,6 +188,13 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
         for q in parts(ln.intersection(land.buffer(1)).difference(planned), "LineString") if ln.intersects(cut) else ():
             if q.length > 4 and not ok.intersects(q.buffer(w / 2, cap_style="flat")):
                 roads.append(dict(ln=q, w=w, rank=2, kind="wijk", district="", asphalt=False, g=q.buffer(w / 2, cap_style="flat", join_style="round")))
+    # the way into the car park (tools/buildings/parkeergarage.py LANES, 0.3-9.9 m along its front): a raised exit, there stood a 12 cm kerb (29-12)
+    q = next(b["poly"] for b in plan["buildings"] if b["id"] == "parkeergarage")
+    front = LineString([q[1], q[2]])
+    (mx, my), (dx, dy) = front.interpolate(5.1).coords[0], ((q[1][i] - q[0][i]) / math.dist(q[0], q[1]) * 4.0 for i in (0, 1))
+    ln = LineString([(mx, my), (mx + dx, my + dy)])
+    if ln.intersects(cut):
+        roads.append(dict(ln=ln, w=9.6, rank=1, kind="wijk", district="", asphalt=False, g=ln.buffer(4.8, cap_style="flat")))
     by = {k: unary_union([r["g"] for r in roads if r["rank"] == k]).intersection(land) for k in (4, 3, 2, 1)}
 
     # raised exits: the lower road where it leaves the edge of a higher one, if a pavement runs on at both sides of it

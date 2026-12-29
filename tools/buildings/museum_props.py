@@ -107,6 +107,42 @@ def _pick(objs, pack, spec):
     return out
 
 
+# 29-12 ("de slagboom werkt niet"): the barrier in its cabinet, the arm up to the joint and the end past it, so the game can lift it
+# (LabBarrier.cpp). Under a 2.7 m ceiling a 3.3 m arm cannot stand up: as on real car park barriers the end stays level.
+ARM_AT, ARM_JOINT = Vector((-0.616, -0.098, 2.446)), 2.9      # the axle in the model's own frame; from there to the joint along -y
+
+
+def _barrier(objs, part):
+    """(meshes, lo, hi) of slagboom:kast, :arm or :knik; the box of the arms is one as high as the cabinet on their hinge, so they
+    take the same height and turn round their origin."""
+    import bmesh
+    arm = [o for o in objs if o.type == "MESH" and o.name.startswith("pCube3")]
+    box = [o for o in objs if o.type == "MESH" and o not in arm]
+    lo, hi = _bbox(box)
+    if part == "kast":
+        return box, lo, hi
+    hinge = ARM_AT - Vector((0, ARM_JOINT if part == "knik" else 0, 0))
+    out = []
+    for o in arm:
+        c = o.copy()
+        c.data = o.data.copy()
+        c.data.transform(o.matrix_world)
+        c.parent, c.matrix_world = None, Matrix.Identity(4)
+        bm = bmesh.new()
+        bm.from_mesh(c.data)
+        r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=ARM_AT - Vector((0, ARM_JOINT, 0)),
+                                   plane_no=(0, -1, 0), clear_outer=part == "arm", clear_inner=part == "knik")
+        if o.name == "pCube3_lambert2_0":                       # the beam; the others are flat stickers
+            bmesh.ops.holes_fill(bm, edges=[e for e in r["geom_cut"] if isinstance(e, bmesh.types.BMEdge)], sides=0)
+        bm.to_mesh(c.data)
+        bm.free()
+        if len(c.data.polygons):
+            o.users_collection[0].objects.link(c)
+            out.append(c)
+    bpy.context.view_layer.update()
+    return out, hinge, hinge + Vector((0, 0, hi.z - lo.z))
+
+
 def load(name):
     """Import <name>.glb into a hidden collection; returns (objects, bbox min, bbox max) in its own frame.
     "pack:0,3-5" takes only those parts of the pack (numbers from inventory.json)."""
@@ -127,6 +163,9 @@ def load(name):
             coll.objects.link(o)
         _packs[pack] = objs
     objs = _packs[pack]
+    if spec in ("kast", "arm", "knik"):
+        _cache[name] = _barrier(objs, spec)
+        return _cache[name]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
     if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped | KEEP_LOOSE:
         _strip_strays(meshes)

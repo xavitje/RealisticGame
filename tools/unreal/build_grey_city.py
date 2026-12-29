@@ -197,6 +197,16 @@ def museum_extras(eas, info, tag=None, far=False):
                 if tag:
                     act.tags = list(act.tags) + [tag]
         n += len(ps) if sms else 0
+    for k, p in enumerate(info.get("barriers", [])):          # car park: the arm in two parts, the game lifts it for a car (LabBarrier.h)
+        a = eas.spawn_actor_from_class(unreal.LabBarrier, bl.ue(p["pos"]), unreal.Rotator(0, 0, -p["yaw"]))
+        a.set_actor_label(f"Slagboom_arm_{k}")
+        a.tags = [tag] if tag else []
+        for comp, part in (("arm", "slagboom_arm"), ("tip", "slagboom_knik")):
+            sm = next(m for m in map(unreal.load_asset, eal.list_assets(f"/Game/Stad/Props/{part}", recursive=True)) if isinstance(m, unreal.StaticMesh))
+            c = a.get_editor_property(comp)
+            c.set_static_mesh(sm)
+            c.set_relative_scale3d(unreal.Vector(p["height"], p["height"], p["height"]))
+        a.get_editor_property("tip").set_relative_location(unreal.Vector(0, p["joint"] * 100.0, 0), False, False)
     door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
     for k, d in enumerate(info.get("doors", [])):
         leaf = unreal.load_asset(f"/Game/Stad/Meshes/SM_{d['mesh']}")
