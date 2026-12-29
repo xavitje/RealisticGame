@@ -162,20 +162,34 @@ def inside(p, box, room=3):
 _ground = {}
 
 
+def bvh(dm):
+    import unreal
+    got = unreal.GeometryScript_MeshSpatial.build_bvh_for_mesh(dm)
+    return next(o for o in (got if isinstance(got, tuple) else (got,)) if isinstance(o, unreal.GeometryScriptDynamicMeshBVH))
+
+
+def below(dm, tree, x, y):
+    """Height of the first surface under 2 m there, None without one."""
+    import unreal
+    got = unreal.GeometryScript_MeshSpatial.find_nearest_ray_intersection_with_mesh(
+        dm, tree, unreal.Vector(x, y, 200), unreal.Vector(0, 0, -1), unreal.GeometryScriptSpatialQueryOptions())
+    hit = next(o for o in got if isinstance(o, unreal.GeometryScriptRayHitResult))
+    return 200 - hit.get_editor_property("ray_parameter") if hit.get_editor_property("hit") else None
+
+
+def paving(dm, tree, mid, yaw, wide):
+    """Height of the paving beside a car that is part of the tile."""
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    z = [below(dm, tree, mid[0] + u * c - v * s, mid[1] + u * s + v * c) for u in (-120, 0, 120) for v in (-wide - 17, wide + 17)]
+    return min((v for v in z if v is not None and v > -20), default=None)
+
+
 def street(x, y):
     """Height of the street there, read from the ground tile itself: right after loading the map a trace falls through the streets (their
     collision is not built yet) down to the water, 107 cm too low."""
-    import unreal
-    best = None
-    for a, dm, tree in _ground_of(f"{math.floor(x / 10000)}_{math.floor(-y / 10000)}"):
-        q = a.get_actor_location()
-        got = unreal.GeometryScript_MeshSpatial.find_nearest_ray_intersection_with_mesh(
-            dm, tree, unreal.Vector(x - q.x, y - q.y, 200), unreal.Vector(0, 0, -1), unreal.GeometryScriptSpatialQueryOptions())
-        hit = next(o for o in got if isinstance(o, unreal.GeometryScriptRayHitResult))
-        if hit.get_editor_property("hit"):
-            z = 200 - hit.get_editor_property("ray_parameter") + q.z
-            best = z if best is None else max(best, z)
-    return best
+    z = [(below(dm, tree, x - a.get_actor_location().x, y - a.get_actor_location().y), a.get_actor_location().z)
+         for a, dm, tree in _ground_of(f"{math.floor(x / 10000)}_{math.floor(-y / 10000)}")]
+    return max((v + q for v, q in z if v is not None), default=None)
 
 
 def _ground_of(k):
@@ -192,8 +206,7 @@ def _ground_of(k):
         g[2] = unreal.DynamicMesh()
         unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh_v2(g[1], g[2], unreal.GeometryScriptCopyMeshFromAssetOptions(),
                                                                       unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
-        got = unreal.GeometryScript_MeshSpatial.build_bvh_for_mesh(g[2])
-        g.append(next(o for o in (got if isinstance(got, tuple) else (got,)) if isinstance(o, unreal.GeometryScriptDynamicMeshBVH)))
+        g.append(bvh(g[2]))
     return [(g[0], g[2], g[3])]
 
 
@@ -296,7 +309,7 @@ def main():
                 continue
             q, dm = a.get_actor_location(), read(sm)
             assert abs(a.get_actor_rotation().yaw) < .01, n
-            boxes = []
+            tree, boxes = bvh(dm), []
             for kind, name in ((lorry, "lorry"), (car, "car")):
                 which, cab = [], set()
                 for i, s in enumerate(slots):
@@ -321,8 +334,10 @@ def main():
                         c = t[[i for i in g if which[i] in cab]].reshape(-1, 3).mean(0)
                         if (c[0] - mid[0]) * math.cos(math.radians(yaw)) + (c[1] - mid[1]) * math.sin(math.radians(yaw)) < 0:
                             yaw += 180
-                    boxes.append((name, (mid, yaw, half, wide), p[:, 2].min(), p[:, 2].max()))
-                    todo.append((name, mid[0] + q.x, mid[1] + q.y, p[:, 2].min() + q.z, yaw, half))
+                    low = paving(dm, tree, mid, yaw, wide) if name == "car" else p[:, 2].min()      # its wheels can have another material: the lowest paint hangs up to 30 cm high
+                    low = p[:, 2].min() if low is None else low
+                    boxes.append((name, (mid, yaw, half, wide), low, p[:, 2].max()))
+                    todo.append((name, mid[0] + q.x, mid[1] + q.y, low + q.z, yaw, half))
                     unreal.log_warning(f"[autos] {size}")
             for part in (n, n + "_dun"):
                 if boxes and part in placed:
@@ -335,7 +350,7 @@ def main():
                                            unreal.GeometryScriptMeshSelection))
                         if near:
                             c = corners(d, near)
-                            hit = inside(c, b).all(1) & (c[:, :, 2].max(1) > low + 2)      # the pavement under it stays
+                            hit = inside(c, b).all(1) & (c[:, :, 2].max(1) > low + .5)      # the pavement under it stays
                             out |= {i for i, h in zip(near, hit) if h}
                     unreal.log_warning(f"[autos] {part}: {len(out)} of {d.get_triangle_count()} triangles go")
                     if out:
