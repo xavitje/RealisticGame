@@ -85,3 +85,41 @@ Kalverstraat 5, 12:00, zelfde camera (`fotos_2812/schaduwproef_kalverstraat.jpg`
 - Zonder Lumen-GI verlicht de hemel de straat gewoon; met Lumen komt er bijna niets binnen. Op de gevel zit een zwart gat met rechte randen, en in de bocht bij (428,420) een zwarte vlek met rechte randen (er ligt daar maar een laag asfalt).
 - `lab.DayMin 2048` (ronde 3) laat de camera in zo'n straat niet verder open, dus wat er weinig is wordt zwart. DayMin en DayShadows verlichten het gevolg, niet de oorzaak in Lumen.
 - Niet uitgezocht: waarom Lumen hier zo weinig licht geeft. Er is niets aan het licht veranderd.
+
+# 29-12: laatste wegpunten
+
+- 12 lantaarnpalen van weggehaalde straten weg (2_5, 3_5, 4_4), ook hun licht. `lamp_moves.json` had alleen deze 12; niet nog eens draaien.
+- Paarse klinkers: `klinker_scan.py` zet alle klinkermaterialen op een rij (Tint x Dagkleur). Alleen `MI_NB_klinkers` en `MI_KV_klinker` waren nog paars; `import_regen.py` geeft ze nu Dagkleur 0.60 0.44 0.36.
+- Bocht (368,-328): het eerste stuk van het straatje is klinkers, het asfalt eindigt recht bij (367,-319). Grond van 3_-4 opnieuw geimporteerd zonder kaart (LAB_STAP=mesh): de actor houdt zijn hoogte, `wereld_twee_lagen` is dan niet nodig.
+- Reservekopie: D:\RG_backup\wegen_2912. Tegels en LabRoads.inl van voor de avondronde: map `v2`.
+
+## 29-12, avond: ritten, foto's en reparaties (`docs/fotos_2912`)
+
+- `rij_route.py`, 16 ritten met de taxi: geen hobbels, gemiddeld 67 tot 106 fps, dips tot 11. 13 kwamen aan. Vast bij (-779,41): terras op Steeg 45, opgelost in LabRoads.inl (b8191c1), gebouwd, rit komt nu aan. Vast bij (634,627) en (892,-766): bocht van 130 graden terug, de testbestuurder rijdt rechtdoor; de weg is vrij, blijft zo. Bij (702,-473) werd niets geraakt (remmen in een traag beeldje).
+- `tegel_herstel29.py` (een keer, slaat over wat al klaar is): gazon over de klinkers in 3_-4 2 cm lager; stoep van 12 cm dwars op de snelweg in 9_-10, (900,-941)-(904,-926), vlak en asfalt; talud in 5_-11 van Real_grass naar Rand_gras (Tint 0.84/0.95/0.74 tegen 0.46/0.57/0.33).
+- `wereld_museumlicht.py`: vier klassieke lantaarns aan de grachtkant van het museum hadden geen licht. De 4 lichten zonder paal zijn 2 camera's en 2 plafondlampen in het museum.
+- Fietsen bij (50,-487) en (97,-493): weg vrij.
+
+Blijft open:
+- Kleurnaad snelweg bij 9_-10: polderasfalt (MI_P_asfalt) heeft Tint 0.62, stadsasfalt 1.0. Gelijktrekken verandert alle polderwegen.
+- Dun oranje lijntje op de snelweg waar de stoeprand zat.
+- 56 modellen staan twee of drie keer op dezelfde plek in de Wereld, waaronder 15 groepen losse spullen (autosloop: banden, wrakken, velgen; benzinepompen; de lantaarns van het museum). Niets weggehaald.
+
+### Zwarte schaduw: oorzaak gevonden (`schaduw_proef.py`, foto `schaduwproef_kalverstraat.jpg`)
+
+Kalverstraat (243,516), 12:00, zelfde camera, telkens een wijziging in het draaiende spel, niets opgeslagen. Bijna zwarte pixels:
+
+| Proef | Bijna zwart |
+|---|---|
+| Nu | 40,7% |
+| Huizenmodellen `SM_tile_<x>_<y>` zonder afstandsveld | 0,2% |
+| Bomen zonder | 50,0% |
+| Losse spullen zonder | 41,6% |
+| Grond zonder | 38,5% |
+| r.Lumen.TraceMeshSDFs 0 | 41,7% |
+| r.DistanceFieldAO 0 | 28,8% |
+| Lumen-GI uit | 1,9% |
+| Nu, aan het eind | 37,1 en 41,1% |
+
+Vermoeden, niet nagemeten: alle huizen van een tegel van 100 x 100 m zijn een model, dus een grof veld dat de straat half dichtzet.
+Voorstel: `affect_distance_field_lighting` uit op die modellen, eerst op twee tegels, met foto's 's nachts en binnen (daar kan licht door muren komen) en een fps-meting. Lumen kent die huizen dan niet meer.
