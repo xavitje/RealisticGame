@@ -100,6 +100,8 @@ def main():
     cmd, log, u = out / "cmds.txt", out / "rij.log", ctypes.windll.user32
     cmd.unlink(missing_ok=True)
     proj = os.environ.get("LAB_UEPROJ", str(ROOT / "unreal" / "RealismLab"))
+    ini = pathlib.Path(proj, "Saved/Config/WindowsEditor/GameUserSettings.ini")          # the test window writes its own size into it
+    own = ini.read_bytes() if ini.exists() else None
     p = subprocess.Popen([r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe", proj + "/RealismLab.uproject", "/Game/Maps/Wereld", "-game",
                           "-windowed", "-ResX=1600", "-ResY=900", "-nosplash", "-LabNoMenu", "-LabHour=12", "-LabGod", "-LabCarTrace", f"-LabCmdFile={cmd}", f"-abslog={log}"])
     print("pid", p.pid, flush=True)
@@ -156,9 +158,10 @@ def main():
             d = math.dist(path[0], path[4])
             dx, dy = (bx - x) / d, (by - y) / d
             yaw = math.degrees(math.atan2(dy, dx))
-            run([f"lab.goto {x * 100:.0f} {y * 100:.0f} 130 {yaw:.2f}"])
-            wait(14)
-            run(["lab.car kever 134.2 -113.3 67.8 35.95"])
+            for s in (25, 12):                      # far away the first jump can fall through a street that is not loaded yet
+                run([f"lab.goto {x * 100:.0f} {y * 100:.0f} 130 {yaw:.2f}"])
+                wait(s)
+            run(["lab.car taxi"])
             wait(3)
             run([f"lab.goto {x * 100 + dx * 800 + dy * 170:.0f} {y * 100 + dy * 800 - dx * 170:.0f} 130 {yaw + 90:.1f}"])
             wait(3)
@@ -217,12 +220,16 @@ def main():
                     bumps.append((round(b[2] / 100, 1), round(-b[3] / 100, 1), round(c[4] - 2 * b[4] + a[4], 1)))
                 if a[11] - c[11] > 200 and (not hits or math.dist(hits[-1][:2], (b[2] / 100, -b[3] / 100)) > 3):
                     hits.append((round(b[2] / 100, 1), round(-b[3] / 100, 1), round((a[11] - c[11]) / 100, 1)))
-            result[name] = dict(how=how, of=len(path) * 2, at=i * 2, pos=[round(q[-1][2] / 100, 1), round(-q[-1][3] / 100, 1)] if q else None, side=round(max(side, default=0), 1),
+            dt = sorted(r[1] for r in q)
+            result[name] = dict(how=how, fps=round(len(dt) / sum(dt)) if dt else None, low=round(1 / dt[int(len(dt) * 0.99)]) if dt else None, of=len(path) * 2, at=i * 2, pos=[round(q[-1][2] / 100, 1), round(-q[-1][3] / 100, 1)] if q else None, side=round(max(side, default=0), 1),
                                 z=[round(min(r[4] for r in q)), round(max(r[4] for r in q))] if q else None, bumps=bumps, hits=hits)
             print(name, json.dumps(result[name]), flush=True)
     finally:
         if p.poll() is None:
             p.kill()
+            p.wait()
+        if own:
+            ini.write_bytes(own)
         (out / "ritten.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
         print("closed after", round(time.time() - t0), "s")
 
