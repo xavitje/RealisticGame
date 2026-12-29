@@ -1,7 +1,7 @@
 """The nine Drissi Works cars in the running game (after rit.py of the brandless cars, 29-12). Changes nothing in the project; closes the game with quit
 and puts Rafi's GameUserSettings.ini back (a -game run in a window overwrites the resolution).
-  python tools/unreal/drissi_rit.py <out folder> [plek] [rijden] [nacht] [park]      LAB_CARS=x1,rossa: only those
-plek: photos of the parking places of Saved/drissi_plekken.json; rijden: each car on a straight road (0-50, 0-100, top after 10 s, brake, turn, height, photo); nacht: photos with the lamps on;
+  python tools/unreal/drissi_rit.py <out folder> [kies] [plek] [rijden] [nacht] [park]      LAB_CARS=x1,rossa: only those
+kies: the candidate places from above; plek: photos of the parking places of Saved/drissi_plekken.json; rijden: each car on a straight road (0-50, 0-100, top after 10 s, brake, turn, height, photo); nacht: photos with the lamps on;
 park: gets into each car that stands parked there, photo, and drives out of the bay over the kerbs. Results: <out>/rit.json."""
 import ctypes
 import json
@@ -134,6 +134,17 @@ def day(h):
     run([f"heist.hour {h}", "lab.Rain 0", "lab.Wet 0"])
 
 
+def candidates():
+    """Straight from above, nose up: is there a tree, a lamp post or a driveway in the empty place? Saved/drissi_kandidaten.json, neighbours one after the other."""
+    was = (1e9, 1e9)
+    for k, (x, y, z, yaw) in json.loads((P / "Saved" / "drissi_kandidaten.json").read_text()).items():
+        c = f"lab.cam {x:.0f} {y:.0f} {z + 900:.0f} -89.9 {yaw:.1f}"
+        run([f"lab.goto {x:.0f} {y:.0f} {z + 150:.0f} {yaw:.0f}", c]); wait(4 if math.dist(was, (x, y)) < 8000 else 14); run([c, "heist.hour 14"]); wait(1)
+        was = (x, y)
+        print(k, photo(f"kies_{k}"), flush=True)
+    run(["lab.cam"])
+
+
 def places():
     for car, (x, y, z, yaw, *_) in PLACES.items():
         a = math.radians(yaw)
@@ -218,6 +229,9 @@ try:
     print("game ready", ok, round(time.time() - t0), "s", flush=True)
     assert ok
     wait(20)
+    if "kies" in STEPS:
+        day(14)
+        candidates()
     if "plek" in STEPS:
         places()
     todo = [(m, f, q) for q, f in ((False, "rijden"), (True, "nacht")) if f in STEPS for m in CARS]
