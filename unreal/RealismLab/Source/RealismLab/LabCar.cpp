@@ -2,6 +2,7 @@
 
 #include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -197,6 +198,20 @@ void ALabCar::Build()
 		W->SetRelativeLocation(WheelAt[i]);
 		W->RegisterComponent();
 		Wheels.Add(W);
+	}
+	// a soft dark patch under the car: the street lamps and the blue light cast no shadow of it
+	if (UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Fx/M_AutoVlek.M_AutoVlek")))
+	{
+		if (!Blob)
+		{
+			Blob = NewObject<UDecalComponent>(this);
+			Blob->SetupAttachment(Body);
+			Blob->SetDecalMaterial(Dark);
+			Blob->RegisterComponent();
+		}
+		Blob->DecalSize = FVector(20.f, Box.GetExtent().Y * 1.15f, Box.GetExtent().X * 1.08f);
+		Blob->SetRelativeLocationAndRotation(FVector(Box.GetCenter().X, Box.GetCenter().Y, 0.f), FRotator(-90.f, 0.f, 0.f));
+		Blob->MarkRenderStateDirty();
 	}
 	// 15-12 test: at night outside the city it was black behind the wheel. Two headlights at the front corners of the
 	// body (its local bounds), dipped a little; on while someone drives
@@ -475,7 +490,7 @@ void ALabCar::OnRep_Lights()
 			L->SetIntensity(1000.f);
 			L->SetAttenuationRadius(1800.f);
 			L->SetLightColor(FLinearColor(0.02f, 0.12f, 1.f));
-			L->SetCastShadows(true);        // without, the street under the car lit up blue and it seemed to float (one of the two burns at a time)
+			L->SetCastShadows(false);       // a shadow cost some 20 fps (98 -> 78); Blob keeps the street under the car dark
 			L->RegisterComponent();
 			Blue.Add(L);
 		}

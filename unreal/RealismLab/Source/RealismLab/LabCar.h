@@ -83,6 +83,7 @@ private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Cam;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Glass;      // SM_<model>_glass, if the model has one
+	UPROPERTY() TObjectPtr<class UDecalComponent> Blob;      // soft dark patch on the street under the car
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Lamps;
 	UPROPERTY() TMap<TObjectPtr<class UMaterialInstanceDynamic>, float> Lenses;      // and how bright each glows
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
