@@ -22,7 +22,8 @@ WAS_VAN = dict(SHARE, bezorgbus=22, gezinsbus=30, pickup=6)
 PAINT = [(.64, 27), (.43, 23), (.035, 19), (.2, 13), (.79, 10), (.855, 5), (.95, 2), (.91, 1)]
 # the long ones do not fit a parking bay: the city bus at both bus stops (city_scene2.py, shelters), the dustcart along the kerb of a wide road in the
 # industrial estate. City metres and radians; each lies on the asphalt of grond3.json over its whole length
-PLACES = [("stadsbus", 105.57, -479.3, -1.5408), ("stadsbus", 113.79, 609.05, 1.5333), ("vuilniswagen", 983.9, -332.2, -1.589)]
+PLACES = [("stadsbus", 105.57, -479.3, -1.5408), ("stadsbus", 113.79, 609.05, 1.5333), ("vuilniswagen", 983.9, -332.2, -1.589),
+          ("trekker", 650.15, -816.38, .052), ("oplegger", 650.15, -816.38, .052)]      # coupled: they share their origin
 FIXED = dict(bezorgbus=.035, taxi=.2)
 
 
