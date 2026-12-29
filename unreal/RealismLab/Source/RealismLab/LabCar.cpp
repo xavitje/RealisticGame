@@ -209,9 +209,7 @@ void ALabCar::Build()
 			Blob->SetDecalMaterial(Dark);
 			Blob->RegisterComponent();
 		}
-		Blob->DecalSize = FVector(20.f, Box.GetExtent().Y * 1.15f, Box.GetExtent().X * 1.08f);
-		Blob->SetRelativeLocationAndRotation(FVector(Box.GetCenter().X, Box.GetCenter().Y, 0.f), FRotator(-90.f, 0.f, 0.f));
-		Blob->MarkRenderStateDirty();
+		Blob->SetRelativeTransform(FitBlob(Blob, Box, 0.f));
 	}
 	// 15-12 test: at night outside the city it was black behind the wheel. Two headlights at the front corners of the
 	// body (its local bounds), dipped a little; on while someone drives
@@ -1149,6 +1147,13 @@ void ALabCar::AutoDrive(float Speed)
 	}
 	Throttle = Speed > Want + 150.f ? -1.f : FMath::Clamp((Want - Speed) / 300.f, 0.f, 1.f);
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
+}
+
+FTransform ALabCar::FitBlob(UDecalComponent* Patch, const FBox& Box, float Ground)
+{
+	Patch->DecalSize = FVector(20.f, Box.GetExtent().Y * 1.15f, Box.GetExtent().X * 1.08f);
+	Patch->MarkRenderStateDirty();
+	return FTransform(FRotator(-90.f, 0.f, 0.f), FVector(Box.GetCenter().X, Box.GetCenter().Y, Ground));
 }
 
 AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing)

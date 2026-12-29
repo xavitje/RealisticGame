@@ -16,5 +16,10 @@ k = ME.create_material_expression(m, unreal.MaterialExpressionConstant3Vector, -
 k.set_editor_property("constant", unreal.LinearColor(0.002, 0.002, 0.002, 1))
 assert ME.connect_material_property(k, "", unreal.MaterialProperty.MP_BASE_COLOR)
 assert ME.connect_material_property(c, "", unreal.MaterialProperty.MP_OPACITY)
+# matt: with the default shine the patch lit up grey under the street lamps
+for value, prop in ((1.0, unreal.MaterialProperty.MP_ROUGHNESS), (0.0, unreal.MaterialProperty.MP_SPECULAR), (0.0, unreal.MaterialProperty.MP_METALLIC)):
+    v = ME.create_material_expression(m, unreal.MaterialExpressionConstant, -350, 300)
+    v.set_editor_property("r", value)
+    assert ME.connect_material_property(v, "", prop)
 ME.recompile_material(m)
 print("VLEK", EA.save_loaded_asset(m))

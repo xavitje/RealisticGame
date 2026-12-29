@@ -62,6 +62,8 @@ public:
 	static ALabCar* SpawnModel(UWorld* World, const FString& Name, const FTransform& T, AActor* InPlaceOf = nullptr);
 	/** Rafi 28-12, "elke auto in de game rijdbaar": the parked cars and the traffic are plain meshes. The one within reach of At
 	 *  (cm from its box), and, on the server, the real car that takes its place: same model, same paint. */
+	// fits the soft dark patch to a car's box; returns where it lies, in the car's own frame
+	static FTransform FitBlob(class UDecalComponent* Patch, const FBox& Box, float Ground);
 	static AActor* SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing);
 	static ALabCar* Take(AActor* Scenery);
 	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
