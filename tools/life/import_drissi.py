@@ -62,7 +62,8 @@ def boxes(sm, info):
     o = unreal.GeometryScriptCollisionFromMeshOptions()
     o.set_editor_property("method", unreal.GeometryScriptCollisionGenerationMethod.ALIGNED_BOXES)
     unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(d, sm, o)
-    assert ses.get_simple_collision_count(sm) == 2, f"{sm.get_name()}: {ses.get_simple_collision_count(sm)} collision boxes"
+    n = len(sm.get_editor_property("body_setup").get_editor_property("agg_geom").get_editor_property("box_elems"))      # the count of the library is always -1 in a commandlet
+    assert n == 2, f"{sm.get_name()}: {n} collision boxes"
 
 
 class Graph:
@@ -185,13 +186,11 @@ def only_boxes():
         unreal.log_warning(f"[drissi] {c}: collision boxes, nanite {sm.get_editor_property('nanite_settings').enabled}")
 
 
-if os.environ.get("LAB_STAP") == "botsing":
-    only_boxes()
-    raise SystemExit
+BOXES = os.environ.get("LAB_STAP") == "botsing"
 T = {}
-for f in sorted((ROOT / "tools" / "drissi" / "tex").glob("*.png")):
+for f in [] if BOXES else sorted((ROOT / "tools" / "drissi" / "tex").glob("*.png")):
     T[f.stem] = texture(f, TEX, f"T_dw_{f.stem}", "normaal" if f.stem.endswith("_n") else "masker")
-PLAIN, LAK, BEELD, GLAS = surface("M_DrissiVlak", False), surface("M_DrissiLak", True), picture("M_DrissiBeeld"), glass("M_DrissiGlas")
+PLAIN, LAK, BEELD, GLAS = [None] * 4 if BOXES else (surface("M_DrissiVlak", False), surface("M_DrissiLak", True), picture("M_DrissiBeeld"), glass("M_DrissiGlas"))
 FLAT = unreal.load_asset(f"{MAT}/M_CarFlat")      # ALabCar switches the lamps of this material on
 assert FLAT, "M_CarFlat missing (import_heist_cars.py makes it)"
 
@@ -217,7 +216,9 @@ def make(car, dest, src, slot, v):
     return instance(dest, name, PLAIN, tex=tex, vec=dict(Kleur=v["kleur"], Licht=v.get("licht", (0, 0, 0))), Gloed=.5 * v["gloed"], **k)
 
 
-for c in CARS:
+if BOXES:
+    only_boxes()
+for c in [] if BOXES else CARS:
     car, dest = f"dw_{c}", f"/Game/Life/CarsLean/dw_{c}"
     src = ROOT / "assets" / "life" / "cars" / car
     info = json.loads((src / "car.json").read_text())
