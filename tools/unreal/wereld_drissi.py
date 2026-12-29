@@ -27,7 +27,8 @@ def place(car, p):
     for i, (part, at) in enumerate(parts):
         sm = unreal.load_asset(d + part)
         assert sm, d + part
-        a = eas.spawn_actor_from_object(sm, unreal.Vector(*p[:3]), unreal.Rotator(0, 0, p[3]))
+        a = eas.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*p[:3]), unreal.Rotator(0, 0, p[3]))
+        a.static_mesh_component.set_static_mesh(sm)
         a.tags = [TAG]
         made.append(a)
         a.set_actor_label(f"Drissi_{car}_{part}_{i}")
