@@ -5,6 +5,7 @@ import SM_tile_<k>_grond, cut the old pavement, grass and road faces out of SM_t
       --timeout 1800 "--args=-EnablePlugins=Water,PCG,PCGGeometryScriptInterop,GeometryScripting -ExecutePythonScript=<repo>/tools/unreal/wereld_grond3.py"
 LAB_STAP=mesh: only the meshes, without loading the Wereld (several editors side by side, LAB_DEEL=0/3, 1/3, 2/3 = every third tile);
 LAB_STAP=plaats: only the actors, in one editor. Without it: both.
+LAB_STAP=snij: only the old ground out of tile meshes; LAB_STAP=tel: only count what snij would take, per tile (changes nothing).
 No LAB_KEYS = every exported tile. A tile whose old ground is already gone is only re-imported (safe to run again).
 Undo: import the old tile FBX again (build_district.py, LAB_KEYS) and delete the actors tagged lab_grond3.
 Never run while another thread saves the Wereld.
@@ -56,7 +57,7 @@ def off_land(dm, old, land):
     return next(v for v in (r if isinstance(r, tuple) else (r,)) if isinstance(v, unreal.GeometryScriptMeshSelection))
 
 
-def cut_old(sm, keep, land):
+def cut_old(sm, keep, land, count=False):
     """Delete the flat ground faces (all corners 3 cm under to 13 cm above the street) of the old tile mesh."""
     assets, tri = unreal.GeometryScript_AssetUtils, unreal.GeometryScriptMeshSelectionType.TRIANGLES      # as wereld_wegvrij.py
     slots = [str(m.material_slot_name) for m in sm.static_materials]
@@ -76,6 +77,8 @@ def cut_old(sm, keep, land):
         old = sel.combine_mesh_selections(old, one, unreal.GeometryScriptCombineSelectionMode.ADD)
     old = sel.combine_mesh_selections(old, low, unreal.GeometryScriptCombineSelectionMode.INTERSECTION)
     edge = off_land(dm, old, land)
+    if count:
+        return sel.get_mesh_selection_info(old)[1] - (sel.get_mesh_selection_info(edge)[1] if edge else 0)
     if edge:
         old = sel.combine_mesh_selections(old, edge, unreal.GeometryScriptCombineSelectionMode.SUBTRACT)
         unreal.GeometryScript_MeshTransforms.translate_mesh_selection(dm, edge, unreal.Vector(0, 0, -2))
@@ -144,7 +147,7 @@ def main():
     keys, step = keys[i::n_], os.environ.get("LAB_STAP", "")
     tiles = json.loads((ROOT / "assets" / "street" / "stad2" / "tiles.json").read_text(encoding="utf-8"))
     have = {}
-    if step not in ("mesh", "snij"):
+    if step not in ("mesh", "snij", "tel"):
         assert bwc.les.load_level(bwc.MAP), f"cannot load {bwc.MAP}"
         bwc.load_all()
         have = {a.get_actor_label(): a for a in eas.get_all_level_actors()}
@@ -159,15 +162,15 @@ def main():
             if label in have:                       # its mesh is about to be replaced
                 pkgs.append(have[label].get_package())
                 eas.destroy_actor(have.pop(label))
-            if step == "snij":          # only the old ground out of a tile mesh that came back from the backup
-                n = cut_old(unreal.load_asset(f"{G}/Meshes/SM_tile_{k}"), {"Rand_gras"} if tiles[k].get("meadow") else set(), tiles[k]["land"])
+            if step in ("snij", "tel"):          # only the old ground out of a tile mesh that came back from the backup
+                n = cut_old(unreal.load_asset(f"{G}/Meshes/SM_tile_{k}"), {"Rand_gras"} if tiles[k].get("meadow") else set(), tiles[k]["land"], step == "tel")
             else:
                 n = mesh(k, mi, tiles[k].get("meadow"), tiles[k]["land"])
             cut += n
-            unreal.log_warning(f"[grond3] {j + 1}/{len(keys)} {k}: {n} old faces cut")
+            unreal.log_warning(f"[grond3] {j + 1}/{len(keys)} {k}: {n} old faces {'found' if step == 'tel' else 'cut'}")
             if j % 10 == 9:
                 unreal.SystemLibrary.collect_garbage()
-        if step not in ("mesh", "snij"):
+        if step not in ("mesh", "snij", "tel"):
             if label in have:
                 pkgs.append(have[label].get_package())
                 eas.destroy_actor(have[label])

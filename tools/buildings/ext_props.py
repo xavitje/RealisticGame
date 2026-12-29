@@ -37,7 +37,7 @@ class Props:
         self.spots.append((name, x, y, z, yaw, height))
 
     def to_json(self, to_city, theta):
-        return [dict(name=n, pos=list((to_city @ Vector((x, y, z)))[:3]), yaw=yaw + math.degrees(theta), height=h)
+        return [dict(name=mp.safe(n), pos=list((to_city @ Vector((x, y, z)))[:3]), yaw=yaw + math.degrees(theta), height=h)
                 for n, x, y, z, yaw, h in self.spots]
 
     def for_unreal(self, out):
