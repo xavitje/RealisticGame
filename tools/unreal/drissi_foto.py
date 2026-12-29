@@ -24,7 +24,7 @@ def put(car, part, at, lit):
     c.set_static_mesh(unreal.load_asset(f"/Game/Life/CarsLean/dw_{car}/SM_dw_{car}_{part}"))
     for i, m in enumerate(c.get_materials() if lit else []):
         if "lamp_" in m.get_name():
-            c.create_dynamic_material_instance(i).set_scalar_parameter_value("Emit", 12.0 if "voor" in m.get_name() else 5.0)
+            c.create_dynamic_material_instance(i).set_scalar_parameter_value("Emit", 4.8 if "voor" in m.get_name() else 1.8)
 
 
 def setup():
