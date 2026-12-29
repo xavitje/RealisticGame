@@ -73,6 +73,9 @@ for k, _ in each(BUS + ".1102"):
     clear(tiles[k], (1100, 840, 1285, 956))
     text(tiles[k], (1119, 855, 1265, 941), "12", AMBER, italic=False)
 
+for k, _ in each(TRAILER + ".1002"):
+    clear(tiles[k], (55, 435, 505, 570))      # the English LONG VEHICLE board
+
 for k, _ in each(VAN + ".1032"):
     tiles[k] = recolour(tiles[k], (255, 1275, 590, 1427), TEAL)
     clear(tiles[k], (655, 1366, 1450, 1427))
@@ -105,9 +108,11 @@ for k, _ in each(TAXI + ".1032"):
     for box, turn in (((44, 474, 890, 838), False), ((44, 852, 892, 1212), True)):
         d.rectangle(box, fill=(18, 40, 78, 255))
         text(tiles[k], (box[0] + 60, box[1] + 60, box[2] - 60, box[3] - 60), "LOWLAND TAXI", (255, 200, 40), turn=turn)
-for k, _ in each(TAXI + ".1001"):
-    clear(tiles[k], (900, 875, 1330, 1000))      # the fares in dollars
-    clear(tiles[k], (545, 1390, 800, 1495))      # the American licence number
+for k, right in each(TAXI + ".1001"):      # no chequers, dollar fares or licence number: only a plain word on the doors
+    clear(tiles[k], (0, 0, 2048, 2048))
+    text(tiles[k], (880, 1690, 1290, 1860), "TAXI", (14, 26, 52), mirror=right, italic=False)
+for k, _ in each(TAXI + ".1002"):
+    clear(tiles[k], (0, 0, 2048, 2048))
 
 for k, im in tiles.items():
     im.save(OUT / f"{k}.png")

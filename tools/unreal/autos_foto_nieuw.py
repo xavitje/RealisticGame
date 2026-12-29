@@ -6,6 +6,7 @@ import json
 import math
 import os
 import pathlib
+import time
 
 import unreal
 
@@ -98,11 +99,14 @@ def tick(dt):
         unreal.SystemLibrary.quit_editor()
         return
     name, pos, rot, sun = state["shots"][state["i"]]
-    f, wait = state["f"], 1500 if state["i"] == 0 else 700 if any(f"_{c}_" in name for c in PRINTED) else 110
+    f, wait = state["f"], 1500 if state["i"] == 0 else 110
     if f == 0:
+        state["t"] = time.time()
         S["sun"].set_actor_rotation(R(roll=0, pitch=sun, yaw=-150), False)
         S["cam"].set_actor_location_and_rotation(pos, rot, False, True)
         ues.set_level_viewport_camera_info(pos, rot)
+    elif f == wait and any(f"_{c}_" in name for c in PRINTED) and time.time() - state["t"] < 25:
+        return
     elif f == wait:
         unreal.AutomationLibrary.take_high_res_screenshot(1600, 1000, f"{name}.png", camera=S["cam"])
     elif f >= wait + 40:
