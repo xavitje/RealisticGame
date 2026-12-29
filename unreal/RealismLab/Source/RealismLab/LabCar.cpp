@@ -1,11 +1,16 @@
 #include "LabCar.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
+#include "Engine/Level.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/StaticMeshActor.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
@@ -18,6 +23,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "InputModifiers.h"
 #include "LabCombatComponent.h"
+#include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSwimComponent.h"
 #include "PasserbySubsystem.h"
@@ -28,6 +34,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
+static TAutoConsoleVariable<float> CVarLampNight(TEXT("lab.CarLampNight"), 0.08f, TEXT("How bright the lamps of the cars look at night, against by day (get in again to see a change)"));
 static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 3.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
 
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
@@ -37,6 +44,50 @@ namespace
 	constexpr float Gravity = 980.f;        // cm/s2
 	constexpr float Travel = 18.f;          // suspension travel above the wheel's rest position (cm)
 	constexpr float Sag = 8.f;              // how far the springs sink under the car's own weight (cm)
+
+	const FLabCarSpec Specs[] = {
+		// name, axles front, rear, third, half track front, rear, radius front, rear, kg, kW, km/h, g, drive, diesel, pitch, names
+		{TEXT("gezinsbus"), 152.f, -147.6f, 0.f, 78.3f, 78.3f, 35.9f, 35.9f, 1900.f, 110.f, 190.f, 0.4f, 0, true, 0.95f, TEXT("People carrier"), TEXT("Gezinsbus")},
+		{TEXT("gezinsauto"), 137.2f, -143.9f, 0.f, 78.4f, 83.7f, 35.7f, 35.7f, 1750.f, 125.f, 200.f, 0.42f, 0, false, 1.f, TEXT("Family car"), TEXT("Gezinsauto")},
+		{TEXT("sedan_groot"), 152.f, -145.5f, 0.f, 77.6f, 84.2f, 33.6f, 33.6f, 1850.f, 170.f, 200.f, 0.42f, 1, false, 0.85f, TEXT("Large saloon"), TEXT("Grote sedan")},
+		{TEXT("pickup"), 162.2f, -180.8f, 0.f, 79.6f, 79.6f, 39.6f, 39.6f, 2300.f, 200.f, 180.f, 0.4f, 2, false, 0.8f, TEXT("Pick-up truck"), TEXT("Pick-up")},
+		{TEXT("suv"), 149.7f, -131.7f, 0.f, 70.9f, 67.7f, 35.5f, 35.5f, 2050.f, 150.f, 205.f, 0.42f, 2, true, 0.95f, TEXT("SUV"), TEXT("SUV")},
+		{TEXT("sportauto"), 123.3f, -115.3f, 0.f, 73.2f, 76.6f, 33.6f, 33.6f, 1400.f, 260.f, 290.f, 0.75f, 1, false, 1.15f, TEXT("Sports car"), TEXT("Sportauto")},
+		{TEXT("sedan"), 136.9f, -135.6f, 0.f, 73.3f, 73.3f, 31.7f, 31.7f, 1450.f, 110.f, 210.f, 0.45f, 0, false, 1.05f, TEXT("Saloon"), TEXT("Sedan")},
+		{TEXT("politie"), 136.9f, -135.6f, 0.f, 73.3f, 73.3f, 31.7f, 31.7f, 1600.f, 160.f, 225.f, 0.55f, 0, false, 1.f, TEXT("Police car"), TEXT("Politieauto")},
+		{TEXT("taxi"), 152.f, -145.4f, 0.f, 77.6f, 84.1f, 33.6f, 33.6f, 1850.f, 130.f, 190.f, 0.4f, 1, true, 0.9f, TEXT("Taxi"), TEXT("Taxi")},
+		{TEXT("bezorgbus"), 232.2f, -138.4f, 0.f, 96.f, 96.f, 37.8f, 37.8f, 3500.f, 110.f, 130.f, 0.3f, 1, true, 0.85f, TEXT("Delivery van"), TEXT("Bezorgbus")},
+		{TEXT("trekker"), 231.4f, -95.5f, -226.8f, 105.5f, 96.2f, 54.4f, 49.8f, 8500.f, 320.f, 110.f, 0.22f, 1, true, 0.6f, TEXT("Lorry"), TEXT("Vrachtwagen")},
+		{TEXT("stadsbus"), 334.1f, -337.5f, 0.f, 123.5f, 101.f, 46.9f, 46.9f, 12000.f, 210.f, 85.f, 0.18f, 1, true, 0.62f, TEXT("City bus"), TEXT("Stadsbus")},
+		{TEXT("vuilniswagen"), 354.3f, -117.1f, -292.f, 105.1f, 128.2f, 62.4f, 65.6f, 14000.f, 240.f, 90.f, 0.17f, 1, true, 0.58f, TEXT("Bin lorry"), TEXT("Vuilniswagen")},
+		// Rafi's own cars (tools/drissi)
+		{TEXT("dw_x1"), 153.f, -153.f, 0.f, 84.5f, 84.5f, 34.5f, 34.5f, 1420.f, 560.f, 345.f, 0.95f, 1, false, 1.2f, TEXT("Drissi Works X1"), TEXT("Drissi Works X1")},
+		{TEXT("dw_x1r"), 153.f, -153.f, 0.f, 84.5f, 84.5f, 34.5f, 34.5f, 1250.f, 610.f, 335.f, 1.1f, 1, false, 1.25f, TEXT("Drissi Works X1 Racing"), TEXT("Drissi Works X1 Racing")},
+		{TEXT("dw_ottocento"), 133.f, -146.f, 0.f, 84.f, 84.f, 36.2f, 36.2f, 1480.f, 520.f, 330.f, 0.9f, 1, false, 1.15f, TEXT("Drissi Works Ottocento"), TEXT("Drissi Works Ottocento")},
+		{TEXT("dw_orizzonte"), 153.f, -153.f, 0.f, 85.f, 85.f, 35.2f, 35.2f, 1950.f, 430.f, 290.f, 0.7f, 1, false, 0.9f, TEXT("Drissi Works Orizzonte"), TEXT("Drissi Works Orizzonte")},
+		{TEXT("dw_ala"), 145.f, -145.f, 0.f, 84.5f, 84.5f, 34.7f, 34.7f, 1390.f, 540.f, 340.f, 0.95f, 1, false, 1.2f, TEXT("Drissi Works Ala"), TEXT("Drissi Works Ala")},
+		{TEXT("dw_anima"), 148.5f, -148.5f, 0.f, 84.5f, 84.5f, 34.5f, 34.5f, 1450.f, 550.f, 335.f, 0.95f, 2, false, 1.1f, TEXT("Drissi Works Anima"), TEXT("Drissi Works Anima")},
+		{TEXT("dw_terra"), 150.8f, -150.8f, 0.f, 86.5f, 86.5f, 42.5f, 42.5f, 2250.f, 400.f, 240.f, 0.6f, 2, false, 0.8f, TEXT("Drissi Works Terra"), TEXT("Drissi Works Terra")},
+		{TEXT("dw_ritmo"), 144.7f, -144.7f, 0.f, 84.f, 84.f, 34.7f, 34.7f, 1700.f, 380.f, 295.f, 0.7f, 1, false, 1.f, TEXT("Drissi Works Ritmo"), TEXT("Drissi Works Ritmo")},
+		{TEXT("dw_rossa"), 144.5f, -144.5f, 0.f, 84.5f, 84.5f, 34.7f, 34.7f, 1400.f, 500.f, 325.f, 0.9f, 1, false, 1.18f, TEXT("Drissi Works Rossa"), TEXT("Drissi Works Rossa")},
+	};
+
+	/** SM_<model>_<part> -> <model>, empty when it is not that part of a car. */
+	FString ModelOf(const UStaticMesh* M, const TCHAR* Part)
+	{
+		FString N = GetNameSafe(M);
+		return N.RemoveFromStart(TEXT("SM_")) && N.RemoveFromEnd(Part) ? N : FString();
+	}
+
+	UStaticMesh* ModelMesh(const FString& N, const TCHAR* Part)
+	{
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+}
+
+const FLabCarSpec* ALabCar::Spec(const FString& Model)
+{
+	return Algo::FindBy(Specs, Model, [](const FLabCarSpec& S) { return FString(S.Name); });
 }
 
 ALabCar::ALabCar()
@@ -52,6 +103,7 @@ ALabCar::ALabCar()
 	RootComponent = Body;
 	Body->SetCollisionProfileName(TEXT("Vehicle"));
 	Body->SetSimulatePhysics(true);
+	Body->BodyInstance.SetMaxDepenetrationVelocity(100.f);      // a parked van touching a lamp post was shot 5 m up when you got in (29-12)
 	Body->SetLinearDamping(0.05f);
 	Body->SetAngularDamping(0.8f);           // no endless spinning after a knock
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
@@ -81,6 +133,23 @@ void ALabCar::Build()
 	{
 		Body->SetStaticMesh(BodyMesh);
 	}
+	Own = Spec(GetModel().ToString());
+	if (Own)
+	{
+		MassKg = Own->MassKg;
+		TopSpeedKmh = Own->TopKmh;
+	}
+	for (int32 i = 0; Paint && BodyMesh && i < BodyMesh->GetStaticMaterials().Num(); ++i)
+	{
+		if (BodyMesh->GetStaticMaterials()[i].MaterialSlotName.ToString().Contains(TEXT("paint")))
+		{
+			Body->SetMaterial(i, Paint);
+		}
+	}
+	for (int32 i = 0; i < Look.Num(); ++i)
+	{
+		Body->SetCustomPrimitiveDataFloat(i, Look[i]);
+	}
 	Body->SetMassOverrideInKg(NAME_None, MassKg, true);
 	// sheet metal slides: with the default 0.7 a car between a house and a lamp post held itself fast, also in reverse (20-12)
 	UPhysicalMaterial* Metal = NewObject<UPhysicalMaterial>(this);
@@ -89,7 +158,11 @@ void ALabCar::Build()
 	Metal->FrictionCombineMode = EFrictionCombineMode::Min;
 	Body->SetPhysMaterialOverride(Metal);
 	// low centre of mass: a real car does not roll over in every corner
-	Body->SetCenterOfMass(FVector(0.f, 0.f, -25.f));
+	const FBox Box = BodyMesh ? BodyMesh->GetBoundingBox() : FBox(FVector(-230.f, -90.f, 0.f), FVector(230.f, 90.f, 150.f));
+	Body->SetCenterOfMass(FVector(0.f, 0.f, -FMath::Max(25.f, Box.GetCenter().Z - 90.f)));      // a bus or lorry: 90 cm over the road
+	// behind and above the long and the tall ones too
+	Arm->TargetArmLength = FMath::Max(650.f, Box.GetExtent().X * 2.2f + 130.f);
+	Arm->TargetOffset.Z = FMath::Max(170.f, Box.Max.Z + 15.f);
 	for (UStaticMeshComponent* W : Wheels)
 	{
 		if (W)
@@ -99,15 +172,44 @@ void ALabCar::Build()
 	}
 	Wheels.Reset();
 	LastCompress.Init(0.f, WheelAt.Num());
+	const FString N = GetModel().ToString();
+	// the Drissi cars: see-through windows, apart from the body because Nanite cannot draw them
+	if (Glass)
+	{
+		Glass->DestroyComponent();
+		Glass = nullptr;
+	}
+	if (UStaticMesh* Panes = ModelMesh(N, TEXT("glass")))
+	{
+		Glass = NewObject<UStaticMeshComponent>(this);
+		Glass->SetStaticMesh(Panes);
+		Glass->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Glass->SetCastShadow(false);
+		Glass->SetupAttachment(Body);
+		Glass->RegisterComponent();
+	}
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		UStaticMeshComponent* W = NewObject<UStaticMeshComponent>(this);
-		W->SetStaticMesh((i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
+		UStaticMesh* Twin = i > 1 ? ModelMesh(N, i % 2 ? TEXT("rear_r") : TEXT("rear_l")) : nullptr;
+		W->SetStaticMesh(Twin ? Twin : (i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // the raycasts carry the car, not the wheel meshes
 		W->SetupAttachment(Body);
 		W->SetRelativeLocation(WheelAt[i]);
 		W->RegisterComponent();
 		Wheels.Add(W);
+	}
+	// a soft dark patch under the car: the street lamps and the blue light cast no shadow of it
+	if (UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Fx/M_AutoVlek.M_AutoVlek")))
+	{
+		if (!Blob)
+		{
+			Blob = NewObject<UDecalComponent>(this);
+			Blob->SetupAttachment(Body);
+			Blob->SetDecalMaterial(Dark);
+			Blob->RegisterComponent();
+		}
+		Blob->SetRelativeTransform(FitBlob(Blob, Box, 0.f));
 	}
 	// 15-12 test: at night outside the city it was black behind the wheel. Two headlights at the front corners of the
 	// body (its local bounds), dipped a little; on while someone drives
@@ -122,11 +224,24 @@ void ALabCar::Build()
 	// Rafi 28-12 (GTA V next to ours): its lamps stayed dull plastic while it drove. The lenses are plain colours of
 	// M_CarFlat (assets/life/cars/<car>/car.json): clear red at the back, pale and polished in front
 	Lenses.Reset();
+	Tails.Reset();
+	CityLamps.Reset();
 	for (int32 i = 0; BodyMesh && i < Body->GetNumMaterials(); ++i)
 	{
 		FLinearColor C;
 		float Emit = 0.f, Rough = 1.f, Metallic = 1.f;
 		UMaterialInterface* M = BodyMesh->GetMaterial(i);
+		// by material, not by slot: car 02 of the pack has its lamps in the slot veh_windshield
+		for (const UMaterialInstance* P = Cast<UMaterialInstance>(M); P; P = Cast<UMaterialInstance>(P->Parent))
+		{
+			if (P->GetName().Contains(TEXT("veh_light")) || P->GetName().Contains(TEXT("veh_bulb")))
+			{
+				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
+				Body->SetMaterial(i, D);
+				CityLamps.Add(D);
+				break;
+			}
+		}
 		if (M && M->GetVectorParameterValue(FHashedMaterialParameterInfo(TEXT("Color")), C) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Emit")), Emit) && Emit == 0.f
 			&& M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Rough")), Rough) && M->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("Metal")), Metallic) && Metallic < 0.5f)
 		{
@@ -136,7 +251,11 @@ void ALabCar::Build()
 				UMaterialInstanceDynamic* D = UMaterialInstanceDynamic::Create(M, this);
 				Body->SetMaterial(i, D);
 				D->SetScalarParameterValue(TEXT("Lens"), bTail ? 0.f : 1.f);      // clear glass at the back glows red (mooier.py)
-				if (!bTail)
+				if (bTail)
+				{
+					Tails.Add(D);
+				}
+				else
 				{
 					D->SetVectorParameterValue(TEXT("Color"), C * 0.25f);      // by day clear glass over a dark housing, not a white plate
 				}
@@ -182,7 +301,16 @@ void ALabCar::ShowLights()
 	}
 	for (const auto& L : Lenses)
 	{
-		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value : 0.f);
+		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value * (bBraking && Tails.Contains(L.Key) ? 3.f : 1.f) : 0.f);
+	}
+	// the pack's lamps are 350-1000 bright, for a day camera: at our night exposure (EV 2) a light bar lit the whole road red
+	const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	const float On = !bOn ? 0.f : H && H->IsNight() ? CVarLampNight.GetValueOnGameThread() : 1.f;
+	for (UMaterialInstanceDynamic* D : CityLamps)
+	{
+		D->SetScalarParameterValue(TEXT("Run Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Headlight Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Brake Amt LE"), bBraking ? On : 0.f);
 	}
 }
 
@@ -287,6 +415,11 @@ void ALabCar::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 	DOREPLIFETIME(ALabCar, bWasDriven);
 	DOREPLIFETIME(ALabCar, bSelfDriving);
 	DOREPLIFETIME(ALabCar, bFlooded);
+	DOREPLIFETIME(ALabCar, bBraking);
+	DOREPLIFETIME(ALabCar, Skid);
+	DOREPLIFETIME_CONDITION(ALabCar, Was, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, Paint, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION(ALabCar, Look, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, Steer, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(ALabCar, BodyMesh, COND_InitialOnly);
 	DOREPLIFETIME_CONDITION(ALabCar, WheelMesh, COND_InitialOnly);
@@ -339,22 +472,15 @@ void ALabCar::OnRep_Lights()
 	ShowLights();
 	if (bBlue && Blue.Num() == 0)
 	{
-		// the bar of the Touran (cm, measured on the mesh): a blue block left and right of the white middle
-		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,
-			TEXT("/Game/Life/CarsLean/politie_touran/MI_politie_touran_Vlak_17.MI_politie_touran_Vlak_17")), this);
-		M->SetScalarParameterValue(TEXT("Emit"), 25.f);
+		for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+		{
+			if (Body->GetMaterialSlotNames()[i] == TEXT("politie_light"))
+			{
+				BlueBar = Body->CreateDynamicMaterialInstance(i);      // the hoods flash by themselves: M_Zwaailicht in autos_ombouwen.py
+			}
+		}
 		for (const float Side : {-1.f, 1.f})
 		{
-			UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
-			G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-			G->SetMaterial(0, M);
-			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			G->SetCastShadow(false);
-			G->SetupAttachment(Body);
-			G->SetRelativeLocation(FVector(24.f, Side * 40.5f, 167.f));
-			G->SetRelativeScale3D(FVector(0.277f, 0.445f, 0.112f));      // just over the bar's own blue
-			G->RegisterComponent();
-			BlueGlow.Add(G);
 			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 			L->SetupAttachment(Body);
 			L->SetRelativeLocation(FVector(24.f, Side * 60.f, 250.f));      // well above the bar, else it lights the dark side of the bar too
@@ -362,7 +488,7 @@ void ALabCar::OnRep_Lights()
 			L->SetIntensity(1000.f);
 			L->SetAttenuationRadius(1800.f);
 			L->SetLightColor(FLinearColor(0.02f, 0.12f, 1.f));
-			L->SetCastShadows(false);
+			L->SetCastShadows(false);       // a shadow cost some 20 fps (98 -> 78); Blob keeps the street under the car dark
 			L->RegisterComponent();
 			Blue.Add(L);
 		}
@@ -370,7 +496,10 @@ void ALabCar::OnRep_Lights()
 	for (int32 i = 0; i < Blue.Num(); ++i)
 	{
 		Blue[i]->SetVisibility(bBlue && i == 0);        // Tick swaps them
-		BlueGlow[i]->SetVisibility(bBlue && i == 0);
+	}
+	if (BlueBar)
+	{
+		BlueBar->SetScalarParameterValue(TEXT("PoliceLight Amt"), bBlue ? 1.f : 0.f);
 	}
 	const bool bSiren = bBlue && bSelfDriving;
 	if (bSiren && !Siren)
@@ -392,6 +521,19 @@ void ALabCar::OnRep_Lights()
 		Siren->FadeOut(0.3f, 0.f);
 		Siren = nullptr;
 	}
+}
+
+void ALabCar::Play(const TCHAR* Sound, float Delay)
+{
+	FTimerHandle T;
+	GetWorldTimerManager().SetTimer(T, FTimerDelegate::CreateWeakLambda(this, [this, Name = FString(Sound)]()
+	{
+		USoundAttenuation* A = NewObject<USoundAttenuation>(this);
+		A->Attenuation.AttenuationShapeExtents = FVector(300.f);
+		A->Attenuation.FalloffDistance = 2500.f;
+		UGameplayStatics::SpawnSoundAttached(LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Lab/Fx/%s.%s"), *Name, *Name)), Body, NAME_None,
+			FVector(0.f, 0.f, 100.f), EAttachLocation::KeepRelativeOffset, true, 0.7f, 1.f, 0.f, A);
+	}), FMath::Max(0.01f, Delay), false);
 }
 
 void ALabCar::OnRep_Driver()
@@ -419,18 +561,34 @@ void ALabCar::OnRep_Driver()
 			}
 		}
 	};
+	const bool bHad = Seated.ContainsByPredicate([](const TWeakObjectPtr<APawn>& P) { return P.IsValid(); });
 	for (const TWeakObjectPtr<APawn>& P : Seated)
 	{
 		if (P.IsValid() && !Now.Contains(P.Get()))
 		{
 			Show(P.Get(), false);
+			if (!bFlooded)
+			{
+				Play(TEXT("S_AutoDeurOpen"), 0.f);
+				Play(TEXT("S_AutoDeurDicht"), 0.7f);
+			}
 		}
 	}
+	const TArray<TWeakObjectPtr<APawn>> Before = MoveTemp(Seated);
 	Seated.Reset();
 	for (APawn* P : Now)
 	{
 		if (P)
 		{
+			if (!Before.Contains(P))
+			{
+				Play(TEXT("S_AutoDeurDicht"), 0.f);
+				if (P == Driver && !bHad)
+				{
+					Play(TEXT("S_AutoStart"), 0.25f);
+					EngineFrom = GetWorld()->GetTimeSeconds() + 1.2;
+				}
+			}
 			Show(P, true);
 			Seated.Add(P);
 		}
@@ -549,21 +707,21 @@ void ALabCar::Tick(float Dt)
 	}
 	if (LocalPC.IsValid())
 	{
-		FRotator Look = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
-		Look.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
+		FRotator View = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
+		View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
 		// Rafi 27-12, "rijden is nog steeds niet soepel": the camera stayed where the mouse had left it, so every corner had to be
 		// steered twice. After a second without mouse it swings back behind the car (not in reverse)
 		const float Ahead = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Body->GetForwardVector());
-		LookIdle = Look.Equals(LookWas, 0.01f) ? LookIdle + Dt : 0.f;
+		LookIdle = View.Equals(LookWas, 0.01f) ? LookIdle + Dt : 0.f;
 		if (LookIdle > 1.f && Ahead > 200.f)
 		{
 			const float Ease = FMath::GetMappedRangeValueClamped(FVector2D(200.f, 1200.f), FVector2D(0.8f, 3.f), Ahead) * FMath::Min(1.f, LookIdle - 1.f);
-			Look = FMath::RInterpTo(Look, FRotator(-8.f, Body->GetForwardVector().Rotation().Yaw, 0.f), Dt, Ease);
+			View = FMath::RInterpTo(View, FRotator(-8.f, Body->GetForwardVector().Rotation().Yaw, 0.f), Dt, Ease);
 		}
-		LocalPC->SetControlRotation(Look);
+		LocalPC->SetControlRotation(View);
 		LookWas = LocalPC->GetControlRotation();
 		LookWas.Pitch = FMath::Clamp(FRotator::NormalizeAxis(LookWas.Pitch), -70.f, 8.f);
-		Arm->SetWorldRotation(Look);
+		Arm->SetWorldRotation(View);
 		if (!HasAuthority())
 		{
 			ServerDrive(Throttle, Steer, bHandbrake);              // every frame: a lost packet must not leave the gas stuck
@@ -576,7 +734,6 @@ void ALabCar::Tick(float Dt)
 		for (int32 i = 0; i < 2; ++i)
 		{
 			Blue[i]->SetVisibility(i == On);
-			BlueGlow[i]->SetVisibility(i == On);
 		}
 	}
 	if (!HasAuthority())
@@ -591,12 +748,52 @@ void ALabCar::Tick(float Dt)
 			SetActorLocationAndRotation(FMath::VInterpTo(GetActorLocation() + NetVel * Dt, Want, Dt, 10.f), FMath::QInterpTo(GetActorQuat(), NetRot, Dt, 12.f));
 		}
 	}
+	else if (!bFlooded)
+	{
+		// an empty car far from every player: its street may be streamed out, and it would fall through the world. Hold it until
+		// someone is near and there is ground under it again
+		const FVector At = Body->GetComponentLocation();
+		bool bHold = !Driver && AutoWay.Num() == 0;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); bHold && It; ++It)
+		{
+			const APawn* P = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			bHold = !P || FVector::DistSquared(P->GetActorLocation(), At) > FMath::Square(15000.f);
+		}
+		FHitResult Ground;
+		if (!bHold && !Driver && !Body->IsSimulatingPhysics())
+		{
+			bHold = !GetWorld()->LineTraceSingleByChannel(Ground, At + FVector(0, 0, 50), At - FVector(0, 0, 100), ECC_Visibility, FCollisionQueryParams(TEXT("LabCarGround"), false, this));
+		}
+		if (bHold == Body->IsSimulatingPhysics())
+		{
+			Body->SetSimulatePhysics(!bHold);
+		}
+	}
 	const FTransform X = Body->GetComponentTransform();
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Fwd);       // cm/s, + forward
 	// only the driver's machine and the server know the gas
-	Engine.Update(Body, GetModel().ToString(), (Driver || bSelfDriving) && !bFlooded, Speed,
+	Engine.Update(Body, GetModel().ToString(), (Driver || bSelfDriving) && !bFlooded && GetWorld()->GetTimeSeconds() >= EngineFrom, Speed,
 		(HasAuthority() || LocalPC.IsValid()) && Throttle * Speed > -50.f ? FMath::Abs(Throttle) : 0.f, Dt);
+	if (Skid > 0.05f && !Tyres)
+	{
+		Tyres = NewObject<UAudioComponent>(this);
+		Tyres->SetupAttachment(Body);
+		Tyres->SetSound(LoadObject<USoundBase>(nullptr, TEXT("/Game/Lab/Fx/S_Banden.S_Banden")));      // loops
+		Tyres->bAutoDestroy = false;
+		Tyres->bOverrideAttenuation = true;
+		Tyres->AttenuationOverrides.bAttenuate = Tyres->AttenuationOverrides.bSpatialize = true;
+		Tyres->AttenuationOverrides.AttenuationShapeExtents = FVector(400.f);
+		Tyres->AttenuationOverrides.FalloffDistance = 6000.f;
+		Tyres->RegisterComponent();
+		Tyres->Play();
+	}
+	if (Tyres)
+	{
+		TyreLoud = FMath::FInterpTo(TyreLoud, Skid, Dt, 10.f);
+		Tyres->SetVolumeMultiplier(FMath::Max(0.001f, 0.6f * TyreLoud));
+		Tyres->SetPitchMultiplier(0.85f + 0.3f * TyreLoud);
+	}
 	if (HasAuthority())
 	{
 		MeetPeople(Dt, X);
@@ -617,6 +814,11 @@ void ALabCar::Tick(float Dt)
 				Body->AddImpulse(-Body->GetPhysicsLinearVelocity() * 120.f);      // as in MeetPeople
 			}
 		}
+	}
+	if (const bool bNow = Driver && Speed > 30.f && (Throttle < 0.f || bHandbrake); HasAuthority() && bNow != bBraking)
+	{
+		bBraking = bNow;
+		ShowLights();
 	}
 	// steering: slower at speed (a real car turns the wheel less on the motorway), eased in
 	if (HasAuthority() && !Driver && AutoWay.Num() > 0)
@@ -640,19 +842,26 @@ void ALabCar::Tick(float Dt)
 	const float K = Load / Sag;
 	const float Damp = 2.f * FMath::Sqrt(K * MassKg / WheelAt.Num()) * 0.35f;
 	const float TopSpeed = TopSpeedKmh / 0.036f;
+	// the engine: as hard as it may pull away, further on no more than its power gives, and against the wind until its top speed
+	const float Mps = FMath::Max(1.f, FMath::Abs(Speed) * 0.01f), Watt = (Own ? Own->PowerKw : 100.f) * 850.f;      // 15 % lost on the way to the wheels
+	const float Pull = FMath::Min(MassKg * Gravity * (Own ? Own->MaxG : 0.46f), Watt / Mps * 100.f);      // kg cm/s2
+	const float Wind = Watt * FMath::Square(Mps) / FMath::Cube(TopSpeed * 0.01f) * 100.f;
+	const int32 Drive = Own ? Own->Drive : 0;
 	const bool bLocked = bHandbrake && !Driver && AutoWay.Num() == 0;       // parked: all four wheels hold (15-12: an officer walked one away)
 	FCollisionQueryParams Q(TEXT("LabCarWheel"), false, this);
 	if (Driver)
 	{
 		Q.AddIgnoredActor(Driver);
 	}
+	float Slide = 0.f;      // cm/s, the worst wheel
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		const bool bFront = i < 2, bLeft = (i % 2) == 0;
+		const float Radius = WheelAt[i].Z;
 		const FVector Hub = X.TransformPosition(WheelAt[i]);
 		const FVector Top = Hub + Up * Travel;
 		FHitResult H;
-		bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (WheelRadius + Travel), ECC_Visibility, Q);
+		bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (Radius + Travel), ECC_Visibility, Q);
 		// water (ULabSwimComponent::BeginPlay opened it for pawns and cars, but bullets still hit it) carries no wheel
 		const bool bWet = bHit && H.GetComponent() && H.GetComponent()->GetCollisionResponseToChannel(ECC_Vehicle) == ECR_Ignore;
 		bOverWater = bHit ? bWet : bOverWater;
@@ -660,10 +869,10 @@ void ALabCar::Tick(float Dt)
 		float Compress = 0.f;
 		if (bHit)
 		{
-			Compress = FMath::Max(0.f, (Travel + WheelRadius) - H.Distance + Sag);   // 0 = wheel hanging free
+			Compress = FMath::Max(0.f, (Travel + Radius) - H.Distance + Sag);   // 0 = wheel hanging free
 		}
 		// the wheel mesh on its spring: from Sag under the body to Travel above
-		const float Drop = bHit ? (H.Distance - WheelRadius - Travel) : Travel;
+		const float Drop = bHit ? (H.Distance - Radius - Travel) : Travel;
 		Wheels[i]->SetRelativeLocation(WheelAt[i] - FVector(0.f, 0.f, FMath::Clamp(Drop, -Travel, Travel)));
 		// a right wheel without its own mesh is the left one turned round (yaw 180), so it spins the other way
 		const bool bTurned = !bLeft && !WheelMeshR;
@@ -700,11 +909,10 @@ void ALabCar::Tick(float Dt)
 		{
 			Along = -FMath::Sign(VAlong) * Grip * 0.9f;                            // braking
 		}
-		else if (bFront && FMath::Abs(Throttle) > 0.f)
+		else if (FMath::Abs(Throttle) > 0.f && (Drive == 2 || bFront == (Drive == 0)))
 		{
-			const float Max = Throttle > 0.f ? TopSpeed : TopSpeed * 0.2f;         // reverse up to ~35 km/h
-			const float Left = FMath::Clamp(1.f - FMath::Abs(Speed) / Max, 0.f, 1.f);
-			Along = Throttle * MassKg * 450.f * 0.5f * Left;                       // ~0-100 in 8 s, two driven wheels
+			const float Slow = Throttle > 0.f ? 1.f : FMath::Clamp(1.f - FMath::Abs(Speed) / 1000.f, 0.f, 1.f);      // reverse up to ~35 km/h
+			Along = Throttle * Pull * Slow / (Drive == 2 ? WheelAt.Num() : Drive == 1 ? WheelAt.Num() - 2 : 2);
 		}
 		else if (Throttle == 0.f && FMath::Abs(VAlong) < 60.f)
 		{
@@ -714,9 +922,19 @@ void ALabCar::Tick(float Dt)
 		{
 			Along = -VAlong * MassKg * 0.02f;                                      // rolling and engine drag
 		}
+		Slide = FMath::Max(Slide, FMath::Max(FMath::Abs(FVector::DotProduct(V, WSide)), bHandbrake && !bFront && !bLocked ? FMath::Abs(VAlong) : 0.f));
 		// the friction circle: grip shared between sideways and along
 		const FVector2D F = FVector2D(Along, Side).GetClampedToMaxSize(Grip);
 		Body->AddForceAtLocation(WFwd * F.X + WSide * F.Y, H.ImpactPoint);
+	}
+	if (HasAuthority())
+	{
+		// shortcut: squeals on grass too, look at the surface under the wheel when that bothers
+		Skid = FMath::GetMappedRangeValueClamped(FVector2D(120.f, 500.f), FVector2D(0.f, 1.f), Slide);
+	}
+	if (bAuth)
+	{
+		Body->AddForce(-Fwd * FMath::Sign(Speed) * Wind);
 	}
 	if (HasAuthority() && Body->IsSimulatingPhysics())
 	{
@@ -931,40 +1149,185 @@ void ALabCar::AutoDrive(float Speed)
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
 }
 
-ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, float Front, float Rear, float Half, float R, const FTransform& T)
+FTransform ALabCar::FitBlob(UDecalComponent* Patch, const FBox& Box, float Ground)
 {
-	auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
+	Patch->DecalSize = FVector(20.f, Box.GetExtent().Y * 1.15f, Box.GetExtent().X * 1.08f);
+	Patch->MarkRenderStateDirty();
+	return FTransform(FRotator(-90.f, 0.f, 0.f), FVector(Box.GetCenter().X, Box.GetCenter().Y, Ground));
+}
+
+AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing)
+{
+	TArray<FOverlapResult> Hits;
+	World->OverlapMultiByObjectType(Hits, At, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(Reach));
+	AActor* Best = nullptr;      // in the narrow gap between two parked cars: the one he faces, not the first in the list
+	double BestDist = TNumericLimits<double>::Max();
+	for (const FOverlapResult& H : Hits)
+	{
+		const AStaticMeshActor* A = Cast<AStaticMeshActor>(H.GetActor());
+		const UStaticMesh* M = A && !A->IsHidden() ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+		// the wheels of the traffic are actors of their own, attached to the body
+		if (const AStaticMeshActor* Up = A ? Cast<AStaticMeshActor>(A->GetAttachParentActor()) : nullptr)
+		{
+			A = Up;
+			M = Up->GetStaticMeshComponent()->GetStaticMesh();
+		}
+		if (M && (Spec(ModelOf(M, TEXT("_full"))) || Spec(ModelOf(M, TEXT("_body")))))
+		{
+			// in the car's own frame: the world box of a car parked at an angle reaches over its neighbour
+			const FTransform T = A->GetStaticMeshComponent()->GetComponentTransform();
+			const double Dist = M->GetBoundingBox().ComputeSquaredDistanceToPoint(T.InverseTransformPosition(At + Facing * 60.f));
+			if (Dist < BestDist)
+			{
+				BestDist = Dist;
+				Best = const_cast<AStaticMeshActor*>(A);
+			}
+		}
+	}
+	return Best;
+}
+
+ALabCar* ALabCar::Take(AActor* Scenery)
+{
+	const AStaticMeshActor* A = Cast<AStaticMeshActor>(Scenery);
+	const UStaticMesh* M = A ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	const FString Full = ModelOf(M, TEXT("_full"));
+	return M ? SpawnModel(A->GetWorld(), Full.IsEmpty() ? ModelOf(M, TEXT("_body")) : Full, FTransform(A->GetActorRotation(), A->GetActorLocation()), Scenery) : nullptr;
+}
+
+void ALabCar::HideWas(ULevel* Only)
+{
+	for (ULevel* L : GetWorld()->GetLevels())
+	{
+		AActor* A = !Was.IsNone() && L && (!Only || L == Only) ? FindObjectFast<AActor>(L, Was) : nullptr;
+		if (!A)
+		{
+			continue;
+		}
+		TArray<AActor*> All;
+		A->GetAttachedActors(All);
+		All.Add(A);
+		for (AActor* X : All)
+		{
+			X->SetActorHiddenInGame(true);
+			X->SetActorEnableCollision(false);
+		}
+	}
+}
+
+void ALabCar::OnLevelAdded(ULevel* Level, UWorld* World)
+{
+	if (World == GetWorld())
+	{
+		HideWas(Level);
+	}
+}
+
+void ALabCar::BeginPlay()
+{
+	Super::BeginPlay();
+	LevelHandle = FWorldDelegates::LevelAddedToWorld.AddUObject(this, &ALabCar::OnLevelAdded);
+	HideWas(nullptr);
+}
+
+void ALabCar::EndPlay(const EEndPlayReason::Type Reason)
+{
+	FWorldDelegates::LevelAddedToWorld.Remove(LevelHandle);
+	Super::EndPlay(Reason);
+}
+
+ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& T, AActor* InPlaceOf)
+{
+	const FLabCarSpec* S = Spec(N);
+	if (!S)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] no car model %s"), *N);
+		return nullptr;
+	}
 	ALabCar* Car = World ? World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn) : nullptr;
 	if (!Car)
 	{
 		return nullptr;
 	}
-	Car->BodyMesh = Mesh(TEXT("body"));
-	Car->WheelMesh = Mesh(TEXT("wheel_l"));
-	Car->WheelMeshR = Mesh(TEXT("wheel_r"));
-	Car->WheelRadius = R;
-	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
-	Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
-	Car->FinishSpawning(T);
-	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+	Car->BodyMesh = ModelMesh(N, TEXT("body"));
+	Car->WheelMesh = ModelMesh(N, TEXT("wheel_l"));
+	Car->WheelMeshR = ModelMesh(N, TEXT("wheel_r"));
+	Car->WheelRadius = S->Radius;
+	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y), and the third axle
+	Car->WheelAt = {FVector(S->Front, -S->Half, S->Radius), FVector(S->Front, S->Half, S->Radius), FVector(S->Rear, -S->HalfRear, S->RadiusRear), FVector(S->Rear, S->HalfRear, S->RadiusRear)};
+	if (S->Third != 0.f)
+	{
+		Car->WheelAt.Append({FVector(S->Third, -S->HalfRear, S->RadiusRear), FVector(S->Third, S->HalfRear, S->RadiusRear)});
+	}
+	Car->Look.Init(0.f, 9);
+	Car->Look[0] = N == TEXT("politie") ? 0.035f : N == TEXT("gezinsauto") ? 0.64f : 0.2f;      // white, grey (the crew's own car), else silver
+	Car->Look[8] = N == TEXT("taxi") ? 28.f + FMath::RandHelper(4) : FMath::RandHelper(28);      // blue plates for taxis
+	if (const AStaticMeshActor* A = Cast<AStaticMeshActor>(InPlaceOf))
+	{
+		Car->Was = A->GetFName();
+		const UStaticMeshComponent* C = A->GetStaticMeshComponent();
+		if (const TArray<float>& Same = C->GetCustomPrimitiveData().Data; Same.Num() > 8)
+		{
+			Car->Look = Same;      // the car you get into is the one that stood there: same paint, same plate
+		}
+		for (const FName Slot : C->GetMaterialSlotNames())
+		{
+			if (Slot.ToString().Contains(TEXT("paint")))
+			{
+				Car->Paint = C->GetMaterialByName(Slot);
+			}
+		}
+		Car->HideWas(nullptr);      // before it lands: the two would push each other away
+	}
+	FTransform Place = T;
+	if (InPlaceOf && Car->BodyMesh)
+	{
+		// a parked van that touched a lamp post fell on its side once it became a real car (29-12): start on the nearest free spot of its bay
+		const FBox B = Car->BodyMesh->GetBoundingBox();
+		const FVector Low(B.Min.X + 3.f, B.Min.Y + 12.f, B.Min.Z + 45.f), High(B.Max.X - 3.f, B.Max.Y - 12.f, B.Max.Z - 3.f);      // over the kerb, without the mirrors
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(LabCarPlace), false, Car);
+		Q.AddIgnoredActor(InPlaceOf);
+		auto InTheWay = [&](const FVector& Shift) -> const AActor*
+		{
+			TArray<FOverlapResult> Hits;
+			World->OverlapMultiByProfile(Hits, T.TransformPosition((Low + High) * 0.5f + Shift), T.GetRotation(), TEXT("Vehicle"), FCollisionShape::MakeBox((High - Low) * 0.5f), Q);
+			const FOverlapResult* H = Hits.FindByPredicate([](const FOverlapResult& O) { return O.bBlockingHit && O.GetActor() && !O.GetActor()->IsA<APawn>(); });
+			return H ? H->GetActor() : nullptr;
+		};
+		if (const AActor* What = InTheWay(FVector::ZeroVector))
+		{
+			TArray<FVector> Steps;
+			for (int32 X = -10; X <= 10; ++X)
+			{
+				for (int32 Y = -2; Y <= 2; ++Y)
+				{
+					Steps.Add(FVector(X * 15.f, Y * 15.f, 0.f));
+				}
+			}
+			Steps.Sort([](const FVector& P, const FVector& O) { return P.SizeSquared() < O.SizeSquared(); });
+			const FVector* Free = Steps.FindByPredicate([&](const FVector& P) { return !InTheWay(P); });
+			UE_LOG(LogTemp, Warning, TEXT("[lab] %s stands in %s: %s"), *InPlaceOf->GetName(), *What->GetName(), Free ? *FString::Printf(TEXT("moved %.0f along, %.0f across"), Free->X, Free->Y) : TEXT("no free spot"));
+			Place.SetLocation(T.TransformPosition(Free ? *Free : FVector::ZeroVector));
+		}
+	}
+	Car->FinishSpawning(Place);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *Car->GetActorLocation().ToString());
 	return Car;
 }
 
-// lab.car <name> <front axle X> <rear axle X> <half track> <radius> (cm): a drivable car 8 m ahead, from the meshes
-// /Game/Life/CarsLean/<name>/SM_<name>_body, _wheel_l, _wheel_r (assets/life/cars/<name>/car.json has the hubs).
-// e.g. lab.car vlucht_octavia 134.2 -122.7 73 32
+// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car sedan
 static FAutoConsoleCommandWithWorldAndArgs GLabCar(
-	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name> <front X> <rear X> <half track> <radius>"),
+	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 		APawn* P = PC ? PC->GetPawn() : nullptr;
-		if (!P || Args.Num() < 5 || World->GetNetMode() == NM_Client)
+		if (!P || Args.Num() < 1 || World->GetNetMode() == NM_Client)
 		{
 			return;
 		}
 		const FTransform T(FRotator(0.f, P->GetActorRotation().Yaw, 0.f), P->GetActorLocation() + P->GetActorForwardVector() * 800.f + FVector(0.f, 0.f, 80.f));
-		ALabCar::SpawnModel(World, Args[0], FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), FCString::Atof(*Args[3]), FCString::Atof(*Args[4]), T);
+		ALabCar::SpawnModel(World, Args[0], T);
 	}));
 
 // test of running people over: lab.officers <cm> puts the two nearest guards or officers that far ahead of the last car
@@ -1026,6 +1389,24 @@ static FAutoConsoleCommandWithWorldAndArgs GLabGoto(
 			const FRotator Rot(0.f, FCString::Atof(*Args[3]), 0.f);
 			PC->GetPawn()->TeleportTo(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2])), Rot, false, true);
 			PC->SetControlRotation(Rot);
+		}
+	}));
+
+// lab.record <name>: record the game's sound, again without a name: stop and write Saved/BouncedWavFiles/<name>.wav
+static FAutoConsoleCommandWithWorldAndArgs GLabRecord(
+	TEXT("lab.record"), TEXT("Record the game's sound: lab.record <name> starts, lab.record stops and writes the wav"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		static FString Name;
+		if (Args.Num() > 0 && Name.IsEmpty())
+		{
+			Name = Args[0];
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(World, 30.f);
+		}
+		else if (Args.Num() == 0 && !Name.IsEmpty())
+		{
+			UAudioMixerBlueprintLibrary::StopRecordingOutput(World, EAudioRecordingExportType::WavFile, Name, FString());
+			Name.Reset();
 		}
 	}));
 

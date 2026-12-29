@@ -2164,6 +2164,10 @@ FString ULabPlayerComponent::GetInteractPrompt() const
 			return E(TEXT("ride along"), TEXT("meerijden"));
 		}
 	}
+	if (ALabCar::SceneryNear(GetWorld(), C->GetActorLocation(), 120.f, C->GetActorForwardVector()))
+	{
+		return E(TEXT("get in"), TEXT("instappen"));
+	}
 	for (TActorIterator<ALabLoot> It(GetWorld()); It; ++It)
 	{
 		if (!It->IsTaken() && FVector::Dist(It->GetActorLocation(), C->GetActorLocation()) < It->Reach)
@@ -2420,6 +2424,15 @@ void ULabPlayerComponent::ServerInteract_Implementation()
 			return;
 		}
 		if (It->Enter(C))
+		{
+			return;
+		}
+	}
+	// a parked car or one of the traffic: scenery until someone wants it
+	if (AActor* Scenery = ALabCar::SceneryNear(GetWorld(), C->GetActorLocation(), 120.f, C->GetActorForwardVector()))
+	{
+		ALabCar* Car = ALabCar::Take(Scenery);
+		if (Car && Car->Enter(C))
 		{
 			return;
 		}

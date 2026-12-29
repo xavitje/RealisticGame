@@ -87,6 +87,8 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 | Niveau 8: meeuw "Seagull" | https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174 | Dayvable | CC BY 4.0 |
 | Niveau 8: meerkoet "Animated Coot for Game Enviornment (Water Bird)" | https://sketchfab.com/3d-models/379ec153fe2a427881ddf8be093253b5 | saltoc | CC BY 4.0 |
 | Niveau 8: looproutes, hoogtekaart, plan van mensen/auto's/vogels, kentekenplaat (`tools/life/`) | Procedureel gemaakt door Lowland Games | Lowland Games | Eigen werk (op basis van 3DBAG/OSM hierboven) |
+| Lettertypen Barlow en Barlow Condensed (menu's) – `unreal/RealismLab/Content/Lab/Fonts/*.ttf`, licentietekst in `OFL.txt` daarnaast | https://github.com/google/fonts/tree/main/ofl/barlow | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 |
+| `tools/drissi/tex/*.png` (leer, carbon, metaal, rubber, stof, tapijt) | ambientCG: Leather037, Leather026, Fabric004, Fabric030, Fabric061, Metal009, Rubber004, Plastic018A, Carpet012, Carpet016 | ambientCG | CC0 |
 | Stad v2 rand: model "Barrel_01" – `assets/models/Barrel_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/Barrel_01 | Jorge Camacho | CC0 |
 | Stad v2 rand: model "Celandine 01" – `assets/models/celandine_01/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/celandine_01 | Rob Tuytel, Rico Cilliers | CC0 |
 | Stad v2 rand: model "Compost Bags" – `assets/models/compost_bags/` (niet in git, `tools/fetch_assets.py --model`) | https://polyhaven.com/a/compost_bags | James Ray Cock | CC0 |
@@ -130,3 +132,4 @@ Elke externe bron in dit project staat hier, per asset één regel. Geen echte m
 Metadata per HDRI staat ook in `assets/hdri/<id>.json`, per textuur in `assets/textures/<id>/<id>.json` en per referentiefoto
 in `refs/<naam>.json` (allemaal geschreven door `tools/fetch_assets.py`; `--ref` weigert alles wat niet CC0 is).
 | Lettertypen Barlow en Barlow Condensed (menu's) – `unreal/RealismLab/Content/Lab/Fonts/*.ttf`, licentietekst in `OFL.txt` daarnaast | https://github.com/google/fonts/tree/main/ofl/barlow | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 |
+| Merkloze auto's (gedownload 28-12 naar D:\RG_voertuigen, nog niet in het spel): City Sample Vehicles | https://www.fab.com/listings/2909157b-ddfa-4cef-a925-69dc2467021f | Epic Games | Fab Standard License (https://www.fab.com/eula), UE-Only Content. Gelezen 28-12: gebruik in een verkocht spel mag, aanpassen mag, naamsvermelding niet verplicht; los doorverkopen of doorgeven mag niet |

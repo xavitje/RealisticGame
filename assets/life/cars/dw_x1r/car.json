@@ -1,0 +1,648 @@
+{
+ "car": "dw_x1r",
+ "size": [
+  5.018,
+  2.053,
+  1.029
+ ],
+ "min_z": 0.081,
+ "hubs": [
+  1.53,
+  -1.53
+ ],
+ "half_track": 0.845,
+ "wheel_radius": 0.345,
+ "tris": {
+  "body": 374275,
+  "glass": 11757,
+  "wheel_l": 20090,
+  "wheel_r": 20090
+ },
+ "materials": {
+  "accent": {
+   "kleur": [
+    0.85,
+    0.24,
+    0.03
+   ],
+   "metal": 0.2,
+   "rough": 0.3,
+   "coat": 0.8,
+   "gloed": 0.0
+  },
+  "carbon": {
+   "kleur": [
+    0.022,
+    0.022,
+    0.024
+   ],
+   "metal": 0.0,
+   "rough": 0.38,
+   "coat": 0.7,
+   "gloed": 0.0,
+   "map": "carbon",
+   "tegel": 0.045,
+   "kleurdetail": 1.6,
+   "ruwdetail": 0.6,
+   "hoogte_mm": 0.1
+  },
+  "chroom": {
+   "kleur": [
+    0.62,
+    0.62,
+    0.62
+   ],
+   "metal": 1.0,
+   "rough": 0.16,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "dash": {
+   "kleur": [
+    0.014,
+    0.014,
+    0.016
+   ],
+   "metal": 0.0,
+   "rough": 0.68,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "leer_grof",
+   "tegel": 0.3,
+   "kleurdetail": 0.5,
+   "ruwdetail": 0.8,
+   "hoogte_mm": 0.45
+  },
+  "geborsteld": {
+   "kleur": [
+    0.42,
+    0.42,
+    0.43
+   ],
+   "metal": 1.0,
+   "rough": 0.34,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "geborsteld",
+   "tegel": 0.12,
+   "kleurdetail": 0.45,
+   "ruwdetail": 1.0,
+   "hoogte_mm": 0.006
+  },
+  "glans": {
+   "kleur": [
+    0.006,
+    0.006,
+    0.007
+   ],
+   "metal": 0.0,
+   "rough": 0.12,
+   "coat": 0.6,
+   "gloed": 0.0
+  },
+  "glas": {
+   "doorlaat": 0.8
+  },
+  "glas_donker": {
+   "doorlaat": 0.3
+  },
+  "grijs": {
+   "kleur": [
+    0.15,
+    0.155,
+    0.16
+   ],
+   "metal": 0.35,
+   "rough": 0.5,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "plastic",
+   "tegel": 0.4,
+   "kleurdetail": 1,
+   "ruwdetail": 1.5,
+   "hoogte_mm": 0.1
+  },
+  "hemel": {
+   "kleur": [
+    0.03,
+    0.03,
+    0.032
+   ],
+   "metal": 0.0,
+   "rough": 0.9,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "alcantara",
+   "tegel": 0.15,
+   "kleurdetail": 1.5,
+   "ruwdetail": 1,
+   "hoogte_mm": 0.35
+  },
+  "klauw": {
+   "kleur": [
+    0.85,
+    0.22,
+    0.02
+   ],
+   "metal": 0.0,
+   "rough": 0.35,
+   "coat": 0.8,
+   "gloed": 0.0
+  },
+  "koplens": {
+   "kleur": [
+    0.75,
+    0.8,
+    0.88
+   ],
+   "metal": 0.75,
+   "rough": 0.04,
+   "coat": 1.0,
+   "gloed": 0.0
+  },
+  "lak_cabine": {
+   "kleur": [
+    0.012,
+    0.013,
+    0.016
+   ],
+   "metal": 0.0,
+   "rough": 0.12,
+   "coat": 1.0,
+   "gloed": 0.0
+  },
+  "lamp_achter": {
+   "kleur": [
+    0.5,
+    0.01,
+    0.01
+   ],
+   "metal": 0.0,
+   "rough": 0.2,
+   "coat": 0.0,
+   "gloed": 7.0,
+   "licht": [
+    1.0,
+    0.03,
+    0.02
+   ]
+  },
+  "lamp_huis": {
+   "kleur": [
+    0.02,
+    0.02,
+    0.024
+   ],
+   "metal": 0.5,
+   "rough": 0.15,
+   "coat": 1.0,
+   "gloed": 0.0
+  },
+  "lamp_voor": {
+   "kleur": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "metal": 0.0,
+   "rough": 0.2,
+   "coat": 0.0,
+   "gloed": 5.0,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "leer": {
+   "kleur": [
+    0.02,
+    0.02,
+    0.022
+   ],
+   "metal": 0.0,
+   "rough": 0.55,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "leer",
+   "tegel": 0.22,
+   "kleurdetail": 0.6,
+   "ruwdetail": 0.5,
+   "hoogte_mm": 0.35
+  },
+  "leer2": {
+   "kleur": [
+    0.016,
+    0.016,
+    0.018
+   ],
+   "metal": 0.0,
+   "rough": 0.58,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "leer",
+   "tegel": 0.22,
+   "kleurdetail": 0.6,
+   "ruwdetail": 0.5,
+   "hoogte_mm": 0.35
+  },
+  "lijn": {
+   "kleur": [
+    0.85,
+    0.24,
+    0.03
+   ],
+   "metal": 0.4,
+   "rough": 0.3,
+   "coat": 0.6,
+   "gloed": 0.0
+  },
+  "luidspreker": {
+   "kleur": [
+    0.03,
+    0.03,
+    0.032
+   ],
+   "metal": 0.6,
+   "rough": 0.5,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "mesh",
+   "tegel": 0.03,
+   "kleurdetail": 2.0,
+   "ruwdetail": 1,
+   "hoogte_mm": 0.4
+  },
+  "metaal": {
+   "kleur": [
+    0.42,
+    0.42,
+    0.43
+   ],
+   "metal": 1.0,
+   "rough": 0.36,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "geborsteld",
+   "tegel": 0.12,
+   "kleurdetail": 0.35,
+   "ruwdetail": 0.9,
+   "hoogte_mm": 0.006
+  },
+  "naad": {
+   "kleur": [
+    0.75,
+    0.2,
+    0.03
+   ],
+   "metal": 0.0,
+   "rough": 0.6,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "naald": {
+   "kleur": [
+    0.9,
+    0.1,
+    0.02
+   ],
+   "metal": 0.0,
+   "rough": 0.4,
+   "coat": 0.0,
+   "gloed": 1.5,
+   "licht": [
+    1.0,
+    0.12,
+    0.02
+   ]
+  },
+  "paint": {
+   "kleur": [
+    0.045,
+    0.048,
+    0.054
+   ],
+   "metal": 0.75,
+   "rough": 0.24,
+   "coat": 1.0,
+   "gloed": 0.0
+  },
+  "remschijf": {
+   "kleur": [
+    0.32,
+    0.31,
+    0.3
+   ],
+   "metal": 1.0,
+   "rough": 0.35,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "geborsteld",
+   "tegel": 0.15,
+   "kleurdetail": 1.5,
+   "ruwdetail": 1.5,
+   "hoogte_mm": 0.03
+  },
+  "riem": {
+   "kleur": [
+    0.55,
+    0.01,
+    0.01
+   ],
+   "metal": 0.0,
+   "rough": 0.6,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "stof",
+   "tegel": 0.04,
+   "kleurdetail": 1,
+   "ruwdetail": 1,
+   "hoogte_mm": 0.5
+  },
+  "rooster": {
+   "kleur": [
+    0.012,
+    0.012,
+    0.013
+   ],
+   "metal": 0.3,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "plastic",
+   "tegel": 0.4,
+   "kleurdetail": 1,
+   "ruwdetail": 1.5,
+   "hoogte_mm": 0.05
+  },
+  "rubber": {
+   "kleur": [
+    0.022,
+    0.022,
+    0.022
+   ],
+   "metal": 0.0,
+   "rough": 0.85,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "rubber",
+   "tegel": 0.3,
+   "kleurdetail": 0.8,
+   "ruwdetail": 1,
+   "hoogte_mm": 0.4
+  },
+  "schermglas": {
+   "kleur": [
+    0.006,
+    0.008,
+    0.012
+   ],
+   "metal": 0.0,
+   "rough": 0.06,
+   "coat": 1.0,
+   "gloed": 0.0
+  },
+  "sfeer": {
+   "kleur": [
+    1.0,
+    0.22,
+    0.02
+   ],
+   "metal": 0.0,
+   "rough": 0.4,
+   "coat": 0.0,
+   "gloed": 0.9,
+   "licht": [
+    1.0,
+    0.22,
+    0.02
+   ]
+  },
+  "spiegel": {
+   "kleur": [
+    0.8,
+    0.82,
+    0.85
+   ],
+   "metal": 1.0,
+   "rough": 0.02,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "stof": {
+   "kleur": [
+    0.02,
+    0.02,
+    0.022
+   ],
+   "metal": 0.0,
+   "rough": 0.9,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "stof",
+   "tegel": 0.12,
+   "kleurdetail": 1.2,
+   "ruwdetail": 1,
+   "hoogte_mm": 0.5
+  },
+  "tapijt": {
+   "kleur": [
+    0.028,
+    0.028,
+    0.03
+   ],
+   "metal": 0.0,
+   "rough": 0.95,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "tapijt",
+   "tegel": 0.25,
+   "kleurdetail": 1.6,
+   "ruwdetail": 1,
+   "hoogte_mm": 2.2
+  },
+  "ui_band": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "ui_meter_snel": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.1,
+   "coat": 0.0,
+   "gloed": 1.1,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ui_olie": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.12,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ui_race": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.25,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ui_start": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "ui_temp": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.12,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ui_toeren": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.12,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "ui_vlak": {
+   "kleur": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "metal": 0.0,
+   "rough": 0.45,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "uitlaat": {
+   "kleur": [
+    0.35,
+    0.33,
+    0.31
+   ],
+   "metal": 1.0,
+   "rough": 0.25,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "velg": {
+   "kleur": [
+    0.056,
+    0.056,
+    0.0596
+   ],
+   "metal": 0.85,
+   "rough": 0.4,
+   "coat": 0.2,
+   "gloed": 0.0,
+   "map": "plastic",
+   "tegel": 0.5,
+   "kleurdetail": 1,
+   "ruwdetail": 1.6,
+   "hoogte_mm": 0.02
+  },
+  "wijzer": {
+   "kleur": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "metal": 0.0,
+   "rough": 0.4,
+   "coat": 0.0,
+   "gloed": 0.8,
+   "licht": [
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "wijzerplaat": {
+   "kleur": [
+    0.01,
+    0.01,
+    0.012
+   ],
+   "metal": 0.0,
+   "rough": 0.4,
+   "coat": 0.0,
+   "gloed": 0.0
+  },
+  "zwart": {
+   "kleur": [
+    0.012,
+    0.012,
+    0.013
+   ],
+   "metal": 0.0,
+   "rough": 0.58,
+   "coat": 0.0,
+   "gloed": 0.0,
+   "map": "leer_grof",
+   "tegel": 0.12,
+   "kleurdetail": 0.4,
+   "ruwdetail": 0.8,
+   "hoogte_mm": 0.15
+  }
+ }
+}

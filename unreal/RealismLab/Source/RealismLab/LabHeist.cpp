@@ -1,4 +1,7 @@
 #include "LabHeist.h"
+#include "Algo/Sort.h"
+#include "Components/DecalComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "LabShop.h"
 #include "LabHUD.h"
 
@@ -534,6 +537,55 @@ void ALabHeistState::RainTick(float DeltaSeconds)
 	}
 }
 
+static TAutoConsoleVariable<int32> CVarParkedBlobs(TEXT("lab.ParkedBlobs"), 24, TEXT("How many parked cars near the player get a soft dark patch under them at night"));
+
+void ALabHeistState::LayBlobs()
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const int32 Max = bNightLights && PC && PC->PlayerCameraManager ? CVarParkedBlobs.GetValueOnGameThread() : 0;
+	const FVector Eye = Max > 0 ? PC->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	TArray<AStaticMeshActor*> Near;
+	for (const TWeakObjectPtr<AStaticMeshActor>& P : Parked)
+	{
+		// hidden: someone drives it, and then its ALabCar has a patch of its own
+		if (Max > 0 && P.IsValid() && !P->IsHidden() && FVector::DistSquared(P->GetActorLocation(), Eye) < FMath::Square(6000.f))
+		{
+			Near.Add(P.Get());
+		}
+	}
+	Algo::SortBy(Near, [&](const AStaticMeshActor* A) { return FVector::DistSquared(A->GetActorLocation(), Eye); });
+	Near.SetNum(FMath::Min(Near.Num(), Max));
+	for (int32 i = 0; i < Blobs.Num(); ++i)
+	{
+		// what lies right stays: only the rest moves
+		if (!BlobOn[i].IsValid() || Near.RemoveSingle(BlobOn[i].Get()) == 0)
+		{
+			BlobOn[i] = nullptr;
+			Blobs[i]->SetVisibility(false);
+		}
+	}
+	UMaterialInterface* Dark = Near.Num() ? LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Fx/M_AutoVlek.M_AutoVlek")) : nullptr;
+	for (int32 i = 0; Dark && i < Near.Num(); ++i)
+	{
+		int32 Free = BlobOn.IndexOfByPredicate([](const TWeakObjectPtr<AStaticMeshActor>& B) { return !B.IsValid(); });
+		if (Free == INDEX_NONE)
+		{
+			UDecalComponent* D = NewObject<UDecalComponent>(this);
+			D->SetDecalMaterial(Dark);
+			D->SetUsingAbsoluteLocation(true);
+			D->SetUsingAbsoluteRotation(true);
+			D->RegisterComponent();
+			Free = Blobs.Add(D);
+			BlobOn.AddDefaulted();
+		}
+		const UStaticMeshComponent* C = Near[i]->GetStaticMeshComponent();
+		const FBox Box = C->GetStaticMesh()->GetBoundingBox();
+		Blobs[Free]->SetWorldTransform(ALabCar::FitBlob(Blobs[Free], Box, Box.Min.Z) * C->GetComponentTransform());
+		Blobs[Free]->SetVisibility(true);
+		BlobOn[Free] = Near[i];
+	}
+}
+
 void ALabHeistState::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -586,7 +638,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			{
 				continue;
 			}
-			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
+			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("gezinsauto"), FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
 			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s (place %d)"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString(), i);
 			break;
 		}
@@ -647,9 +699,9 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Outfits/Politie/%s.%s"), *A, *A)));
 			}
 		}
-		for (const TCHAR* Part : {TEXT("body"), TEXT("wheel_l"), TEXT("wheel_r")})      // their car (SpawnPolice)
+		for (const TCHAR* Part : {TEXT("body"), TEXT("glass"), TEXT("wheel_l"), TEXT("wheel_r"), TEXT("rear_l"), TEXT("rear_r")})      // their car (SpawnPolice)
 		{
-			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie_touran/SM_politie_touran_%s.SM_politie_touran_%s"), Part, Part)));
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie/SM_politie_%s.SM_politie_%s"), Part, Part)));
 		}
 		Paths.Add(FSoftObjectPath(TEXT("/Game/Lab/Fx/S_Siren.S_Siren")));
 		const double T0 = FPlatformTime::Seconds();
@@ -756,13 +808,29 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		S.LocalExposureShadowContrastScale = FMath::Lerp(CVarDayShadows.GetValueOnGameThread(), 1.f, Dark);
 		S.LocalExposureHighlightContrastScale = FMath::Lerp(CVarDayHighlights.GetValueOnGameThread(), 1.f, Dark);
 	}
+	if (GetWorld()->GetTimeSeconds() > NextBlobs)
+	{
+		NextBlobs = GetWorld()->GetTimeSeconds() + 1.f;
+		LayBlobs();
+	}
 	const bool bNight = Dark > 0.25f;                                          // ~18:40, was 18:52: the street lay black until then
 	if (bNight != bNightLights || GetWorld()->GetTimeSeconds() > NextLightScan)
 	{
 		bNightLights = bNight;
 		NextLightScan = GetWorld()->GetTimeSeconds() + 10.f;    // World Partition streams lights in later
+		Parked.Reset();
 		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
+			AStaticMeshActor* Still = Cast<AStaticMeshActor>(*It);
+			const UStaticMesh* M = Still ? Still->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+			if (M && M->GetName().EndsWith(TEXT("_full")) && M->GetPathName().StartsWith(TEXT("/Game/Life/CarsLean/")))
+			{
+				Parked.Add(Still);
+			}
+			if (ALabCar* Car = Cast<ALabCar>(*It))
+			{
+				Car->ShowLights();      // its lamps are softer at night
+			}
 			if (It->ActorHasTag(TEXT("Nachtlicht")))
 			{
 				TInlineComponentArray<ULightComponent*> Lights(*It);
@@ -949,7 +1017,7 @@ FVector ALabHeistState::MuseumCentre()
 
 void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
 {
-	// a police Touran drives up the street to the door, stops, and its crew gets out. The street runs square to the
+	// a police car drives up the street to the door, stops, and its crew gets out. The street runs square to the
 	// door: walk along it both ways in 5 m steps (ground within 80 cm, no wall) and come from the longer side, up to 100 m
 	++PoliceCars;
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
@@ -1048,7 +1116,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	}
 	Algo::Reverse(Best);
 	const float Run = (Best.Num() - 1) * 500.f;
-	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f,
+	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie"),
 		FTransform((Best[1] - Best[0]).GetSafeNormal2D().Rotation(), Best[0] + FVector(0.f, 0.f, 60.f))) : nullptr;
 	if (!Car)
 	{

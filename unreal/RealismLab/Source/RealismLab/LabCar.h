@@ -9,6 +9,20 @@
 #include "LabEngineSound.h"
 #include "LabCar.generated.h"
 
+/** What differs per model (cm, kg, kW). One table, LabCar.cpp; a model without a row cannot be driven. */
+struct FLabCarSpec
+{
+	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r (where they differ: _rear_l, _rear_r) and, parked, _full
+	float Front, Rear, Third;               // the axles from the middle (assets/life/cars/<Name>/car.json, city_sample_maten.json); Third 0 = two axles
+	float Half, HalfRear, Radius, RadiusRear;      // half the track and the wheel, in front and behind
+	float MassKg, PowerKw, TopKmh, MaxG;    // MaxG: the hardest it pulls away, in g
+	int32 Drive;                            // 0 front wheels, 1 rear, 2 all four
+	bool bDiesel;
+	float Pitch;                            // of the engine sound: a small engine sounds higher, a big one lower
+	const TCHAR* En;
+	const TCHAR* Nl;
+};
+
 UCLASS()
 class REALISMLAB_API ALabCar : public APawn
 {
@@ -21,7 +35,7 @@ public:
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> BodyMesh;
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMesh;
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMeshR;
-	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right. */
+	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right (and the third axle). Their height is the wheel's radius. */
 	UPROPERTY(ReplicatedUsing = OnRep_Model, EditAnywhere, BlueprintReadWrite, Category = "Car") TArray<FVector> WheelAt;
 	UPROPERTY(Replicated, EditAnywhere, Category = "Car") float WheelRadius = 32.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float MassKg = 1450.f;
@@ -37,37 +51,66 @@ public:
 	bool HasSeat() const { return Driver && !bFlooded && Riders.Num() < 3; }
 	/** A player has driven it (it can become the getaway car). */
 	bool WasDriven() const { return bWasDriven; }
-	/** vlucht_octavia, kever ...: from the name of its body mesh (SM_<model>_body). */
+	/** sedan, politie ...: from the name of its body mesh (SM_<model>_body). */
 	FName GetModel() const;
 	/** It went into the water: engine, lights and siren dead, nobody gets in any more. */
 	bool IsFlooded() const { return bFlooded; }
 	/** Builds the components from BodyMesh/WheelMesh/WheelAt (call after setting them on a spawned car). */
 	void Build();
-	/** Server: a car of model /Game/Life/CarsLean/<Name> (hubs from assets/life/cars/<Name>/car.json). */
-	static ALabCar* SpawnModel(UWorld* World, const FString& Name, float FrontX, float RearX, float HalfTrack, float Radius, const FTransform& T);
+	static const FLabCarSpec* Spec(const FString& Model);
+	/** Server: a car of one of the models; InPlaceOf = the parked or driving scenery it takes over (see Take). */
+	static ALabCar* SpawnModel(UWorld* World, const FString& Name, const FTransform& T, AActor* InPlaceOf = nullptr);
+	/** Rafi 28-12, "elke auto in de game rijdbaar": the parked cars and the traffic are plain meshes. The one within reach of At
+	 *  (cm from its box), and, on the server, the real car that takes its place: same model, same paint. */
+	// fits the soft dark patch to a car's box; returns where it lies, in the car's own frame
+	static FTransform FitBlob(class UDecalComponent* Patch, const FBox& Box, float Ground);
+	static AActor* SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing);
+	static ALabCar* Take(AActor* Scenery);
 	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
 	void DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived);
 	/** Server: the blue lights of a police car; the siren sounds with them while it drives itself (until a player gets in). */
+	void ShowLights();
 	void SetBlueLights(bool bOn);
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnConstruction(const FTransform& T) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void OnRep_ReplicatedMovement() override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	UPROPERTY(VisibleAnywhere) TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class USpringArmComponent> Arm;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<class UCameraComponent> Cam;
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Glass;      // SM_<model>_glass, if the model has one
+	UPROPERTY() TObjectPtr<class UDecalComponent> Blob;      // soft dark patch on the street under the car
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Lamps;
 	UPROPERTY() TMap<TObjectPtr<class UMaterialInstanceDynamic>, float> Lenses;      // and how bright each glows
-	void ShowLights();
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BlueBar;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
 	FLabEngineSound Engine;
+	UPROPERTY() TObjectPtr<class UAudioComponent> Tyres;
+	UPROPERTY(Replicated) float Skid = 0.f;       // 0..1: how much the tyres slide, for their squeal
+	float TyreLoud = 0.f;
+	double EngineFrom = 0.0;                      // it turns over first
+	void Play(const TCHAR* Sound, float Delay);
 	UPROPERTY(Replicated) bool bWasDriven = false;
+	/** The scenery it replaced, by name: that stays hidden on every machine, also when its part of the world streams in again. */
+	UPROPERTY(ReplicatedUsing = OnRep_Was) FName Was;
+	UPROPERTY(ReplicatedUsing = OnRep_Model) TObjectPtr<class UMaterialInterface> Paint;      // none: the model's own
+	UPROPERTY(ReplicatedUsing = OnRep_Model) TArray<float> Look;      // custom primitive data of the City Sample cars: 0 = paint, 8 = number plate (autos_ombouwen.py)
+	UFUNCTION() void OnRep_Was() { HideWas(nullptr); }
+	void HideWas(class ULevel* Only);
+	void OnLevelAdded(class ULevel* Level, UWorld* World);
+	FDelegateHandle LevelHandle;
+	const FLabCarSpec* Own = nullptr;             // its row in the table
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Tails;      // those of Lenses that are brake lights too
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> CityLamps;      // the lamps of the City Sample cars: one material, a switch per kind
+	UPROPERTY(ReplicatedUsing = OnRep_Braking) bool bBraking = false;
+	UFUNCTION() void OnRep_Braking() { ShowLights(); }
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bSelfDriving = false;
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bFlooded = false;

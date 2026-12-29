@@ -236,6 +236,11 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
+		if (A->IsHidden())      // a player took it (ALabCar::Take)
+		{
+			C.Engine.Update(A->GetStaticMeshComponent(), FString(), false, 0.f, 0.f, DeltaTime);
+			continue;
+		}
 		// where the car is on ITS clock: the sequence has already moved the actor to where it would be without braking
 		FTransform T = A->GetActorTransform();
 		EvalTransform(S, TickResolution, C.Clock, T);
@@ -323,7 +328,7 @@ void ULabTrafficSubsystem::Tick(float DeltaTime)
 	for (FCar& C : Cars)
 	{
 		AStaticMeshActor* A = C.Actor.Get();
-		if (!A)
+		if (!A || A->IsHidden())
 		{
 			continue;
 		}

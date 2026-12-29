@@ -1,0 +1,6472 @@
+{
+ "vehicle01_Van": {
+  "parts": {
+   "SM_All_Trans_vehVan_vehicle01": {
+    "min": [
+     -239.2,
+     -88.9,
+     34.9
+    ],
+    "max": [
+     227.3,
+     88.9,
+     177.0
+    ],
+    "tris": [
+     21998,
+     9218,
+     5034,
+     101,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_15"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_18"
+     ],
+     [
+      "veh_window",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_12"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_19"
+     ],
+     [
+      "veh_glass",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_16"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_17"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_20"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_23"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehVan_vehicle01": {
+    "min": [
+     129.8,
+     -81.6,
+     24.7
+    ],
+    "max": [
+     171.9,
+     -59.5,
+     52.6
+    ],
+    "tris": [
+     632
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_1"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehVan_vehicle01": {
+    "min": [
+     129.8,
+     59.5,
+     24.7
+    ],
+    "max": [
+     171.9,
+     81.6,
+     52.6
+    ],
+    "tris": [
+     632
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_caliper",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_1"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ]
+    ]
+   },
+   "SM_vehVan_vehicle01_LOD": {
+    "min": [
+     -241.9,
+     -110.9,
+     0.7
+    ],
+    "max": [
+     237.2,
+     110.9,
+     185.9
+    ],
+    "tris": [
+     1442638,
+     602692,
+     185446
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_1"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_2"
+     ],
+     [
+      "veh_light",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_3"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_4"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_5"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_6"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_7"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_8"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_9"
+     ],
+     [
+      "veh_interior",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_10"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_11"
+     ],
+     [
+      "veh_window",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_12"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_13"
+     ],
+     [
+      "veh_engine",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_14"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_15"
+     ],
+     [
+      "veh_glass",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_16"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_17"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_18"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_19"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_22"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_23"
+     ]
+    ]
+   },
+   "SM_vehVan_vehicle01_No_Wheel": {
+    "min": [
+     -241.9,
+     -110.9,
+     17.8
+    ],
+    "max": [
+     237.2,
+     110.9,
+     185.9
+    ],
+    "tris": [
+     25504
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_6"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_8"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_7"
+     ],
+     [
+      "veh_light",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_3"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_11"
+     ],
+     [
+      "veh_interior",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_10"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_9"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_4"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_5"
+     ],
+     [
+      "veh_engine",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_14"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_13"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehVan_vehicle01": {
+    "min": [
+     116.7,
+     -91.1,
+     0.7
+    ],
+    "max": [
+     187.2,
+     -65.5,
+     71.2
+    ],
+    "tris": [
+     2337
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_rim",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_22"
+     ]
+    ],
+    "hub": [
+     151.95,
+     -78.3,
+     35.95
+    ]
+   },
+   "SM_Wheel_Front_R_vehVan_vehicle01": {
+    "min": [
+     116.7,
+     65.5,
+     0.7
+    ],
+    "max": [
+     187.2,
+     91.1,
+     71.2
+    ],
+    "tris": [
+     2341
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_rim",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_22"
+     ]
+    ],
+    "hub": [
+     151.95,
+     78.3,
+     35.95
+    ]
+   },
+   "SM_Wheel_Rear_L_vehVan_vehicle01": {
+    "min": [
+     -182.8,
+     -91.1,
+     0.7
+    ],
+    "max": [
+     -112.3,
+     -65.5,
+     71.2
+    ],
+    "tris": [
+     2870
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_rim",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_22"
+     ]
+    ],
+    "hub": [
+     -147.55,
+     -78.3,
+     35.95
+    ]
+   },
+   "SM_Wheel_Rear_R_vehVan_vehicle01": {
+    "min": [
+     -182.8,
+     65.5,
+     0.7
+    ],
+    "max": [
+     -112.3,
+     91.1,
+     71.2
+    ],
+    "tris": [
+     2401
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_0"
+     ],
+     [
+      "veh_rim",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle01_Van/Material/MI/MI_vehVan_vehicle01_22"
+     ]
+    ],
+    "hub": [
+     -147.55,
+     78.3,
+     35.95
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    152.0,
+    -64.9,
+    35.8
+   ],
+   "wheel_front_l": [
+    151.9,
+    -77.6,
+    36.0
+   ],
+   "wheel_front_turn_r": [
+    152.0,
+    64.9,
+    35.8
+   ],
+   "wheel_front_r": [
+    151.9,
+    77.6,
+    36.0
+   ],
+   "wheel_rear_l": [
+    -147.5,
+    -77.6,
+    36.0
+   ],
+   "wheel_rear_no_spin_l": [
+    -147.5,
+    -77.6,
+    36.0
+   ],
+   "wheel_rear_r": [
+    -147.5,
+    77.6,
+    36.0
+   ],
+   "wheel_rear_no_spin_r": [
+    -147.5,
+    77.6,
+    36.0
+   ]
+  },
+  "min": [
+   -241.9,
+   -110.9,
+   0.7
+  ],
+  "max": [
+   237.2,
+   110.9,
+   185.9
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle02_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle02": {
+    "min": [
+     -234.5,
+     -85.0,
+     57.2
+    ],
+    "max": [
+     226.9,
+     85.0,
+     166.2
+    ],
+    "tris": [
+     19002,
+     4065,
+     2814,
+     64,
+     61
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_window",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_3"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_1"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_5"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_19"
+     ],
+     [
+      "veh_glass",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_4"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_0"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_6"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle02": {
+    "min": [
+     115.3,
+     -81.5,
+     24.4
+    ],
+    "max": [
+     157.2,
+     -59.5,
+     52.3
+    ],
+    "tris": [
+     488
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_9"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_17"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle02": {
+    "min": [
+     115.3,
+     59.5,
+     24.4
+    ],
+    "max": [
+     157.2,
+     81.5,
+     52.3
+    ],
+    "tris": [
+     488
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_caliper",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_17"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_9"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle02_LOD": {
+    "min": [
+     -241.9,
+     -105.5,
+     0.4
+    ],
+    "max": [
+     237.0,
+     105.5,
+     175.5
+    ],
+    "tris": [
+     1334802,
+     260403,
+     70135
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_red_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_0"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_1"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_2"
+     ],
+     [
+      "veh_window",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_3"
+     ],
+     [
+      "veh_glass",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_4"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_5"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_6"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_7"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_8"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_9"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_10"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_11"
+     ],
+     [
+      "veh_interior",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_12"
+     ],
+     [
+      "veh_engine",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_13"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_14"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_15"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_16"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_17"
+     ],
+     [
+      "veh_light",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_18"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_19"
+     ],
+     [
+      "veh_rim",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_21"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle02_No_Wheel": {
+    "min": [
+     -241.9,
+     -105.5,
+     18.1
+    ],
+    "max": [
+     237.0,
+     105.5,
+     175.5
+    ],
+    "tris": [
+     24495
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_9"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_15"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_16"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_11"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_10"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_14"
+     ],
+     [
+      "veh_interior",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_12"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_2"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_8"
+     ],
+     [
+      "veh_glass",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_14"
+     ],
+     [
+      "veh_engine",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_13"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_7"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_18"
+     ],
+     [
+      "veh_light",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_18"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle02": {
+    "min": [
+     102.0,
+     -91.2,
+     0.4
+    ],
+    "max": [
+     172.5,
+     -65.5,
+     71.0
+    ],
+    "tris": [
+     3146
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_21"
+     ]
+    ],
+    "hub": [
+     137.25,
+     -78.35,
+     35.7
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle02": {
+    "min": [
+     101.9,
+     65.5,
+     0.4
+    ],
+    "max": [
+     172.5,
+     91.2,
+     71.0
+    ],
+    "tris": [
+     2775
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_21"
+     ]
+    ],
+    "hub": [
+     137.2,
+     78.35,
+     35.7
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle02": {
+    "min": [
+     -179.1,
+     -96.6,
+     0.4
+    ],
+    "max": [
+     -108.6,
+     -70.8,
+     71.0
+    ],
+    "tris": [
+     2682
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_21"
+     ]
+    ],
+    "hub": [
+     -143.85,
+     -83.69999999999999,
+     35.7
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle02": {
+    "min": [
+     -179.1,
+     70.8,
+     0.4
+    ],
+    "max": [
+     -108.6,
+     96.6,
+     71.0
+    ],
+    "tris": [
+     3115
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle02_Car/Material/MI/MI_vehCar_vehicle02_21"
+     ]
+    ],
+    "hub": [
+     -143.85,
+     83.69999999999999,
+     35.7
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_rear_l": [
+    -143.8,
+    -82.9,
+    35.7
+   ],
+   "wheel_rear_no_spin_l": [
+    -143.8,
+    -82.9,
+    35.7
+   ],
+   "wheel_rear_r": [
+    -143.8,
+    82.9,
+    35.7
+   ],
+   "wheel_rear_no_spin_r": [
+    -143.8,
+    82.9,
+    35.7
+   ],
+   "wheel_front_turn_l": [
+    137.2,
+    -64.9,
+    35.7
+   ],
+   "wheel_front_l": [
+    137.2,
+    -77.6,
+    35.7
+   ],
+   "wheel_front_turn_r": [
+    137.2,
+    64.9,
+    35.7
+   ],
+   "wheel_front_r": [
+    137.2,
+    77.6,
+    35.7
+   ]
+  },
+  "min": [
+   -241.9,
+   -105.5,
+   0.4
+  ],
+  "max": [
+   237.0,
+   105.5,
+   175.5
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle03_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle03": {
+    "min": [
+     -268.5,
+     -89.0,
+     59.1
+    ],
+    "max": [
+     243.5,
+     89.0,
+     144.8
+    ],
+    "tris": [
+     8652,
+     2924,
+     2250,
+     224,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_0"
+     ],
+     [
+      "veh_window",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_8"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_2"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_6"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_3"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_1"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_5"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_4"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle03": {
+    "min": [
+     130.0,
+     -81.6,
+     22.3
+    ],
+    "max": [
+     171.9,
+     -59.6,
+     50.1
+    ],
+    "tris": [
+     802
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_17"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle03": {
+    "min": [
+     130.0,
+     59.7,
+     22.3
+    ],
+    "max": [
+     171.8,
+     81.6,
+     50.1
+    ],
+    "tris": [
+     798
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_17"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle03_LOD": {
+    "min": [
+     -284.3,
+     -109.4,
+     -1.7
+    ],
+    "max": [
+     255.7,
+     109.4,
+     152.3
+    ],
+    "tris": [
+     1508560,
+     297559,
+     91179
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_0"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_1"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_2"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_3"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_4"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_5"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_6"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_7"
+     ],
+     [
+      "veh_window",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_8"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_9"
+     ],
+     [
+      "veh_rim",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_10"
+     ],
+     [
+      "veh_tire",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_11"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_12"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_13"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_14"
+     ],
+     [
+      "veh_light",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_15"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_16"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_17"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_18"
+     ],
+     [
+      "veh_interior",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_19"
+     ],
+     [
+      "veh_engine",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_20"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_21"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle03_No_Wheel": {
+    "min": [
+     -284.3,
+     -109.4,
+     14.7
+    ],
+    "max": [
+     255.7,
+     109.4,
+     152.3
+    ],
+    "tris": [
+     23525
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_17"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_13"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_12"
+     ],
+     [
+      "veh_light",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_15"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_14"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_16"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_18"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_7"
+     ],
+     [
+      "veh_interior",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_19"
+     ],
+     [
+      "veh_engine",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_20"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_21"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle03": {
+    "min": [
+     116.7,
+     -89.9,
+     -1.7
+    ],
+    "max": [
+     187.2,
+     -65.3,
+     68.8
+    ],
+    "tris": [
+     4647
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_10"
+     ],
+     [
+      "veh_tire",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_11"
+     ]
+    ],
+    "hub": [
+     151.95,
+     -77.6,
+     33.55
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle03": {
+    "min": [
+     116.7,
+     65.3,
+     -1.7
+    ],
+    "max": [
+     187.2,
+     89.9,
+     68.8
+    ],
+    "tris": [
+     4703
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_10"
+     ],
+     [
+      "veh_tire",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_11"
+     ]
+    ],
+    "hub": [
+     151.95,
+     77.6,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle03": {
+    "min": [
+     -180.7,
+     -96.5,
+     -1.7
+    ],
+    "max": [
+     -110.2,
+     -71.8,
+     68.8
+    ],
+    "tris": [
+     4726
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_11"
+     ],
+     [
+      "veh_rim",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_10"
+     ]
+    ],
+    "hub": [
+     -145.45,
+     -84.15,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle03": {
+    "min": [
+     -180.7,
+     71.8,
+     -1.7
+    ],
+    "max": [
+     -110.2,
+     96.5,
+     68.8
+    ],
+    "tris": [
+     4756
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_10"
+     ],
+     [
+      "veh_tire",
+      "/vehicle03_Car/Material/MI/MI_vehCar_vehicle03_11"
+     ],
+     [
+      "veh_undercar",
+      "/Engine/EngineMaterials/WorldGridMaterial"
+     ]
+    ],
+    "hub": [
+     -145.45,
+     84.15,
+     33.55
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    152.0,
+    -77.6,
+    33.6
+   ],
+   "wheel_front_l": [
+    152.0,
+    -77.6,
+    33.6
+   ],
+   "wheel_front_turn_r": [
+    152.0,
+    77.6,
+    33.6
+   ],
+   "wheel_front_r": [
+    152.0,
+    77.6,
+    33.6
+   ],
+   "wheel_rear_l": [
+    -145.4,
+    -84.1,
+    33.6
+   ],
+   "wheel_rear_no_spin_l": [
+    -145.4,
+    -84.1,
+    33.6
+   ],
+   "wheel_rear_r": [
+    -145.4,
+    84.1,
+    33.6
+   ],
+   "wheel_rear_no_spin_r": [
+    -145.4,
+    84.1,
+    33.6
+   ]
+  },
+  "min": [
+   -284.3,
+   -109.4,
+   -1.7
+  ],
+  "max": [
+   255.7,
+   109.4,
+   152.3
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle04_Truck": {
+  "parts": {
+   "SM_All_Trans_vehTruck_vehicle04": {
+    "min": [
+     -291.8,
+     -87.6,
+     84.2
+    ],
+    "max": [
+     239.6,
+     87.6,
+     173.5
+    ],
+    "tris": [
+     9904,
+     2540,
+     1892,
+     114,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_windshield",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_21"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_20"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_17"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_19"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_16"
+     ],
+     [
+      "veh_window",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_10"
+     ],
+     [
+      "veh_glass",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_11"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_18"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle04_LOD": {
+    "min": [
+     -300.1,
+     -119.9,
+     0.2
+    ],
+    "max": [
+     255.4,
+     119.9,
+     183.8
+    ],
+    "tris": [
+     1387376
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_0"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_1"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_2"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_3"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_4"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_5"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_6"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_7"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_8"
+     ],
+     [
+      "veh_interior",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_9"
+     ],
+     [
+      "veh_window",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_10"
+     ],
+     [
+      "veh_glass",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_11"
+     ],
+     [
+      "veh_engine",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_12"
+     ],
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ],
+     [
+      "veh_light",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_15"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_16"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_17"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_18"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_19"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_20"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_21"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle04_No_Wheel": {
+    "min": [
+     -300.1,
+     -119.9,
+     22.8
+    ],
+    "max": [
+     255.4,
+     119.9,
+     183.8
+    ],
+    "tris": [
+     25804
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_0"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_1"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_7"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_3"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_4"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_5"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_6"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_2"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_8"
+     ],
+     [
+      "veh_interior",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_9"
+     ],
+     [
+      "veh_engine",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_12"
+     ],
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ],
+     [
+      "veh_light",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_15"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehTruck_vehicle04": {
+    "min": [
+     122.9,
+     -94.1,
+     0.2
+    ],
+    "max": [
+     201.5,
+     -65.1,
+     78.9
+    ],
+    "tris": [
+     3256
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ]
+    ],
+    "hub": [
+     162.2,
+     -79.6,
+     39.550000000000004
+    ]
+   },
+   "SM_Wheel_Front_R_vehTruck_vehicle04": {
+    "min": [
+     122.9,
+     65.1,
+     0.2
+    ],
+    "max": [
+     201.5,
+     94.1,
+     78.9
+    ],
+    "tris": [
+     3281
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ],
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ]
+    ],
+    "hub": [
+     162.2,
+     79.6,
+     39.550000000000004
+    ]
+   },
+   "SM_Wheel_Rear_L_vehTruck_vehicle04": {
+    "min": [
+     -220.1,
+     -94.1,
+     0.2
+    ],
+    "max": [
+     -141.4,
+     -65.1,
+     78.9
+    ],
+    "tris": [
+     3344
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ]
+    ],
+    "hub": [
+     -180.75,
+     -79.6,
+     39.550000000000004
+    ]
+   },
+   "SM_Wheel_Rear_R_vehTruck_vehicle04": {
+    "min": [
+     -220.1,
+     65.1,
+     0.2
+    ],
+    "max": [
+     -141.4,
+     94.1,
+     78.9
+    ],
+    "tris": [
+     3281
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle04_Truck/Material/MI/MI_vehTruck_vehicle04_14"
+     ]
+    ],
+    "hub": [
+     -180.75,
+     79.6,
+     39.550000000000004
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    162.2,
+    -61.0,
+    39.5
+   ],
+   "wheel_front_l": [
+    162.2,
+    -64.7,
+    39.6
+   ],
+   "wheel_front_turn_r": [
+    162.2,
+    61.0,
+    39.5
+   ],
+   "wheel_front_r": [
+    162.2,
+    64.7,
+    39.6
+   ],
+   "wheel_rear_l": [
+    -180.8,
+    -79.6,
+    39.6
+   ],
+   "wheel_rear_no_spin_l": [
+    -180.8,
+    -79.6,
+    39.6
+   ],
+   "wheel_rear_r": [
+    -180.8,
+    79.6,
+    39.6
+   ],
+   "wheel_rear_no_spin_r": [
+    -180.8,
+    79.6,
+    39.6
+   ]
+  },
+  "min": [
+   -300.1,
+   -119.9,
+   0.2
+  ],
+  "max": [
+   255.4,
+   119.9,
+   183.8
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle05_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle05": {
+    "min": [
+     -213.1,
+     -81.8,
+     54.0
+    ],
+    "max": [
+     224.4,
+     81.8,
+     166.8
+    ],
+    "tris": [
+     27692,
+     6840,
+     3884,
+     389,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "pasted__veh_window",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_2"
+     ],
+     [
+      "veh_window",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_2"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_4"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_5"
+     ],
+     [
+      "veh_glass",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_3"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_7"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_6"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_1"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_0"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle05": {
+    "min": [
+     127.7,
+     -74.6,
+     19.1
+    ],
+    "max": [
+     163.5,
+     -52.0,
+     52.8
+    ],
+    "tris": [
+     1170
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle05": {
+    "min": [
+     127.7,
+     52.0,
+     19.1
+    ],
+    "max": [
+     163.5,
+     74.6,
+     52.8
+    ],
+    "tris": [
+     1158
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle05_LOD": {
+    "min": [
+     -222.1,
+     -101.1,
+     0.2
+    ],
+    "max": [
+     230.3,
+     101.1,
+     170.4
+    ],
+    "tris": [
+     1743842,
+     439353,
+     135402
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_windshield",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_0"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_1"
+     ],
+     [
+      "veh_window",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_2"
+     ],
+     [
+      "veh_glass",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_3"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_4"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_5"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_6"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_7"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_8"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_9"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_10"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_11"
+     ],
+     [
+      "veh_interior",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_12"
+     ],
+     [
+      "veh_rim",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_14"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_15"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_16"
+     ],
+     [
+      "veh_light",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_17"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_engine",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_19"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_20"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_21"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle05_No_Wheel": {
+    "min": [
+     -222.1,
+     -101.1,
+     19.1
+    ],
+    "max": [
+     230.3,
+     101.1,
+     170.4
+    ],
+    "tris": [
+     22057
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_8"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_9"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_21"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_15"
+     ],
+     [
+      "veh_interior",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_12"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_10"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_20"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_11"
+     ],
+     [
+      "veh_engine",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_19"
+     ],
+     [
+      "veh_light",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_17"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle05": {
+    "min": [
+     114.4,
+     -83.3,
+     0.2
+    ],
+    "max": [
+     184.9,
+     -58.5,
+     70.7
+    ],
+    "tris": [
+     2541
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_tire",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_14"
+     ],
+     [
+      "veh_rim",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_13"
+     ]
+    ],
+    "hub": [
+     149.65,
+     -70.9,
+     35.45
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle05": {
+    "min": [
+     114.4,
+     58.5,
+     0.2
+    ],
+    "max": [
+     184.9,
+     83.3,
+     70.7
+    ],
+    "tris": [
+     2570
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_tire",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_14"
+     ],
+     [
+      "veh_rim",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_13"
+     ]
+    ],
+    "hub": [
+     149.65,
+     70.9,
+     35.45
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle05": {
+    "min": [
+     -166.9,
+     -83.3,
+     0.2
+    ],
+    "max": [
+     -96.4,
+     -52.0,
+     70.7
+    ],
+    "tris": [
+     3274
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_14"
+     ],
+     [
+      "veh_rim",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_13"
+     ]
+    ],
+    "hub": [
+     -131.65,
+     -67.65,
+     35.45
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle05": {
+    "min": [
+     -166.9,
+     52.0,
+     0.2
+    ],
+    "max": [
+     -96.4,
+     83.3,
+     70.7
+    ],
+    "tris": [
+     2784
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_22"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_18"
+     ],
+     [
+      "veh_rim",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle05_Car/Material/MI/MI_vehCar_vehicle05_13"
+     ]
+    ],
+    "hub": [
+     -131.65,
+     67.65,
+     35.45
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    149.6,
+    -61.4,
+    35.4
+   ],
+   "wheel_front_l": [
+    149.6,
+    -70.6,
+    35.4
+   ],
+   "wheel_front_turn_r": [
+    149.6,
+    61.4,
+    35.4
+   ],
+   "wheel_front_r": [
+    149.6,
+    70.6,
+    35.4
+   ],
+   "wheel_rear_l": [
+    -131.7,
+    -70.6,
+    35.4
+   ],
+   "wheel_rear_no_spin_l": [
+    -131.7,
+    -70.6,
+    35.4
+   ],
+   "wheel_rear_r": [
+    -131.7,
+    70.6,
+    35.4
+   ],
+   "wheel_rear_no_spin_r": [
+    -131.7,
+    70.6,
+    35.4
+   ]
+  },
+  "min": [
+   -222.1,
+   -101.1,
+   0.2
+  ],
+  "max": [
+   230.3,
+   101.1,
+   170.4
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle06_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle06": {
+    "min": [
+     -211.8,
+     -87.4,
+     26.5
+    ],
+    "max": [
+     208.0,
+     87.4,
+     127.3
+    ],
+    "tris": [
+     19029,
+     4039,
+     2274,
+     227,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_0"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_1"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_5"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_3"
+     ],
+     [
+      "veh_window",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_4"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_22"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_6"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_2"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle06": {
+    "min": [
+     105.2,
+     -80.7,
+     22.6
+    ],
+    "max": [
+     141.4,
+     -53.9,
+     52.5
+    ],
+    "tris": [
+     1388
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_caliper",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_18"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle06": {
+    "min": [
+     105.2,
+     53.9,
+     22.6
+    ],
+    "max": [
+     141.4,
+     80.7,
+     52.5
+    ],
+    "tris": [
+     1432
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_caliper",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_18"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle06_LOD": {
+    "min": [
+     -215.7,
+     -94.1,
+     0.0
+    ],
+    "max": [
+     221.0,
+     94.1,
+     137.6
+    ],
+    "tris": [
+     1515020
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_0"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_1"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_2"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_3"
+     ],
+     [
+      "veh_window",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_4"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_5"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_6"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_7"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_engine",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_9"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_10"
+     ],
+     [
+      "veh_interior",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_11"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_12"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_13"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_14"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_15"
+     ],
+     [
+      "veh_light",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_16"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_17"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_18"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_19"
+     ],
+     [
+      "veh_tire",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_20"
+     ],
+     [
+      "veh_rim",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_21"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_22"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle06_No_Wheel": {
+    "min": [
+     -215.7,
+     -94.1,
+     13.9
+    ],
+    "max": [
+     221.0,
+     94.1,
+     137.6
+    ],
+    "tris": [
+     21684
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_18"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_12"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_15"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_7"
+     ],
+     [
+      "veh_light",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_16"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_13"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_10"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_14"
+     ],
+     [
+      "veh_interior",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_11"
+     ],
+     [
+      "veh_engine",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_9"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_19"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle06": {
+    "min": [
+     89.7,
+     -86.6,
+     0.0
+    ],
+    "max": [
+     156.8,
+     -59.7,
+     67.1
+    ],
+    "tris": [
+     3682
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_rim",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_20"
+     ]
+    ],
+    "hub": [
+     123.25,
+     -73.15,
+     33.55
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle06": {
+    "min": [
+     89.7,
+     59.7,
+     0.0
+    ],
+    "max": [
+     156.8,
+     86.6,
+     67.1
+    ],
+    "tris": [
+     3667
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_rim",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_20"
+     ]
+    ],
+    "hub": [
+     123.25,
+     73.15,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle06": {
+    "min": [
+     -148.8,
+     -89.6,
+     0.0
+    ],
+    "max": [
+     -81.7,
+     -63.5,
+     67.1
+    ],
+    "tris": [
+     3477
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_rim",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_20"
+     ]
+    ],
+    "hub": [
+     -115.25,
+     -76.55,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle06": {
+    "min": [
+     -148.8,
+     63.5,
+     0.0
+    ],
+    "max": [
+     -81.7,
+     89.6,
+     67.1
+    ],
+    "tris": [
+     3434
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_8"
+     ],
+     [
+      "veh_rim",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle06_Car/Material/MI/MI_vehCar_vehicle06_20"
+     ]
+    ],
+    "hub": [
+     -115.25,
+     76.55,
+     33.55
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    123.3,
+    -59.3,
+    33.6
+   ],
+   "wheel_front_l": [
+    123.3,
+    -73.3,
+    33.6
+   ],
+   "wheel_front_turn_r": [
+    123.3,
+    59.3,
+    33.6
+   ],
+   "wheel_front_r": [
+    123.3,
+    73.3,
+    33.6
+   ],
+   "wheel_rear_l": [
+    -115.2,
+    -76.7,
+    33.6
+   ],
+   "wheel_rear_no_spin_l": [
+    -115.2,
+    -76.7,
+    33.6
+   ],
+   "wheel_rear_r": [
+    -115.2,
+    76.7,
+    33.6
+   ],
+   "wheel_rear_no_spin_r": [
+    -115.2,
+    76.7,
+    33.6
+   ]
+  },
+  "min": [
+   -215.7,
+   -94.1,
+   0.0
+  ],
+  "max": [
+   221.0,
+   94.1,
+   137.6
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle07_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle07": {
+    "min": [
+     -221.1,
+     -78.8,
+     55.7
+    ],
+    "max": [
+     196.3,
+     78.8,
+     135.8
+    ],
+    "tris": [
+     35510,
+     5226,
+     3060,
+     306,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_0"
+     ],
+     [
+      "veh_window",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_3"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_6"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_5"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_1"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_4"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_2"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_5"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle07": {
+    "min": [
+     131.7,
+     -79.1,
+     21.7
+    ],
+    "max": [
+     153.6,
+     -51.0,
+     44.7
+    ],
+    "tris": [
+     734
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_caliper",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_21"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle07": {
+    "min": [
+     129.9,
+     51.0,
+     21.7
+    ],
+    "max": [
+     153.6,
+     79.1,
+     44.7
+    ],
+    "tris": [
+     896
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_21"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle07_No_Wheel": {
+    "min": [
+     -228.9,
+     -103.0,
+     16.0
+    ],
+    "max": [
+     212.2,
+     103.0,
+     143.1
+    ],
+    "tris": [
+     22005
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ],
+     [
+      "veh_caliper",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_21"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_18"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_10"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_8"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_13"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_12"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_11"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_20"
+     ],
+     [
+      "veh_interior",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_14"
+     ],
+     [
+      "veh_engine",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_19"
+     ],
+     [
+      "veh_light",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_9"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle07": {
+    "min": [
+     105.5,
+     -83.6,
+     0.3
+    ],
+    "max": [
+     168.2,
+     -63.0,
+     63.0
+    ],
+    "tris": [
+     1883
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_17"
+     ],
+     [
+      "veh_rim",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_16"
+     ]
+    ],
+    "hub": [
+     136.85,
+     -73.3,
+     31.65
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle07": {
+    "min": [
+     105.5,
+     63.0,
+     0.3
+    ],
+    "max": [
+     168.2,
+     83.6,
+     63.0
+    ],
+    "tris": [
+     1862
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_16"
+     ],
+     [
+      "veh_tire",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_17"
+     ]
+    ],
+    "hub": [
+     136.85,
+     73.3,
+     31.65
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle07": {
+    "min": [
+     -166.9,
+     -83.6,
+     0.3
+    ],
+    "max": [
+     -104.2,
+     -63.0,
+     63.0
+    ],
+    "tris": [
+     1607
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_17"
+     ],
+     [
+      "veh_rim",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_16"
+     ]
+    ],
+    "hub": [
+     -135.55,
+     -73.3,
+     31.65
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle07": {
+    "min": [
+     -166.9,
+     63.0,
+     0.3
+    ],
+    "max": [
+     -104.2,
+     83.6,
+     63.0
+    ],
+    "tris": [
+     1982
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_17"
+     ],
+     [
+      "veh_rim",
+      "/vehicle07_Car/Material/MI/MI_vehCar_vehicle07_16"
+     ]
+    ],
+    "hub": [
+     -135.55,
+     73.3,
+     31.65
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    136.9,
+    -55.8,
+    31.6
+   ],
+   "wheel_front_l": [
+    136.9,
+    -73.1,
+    31.6
+   ],
+   "wheel_front_turn_r": [
+    136.9,
+    55.8,
+    31.6
+   ],
+   "wheel_front_r": [
+    136.9,
+    73.1,
+    31.6
+   ],
+   "wheel_rear_l": [
+    -135.6,
+    -73.1,
+    31.6
+   ],
+   "wheel_rear_no_spin_l": [
+    -135.6,
+    -73.1,
+    31.6
+   ],
+   "wheel_rear_r": [
+    -135.6,
+    73.1,
+    31.6
+   ],
+   "wheel_rear_no_spin_r": [
+    -135.6,
+    73.1,
+    31.6
+   ]
+  },
+  "min": [
+   -228.9,
+   -103.0,
+   0.3
+  ],
+  "max": [
+   212.2,
+   103.0,
+   143.1
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle08_Trailer": {
+  "parts": {
+   "SM_vehTruck_trailer01_LOD": {
+    "min": [
+     -1174.1,
+     -129.7,
+     -0.4
+    ],
+    "max": [
+     -56.4,
+     129.1,
+     399.6
+    ],
+    "tris": [
+     1017773
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_0"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_1"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_2"
+     ],
+     [
+      "veh_plastic_rough",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_3"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ],
+     [
+      "veh_paint",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_5"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_6"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_7"
+     ],
+     [
+      "veh_light",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_8"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_9"
+     ],
+     [
+      "veh_glass",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_10"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_11"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_12"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_13"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_14"
+     ],
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ]
+    ]
+   },
+   "SM_vehTruck_trailer01_No_Wheel": {
+    "min": [
+     -1174.1,
+     -129.7,
+     4.9
+    ],
+    "max": [
+     -56.4,
+     129.1,
+     399.6
+    ],
+    "tris": [
+     14566
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_0"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_1"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_2"
+     ],
+     [
+      "veh_paint",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_5"
+     ],
+     [
+      "veh_plastic_rough",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_3"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_6"
+     ],
+     [
+      "veh_light",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_8"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_7"
+     ]
+    ]
+   },
+   "SM_vehTruck_trailer01_Trans": {
+    "min": [
+     -1172.1,
+     -125.6,
+     52.9
+    ],
+    "max": [
+     -1154.2,
+     125.6,
+     99.1
+    ],
+    "tris": [
+     12188,
+     1218,
+     122,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_red",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_11"
+     ],
+     [
+      "veh_glass",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_10"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_9"
+     ],
+     [
+      "veh_bulb",
+      "/Material/MI/MI_Veh_Bulb"
+     ]
+    ]
+   },
+   "SM_Wheel_Axel1_L_vehTruck_trailer01": {
+    "min": [
+     -874.2,
+     -117.4,
+     -0.4
+    ],
+    "max": [
+     -784.6,
+     -50.8,
+     89.2
+    ],
+    "tris": [
+     5917
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -829.4000000000001,
+     -84.1,
+     44.4
+    ]
+   },
+   "SM_Wheel_Axel1_R_vehTruck_trailer01": {
+    "min": [
+     -874.2,
+     50.8,
+     -0.4
+    ],
+    "max": [
+     -784.6,
+     117.4,
+     89.2
+    ],
+    "tris": [
+     5847
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -829.4000000000001,
+     84.1,
+     44.4
+    ]
+   },
+   "SM_Wheel_Axel2_L_vehTruck_trailer01": {
+    "min": [
+     -992.1,
+     -117.4,
+     -0.1
+    ],
+    "max": [
+     -902.5,
+     -50.9,
+     89.6
+    ],
+    "tris": [
+     5967
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -947.3,
+     -84.15,
+     44.75
+    ]
+   },
+   "SM_Wheel_Axel2_R_vehTruck_trailer01": {
+    "min": [
+     -992.1,
+     50.9,
+     -0.1
+    ],
+    "max": [
+     -902.5,
+     117.4,
+     89.6
+    ],
+    "tris": [
+     5990
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -947.3,
+     84.15,
+     44.75
+    ]
+   },
+   "SM_Wheel_Axel3_L_vehTruck_trailer01": {
+    "min": [
+     -1109.9,
+     -117.4,
+     -0.1
+    ],
+    "max": [
+     -1020.2,
+     -50.9,
+     89.6
+    ],
+    "tris": [
+     6006
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -1065.0500000000002,
+     -84.15,
+     44.75
+    ]
+   },
+   "SM_Wheel_Axel3_R_vehTruck_trailer01": {
+    "min": [
+     -1109.9,
+     50.9,
+     -0.1
+    ],
+    "max": [
+     -1020.2,
+     117.4,
+     89.6
+    ],
+    "tris": [
+     5627
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_15"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Trailer/Material/MI/MI_vehTruck_trailer01_4"
+     ]
+    ],
+    "hub": [
+     -1065.0500000000002,
+     84.15,
+     44.75
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "frame": [
+    -163.4,
+    -0.2,
+    137.7
+   ],
+   "wheel_axel1_l": [
+    -829.4,
+    -86.0,
+    44.4
+   ],
+   "wheel_axel1_no_spin_l": [
+    -829.4,
+    -86.0,
+    44.4
+   ],
+   "wheel_axel1_r": [
+    -829.4,
+    86.0,
+    44.4
+   ],
+   "wheel_axel1_no_spin_r": [
+    -829.4,
+    86.0,
+    44.4
+   ],
+   "wheel_axel2_l": [
+    -947.3,
+    -86.1,
+    44.8
+   ],
+   "wheel_axel2_no_spin_l": [
+    -947.3,
+    -86.1,
+    44.8
+   ],
+   "wheel_axel2_r": [
+    -947.3,
+    86.1,
+    44.8
+   ],
+   "wheel_axel2_no_spin_r": [
+    -947.3,
+    86.1,
+    44.8
+   ],
+   "wheel_axel3_l": [
+    -1065.0,
+    -86.1,
+    44.8
+   ],
+   "wheel_axel3_no_spin_l": [
+    -1065.0,
+    -86.1,
+    44.8
+   ],
+   "wheel_axel3_r": [
+    -1065.0,
+    86.1,
+    44.8
+   ],
+   "wheel_axel3_no_spin_r": [
+    -1065.0,
+    86.1,
+    44.8
+   ]
+  },
+  "min": [
+   -1174.1,
+   -129.7,
+   -0.4
+  ],
+  "max": [
+   -56.4,
+   129.1,
+   399.6
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle08_Truck": {
+  "parts": {
+   "SM_All_Trans_vehTruck_vehicle08": {
+    "min": [
+     -296.7,
+     -125.4,
+     70.0
+    ],
+    "max": [
+     316.4,
+     125.4,
+     317.2
+    ],
+    "tris": [
+     45340,
+     10180,
+     3944,
+     395,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_6"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_2"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_1"
+     ],
+     [
+      "veh_glass",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_0"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_3"
+     ],
+     [
+      "veh_window",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_7"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_4"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_5"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle08_LOD": {
+    "min": [
+     -298.1,
+     -143.3,
+     0.7
+    ],
+    "max": [
+     341.3,
+     143.3,
+     405.4
+    ],
+    "tris": [
+     2066054,
+     403165,
+     129334
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_0"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_1"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_2"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_3"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_4"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_5"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_6"
+     ],
+     [
+      "veh_window",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_7"
+     ],
+     [
+      "veh_light",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_8"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_9"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_10"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_11"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_12"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_13"
+     ],
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ],
+     [
+      "veh_paint",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_16"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_17"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_18"
+     ],
+     [
+      "veh_plastic_textured",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_19"
+     ],
+     [
+      "veh_engine",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_20"
+     ],
+     [
+      "veh_interior",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_21"
+     ],
+     [
+      "veh_rubber_rough",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_22"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_23"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_24"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle08_No_Wheel": {
+    "min": [
+     -298.1,
+     -143.3,
+     6.0
+    ],
+    "max": [
+     341.3,
+     143.3,
+     405.4
+    ],
+    "tris": [
+     28961
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_metal_chrome",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_10"
+     ],
+     [
+      "veh_light",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_8"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_11"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_12"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_13"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_23"
+     ],
+     [
+      "veh_interior",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_21"
+     ],
+     [
+      "veh_engine",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_20"
+     ],
+     [
+      "veh_paint",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_16"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_17"
+     ],
+     [
+      "veh_rubber_rough",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_22"
+     ],
+     [
+      "veh_plastic_textured",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_19"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_18"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_24"
+     ]
+    ]
+   },
+   "SM_Wheel_Axel3_L_vehTruck_vehicle08": {
+    "min": [
+     -275.8,
+     -130.9,
+     0.7
+    ],
+    "max": [
+     -177.7,
+     -61.4,
+     98.8
+    ],
+    "tris": [
+     4198
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ]
+    ],
+    "hub": [
+     -226.75,
+     -96.15,
+     49.75
+    ]
+   },
+   "SM_Wheel_Axel3_R_vehTruck_vehicle08": {
+    "min": [
+     -275.8,
+     61.4,
+     0.7
+    ],
+    "max": [
+     -177.7,
+     130.9,
+     98.8
+    ],
+    "tris": [
+     4434
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ]
+    ],
+    "hub": [
+     -226.75,
+     96.15,
+     49.75
+    ]
+   },
+   "SM_Wheel_Front_L_vehTruck_vehicle08": {
+    "min": [
+     177.7,
+     -124.9,
+     0.7
+    ],
+    "max": [
+     285.0,
+     -86.0,
+     108.0
+    ],
+    "tris": [
+     5168
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ]
+    ],
+    "hub": [
+     231.35,
+     -105.45,
+     54.35
+    ]
+   },
+   "SM_Wheel_Front_R_vehTruck_vehicle08": {
+    "min": [
+     177.7,
+     86.0,
+     0.7
+    ],
+    "max": [
+     285.0,
+     124.9,
+     108.0
+    ],
+    "tris": [
+     5020
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ],
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ]
+    ],
+    "hub": [
+     231.35,
+     105.45,
+     54.35
+    ]
+   },
+   "SM_Wheel_Rear_L_vehTruck_vehicle08": {
+    "min": [
+     -144.5,
+     -130.9,
+     0.7
+    ],
+    "max": [
+     -46.4,
+     -61.4,
+     98.8
+    ],
+    "tris": [
+     4594
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ]
+    ],
+    "hub": [
+     -95.45,
+     -96.15,
+     49.75
+    ]
+   },
+   "SM_Wheel_Rear_R_vehTruck_vehicle08": {
+    "min": [
+     -144.5,
+     61.4,
+     0.7
+    ],
+    "max": [
+     -46.4,
+     130.9,
+     98.8
+    ],
+    "tris": [
+     4738
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle08_Truck/Material/MI/MI_vehTruck_vehicle08_15"
+     ]
+    ],
+    "hub": [
+     -95.45,
+     96.15,
+     49.75
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    231.4,
+    -104.6,
+    54.4
+   ],
+   "wheel_front_l": [
+    231.4,
+    -104.6,
+    54.4
+   ],
+   "wheel_front_turn_r": [
+    231.4,
+    104.6,
+    54.4
+   ],
+   "wheel_front_r": [
+    231.4,
+    104.6,
+    54.4
+   ],
+   "wheel_rear_l": [
+    -95.5,
+    -96.2,
+    49.8
+   ],
+   "wheel_rear_no_spin_l": [
+    -95.5,
+    -96.2,
+    49.8
+   ],
+   "wheel_rear_r": [
+    -95.5,
+    96.2,
+    49.8
+   ],
+   "wheel_rear_no_spin_r": [
+    -95.5,
+    96.2,
+    49.8
+   ],
+   "wheel_axel3_l": [
+    -226.7,
+    -96.2,
+    49.8
+   ],
+   "wheel_axel3_no_spin_l": [
+    -226.7,
+    -96.2,
+    49.8
+   ],
+   "wheel_axel3_r": [
+    -226.7,
+    96.2,
+    49.8
+   ],
+   "wheel_axel3_no_spin_r": [
+    -226.7,
+    96.2,
+    49.8
+   ]
+  },
+  "min": [
+   -298.1,
+   -143.3,
+   0.7
+  ],
+  "max": [
+   341.3,
+   143.3,
+   405.4
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle09_Van": {
+  "parts": {
+   "SM_All_Trans_vehVan_vehicle09": {
+    "min": [
+     -289.4,
+     -108.4,
+     50.2
+    ],
+    "max": [
+     308.5,
+     108.4,
+     246.2
+    ],
+    "tris": [
+     32800,
+     12642,
+     9160,
+     184,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_window",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_6"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_1"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_0"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_17"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_3"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_2"
+     ],
+     [
+      "veh_glass",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_5"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_4"
+     ]
+    ]
+   },
+   "SM_vehVan_vehicle09_LOD": {
+    "min": [
+     -319.6,
+     -127.4,
+     0.4
+    ],
+    "max": [
+     319.6,
+     127.4,
+     254.4
+    ],
+    "tris": [
+     1473244
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_0"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_1"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_2"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_3"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_4"
+     ],
+     [
+      "veh_glass",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_5"
+     ],
+     [
+      "veh_window",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_6"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_7"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_9"
+     ],
+     [
+      "veh_light",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_10"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_11"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_12"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_13"
+     ],
+     [
+      "veh_rim",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_15"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_16"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_17"
+     ],
+     [
+      "veh_engine",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_18"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_19"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_20"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_21"
+     ],
+     [
+      "veh_interior",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_22"
+     ]
+    ]
+   },
+   "SM_vehVan_vehicle09_No_Wheel": {
+    "min": [
+     -319.6,
+     -127.4,
+     19.5
+    ],
+    "max": [
+     319.6,
+     127.4,
+     254.4
+    ],
+    "tris": [
+     28223
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_light",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_10"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_9"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_7"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_11"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_13"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_12"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_16"
+     ],
+     [
+      "veh_engine",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_18"
+     ],
+     [
+      "veh_interior",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_22"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_20"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_21"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_19"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehVan_vehicle09": {
+    "min": [
+     194.8,
+     -110.7,
+     0.4
+    ],
+    "max": [
+     269.6,
+     -81.2,
+     75.1
+    ],
+    "tris": [
+     3816
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_15"
+     ],
+     [
+      "veh_rim",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_14"
+     ]
+    ],
+    "hub": [
+     232.20000000000002,
+     -95.95,
+     37.75
+    ]
+   },
+   "SM_Wheel_Front_R_vehVan_vehicle09": {
+    "min": [
+     194.8,
+     81.2,
+     0.4
+    ],
+    "max": [
+     269.6,
+     110.7,
+     75.1
+    ],
+    "tris": [
+     3856
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_15"
+     ],
+     [
+      "veh_rim",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_14"
+     ]
+    ],
+    "hub": [
+     232.20000000000002,
+     95.95,
+     37.75
+    ]
+   },
+   "SM_Wheel_Rear_L_vehVan_vehicle09": {
+    "min": [
+     -175.8,
+     -110.7,
+     0.4
+    ],
+    "max": [
+     -101.0,
+     -81.2,
+     75.1
+    ],
+    "tris": [
+     3726
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_15"
+     ],
+     [
+      "veh_rim",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_14"
+     ]
+    ],
+    "hub": [
+     -138.4,
+     -95.95,
+     37.75
+    ]
+   },
+   "SM_Wheel_Rear_R_vehVan_vehicle09": {
+    "min": [
+     -175.8,
+     81.2,
+     0.4
+    ],
+    "max": [
+     -101.0,
+     110.7,
+     75.1
+    ],
+    "tris": [
+     3672
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_14"
+     ],
+     [
+      "veh_tire",
+      "/vehicle09_Van/Material/MI/MI_vehVan_vehicle09_15"
+     ]
+    ],
+    "hub": [
+     -138.4,
+     95.95,
+     37.75
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    232.2,
+    -92.7,
+    37.8
+   ],
+   "wheel_front_l": [
+    232.2,
+    -92.7,
+    37.8
+   ],
+   "wheel_front_turn_r": [
+    232.2,
+    92.7,
+    37.8
+   ],
+   "wheel_front_r": [
+    232.2,
+    92.7,
+    37.8
+   ],
+   "wheel_rear_l": [
+    -138.4,
+    -92.7,
+    37.8
+   ],
+   "wheel_rear_no_spin_l": [
+    -138.4,
+    -92.7,
+    37.8
+   ],
+   "wheel_rear_r": [
+    -138.4,
+    92.7,
+    37.8
+   ],
+   "wheel_rear_no_spin_r": [
+    -138.4,
+    92.7,
+    37.8
+   ]
+  },
+  "min": [
+   -319.6,
+   -127.4,
+   0.4
+  ],
+  "max": [
+   319.6,
+   127.4,
+   254.4
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle10_Bus": {
+  "parts": {
+   "SM_vehBus_vehicle10_LOD": {
+    "min": [
+     -566.9,
+     -156.9,
+     0.2
+    ],
+    "max": [
+     566.5,
+     156.9,
+     304.7
+    ],
+    "tris": [
+     2201527,
+     433702,
+     153143
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_0"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_1"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_2"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_3"
+     ],
+     [
+      "veh_light",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_4"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_5"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_6"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_7"
+     ],
+     [
+      "veh_interior",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_8"
+     ],
+     [
+      "veh_sign",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_9"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_10"
+     ],
+     [
+      "veh_engine",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_11"
+     ],
+     [
+      "veh_rim",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_12"
+     ],
+     [
+      "veh_tire",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_13"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_14"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_15"
+     ],
+     [
+      "veh_window",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_16"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_17"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_18"
+     ],
+     [
+      "veh_glass",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_19"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_20"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_21"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_22"
+     ]
+    ]
+   },
+   "SM_vehBus_vehicle10_No_Wheel": {
+    "min": [
+     -566.9,
+     -156.9,
+     14.2
+    ],
+    "max": [
+     566.5,
+     156.9,
+     304.7
+    ],
+    "tris": [
+     40954
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_metal_steel",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_1"
+     ],
+     [
+      "veh_light",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_4"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_7"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_6"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_2"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_14"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_3"
+     ],
+     [
+      "veh_sign",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_9"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_5"
+     ],
+     [
+      "veh_interior",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_8"
+     ],
+     [
+      "veh_engine",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_11"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_0"
+     ],
+     [
+      "Default_Material",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_14"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_10"
+     ]
+    ]
+   },
+   "SM_vehBus_vehicle10_Trans": {
+    "min": [
+     -561.0,
+     -136.3,
+     24.8
+    ],
+    "max": [
+     550.8,
+     136.3,
+     266.8
+    ],
+    "tris": [
+     9872,
+     7586,
+     4692,
+     470,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_window",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_16"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_18"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_17"
+     ],
+     [
+      "veh_glass",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_19"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_21"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_15"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_20"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_22"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehBus_vehicle10": {
+    "min": [
+     287.4,
+     -140.6,
+     0.2
+    ],
+    "max": [
+     380.8,
+     -106.3,
+     93.6
+    ],
+    "tris": [
+     3042
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_12"
+     ],
+     [
+      "veh_tire",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_13"
+     ]
+    ],
+    "hub": [
+     334.1,
+     -123.44999999999999,
+     46.9
+    ]
+   },
+   "SM_Wheel_Front_R_vehBus_vehicle10": {
+    "min": [
+     287.4,
+     106.3,
+     0.2
+    ],
+    "max": [
+     380.8,
+     140.6,
+     93.6
+    ],
+    "tris": [
+     3148
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_12"
+     ],
+     [
+      "veh_tire",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_13"
+     ]
+    ],
+    "hub": [
+     334.1,
+     123.44999999999999,
+     46.9
+    ]
+   },
+   "SM_Wheel_Rear_L_vehBus_vehicle10": {
+    "min": [
+     -384.2,
+     -134.7,
+     0.2
+    ],
+    "max": [
+     -290.8,
+     -67.2,
+     93.6
+    ],
+    "tris": [
+     4528
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_12"
+     ],
+     [
+      "veh_tire",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_13"
+     ]
+    ],
+    "hub": [
+     -337.5,
+     -100.94999999999999,
+     46.9
+    ]
+   },
+   "SM_Wheel_Rear_R_vehBus_vehicle10": {
+    "min": [
+     -384.2,
+     67.2,
+     0.2
+    ],
+    "max": [
+     -290.8,
+     134.7,
+     93.6
+    ],
+    "tris": [
+     4578
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_12"
+     ],
+     [
+      "veh_tire",
+      "/vehicle10_Bus/Material/MI/MI_vehbus_vehicle10_13"
+     ]
+    ],
+    "hub": [
+     -337.5,
+     100.94999999999999,
+     46.9
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    333.9,
+    -102.0,
+    46.9
+   ],
+   "wheel_front_l": [
+    333.9,
+    -120.3,
+    46.9
+   ],
+   "wheel_front_turn_r": [
+    333.9,
+    102.0,
+    46.9
+   ],
+   "wheel_front_r": [
+    333.9,
+    120.3,
+    46.9
+   ],
+   "wheel_rear_l": [
+    -337.5,
+    -101.3,
+    46.9
+   ],
+   "wheel_rear_no_spin_l": [
+    -337.5,
+    -101.3,
+    46.9
+   ],
+   "wheel_rear_r": [
+    -337.5,
+    101.3,
+    46.9
+   ],
+   "wheel_rear_no_spin_r": [
+    -337.5,
+    101.3,
+    46.9
+   ]
+  },
+  "min": [
+   -566.9,
+   -156.9,
+   0.2
+  ],
+  "max": [
+   566.5,
+   156.9,
+   304.7
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle11_Truck": {
+  "parts": {
+   "SM_All_Trans_vehTruck_vehicle11": {
+    "min": [
+     -520.5,
+     -152.1,
+     77.2
+    ],
+    "max": [
+     500.4,
+     152.1,
+     423.9
+    ],
+    "tris": [
+     71528,
+     21758,
+     8412,
+     421,
+     63
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_7"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_5"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_4"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_3"
+     ],
+     [
+      "veh_window",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_8"
+     ],
+     [
+      "veh_window",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_8"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_0"
+     ],
+     [
+      "veh_glass",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_2"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_1"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle11_LOD": {
+    "min": [
+     -522.2,
+     -174.0,
+     0.8
+    ],
+    "max": [
+     522.2,
+     174.0,
+     505.7
+    ],
+    "tris": [
+     3230511
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_14"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_9"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_20"
+     ],
+     [
+      "veh_paint",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_13"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_10"
+     ],
+     [
+      "veh_interior",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_16"
+     ],
+     [
+      "veh_rubber_rough",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_17"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_12"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_19"
+     ],
+     [
+      "veh_window",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_8"
+     ],
+     [
+      "veh_engine",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_11"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_15"
+     ],
+     [
+      "veh_light",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_18"
+     ],
+     [
+      "veh_glass",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_2"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_5"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_7"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_1"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_4"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_3"
+     ],
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_0"
+     ]
+    ]
+   },
+   "SM_vehTruck_vehicle11_No_Wheel": {
+    "min": [
+     -522.2,
+     -174.0,
+     21.0
+    ],
+    "max": [
+     522.2,
+     174.0,
+     505.7
+    ],
+    "tris": [
+     38834
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_14"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_20"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_9"
+     ],
+     [
+      "veh_paint",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_13"
+     ],
+     [
+      "veh_rubber_rough",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_17"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_12"
+     ],
+     [
+      "veh_interior",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_16"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_19"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_10"
+     ],
+     [
+      "veh_engine",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_11"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_15"
+     ],
+     [
+      "veh_light",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_18"
+     ]
+    ]
+   },
+   "SM_Wheel_Axel3_L_vehTruck_vehicle11": {
+    "min": [
+     -356.9,
+     -173.5,
+     0.8
+    ],
+    "max": [
+     -227.2,
+     -82.8,
+     130.4
+    ],
+    "tris": [
+     4678
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ]
+    ],
+    "hub": [
+     -292.04999999999995,
+     -128.15,
+     65.60000000000001
+    ]
+   },
+   "SM_Wheel_Axel3_R_vehTruck_vehicle11": {
+    "min": [
+     -356.9,
+     82.8,
+     0.8
+    ],
+    "max": [
+     -227.2,
+     173.5,
+     130.4
+    ],
+    "tris": [
+     4432
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ],
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ]
+    ],
+    "hub": [
+     -292.04999999999995,
+     128.15,
+     65.60000000000001
+    ]
+   },
+   "SM_Wheel_Front_L_vehTruck_vehicle11": {
+    "min": [
+     293.1,
+     -125.7,
+     1.2
+    ],
+    "max": [
+     415.4,
+     -84.5,
+     123.5
+    ],
+    "tris": [
+     3725
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ]
+    ],
+    "hub": [
+     354.25,
+     -105.1,
+     62.35
+    ]
+   },
+   "SM_Wheel_Front_R_vehTruck_vehicle11": {
+    "min": [
+     293.1,
+     84.5,
+     1.2
+    ],
+    "max": [
+     415.4,
+     125.7,
+     123.5
+    ],
+    "tris": [
+     4017
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ]
+    ],
+    "hub": [
+     354.25,
+     105.1,
+     62.35
+    ]
+   },
+   "SM_Wheel_Rear_L_vehTruck_vehicle11": {
+    "min": [
+     -181.9,
+     -173.5,
+     0.8
+    ],
+    "max": [
+     -52.3,
+     -82.8,
+     130.4
+    ],
+    "tris": [
+     4126
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ]
+    ],
+    "hub": [
+     -117.1,
+     -128.15,
+     65.60000000000001
+    ]
+   },
+   "SM_Wheel_Rear_R_vehTruck_vehicle11": {
+    "min": [
+     -181.9,
+     82.8,
+     0.8
+    ],
+    "max": [
+     -52.3,
+     173.5,
+     130.4
+    ],
+    "tris": [
+     4116
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_22"
+     ],
+     [
+      "veh_tire",
+      "/vehicle11_Truck/Material/MI/MI_vehTruck_vehicle11_21"
+     ]
+    ],
+    "hub": [
+     -117.1,
+     128.15,
+     65.60000000000001
+    ]
+   }
+  },
+  "bones": {
+   "root": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wheel_front_turn_l": [
+    354.2,
+    -104.8,
+    62.3
+   ],
+   "wheel_front_l": [
+    354.2,
+    -104.8,
+    62.3
+   ],
+   "wheel_front_turn_r": [
+    354.2,
+    104.8,
+    62.3
+   ],
+   "wheel_front_r": [
+    354.2,
+    104.8,
+    62.3
+   ],
+   "wheel_rear_l": [
+    -117.1,
+    -127.9,
+    65.6
+   ],
+   "wheel_rear_no_spin_l": [
+    -117.1,
+    -127.9,
+    65.6
+   ],
+   "wheel_rear_r": [
+    -117.1,
+    127.9,
+    65.6
+   ],
+   "wheel_rear_no_spin_r": [
+    -117.1,
+    127.9,
+    65.6
+   ],
+   "wheel_axel3_r": [
+    -292.0,
+    127.9,
+    65.6
+   ],
+   "wheel_axel3_no_spin_r": [
+    -292.0,
+    127.9,
+    65.6
+   ],
+   "wheel_axel3_l": [
+    -292.0,
+    -127.9,
+    65.6
+   ],
+   "wheel_axel3_no_spin_l": [
+    -292.0,
+    -127.9,
+    65.6
+   ]
+  },
+  "min": [
+   -522.2,
+   -174.0,
+   0.8
+  ],
+  "max": [
+   522.2,
+   174.0,
+   505.7
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle12_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle12": {
+    "min": [
+     -268.5,
+     -89.0,
+     59.1
+    ],
+    "max": [
+     243.5,
+     89.0,
+     144.8
+    ],
+    "tris": [
+     8652,
+     2924,
+     2250,
+     224,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_16"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_15"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_14"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_19"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_17"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_18"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_21"
+     ],
+     [
+      "veh_window",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_11"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_L_vehCar_vehicle12": {
+    "min": [
+     130.0,
+     -81.6,
+     22.3
+    ],
+    "max": [
+     171.9,
+     -59.6,
+     50.1
+    ],
+    "tris": [
+     802
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_0"
+     ]
+    ]
+   },
+   "SM_Brake_Pad_R_vehCar_vehicle12": {
+    "min": [
+     130.0,
+     59.7,
+     22.3
+    ],
+    "max": [
+     171.8,
+     81.6,
+     50.1
+    ],
+    "tris": [
+     798
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_0"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle12_LOD": {
+    "min": [
+     -284.3,
+     -109.4,
+     -1.7
+    ],
+    "max": [
+     255.7,
+     109.4,
+     191.1
+    ],
+    "tris": [
+     1469856,
+     294000,
+     91731
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_0"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_1"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_2"
+     ],
+     [
+      "veh_bulb",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_3"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_4"
+     ],
+     [
+      "veh_light",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_5"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_6"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_7"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_8"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_9"
+     ],
+     [
+      "veh_interior",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_10"
+     ],
+     [
+      "veh_window",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_11"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_12"
+     ],
+     [
+      "veh_engine",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_13"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_14"
+     ],
+     [
+      "veh_glass_amber_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_15"
+     ],
+     [
+      "veh_glass",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_16"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_17"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_18"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_19"
+     ],
+     [
+      "veh_rim",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_20"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_22"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle12_No_Wheel": {
+    "min": [
+     -284.3,
+     -109.4,
+     14.7
+    ],
+    "max": [
+     255.7,
+     109.4,
+     191.0
+    ],
+    "tris": [
+     22491
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_0"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_2"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_1"
+     ],
+     [
+      "veh_light",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_5"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_4"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_7"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_6"
+     ],
+     [
+      "veh_interior",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_10"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_9"
+     ],
+     [
+      "veh_engine",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_13"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_12"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_8"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle12": {
+    "min": [
+     116.7,
+     -90.0,
+     -1.7
+    ],
+    "max": [
+     187.2,
+     -65.1,
+     68.8
+    ],
+    "tris": [
+     3153
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_22"
+     ],
+     [
+      "veh_undercar",
+      "/Engine/EngineMaterials/WorldGridMaterial"
+     ]
+    ],
+    "hub": [
+     151.95,
+     -77.55,
+     33.55
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle12": {
+    "min": [
+     116.7,
+     65.1,
+     -1.7
+    ],
+    "max": [
+     187.2,
+     90.0,
+     68.8
+    ],
+    "tris": [
+     3190
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_tire",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_22"
+     ],
+     [
+      "veh_rim",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_20"
+     ],
+     [
+      "veh_undercar",
+      "/Engine/EngineMaterials/WorldGridMaterial"
+     ]
+    ],
+    "hub": [
+     151.95,
+     77.55,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle12": {
+    "min": [
+     -180.6,
+     -96.5,
+     -1.7
+    ],
+    "max": [
+     -110.2,
+     -71.7,
+     68.8
+    ],
+    "tris": [
+     3366
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_22"
+     ],
+     [
+      "veh_undercar",
+      "/Engine/EngineMaterials/WorldGridMaterial"
+     ]
+    ],
+    "hub": [
+     -145.4,
+     -84.1,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle12": {
+    "min": [
+     -180.7,
+     71.7,
+     -1.7
+    ],
+    "max": [
+     -110.2,
+     96.5,
+     68.8
+    ],
+    "tris": [
+     3444
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_20"
+     ],
+     [
+      "veh_tire",
+      "/vehicle12_Car/Material/MI/MI_vehCar_vehicle12_22"
+     ],
+     [
+      "veh_undercar",
+      "/Engine/EngineMaterials/WorldGridMaterial"
+     ]
+    ],
+    "hub": [
+     -145.45,
+     84.1,
+     33.55
+    ]
+   }
+  },
+  "bones": {},
+  "min": [
+   -284.3,
+   -109.4,
+   -1.7
+  ],
+  "max": [
+   255.7,
+   109.4,
+   191.0
+  ],
+  "nose_yaw": 0
+ },
+ "vehicle13_Car": {
+  "parts": {
+   "SM_All_Trans_vehCar_vehicle13": {
+    "min": [
+     -268.5,
+     -89.0,
+     59.1
+    ],
+    "max": [
+     243.5,
+     89.0,
+     167.4
+    ],
+    "tris": [
+     10336,
+     3358,
+     2370,
+     237,
+     64
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_0"
+     ],
+     [
+      "veh_glass",
+      null
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_2"
+     ],
+     [
+      "veh_glass_lightbar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_23"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_19"
+     ],
+     [
+      "veh_window",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_20"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_18"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_21"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_22"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle13_LOD": {
+    "min": [
+     -284.3,
+     -109.4,
+     -1.7
+    ],
+    "max": [
+     267.6,
+     109.4,
+     182.6
+    ],
+    "tris": [
+     1595044,
+     327785,
+     106989
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_amber_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_0"
+     ],
+     [
+      "veh_glass_amber",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_2"
+     ],
+     [
+      "veh_glass",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_1"
+     ],
+     [
+      "veh_glass_lightbar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_23"
+     ],
+     [
+      "veh_windshield",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_19"
+     ],
+     [
+      "veh_window",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_20"
+     ],
+     [
+      "veh_glass_red",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_18"
+     ],
+     [
+      "veh_glass_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_22"
+     ],
+     [
+      "veh_glass_red_inner",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_21"
+     ],
+     [
+      "veh_tire",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_12"
+     ],
+     [
+      "veh_rim",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_13"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_5"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ],
+     [
+      "veh_light",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_3"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_6"
+     ],
+     [
+      "veh_interior",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_10"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_11"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_8"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_9"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_14"
+     ],
+     [
+      "veh_engine",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_15"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_16"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_17"
+     ]
+    ]
+   },
+   "SM_vehCar_vehicle13_No_Wheel": {
+    "min": [
+     -284.3,
+     -109.4,
+     13.6
+    ],
+    "max": [
+     267.6,
+     109.4,
+     182.6
+    ],
+    "tris": [
+     23797
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ],
+     [
+      "veh_metal_chrome",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_5"
+     ],
+     [
+      "veh_carPaint",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_6"
+     ],
+     [
+      "veh_interior",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_10"
+     ],
+     [
+      "veh_light",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_3"
+     ],
+     [
+      "veh_plastic_gloss",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_8"
+     ],
+     [
+      "veh_plastic_matte",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_11"
+     ],
+     [
+      "veh_rubber_smooth",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_9"
+     ],
+     [
+      "veh_licensePlate",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_14"
+     ],
+     [
+      "veh_engine",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_15"
+     ],
+     [
+      "veh_metal_steel",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_16"
+     ],
+     [
+      "veh_mirror",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_17"
+     ]
+    ]
+   },
+   "SM_Wheel_Front_L_vehCar_vehicle13": {
+    "min": [
+     116.7,
+     -89.9,
+     -1.7
+    ],
+    "max": [
+     187.2,
+     -65.3,
+     68.8
+    ],
+    "tris": [
+     3878
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_12"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ]
+    ],
+    "hub": [
+     151.95,
+     -77.6,
+     33.55
+    ]
+   },
+   "SM_Wheel_Front_R_vehCar_vehicle13": {
+    "min": [
+     116.8,
+     65.3,
+     -1.7
+    ],
+    "max": [
+     187.3,
+     89.9,
+     68.8
+    ],
+    "tris": [
+     3767
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_12"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ]
+    ],
+    "hub": [
+     152.05,
+     77.6,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_L_vehCar_vehicle13": {
+    "min": [
+     -180.7,
+     -96.5,
+     -1.7
+    ],
+    "max": [
+     -110.2,
+     -71.8,
+     68.8
+    ],
+    "tris": [
+     3694
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_12"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ]
+    ],
+    "hub": [
+     -145.45,
+     -84.15,
+     33.55
+    ]
+   },
+   "SM_Wheel_Rear_R_vehCar_vehicle13": {
+    "min": [
+     -180.6,
+     71.8,
+     -1.7
+    ],
+    "max": [
+     -110.1,
+     96.5,
+     68.8
+    ],
+    "tris": [
+     3825
+    ],
+    "nanite": true,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_rim",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_13"
+     ],
+     [
+      "veh_tire",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_12"
+     ],
+     [
+      "veh_undercar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_7"
+     ]
+    ],
+    "hub": [
+     -145.35,
+     84.15,
+     33.55
+    ]
+   },
+   "lightBar_01_trans": {
+    "min": [
+     -55.2,
+     13.6,
+     156.1
+    ],
+    "max": [
+     -32.3,
+     63.2,
+     167.4
+    ],
+    "tris": [
+     2080,
+     374,
+     60
+    ],
+    "nanite": false,
+    "collision": 0,
+    "slots": [
+     [
+      "veh_glass_lightbar",
+      "/vehicle13_Car/Material/MI/MI_vehCar_vehicle13_23"
+     ]
+    ]
+   }
+  },
+  "bones": {},
+  "min": [
+   -284.3,
+   -109.4,
+   -1.7
+  ],
+  "max": [
+   267.6,
+   109.4,
+   182.6
+  ],
+  "nose_yaw": 0
+ }
+}

@@ -14,4 +14,5 @@ private:
 	TWeakObjectPtr<class UAudioComponent> Low, High;      // the car's actor owns them
 	float Rpm = 0.f, Load = 0.f, LastSpeed = 0.f;
 	bool bDiesel = false;
+	float Pitch = 1.f;
 };
