@@ -34,6 +34,7 @@ def run(src, dest, name, options=None):
 def texture(src, dest, name, kind):
     t = run(src, dest, name)
     t.set_editor_property("srgb", kind == "beeld")
+    t.set_editor_property("virtual_texture_streaming", False)      # the samplers of the masters are plain ones
     t.set_editor_property("compression_settings", {"beeld": unreal.TextureCompressionSettings.TC_DEFAULT, "masker": unreal.TextureCompressionSettings.TC_MASKS,
                                                    "normaal": unreal.TextureCompressionSettings.TC_NORMALMAP}[kind])
     eal.save_loaded_asset(t)
