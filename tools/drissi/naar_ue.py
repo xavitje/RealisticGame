@@ -68,6 +68,15 @@ def material(m):
     return r
 
 
+def hull(P, half):
+    """Two boxes for the physics, as collision() of autos_ombouwen.py: the lower body from 28 cm up (clear of kerbs, without the mirrors), the cabin above it."""
+    lo, hi = P.min(0), P.max(0)
+    mid = lo[2] + (hi[2] - lo[2]) * .6
+    up = P[P[:, 2] > mid + .08]
+    a, b, w = np.percentile(up, 3, axis=0), np.percentile(up, 97, axis=0), half + .13
+    return [[round(float(v), 3) for v in q] for q in ((lo[0], hi[0], -w, w, max(lo[2], .28), mid), (a[0], b[0], max(a[1], -w), min(b[1], w), mid + .005, hi[2]))]
+
+
 def run(car):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     C = importlib.import_module(car)
@@ -89,7 +98,7 @@ def run(car):
     assert abs(lo[1] + hi[1]) < .05 and lo[2] > 0 and hi[2] - lo[2] < 2.2, (lo, hi)
     for f in d.glob("ui_*.png"):
         f.unlink()
-    info = dict(car=f"dw_{car}", size=[round(float(x), 3) for x in hi - lo], min_z=round(float(lo[2]), 3), hubs=list(C.HUBS), half_track=C.HALF, wheel_radius=C.R, tris=lean, materials={})
+    info = dict(car=f"dw_{car}", size=[round(float(x), 3) for x in hi - lo], min_z=round(float(lo[2]), 3), hubs=list(C.HUBS), half_track=C.HALF, wheel_radius=C.R, botsing=hull(whole.V[np.unique(whole.F)], C.HALF), tris=lean, materials={})
     for s in sorted(slots):
         if s in GLASS:
             info["materials"][s] = dict(doorlaat=.80 if s == "glas" else .30)

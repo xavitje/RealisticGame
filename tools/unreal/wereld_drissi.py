@@ -101,15 +101,17 @@ skip = {int(i) for i in os.environ.get("LAB_NIET", "").split(",") if i}
 free = [p for i, p in enumerate(found) if i not in skip]
 unreal.log_warning(f"[drissi] {len(cars)} parked cars, {len(found)} free places")
 assert len(free) >= len(CARS), "not enough free places"
-views = {}
+views, chosen = {}, {}
 for car, p in zip(CARS, spread(free, len(CARS))):
     x, y, z = p[0] / 100, -p[1] / 100, p[2] / 100          # stadsplan metres
     f = math.radians(-p[3] - 35)
     views[f"dw_{car}"] = ((x + 6.5 * math.cos(f), y + 6.5 * math.sin(f), z + 1.6), (x, y, z + .5))
     unreal.log_warning(f"[drissi] {car}: place {found.index(p)} at {x:.1f},{y:.1f},{z:.2f} yaw {p[3]:.0f}")
+    chosen[car] = p
     if os.environ.get("LAB_SAVE"):
         place(car, p)
 (pathlib.Path(unreal.Paths.project_saved_dir()) / "drissi_views.json").write_text(json.dumps(views))
+(pathlib.Path(unreal.Paths.project_saved_dir()) / "drissi_plekken.json").write_text(json.dumps(dict(auto=chosen, alle=found)))      # Unreal cm, for drissi_rit.py
 if os.environ.get("LAB_SAVE"):
     assert unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
 unreal.log_warning("[drissi] done")
