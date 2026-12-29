@@ -85,3 +85,12 @@ Kalverstraat 5, 12:00, zelfde camera (`fotos_2812/schaduwproef_kalverstraat.jpg`
 - Zonder Lumen-GI verlicht de hemel de straat gewoon; met Lumen komt er bijna niets binnen. Op de gevel zit een zwart gat met rechte randen, en in de bocht bij (428,420) een zwarte vlek met rechte randen (er ligt daar maar een laag asfalt).
 - `lab.DayMin 2048` (ronde 3) laat de camera in zo'n straat niet verder open, dus wat er weinig is wordt zwart. DayMin en DayShadows verlichten het gevolg, niet de oorzaak in Lumen.
 - Niet uitgezocht: waarom Lumen hier zo weinig licht geeft. Er is niets aan het licht veranderd.
+
+# 29-12: laatste wegpunten
+
+- 12 lantaarnpalen van weggehaalde straten weg (2_5, 3_5, 4_4), ook hun licht. `lamp_moves.json` had alleen deze 12; niet nog eens draaien.
+- Paarse klinkers: `klinker_scan.py` zet alle klinkermaterialen op een rij (Tint x Dagkleur). Alleen `MI_NB_klinkers` en `MI_KV_klinker` waren nog paars; `import_regen.py` geeft ze nu Dagkleur 0.60 0.44 0.36.
+- Bocht (368,-328): het eerste stuk van het straatje is klinkers, het asfalt eindigt recht bij (367,-319). Grond van 3_-4 opnieuw geimporteerd zonder kaart (LAB_STAP=mesh): de actor houdt zijn hoogte, `wereld_twee_lagen` is dan niet nodig.
+- Museumplein: geen paal zonder licht binnen 75 m, wel 4 lichten zonder paal.
+- Nog niet gedaan: foto's, testritten (`rij_route.py`, 16 ritten, nog nooit gedraaid), grasrand gracht, grasstrook 5_-11, naad 9_-10.
+- Reservekopie: D:\RG_backup\wegen_2912.

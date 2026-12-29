@@ -195,7 +195,7 @@ if not DRY:
         if not BACK and re.search("klinker|Bridge_deck", mi.get_name(), re.I):      # baked clay: red-brown (0.13, 0.085, 0.065), not yellow sand
             t = mel.get_material_instance_vector_parameter_value(mi, "Tint")             # Tint times Dagkleur is the same on every floor_klinkers: the new streets have a bluer Tint and went purple
             tex = mel.get_material_instance_texture_parameter_value(mi, "Diff")
-            c = [w / v for w, v in zip((0.374, 0.255, 0.363), (t.r, t.g, t.b))] if "floor_klinkers" in tex.get_name() else (0.52, 0.44, 0.66)      # another brick photo keeps the plain day tone
+            c = [w / v for w, v in zip((0.374, 0.255, 0.363), (t.r, t.g, t.b))] if "floor_klinkers" in tex.get_name() else (0.60, 0.44, 0.36)      # brick_pavement_04 (NB_klinkers, KV_klinker): the same red-brown hue, it was purple with 0.52 0.44 0.66
             mel.set_material_instance_vector_parameter_value(mi, "Dagkleur", unreal.LinearColor(*c, 1))
             unreal.log_warning(f"[regen] klinker {mi.get_path_name()} tint {t.r:.2f} {t.g:.2f} {t.b:.2f} dagkleur {c[0]:.2f} {c[1]:.2f} {c[2]:.2f} {tex.get_name()}")
         mel.update_material_instance(mi)
