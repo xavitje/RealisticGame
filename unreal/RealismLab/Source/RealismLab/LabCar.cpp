@@ -475,7 +475,7 @@ void ALabCar::OnRep_Lights()
 			L->SetIntensity(1000.f);
 			L->SetAttenuationRadius(1800.f);
 			L->SetLightColor(FLinearColor(0.02f, 0.12f, 1.f));
-			L->SetCastShadows(false);
+			L->SetCastShadows(true);        // without, the street under the car lit up blue and it seemed to float (one of the two burns at a time)
 			L->RegisterComponent();
 			Blue.Add(L);
 		}
@@ -1136,11 +1136,11 @@ void ALabCar::AutoDrive(float Speed)
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
 }
 
-AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach)
+AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing)
 {
 	TArray<FOverlapResult> Hits;
 	World->OverlapMultiByObjectType(Hits, At, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(Reach));
-	AActor* Best = nullptr;      // between two parked cars: the nearest one, not the first in the list
+	AActor* Best = nullptr;      // in the narrow gap between two parked cars: the one he faces, not the first in the list
 	double BestDist = TNumericLimits<double>::Max();
 	for (const FOverlapResult& H : Hits)
 	{
@@ -1156,7 +1156,7 @@ AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach
 		{
 			// in the car's own frame: the world box of a car parked at an angle reaches over its neighbour
 			const FTransform T = A->GetStaticMeshComponent()->GetComponentTransform();
-			const double Dist = M->GetBoundingBox().ComputeSquaredDistanceToPoint(T.InverseTransformPosition(At));
+			const double Dist = M->GetBoundingBox().ComputeSquaredDistanceToPoint(T.InverseTransformPosition(At + Facing * 60.f));
 			if (Dist < BestDist)
 			{
 				BestDist = Dist;
@@ -1259,8 +1259,39 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 		}
 		Car->HideWas(nullptr);      // before it lands: the two would push each other away
 	}
-	Car->FinishSpawning(T);
-	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+	FTransform Place = T;
+	if (InPlaceOf && Car->BodyMesh)
+	{
+		// a parked van that touched a lamp post fell on its side once it became a real car (29-12): start on the nearest free spot of its bay
+		const FBox B = Car->BodyMesh->GetBoundingBox();
+		const FVector Low(B.Min.X + 3.f, B.Min.Y + 12.f, B.Min.Z + 45.f), High(B.Max.X - 3.f, B.Max.Y - 12.f, B.Max.Z - 3.f);      // over the kerb, without the mirrors
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(LabCarPlace), false, Car);
+		Q.AddIgnoredActor(InPlaceOf);
+		auto InTheWay = [&](const FVector& Shift) -> const AActor*
+		{
+			TArray<FOverlapResult> Hits;
+			World->OverlapMultiByProfile(Hits, T.TransformPosition((Low + High) * 0.5f + Shift), T.GetRotation(), TEXT("Vehicle"), FCollisionShape::MakeBox((High - Low) * 0.5f), Q);
+			const FOverlapResult* H = Hits.FindByPredicate([](const FOverlapResult& O) { return O.bBlockingHit && O.GetActor() && !O.GetActor()->IsA<APawn>(); });
+			return H ? H->GetActor() : nullptr;
+		};
+		if (const AActor* What = InTheWay(FVector::ZeroVector))
+		{
+			TArray<FVector> Steps;
+			for (int32 X = -10; X <= 10; ++X)
+			{
+				for (int32 Y = -2; Y <= 2; ++Y)
+				{
+					Steps.Add(FVector(X * 15.f, Y * 15.f, 0.f));
+				}
+			}
+			Steps.Sort([](const FVector& P, const FVector& O) { return P.SizeSquared() < O.SizeSquared(); });
+			const FVector* Free = Steps.FindByPredicate([&](const FVector& P) { return !InTheWay(P); });
+			UE_LOG(LogTemp, Warning, TEXT("[lab] %s stands in %s: %s"), *InPlaceOf->GetName(), *What->GetName(), Free ? *FString::Printf(TEXT("moved %.0f along, %.0f across"), Free->X, Free->Y) : TEXT("no free spot"));
+			Place.SetLocation(T.TransformPosition(Free ? *Free : FVector::ZeroVector));
+		}
+	}
+	Car->FinishSpawning(Place);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *Car->GetActorLocation().ToString());
 	return Car;
 }
 
