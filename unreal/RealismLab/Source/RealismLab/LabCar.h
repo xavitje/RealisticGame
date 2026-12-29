@@ -12,8 +12,9 @@
 /** What differs per model (cm, kg, kW). One table, LabCar.cpp; a model without a row cannot be driven. */
 struct FLabCarSpec
 {
-	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r and, parked, _full
-	float Front, Rear, Half, Radius;        // the axles from the middle, half the track, the wheel (assets/life/cars/<Name>/car.json)
+	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r (twin tyres: _rear_l, _rear_r) and, parked, _full
+	float Front, Rear, Third;               // the axles from the middle (assets/life/cars/<Name>/car.json, city_sample_maten.json); Third 0 = two axles
+	float Half, HalfRear, Radius, RadiusRear;      // half the track and the wheel, in front and behind
 	float MassKg, PowerKw, TopKmh, MaxG;    // MaxG: the hardest it pulls away, in g
 	int32 Drive;                            // 0 front wheels, 1 rear, 2 all four
 	bool bDiesel;
@@ -34,7 +35,7 @@ public:
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> BodyMesh;
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMesh;
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "Car") TObjectPtr<UStaticMesh> WheelMeshR;
-	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right. */
+	/** Wheel centres relative to the body (cm): front left, front right, rear left, rear right (and the third axle). Their height is the wheel's radius. */
 	UPROPERTY(ReplicatedUsing = OnRep_Model, EditAnywhere, BlueprintReadWrite, Category = "Car") TArray<FVector> WheelAt;
 	UPROPERTY(Replicated, EditAnywhere, Category = "Car") float WheelRadius = 32.f;
 	UPROPERTY(EditAnywhere, Category = "Car") float MassKg = 1450.f;

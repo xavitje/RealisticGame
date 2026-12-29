@@ -42,9 +42,22 @@ namespace
 	constexpr float Sag = 8.f;              // how far the springs sink under the car's own weight (cm)
 
 	const FLabCarSpec Specs[] = {
-		// name, front, rear, half track, radius, kg, kW, km/h, g, drive, diesel, pitch, names
-		{TEXT("vlucht_octavia"), 134.2f, -122.7f, 73.f, 32.f, 1450.f, 110.f, 215.f, 0.46f, 0, false, 1.f, TEXT("Estate car, dark grey"), TEXT("Stationwagen, donkergrijs")},
-		{TEXT("politie_touran"), 129.8f, -139.3f, 78.f, 33.3f, 1700.f, 125.f, 205.f, 0.46f, 0, true, 1.f, TEXT("Police car"), TEXT("Politieauto")},
+		// name, axles front, rear, third, half track front, rear, radius front, rear, kg, kW, km/h, g, drive, diesel, pitch, names
+		{TEXT("vlucht_octavia"), 134.2f, -122.7f, 0.f, 73.f, 73.f, 32.f, 32.f, 1450.f, 110.f, 215.f, 0.46f, 0, false, 1.f, TEXT("Estate car, dark grey"), TEXT("Stationwagen, donkergrijs")},
+		{TEXT("politie_touran"), 129.8f, -139.3f, 0.f, 78.f, 78.f, 33.3f, 33.3f, 1700.f, 125.f, 205.f, 0.46f, 0, true, 1.f, TEXT("Police car"), TEXT("Politieauto")},
+		{TEXT("gezinsbus"), 152.f, -147.6f, 0.f, 78.3f, 78.3f, 35.9f, 35.9f, 1900.f, 110.f, 190.f, 0.4f, 0, true, 0.95f, TEXT("People carrier"), TEXT("Gezinsbus")},
+		{TEXT("gezinsauto"), 137.2f, -143.9f, 0.f, 78.4f, 83.7f, 35.7f, 35.7f, 1750.f, 125.f, 200.f, 0.42f, 0, false, 1.f, TEXT("Family car"), TEXT("Gezinsauto")},
+		{TEXT("sedan_groot"), 152.f, -145.5f, 0.f, 77.6f, 84.2f, 33.6f, 33.6f, 1850.f, 170.f, 200.f, 0.42f, 1, false, 0.85f, TEXT("Large saloon"), TEXT("Grote sedan")},
+		{TEXT("pickup"), 162.2f, -180.8f, 0.f, 79.6f, 79.6f, 39.6f, 39.6f, 2300.f, 200.f, 180.f, 0.4f, 2, false, 0.8f, TEXT("Pick-up truck"), TEXT("Pick-up")},
+		{TEXT("suv"), 149.7f, -131.7f, 0.f, 70.9f, 67.7f, 35.5f, 35.5f, 2050.f, 150.f, 205.f, 0.42f, 2, true, 0.95f, TEXT("SUV"), TEXT("SUV")},
+		{TEXT("sportauto"), 123.3f, -115.3f, 0.f, 73.2f, 76.6f, 33.6f, 33.6f, 1400.f, 260.f, 290.f, 0.75f, 1, false, 1.15f, TEXT("Sports car"), TEXT("Sportauto")},
+		{TEXT("sedan"), 136.9f, -135.6f, 0.f, 73.3f, 73.3f, 31.7f, 31.7f, 1450.f, 110.f, 210.f, 0.45f, 0, false, 1.05f, TEXT("Saloon"), TEXT("Sedan")},
+		{TEXT("politie"), 136.9f, -135.6f, 0.f, 73.3f, 73.3f, 31.7f, 31.7f, 1600.f, 160.f, 225.f, 0.55f, 0, false, 1.f, TEXT("Police car"), TEXT("Politieauto")},
+		{TEXT("taxi"), 152.f, -145.4f, 0.f, 77.6f, 84.1f, 33.6f, 33.6f, 1850.f, 130.f, 190.f, 0.4f, 1, true, 0.9f, TEXT("Taxi"), TEXT("Taxi")},
+		{TEXT("bezorgbus"), 232.2f, -138.4f, 0.f, 96.f, 96.f, 37.8f, 37.8f, 3500.f, 110.f, 130.f, 0.3f, 1, true, 0.85f, TEXT("Delivery van"), TEXT("Bezorgbus")},
+		{TEXT("trekker"), 231.4f, -95.5f, -226.8f, 105.5f, 96.2f, 54.4f, 49.8f, 8500.f, 320.f, 110.f, 0.22f, 1, true, 0.6f, TEXT("Lorry"), TEXT("Vrachtwagen")},
+		{TEXT("stadsbus"), 334.1f, -337.5f, 0.f, 123.5f, 101.f, 46.9f, 46.9f, 12000.f, 210.f, 85.f, 0.18f, 1, true, 0.62f, TEXT("City bus"), TEXT("Stadsbus")},
+		{TEXT("vuilniswagen"), 354.3f, -117.1f, -292.f, 105.1f, 128.2f, 62.4f, 65.6f, 14000.f, 240.f, 90.f, 0.17f, 1, true, 0.58f, TEXT("Bin lorry"), TEXT("Vuilniswagen")},
 	};
 
 	/** SM_<model>_<part> -> <model>, empty when it is not that part of a car. */
@@ -52,6 +65,11 @@ namespace
 	{
 		FString N = GetNameSafe(M);
 		return N.RemoveFromStart(TEXT("SM_")) && N.RemoveFromEnd(Part) ? N : FString();
+	}
+
+	UStaticMesh* ModelMesh(const FString& N, const TCHAR* Part)
+	{
+		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
 }
 
@@ -123,7 +141,11 @@ void ALabCar::Build()
 	Metal->FrictionCombineMode = EFrictionCombineMode::Min;
 	Body->SetPhysMaterialOverride(Metal);
 	// low centre of mass: a real car does not roll over in every corner
-	Body->SetCenterOfMass(FVector(0.f, 0.f, -25.f));
+	const FBox Box = BodyMesh ? BodyMesh->GetBoundingBox() : FBox(FVector(-230.f, -90.f, 0.f), FVector(230.f, 90.f, 150.f));
+	Body->SetCenterOfMass(FVector(0.f, 0.f, -FMath::Max(25.f, Box.GetCenter().Z - 90.f)));      // a bus or lorry: 90 cm over the road
+	// behind and above the long and the tall ones too
+	Arm->TargetArmLength = FMath::Max(650.f, Box.GetExtent().X * 2.2f + 130.f);
+	Arm->TargetOffset.Z = FMath::Max(170.f, Box.Max.Z + 15.f);
 	for (UStaticMeshComponent* W : Wheels)
 	{
 		if (W)
@@ -133,10 +155,12 @@ void ALabCar::Build()
 	}
 	Wheels.Reset();
 	LastCompress.Init(0.f, WheelAt.Num());
+	const FString N = GetModel().ToString();
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		UStaticMeshComponent* W = NewObject<UStaticMeshComponent>(this);
-		W->SetStaticMesh((i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
+		UStaticMesh* Twin = Own && Own->Drive == 1 && i > 1 ? ModelMesh(N, i % 2 ? TEXT("rear_r") : TEXT("rear_l")) : nullptr;
+		W->SetStaticMesh(Twin ? Twin : (i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // the raycasts carry the car, not the wheel meshes
 		W->SetupAttachment(Body);
 		W->SetRelativeLocation(WheelAt[i]);
@@ -751,10 +775,11 @@ void ALabCar::Tick(float Dt)
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		const bool bFront = i < 2, bLeft = (i % 2) == 0;
+		const float Radius = WheelAt[i].Z;
 		const FVector Hub = X.TransformPosition(WheelAt[i]);
 		const FVector Top = Hub + Up * Travel;
 		FHitResult H;
-		bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (WheelRadius + Travel), ECC_Visibility, Q);
+		bool bHit = GetWorld()->LineTraceSingleByChannel(H, Top, Hub - Up * (Radius + Travel), ECC_Visibility, Q);
 		// water (ULabSwimComponent::BeginPlay opened it for pawns and cars, but bullets still hit it) carries no wheel
 		const bool bWet = bHit && H.GetComponent() && H.GetComponent()->GetCollisionResponseToChannel(ECC_Vehicle) == ECR_Ignore;
 		bOverWater = bHit ? bWet : bOverWater;
@@ -762,10 +787,10 @@ void ALabCar::Tick(float Dt)
 		float Compress = 0.f;
 		if (bHit)
 		{
-			Compress = FMath::Max(0.f, (Travel + WheelRadius) - H.Distance + Sag);   // 0 = wheel hanging free
+			Compress = FMath::Max(0.f, (Travel + Radius) - H.Distance + Sag);   // 0 = wheel hanging free
 		}
 		// the wheel mesh on its spring: from Sag under the body to Travel above
-		const float Drop = bHit ? (H.Distance - WheelRadius - Travel) : Travel;
+		const float Drop = bHit ? (H.Distance - Radius - Travel) : Travel;
 		Wheels[i]->SetRelativeLocation(WheelAt[i] - FVector(0.f, 0.f, FMath::Clamp(Drop, -Travel, Travel)));
 		// a right wheel without its own mesh is the left one turned round (yaw 180), so it spins the other way
 		const bool bTurned = !bLeft && !WheelMeshR;
@@ -805,7 +830,7 @@ void ALabCar::Tick(float Dt)
 		else if (FMath::Abs(Throttle) > 0.f && (Drive == 2 || bFront == (Drive == 0)))
 		{
 			const float Slow = Throttle > 0.f ? 1.f : FMath::Clamp(1.f - FMath::Abs(Speed) / 1000.f, 0.f, 1.f);      // reverse up to ~35 km/h
-			Along = Throttle * Pull * Slow / (Drive == 2 ? 4.f : 2.f);
+			Along = Throttle * Pull * Slow / (Drive == 2 ? WheelAt.Num() : Drive == 1 ? WheelAt.Num() - 2 : 2);
 		}
 		else if (Throttle == 0.f && FMath::Abs(VAlong) < 60.f)
 		{
@@ -1121,19 +1146,21 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 		UE_LOG(LogTemp, Warning, TEXT("[lab] no car model %s"), *N);
 		return nullptr;
 	}
-	auto Mesh = [&N](const TCHAR* Part) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part)); };
 	ALabCar* Car = World ? World->SpawnActorDeferred<ALabCar>(ALabCar::StaticClass(), T, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn) : nullptr;
 	if (!Car)
 	{
 		return nullptr;
 	}
-	Car->BodyMesh = Mesh(TEXT("body"));
-	Car->WheelMesh = Mesh(TEXT("wheel_l"));
-	Car->WheelMeshR = Mesh(TEXT("wheel_r"));
-	const float Front = S->Front, Rear = S->Rear, Half = S->Half, R = S->Radius;
-	Car->WheelRadius = R;
-	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y)
-	Car->WheelAt = {FVector(Front, -Half, R), FVector(Front, Half, R), FVector(Rear, -Half, R), FVector(Rear, Half, R)};
+	Car->BodyMesh = ModelMesh(N, TEXT("body"));
+	Car->WheelMesh = ModelMesh(N, TEXT("wheel_l"));
+	Car->WheelMeshR = ModelMesh(N, TEXT("wheel_r"));
+	Car->WheelRadius = S->Radius;
+	// hubs at wheel height over the body origin (on the ground under the middle): FL, FR, RL, RR (left = -Y), and the third axle
+	Car->WheelAt = {FVector(S->Front, -S->Half, S->Radius), FVector(S->Front, S->Half, S->Radius), FVector(S->Rear, -S->HalfRear, S->RadiusRear), FVector(S->Rear, S->HalfRear, S->RadiusRear)};
+	if (S->Third != 0.f)
+	{
+		Car->WheelAt.Append({FVector(S->Third, -S->HalfRear, S->RadiusRear), FVector(S->Third, S->HalfRear, S->RadiusRear)});
+	}
 	if (const AStaticMeshActor* A = Cast<AStaticMeshActor>(InPlaceOf))
 	{
 		Car->Was = A->GetFName();
