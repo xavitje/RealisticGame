@@ -103,4 +103,23 @@ Kalverstraat 5, 12:00, zelfde camera (`fotos_2812/schaduwproef_kalverstraat.jpg`
 Blijft open:
 - Kleurnaad snelweg bij 9_-10: polderasfalt (MI_P_asfalt) heeft Tint 0.62, stadsasfalt 1.0. Gelijktrekken verandert alle polderwegen.
 - Dun oranje lijntje op de snelweg waar de stoeprand zat.
-- `Props_straatlantaarn_x4` staat twee keer op dezelfde plek in de Wereld.
+- 56 modellen staan twee of drie keer op dezelfde plek in de Wereld, waaronder 15 groepen losse spullen (autosloop: banden, wrakken, velgen; benzinepompen; de lantaarns van het museum). Niets weggehaald.
+
+### Zwarte schaduw: oorzaak gevonden (`schaduw_proef.py`, foto `schaduwproef_kalverstraat.jpg`)
+
+Kalverstraat (243,516), 12:00, zelfde camera, telkens een wijziging in het draaiende spel, niets opgeslagen. Bijna zwarte pixels:
+
+| Proef | Bijna zwart |
+|---|---|
+| Nu | 40,7% |
+| Huizenmodellen `SM_tile_<x>_<y>` zonder afstandsveld | 0,2% |
+| Bomen zonder | 50,0% |
+| Losse spullen zonder | 41,6% |
+| Grond zonder | 38,5% |
+| r.Lumen.TraceMeshSDFs 0 | 41,7% |
+| r.DistanceFieldAO 0 | 28,8% |
+| Lumen-GI uit | 1,9% |
+| Nu, aan het eind | 37,1 en 41,1% |
+
+Vermoeden, niet nagemeten: alle huizen van een tegel van 100 x 100 m zijn een model, dus een grof veld dat de straat half dichtzet.
+Voorstel: `affect_distance_field_lighting` uit op die modellen, eerst op twee tegels, met foto's 's nachts en binnen (daar kan licht door muren komen) en een fps-meting. Lumen kent die huizen dan niet meer.
