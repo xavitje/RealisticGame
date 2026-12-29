@@ -468,6 +468,25 @@ def dustcart(body):
     return out
 
 
+def no_rack(body):
+    """The bicycle rack on the nose of the bus is American: the steel tubes before the front, under the wipers."""
+    off, out = 0, []
+    for slot, m, sub in body:
+        if "metal_steel" in slot:
+            keep = dyn()
+            for c in DEC.split_mesh_by_components(sub, None)[1]:
+                a, b = box_of(c)
+                if a[0] > 548 and b[2] < 99:
+                    off += 1
+                else:
+                    ED.append_mesh(keep, c, T())
+            sub = keep
+        if sub.get_triangle_count():
+            out.append([slot, m, sub])
+    assert 50 < off < 110, f"{off} tubes of the rack"
+    return out
+
+
 def lighter(parts, share):
     """Fewer triangles; what is hidden (engine, underside, seats) gives up most. Slots under 3000 triangles stay as they are."""
     o = unreal.GeometryScriptSimplifyMeshOptions()
@@ -501,6 +520,8 @@ def convert(name):
             warp(sub, f)
     if name == "vuilniswagen":
         body = dustcart(body)
+    if name == "stadsbus":
+        body = no_rack(body)
     if name in LIGHT:
         lighter(body, LIGHT[name][0] / sum(p[2].get_triangle_count() for p in body) * 1.15)
     path = f"{OUT}/{name}/SM_{name}"

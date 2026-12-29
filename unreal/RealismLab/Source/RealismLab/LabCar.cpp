@@ -1,6 +1,8 @@
 #include "LabCar.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DecalComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -21,6 +23,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "InputModifiers.h"
 #include "LabCombatComponent.h"
+#include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSwimComponent.h"
 #include "PasserbySubsystem.h"
@@ -31,6 +34,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
+static TAutoConsoleVariable<float> CVarLampNight(TEXT("lab.CarLampNight"), 0.08f, TEXT("How bright the lamps of the cars look at night, against by day (get in again to see a change)"));
 static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 3.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
 
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
@@ -99,6 +103,7 @@ ALabCar::ALabCar()
 	RootComponent = Body;
 	Body->SetCollisionProfileName(TEXT("Vehicle"));
 	Body->SetSimulatePhysics(true);
+	Body->BodyInstance.SetMaxDepenetrationVelocity(100.f);      // a parked van touching a lamp post was shot 5 m up when you got in (29-12)
 	Body->SetLinearDamping(0.05f);
 	Body->SetAngularDamping(0.8f);           // no endless spinning after a knock
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
@@ -194,6 +199,18 @@ void ALabCar::Build()
 		W->RegisterComponent();
 		Wheels.Add(W);
 	}
+	// a soft dark patch under the car: the street lamps and the blue light cast no shadow of it
+	if (UMaterialInterface* Dark = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Lab/Fx/M_AutoVlek.M_AutoVlek")))
+	{
+		if (!Blob)
+		{
+			Blob = NewObject<UDecalComponent>(this);
+			Blob->SetupAttachment(Body);
+			Blob->SetDecalMaterial(Dark);
+			Blob->RegisterComponent();
+		}
+		Blob->SetRelativeTransform(FitBlob(Blob, Box, 0.f));
+	}
 	// 15-12 test: at night outside the city it was black behind the wheel. Two headlights at the front corners of the
 	// body (its local bounds), dipped a little; on while someone drives
 	for (USpotLightComponent* L : Lamps)
@@ -286,11 +303,14 @@ void ALabCar::ShowLights()
 	{
 		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value * (bBraking && Tails.Contains(L.Key) ? 3.f : 1.f) : 0.f);
 	}
+	// the pack's lamps are 350-1000 bright, for a day camera: at our night exposure (EV 2) a light bar lit the whole road red
+	const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	const float On = !bOn ? 0.f : H && H->IsNight() ? CVarLampNight.GetValueOnGameThread() : 1.f;
 	for (UMaterialInstanceDynamic* D : CityLamps)
 	{
-		D->SetScalarParameterValue(TEXT("Run Amt LE"), bOn ? 1.f : 0.f);
-		D->SetScalarParameterValue(TEXT("Headlight Amt LE"), bOn ? 1.f : 0.f);
-		D->SetScalarParameterValue(TEXT("Brake Amt LE"), bOn && bBraking ? 1.f : 0.f);
+		D->SetScalarParameterValue(TEXT("Run Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Headlight Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Brake Amt LE"), bBraking ? On : 0.f);
 	}
 }
 
@@ -468,7 +488,7 @@ void ALabCar::OnRep_Lights()
 			L->SetIntensity(1000.f);
 			L->SetAttenuationRadius(1800.f);
 			L->SetLightColor(FLinearColor(0.02f, 0.12f, 1.f));
-			L->SetCastShadows(false);
+			L->SetCastShadows(false);       // a shadow cost some 20 fps (98 -> 78); Blob keeps the street under the car dark
 			L->RegisterComponent();
 			Blue.Add(L);
 		}
@@ -726,6 +746,27 @@ void ALabCar::Tick(float Dt)
 		{
 			const FVector Want = NetAt + NetVel * FMath::Min(GetWorld()->GetTimeSeconds() - NetTime, 0.25);
 			SetActorLocationAndRotation(FMath::VInterpTo(GetActorLocation() + NetVel * Dt, Want, Dt, 10.f), FMath::QInterpTo(GetActorQuat(), NetRot, Dt, 12.f));
+		}
+	}
+	else if (!bFlooded)
+	{
+		// an empty car far from every player: its street may be streamed out, and it would fall through the world. Hold it until
+		// someone is near and there is ground under it again
+		const FVector At = Body->GetComponentLocation();
+		bool bHold = !Driver && AutoWay.Num() == 0;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); bHold && It; ++It)
+		{
+			const APawn* P = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			bHold = !P || FVector::DistSquared(P->GetActorLocation(), At) > FMath::Square(15000.f);
+		}
+		FHitResult Ground;
+		if (!bHold && !Driver && !Body->IsSimulatingPhysics())
+		{
+			bHold = !GetWorld()->LineTraceSingleByChannel(Ground, At + FVector(0, 0, 50), At - FVector(0, 0, 100), ECC_Visibility, FCollisionQueryParams(TEXT("LabCarGround"), false, this));
+		}
+		if (bHold == Body->IsSimulatingPhysics())
+		{
+			Body->SetSimulatePhysics(!bHold);
 		}
 	}
 	const FTransform X = Body->GetComponentTransform();
@@ -1108,10 +1149,19 @@ void ALabCar::AutoDrive(float Speed)
 	bHandbrake = bLast && Dist < 300.f && Speed < 300.f;
 }
 
-AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach)
+FTransform ALabCar::FitBlob(UDecalComponent* Patch, const FBox& Box, float Ground)
+{
+	Patch->DecalSize = FVector(20.f, Box.GetExtent().Y * 1.15f, Box.GetExtent().X * 1.08f);
+	Patch->MarkRenderStateDirty();
+	return FTransform(FRotator(-90.f, 0.f, 0.f), FVector(Box.GetCenter().X, Box.GetCenter().Y, Ground));
+}
+
+AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing)
 {
 	TArray<FOverlapResult> Hits;
 	World->OverlapMultiByObjectType(Hits, At, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(Reach));
+	AActor* Best = nullptr;      // in the narrow gap between two parked cars: the one he faces, not the first in the list
+	double BestDist = TNumericLimits<double>::Max();
 	for (const FOverlapResult& H : Hits)
 	{
 		const AStaticMeshActor* A = Cast<AStaticMeshActor>(H.GetActor());
@@ -1124,10 +1174,17 @@ AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach
 		}
 		if (M && (Spec(ModelOf(M, TEXT("_full"))) || Spec(ModelOf(M, TEXT("_body")))))
 		{
-			return const_cast<AStaticMeshActor*>(A);
+			// in the car's own frame: the world box of a car parked at an angle reaches over its neighbour
+			const FTransform T = A->GetStaticMeshComponent()->GetComponentTransform();
+			const double Dist = M->GetBoundingBox().ComputeSquaredDistanceToPoint(T.InverseTransformPosition(At + Facing * 60.f));
+			if (Dist < BestDist)
+			{
+				BestDist = Dist;
+				Best = const_cast<AStaticMeshActor*>(A);
+			}
 		}
 	}
-	return nullptr;
+	return Best;
 }
 
 ALabCar* ALabCar::Take(AActor* Scenery)
@@ -1222,8 +1279,39 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 		}
 		Car->HideWas(nullptr);      // before it lands: the two would push each other away
 	}
-	Car->FinishSpawning(T);
-	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *T.GetLocation().ToString());
+	FTransform Place = T;
+	if (InPlaceOf && Car->BodyMesh)
+	{
+		// a parked van that touched a lamp post fell on its side once it became a real car (29-12): start on the nearest free spot of its bay
+		const FBox B = Car->BodyMesh->GetBoundingBox();
+		const FVector Low(B.Min.X + 3.f, B.Min.Y + 12.f, B.Min.Z + 45.f), High(B.Max.X - 3.f, B.Max.Y - 12.f, B.Max.Z - 3.f);      // over the kerb, without the mirrors
+		FCollisionQueryParams Q(SCENE_QUERY_STAT(LabCarPlace), false, Car);
+		Q.AddIgnoredActor(InPlaceOf);
+		auto InTheWay = [&](const FVector& Shift) -> const AActor*
+		{
+			TArray<FOverlapResult> Hits;
+			World->OverlapMultiByProfile(Hits, T.TransformPosition((Low + High) * 0.5f + Shift), T.GetRotation(), TEXT("Vehicle"), FCollisionShape::MakeBox((High - Low) * 0.5f), Q);
+			const FOverlapResult* H = Hits.FindByPredicate([](const FOverlapResult& O) { return O.bBlockingHit && O.GetActor() && !O.GetActor()->IsA<APawn>(); });
+			return H ? H->GetActor() : nullptr;
+		};
+		if (const AActor* What = InTheWay(FVector::ZeroVector))
+		{
+			TArray<FVector> Steps;
+			for (int32 X = -10; X <= 10; ++X)
+			{
+				for (int32 Y = -2; Y <= 2; ++Y)
+				{
+					Steps.Add(FVector(X * 15.f, Y * 15.f, 0.f));
+				}
+			}
+			Steps.Sort([](const FVector& P, const FVector& O) { return P.SizeSquared() < O.SizeSquared(); });
+			const FVector* Free = Steps.FindByPredicate([&](const FVector& P) { return !InTheWay(P); });
+			UE_LOG(LogTemp, Warning, TEXT("[lab] %s stands in %s: %s"), *InPlaceOf->GetName(), *What->GetName(), Free ? *FString::Printf(TEXT("moved %.0f along, %.0f across"), Free->X, Free->Y) : TEXT("no free spot"));
+			Place.SetLocation(T.TransformPosition(Free ? *Free : FVector::ZeroVector));
+		}
+	}
+	Car->FinishSpawning(Place);
+	UE_LOG(LogTemp, Warning, TEXT("[lab] car %s (%s) at %s"), *Car->GetName(), Car->BodyMesh ? *Car->BodyMesh->GetName() : TEXT("no body mesh"), *Car->GetActorLocation().ToString());
 	return Car;
 }
 
@@ -1301,6 +1389,24 @@ static FAutoConsoleCommandWithWorldAndArgs GLabGoto(
 			const FRotator Rot(0.f, FCString::Atof(*Args[3]), 0.f);
 			PC->GetPawn()->TeleportTo(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2])), Rot, false, true);
 			PC->SetControlRotation(Rot);
+		}
+	}));
+
+// lab.record <name>: record the game's sound, again without a name: stop and write Saved/BouncedWavFiles/<name>.wav
+static FAutoConsoleCommandWithWorldAndArgs GLabRecord(
+	TEXT("lab.record"), TEXT("Record the game's sound: lab.record <name> starts, lab.record stops and writes the wav"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		static FString Name;
+		if (Args.Num() > 0 && Name.IsEmpty())
+		{
+			Name = Args[0];
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(World, 30.f);
+		}
+		else if (Args.Num() == 0 && !Name.IsEmpty())
+		{
+			UAudioMixerBlueprintLibrary::StopRecordingOutput(World, EAudioRecordingExportType::WavFile, Name, FString());
+			Name.Reset();
 		}
 	}));
 

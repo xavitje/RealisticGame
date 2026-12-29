@@ -159,6 +159,12 @@ private:
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Weer;
 	float SunLux = 10.f, SkyIntensity = 1.f, NextLightScan = 0.f;
 	FLinearColor SunColor = FLinearColor::White;
+	// at night a soft dark patch under the parked cars nearest to the player: the street lamps cast no shadow of them
+	void LayBlobs();
+	UPROPERTY() TArray<TObjectPtr<class UDecalComponent>> Blobs;
+	TArray<TWeakObjectPtr<class AStaticMeshActor>> BlobOn;      // the car each one lies under
+	TArray<TWeakObjectPtr<class AStaticMeshActor>> Parked;      // every parked car streamed in, from the night light scan
+	float NextBlobs = 0.f;
 	bool bNightLights = false;
 	TMap<TWeakObjectPtr<AActor>, FVector2f> DayLevels;      // lamps (lumens) and exposure rooms (min, max) as saved
 	UPROPERTY(Transient) TObjectPtr<class UMaterialParameterCollection> Tijd;   // MPC_Tijd.Nacht: lit windows, lamp glass
