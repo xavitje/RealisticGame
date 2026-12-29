@@ -20,6 +20,9 @@ SHARE = dict(sedan=26, suv=24, gezinsauto=17, gezinsbus=14, sedan_groot=6, bezor
 WAS_VAN = dict(SHARE, bezorgbus=22, gezinsbus=30, pickup=6)
 # Dutch streets: mostly grey, black and white (paint = place in Epic's colour strip)
 PAINT = [(.64, 27), (.43, 23), (.035, 19), (.2, 13), (.79, 10), (.855, 5), (.95, 2), (.91, 1)]
+# the long ones do not fit a parking bay: the city bus at both bus stops (city_scene2.py, shelters), the dustcart along the kerb of a wide road in the
+# industrial estate. City metres and radians; each lies on the asphalt of grond3.json over its whole length
+PLACES = [("stadsbus", 105.57, -479.3, -1.5408), ("stadsbus", 113.79, 609.05, 1.5333), ("vuilniswagen", 983.9, -332.2, -1.589)]
 FIXED = dict(bezorgbus=.035, taxi=.2)
 
 
@@ -206,9 +209,10 @@ def main():
             au.copy_mesh_from_static_mesh_v2(sm, dm, unreal.GeometryScriptCopyMeshFromAssetOptions(),
                                              unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
             return dm
-        placed, cars = {}, []
+        placed, cars, have = {}, [], set()
         for a in eas.get_all_level_actors():
             sm = a.static_mesh_component.static_mesh if isinstance(a, unreal.StaticMeshActor) else None
+            have.add(a.get_actor_label())
             if sm and "/Stad2Tegels/Meshes/SM_tile_" in sm.get_path_name():
                 placed.setdefault(sm.get_name(), (sm, a))
             elif sm and sm.get_name().endswith(("_full", "_body")) and {"leven", "drissi"} & {str(t) for t in a.tags}:
@@ -295,6 +299,18 @@ def main():
                 nr = rnd.randrange(28)
                 for m in ("trekker", "oplegger"):
                     park(m, x + (1174 - half) * c, y + (1174 - half) * s, z, yaw, .035, nr, f"Auto_hal_{m}_{i}")
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        for i, (m, x, y, yaw) in enumerate(PLACES):
+            label = f"Auto_plek_{m}_{i}"
+            if label in have:
+                continue
+            x, y = x * 100, -y * 100
+            hit = unreal.SystemLibrary.line_trace_single(world, V(x, y, 200), V(x, y, -200), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+            hit = pick(hit, unreal.HitResult) if hit else None
+            if not hit:
+                unreal.log_warning(f"[autos] no street under {label}, not placed")
+                continue
+            park(m, x, y, hit.to_tuple()[4].z, -math.degrees(yaw), .035, rnd.randrange(28), label)
         assert unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
         unreal.log_warning(f"[autos] tiles saved: {len(todo)} cars and lorries came loose")
 
