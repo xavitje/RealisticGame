@@ -43,8 +43,6 @@ namespace
 
 	const FLabCarSpec Specs[] = {
 		// name, axles front, rear, third, half track front, rear, radius front, rear, kg, kW, km/h, g, drive, diesel, pitch, names
-		{TEXT("vlucht_octavia"), 134.2f, -122.7f, 0.f, 73.f, 73.f, 32.f, 32.f, 1450.f, 110.f, 215.f, 0.46f, 0, false, 1.f, TEXT("Estate car, dark grey"), TEXT("Stationwagen, donkergrijs")},
-		{TEXT("politie_touran"), 129.8f, -139.3f, 0.f, 78.f, 78.f, 33.3f, 33.3f, 1700.f, 125.f, 205.f, 0.46f, 0, true, 1.f, TEXT("Police car"), TEXT("Politieauto")},
 		{TEXT("gezinsbus"), 152.f, -147.6f, 0.f, 78.3f, 78.3f, 35.9f, 35.9f, 1900.f, 110.f, 190.f, 0.4f, 0, true, 0.95f, TEXT("People carrier"), TEXT("Gezinsbus")},
 		{TEXT("gezinsauto"), 137.2f, -143.9f, 0.f, 78.4f, 83.7f, 35.7f, 35.7f, 1750.f, 125.f, 200.f, 0.42f, 0, false, 1.f, TEXT("Family car"), TEXT("Gezinsauto")},
 		{TEXT("sedan_groot"), 152.f, -145.5f, 0.f, 77.6f, 84.2f, 33.6f, 33.6f, 1850.f, 170.f, 200.f, 0.42f, 1, false, 0.85f, TEXT("Large saloon"), TEXT("Grote sedan")},
@@ -188,7 +186,7 @@ void ALabCar::Build()
 	for (int32 i = 0; i < WheelAt.Num(); ++i)
 	{
 		UStaticMeshComponent* W = NewObject<UStaticMeshComponent>(this);
-		UStaticMesh* Twin = Own && Own->Drive == 1 && i > 1 ? ModelMesh(N, i % 2 ? TEXT("rear_r") : TEXT("rear_l")) : nullptr;
+		UStaticMesh* Twin = i > 1 ? ModelMesh(N, i % 2 ? TEXT("rear_r") : TEXT("rear_l")) : nullptr;
 		W->SetStaticMesh(Twin ? Twin : (i % 2 == 1 && WheelMeshR) ? WheelMeshR.Get() : WheelMesh.Get());
 		W->SetCollisionEnabled(ECollisionEnabled::NoCollision);   // the raycasts carry the car, not the wheel meshes
 		W->SetupAttachment(Body);
@@ -454,22 +452,15 @@ void ALabCar::OnRep_Lights()
 	ShowLights();
 	if (bBlue && Blue.Num() == 0)
 	{
-		// the bar of the Touran (cm, measured on the mesh): a blue block left and right of the white middle
-		UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(LoadObject<UMaterialInterface>(nullptr,
-			TEXT("/Game/Life/CarsLean/politie_touran/MI_politie_touran_Vlak_17.MI_politie_touran_Vlak_17")), this);
-		M->SetScalarParameterValue(TEXT("Emit"), 25.f);
+		for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+		{
+			if (Body->GetMaterialSlotNames()[i] == TEXT("politie_light"))
+			{
+				BlueBar = Body->CreateDynamicMaterialInstance(i);      // the hoods flash by themselves: M_Zwaailicht in autos_ombouwen.py
+			}
+		}
 		for (const float Side : {-1.f, 1.f})
 		{
-			UStaticMeshComponent* G = NewObject<UStaticMeshComponent>(this);
-			G->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
-			G->SetMaterial(0, M);
-			G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			G->SetCastShadow(false);
-			G->SetupAttachment(Body);
-			G->SetRelativeLocation(FVector(24.f, Side * 40.5f, 167.f));
-			G->SetRelativeScale3D(FVector(0.277f, 0.445f, 0.112f));      // just over the bar's own blue
-			G->RegisterComponent();
-			BlueGlow.Add(G);
 			UPointLightComponent* L = NewObject<UPointLightComponent>(this);
 			L->SetupAttachment(Body);
 			L->SetRelativeLocation(FVector(24.f, Side * 60.f, 250.f));      // well above the bar, else it lights the dark side of the bar too
@@ -485,7 +476,10 @@ void ALabCar::OnRep_Lights()
 	for (int32 i = 0; i < Blue.Num(); ++i)
 	{
 		Blue[i]->SetVisibility(bBlue && i == 0);        // Tick swaps them
-		BlueGlow[i]->SetVisibility(bBlue && i == 0);
+	}
+	if (BlueBar)
+	{
+		BlueBar->SetScalarParameterValue(TEXT("PoliceLight Amt"), bBlue ? 1.f : 0.f);
 	}
 	const bool bSiren = bBlue && bSelfDriving;
 	if (bSiren && !Siren)
@@ -720,7 +714,6 @@ void ALabCar::Tick(float Dt)
 		for (int32 i = 0; i < 2; ++i)
 		{
 			Blue[i]->SetVisibility(i == On);
-			BlueGlow[i]->SetVisibility(i == On);
 		}
 	}
 	if (!HasAuthority())
@@ -1210,7 +1203,7 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 		Car->WheelAt.Append({FVector(S->Third, -S->HalfRear, S->RadiusRear), FVector(S->Third, S->HalfRear, S->RadiusRear)});
 	}
 	Car->Look.Init(0.f, 9);
-	Car->Look[0] = N == TEXT("politie") ? 0.035f : 0.2f;      // white, else silver
+	Car->Look[0] = N == TEXT("politie") ? 0.035f : N == TEXT("gezinsauto") ? 0.64f : 0.2f;      // white, grey (the crew's own car), else silver
 	Car->Look[8] = N == TEXT("taxi") ? 28.f + FMath::RandHelper(4) : FMath::RandHelper(28);      // blue plates for taxis
 	if (const AStaticMeshActor* A = Cast<AStaticMeshActor>(InPlaceOf))
 	{
@@ -1234,7 +1227,7 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 	return Car;
 }
 
-// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car vlucht_octavia
+// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car sedan
 static FAutoConsoleCommandWithWorldAndArgs GLabCar(
 	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)

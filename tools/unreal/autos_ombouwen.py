@@ -137,12 +137,12 @@ return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(
     g.out(g.code(3, "return P.y > 0 ? A : B;", P=p, A=(r, "RGB"), B=(l, "RGB")), "", MP.MP_BASE_COLOR)
     g.out(g.code(1, "return all(U == saturate(U)) ? (P.y > 0 ? A : B) : 0;", P=p, A=(r, "A"), B=(l, "A"), U=uv), "", MP.MP_OPACITY_MASK)
     g.done()
-    # the light bar: closed blue hoods with a double flash left and right in turn. Epic's own has red baked in. Same parameter name as Epic's.
+    # the light bar: closed blue hoods left and right in turn, twice a second each like the lights on the road (LabCar Tick; under 3 flashes a second for photosensitive players). Epic's own has red baked in. Same parameter name as Epic's.
     g = Graph("M_Zwaailicht")
     amt, p = g.e("ScalarParameter", parameter_name="PoliceLight Amt", default_value=0), g.e("LocalPosition")
     rib = "float s = 0.55 + 0.45 * smoothstep(0.0, 0.25, abs(frac(P.y / 5.0) - 0.5)); "
     g.out(g.code(3, rib + "return float3(0.004, 0.05, 0.75) * s;", P=p), "", MP.MP_BASE_COLOR)
-    g.out(g.code(3, rib + "float t = frac(T * 1.6 + (P.y > 0 ? 0.5 : 0.0)); return float3(0.01, 0.12, 1) * 60 * s * A * (t < 0.4 && frac(t * 5) < 0.6);",
+    g.out(g.code(3, rib + "return float3(0.01, 0.12, 1) * 60 * s * A * ((P.y > 0) == (frac(T * 2) >= 0.5));",
                  P=p, T=g.e("Time"), A=amt), "", MP.MP_EMISSIVE_COLOR)
     g.done()
     g = Graph("M_Zwart")
