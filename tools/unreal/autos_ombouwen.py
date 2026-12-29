@@ -39,17 +39,19 @@ def textures():
     """The Dutch prints over Epic's (same asset, so every material that uses it follows), the plates and the police stripes as plain textures."""
     src = pathlib.Path(os.environ["LAB_OPDRUK"])
     where = {p.rsplit("/", 1)[1].split(".")[0]: p.split(".")[0] for p in eal.list_assets(ROOT, recursive=True) if "/Texture/" in p}
-    for name in sorted({f.name.split(".")[0] for f in src.glob("*Graphic*.png")}):
+    for name in sorted({f.name.split(".")[0] for f in src.glob("T_veh*.png")}):
         old = unreal.load_asset(where[name])
         keep = {k: old.get_editor_property(k) for k in ("compression_settings", "srgb", "virtual_texture_streaming", "lod_group")}
-        size = old.blueprint_get_size_x()
+        cols = 1 + max((int(f.stem.rsplit('.', 1)[1]) - 1001) % 10 for f in src.glob(name + ".1*.png"))      # the old asset still says 32 px while it loads
         t = bring(sorted(src.glob(name + ".1*.png"))[0], where[name].rsplit("/", 1)[0], name)
         for k, v in keep.items():
             t.set_editor_property(k, v)
         eal.save_loaded_asset(t)
-        unreal.log(f"[ombouw] {name}: {size} -> {t.blueprint_get_size_x()} px wide (must stay the same, else the UDIM set was not found)")
+        assert t.blueprint_get_size_x() in (cols * 2048, cols * 4096), f"{name}: {t.blueprint_get_size_x()} px wide for {cols} columns, the UDIM set was not found"
     for f in ("kentekens", "politie_r", "politie_l"):
-        eal.save_loaded_asset(bring(src / f"{f}.png", MAT, f"T_{f}"))
+        t = bring(src / f"{f}.png", MAT, f"T_{f}")
+        t.set_editor_property("never_stream", True)      # placed without UVs: the streamer cannot know how large it is on screen
+        eal.save_loaded_asset(t)
 
 
 def bring(f, folder, name):
@@ -97,7 +99,8 @@ class Graph:
             i.set_editor_property("input_name", n)
         c.set_editor_property("inputs", ins)
         for n, x in links.items():
-            assert mel.connect_material_expressions(x, "", c, n), n
+            x, pin = x if isinstance(x, tuple) else (x, "")
+            assert mel.connect_material_expressions(x, pin, c, n), n
         return c
 
     def tex(self, asset, uv):
@@ -119,7 +122,7 @@ def masters():
     g = Graph("M_Kenteken")
     vec = {n: g.e("VectorParameter", parameter_name=n, default_value=unreal.LinearColor(50, 11, 0, 0)) for n in ("Voor", "Achter")}      # middle z, height in z
     nr = g.e("ScalarParameter", parameter_name="Nummer", default_value=0, use_custom_primitive_data=True, primitive_data_index=8)
-    uv = g.code(2, """float2 a = P.x > 0 ? F.rg : B.rg; float u = 0.5 + (P.x > 0 ? 1.0 : -1.0) * P.y / 52.0;
+    uv = g.code(2, """float2 a = P.x > 0 ? F.rg : B.rg; float u = 0.5 + (P.x > 0 ? -1.0 : 1.0) * P.y / 52.0;
 float2 q = saturate(float2(u, 0.5 - (P.z - a.x) / a.y)); float n = floor(N + 0.5);
 return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(4.0, 8.0);""", P=g.e("LocalPosition"), F=vec["Voor"], B=vec["Achter"], N=nr)
     t = g.tex("T_kentekens", uv)
@@ -128,17 +131,18 @@ return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(
     # seen from outside, right side of the car (+Y): the nose is on the right; left side: on the left
     g = Graph("M_Politiestrepen", blend_mode=unreal.BlendMode.BLEND_MASKED)
     box = g.e("VectorParameter", parameter_name="Vak", default_value=unreal.LinearColor(-205, 195, 48, 92))      # x from, x to, z from, z to
-    uv = g.code(2, "float u = (P.x - B.r) / (B.g - B.r); return float2(P.y > 0 ? u : 1.0 - u, 1.0 - (P.z - B.b) / (B.a - B.b));", P=g.e("LocalPosition"), B=box)
+    uv = g.code(2, "float u = (P.x - B.r) / (B.g - B.r); return float2(P.y > 0 ? u : 1.0 - u, 1.0 - (P.z - B.b) / (A - B.b));", P=g.e("LocalPosition"), B=box, A=(box, "A"))
     r, l = g.tex("T_politie_r", uv), g.tex("T_politie_l", uv)
     p = g.e("LocalPosition")
-    for prop, pin, kind in ((MP.MP_BASE_COLOR, "RGB", 3), (MP.MP_OPACITY_MASK, "A", 1)):
-        c = g.e("Custom", output_type=getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{kind}"), code="return P.y > 0 ? A : B;")
-        ins = [unreal.CustomInput() for _ in "PAB"]
-        for i, n in zip(ins, "PAB"):
-            i.set_editor_property("input_name", n)
-        c.set_editor_property("inputs", ins)
-        assert mel.connect_material_expressions(p, "", c, "P") and mel.connect_material_expressions(r, pin, c, "A") and mel.connect_material_expressions(l, pin, c, "B")
-        g.out(c, "", prop)
+    g.out(g.code(3, "return P.y > 0 ? A : B;", P=p, A=(r, "RGB"), B=(l, "RGB")), "", MP.MP_BASE_COLOR)
+    g.out(g.code(1, "return all(U == saturate(U)) ? (P.y > 0 ? A : B) : 0;", P=p, A=(r, "A"), B=(l, "A"), U=uv), "", MP.MP_OPACITY_MASK)
+    g.done()
+    # the lamps of the light bar: only blue, a double flash left and right in turn. Epic's own has red baked in. Same parameter name as Epic's.
+    g = Graph("M_Zwaailicht")
+    amt = g.e("ScalarParameter", parameter_name="PoliceLight Amt", default_value=0)
+    g.out(g.e("Constant3Vector", constant=unreal.LinearColor(.01, .02, .1, 1)), "", MP.MP_BASE_COLOR)
+    g.out(g.code(3, "float t = frac(T * 1.6 + (P.y > 0 ? 0.5 : 0.0)); return float3(0, 0.08, 1) * 800 * A * (t < 0.4 && frac(t * 5) < 0.6);",
+                 P=g.e("LocalPosition"), T=g.e("Time"), A=amt), "", MP.MP_EMISSIVE_COLOR)
     g.done()
 
 
@@ -210,6 +214,7 @@ def warp(d, f):
     q = f(verts(d))
     arr = pick(L.convert_array_to_vector_list([V(*map(float, r)) for r in q]), unreal.GeometryScriptVectorList)
     ED.set_all_mesh_vertex_positions(d, arr)
+    unreal.GeometryScript_Normals.recompute_normals(d, unreal.GeometryScriptCalculateNormalsOptions())      # keeps the hard edges
 
 
 def move(d, by):
@@ -269,6 +274,8 @@ def plates(name, body, warped):
     rows = FACTS["bodies"][k]["stukken"]["veh_licensePlate"]
     big = [r for r in rows if 24 < r["size"][1] < 40 and 10 < r["size"][2] < 18]
     param, boxes = {}, dyn()
+    skin = np.concatenate([verts(s) for slot, _, s in body if slot != "veh_licensePlate"])
+    skin = warped(skin) if warped else skin
     for front in (True, False):
         mine = [r for r in big if (r["mid"][0] > 0) == front] if name != "oplegger" else [] if front else big
         if not mine:
@@ -281,7 +288,14 @@ def plates(name, body, warped):
             lean = math.copysign(math.atan((r["size"][0] - .5) / r["size"][2]), bolt[0]["mid"][0] - (.3 if front else -.3) - x)
         if warped:
             x, y, z = warped(np.array([[x, y, z]]))[0]
-        out = (1 if front else -1) * (abs(r["size"][0]) * .15 + .6)
+        side = 1 if front else -1
+        out = abs(r["size"][0]) * .15 + .6
+        near = skin[(np.abs(skin[:, 1]) < 26) & (np.abs(skin[:, 2] - z) < 5.5) & (skin[:, 0] * side > 0)]
+        deep = float((side * (near[:, 0] - x - math.tan(lean) * (near[:, 2] - z))).max()) if len(near) else 0      # a Dutch plate is wider than the American recess
+        if deep + .6 > out:
+            unreal.log(f"[ombouw] {name}: plate {'front' if front else 'back'} {min(deep + .6, 6) - out:.1f} cm out ({deep:.1f} cm of bumper in front of it)")
+            out = min(deep + .6, 6)
+        out *= side
         unreal.GeometryScript_Primitives.append_box(boxes, unreal.GeometryScriptPrimitiveOptions(), T(V(float(x) + out, 0, float(z)), R(roll=0, pitch=-math.degrees(lean), yaw=0)),
                                                     1.0, 52, 11, 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.CENTER)
         param["Voor" if front else "Achter"] = (float(z), 11 * math.cos(lean), 0, 0)
@@ -343,20 +357,24 @@ def police(body, glass):
         ED.append_mesh(side, half, T())
     body.append(["politie", unreal.load_asset(f"{MAT}/M_Politiestrepen"), side])
     veh = f"{ROOT}/vehicle13_Car/Mesh/"
-    drop = 143.1 - 152.3      # roof of 07 against roof of 03/13
-    bar = 0
+    p, near = verts(paint), lambda x, y0, y1: p[(np.abs(p[:, 0] + 38) < x) & (np.abs(p[:, 1]) >= y0) & (np.abs(p[:, 1]) < y1)].max(0)[2]
+    bar, blue = [], None
     for slot, m, sub in pieces(unreal.load_asset(veh + "SM_vehCar_vehicle13_No_Wheel")):
+        if "light" in m.get_editor_property("parent").get_name().lower():
+            m = instance("MI_politie_light", f"{MAT}/M_Zwaailicht", {})
         for c in DEC.split_mesh_by_components(sub, None)[1]:
-            if box_of(c)[0][2] > 149.5:
-                move(c, (0, 0, drop))
-                body.append([slot, m, c])
-                bar += 1
-    blue = None
-    for slot, m, sub in pieces(unreal.load_asset(veh + "lightBar_01_trans")):
+            a, b = box_of(c)
+            if a[2] > 149.5 and a[0] > -62 and (a[2] > 156 or max(q - p for p, q in zip(a, b)) > 1.3):      # not the aerial, not the loose bolts of the roof of 13
+                bar.append((slot, m, c, a[2]))
+    feet, drop = float(near(8, 41, 53)) - 151.0, float(near(15, 0, 15)) + .8 - min(b[3] for b in bar if b[3] > 156)      # feet on the edge of the roof, bar just above its middle
+    for slot, m, c, z in bar:
+        move(c, (0, 0, drop if z > 156 else feet))
+        body.append([slot, m, c])
+    for slot, m, sub in pieces(unreal.load_asset(veh + "Transparent/lightBar_01_trans")):
         blue = blue or instance("MI_politie_blauw", m, {"Color": (.01, .06, 1, 1)})
         move(sub, (0, 0, drop))
         glass.append(["politie_blauw", blue, sub])
-    unreal.log(f"[ombouw] police: {side.get_triangle_count()} stripe triangles, {bar} pieces of the light bar")
+    unreal.log(f"[ombouw] police: {side.get_triangle_count()} stripe triangles, {len(bar)} pieces of the light bar, {-drop:.1f} cm down, feet {-feet:.1f}")
 
 
 def convert(name):
@@ -380,7 +398,7 @@ def convert(name):
     if name == "politie":
         glass = pieces(panes, base)
         police(body, glass)
-        write(glass, path + "_glass", panes, nanite=False)
+        eal.save_loaded_asset(write(glass, path + "_glass", panes, nanite=False))
     else:
         if eal.does_asset_exist(path + "_glass"):
             eal.delete_asset(path + "_glass")

@@ -20,6 +20,7 @@ CARS = dict(gezinsbus=("vehicle01_Van", GREY, 1), gezinsauto=("vehicle02_Car", B
 ONLY = [x for x in os.environ.get("LAB_AUTOS", "").split(",") if x]
 CARS = {k: v for k, v in CARS.items() if not ONLY or k in ONLY}
 VIEWS = dict(voor=(35, -10, 1.0), achter=(145, -10, 1.0), neus=(0, -5, .6), kont=(180, -5, .6), zij=(90, -4, 1.0), avond=(25, -6, .9))
+PRINTED = ("taxi", "trekker", "oplegger", "bezorgbus", "stadsbus")      # their prints are virtual textures, slow to come in sharp from a hard disk
 V, R = unreal.Vector, unreal.Rotator
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -41,7 +42,7 @@ def put(car, part, at, paint, nr, lit=False):
             base = base.get_editor_property("parent")
         if isinstance(base, unreal.MaterialInstance):
             d = c.create_dynamic_material_instance(i)
-            for k in ("Run Amt LE", "Headlight Amt LE", "Brake Amt LE"):
+            for k in ("Run Amt LE", "Headlight Amt LE", "Brake Amt LE") + (("PoliceLight Amt",) if car == "politie" else ()):
                 d.set_scalar_parameter_value(k, 1)
 
 
@@ -69,12 +70,13 @@ def setup():
                 rear = unreal.EditorAssetLibrary.does_asset_exist(f"{OUT}/{car}/SM_{car}_rear_{s.lower()}")
                 put(car, ("rear_" if a != "Front" and rear else "wheel_") + s.lower(), dusk + V(*p["hub"]), paint, nr)
         mid = V(*[(a + b) / 2 for a, b in zip(z["min"], z["max"])])
-        for view, (turn, pitch, far) in VIEWS.items():
-            if view == "avond" and car == "oplegger":
+        more = dict(links=(-90, -4, 1.0), avond2=VIEWS["avond"], avond3=VIEWS["avond"], avond4=VIEWS["avond"]) if car == "politie" else dict(links=(-90, -4, 1.0)) if car in PRINTED else {}      # the light bar flashes: one photo can fall in between
+        for view, (turn, pitch, far) in {**VIEWS, **more}.items():
+            if view.startswith("avond") and car == "oplegger":
                 continue
             rot = R(roll=0, pitch=pitch, yaw=turn + 180)
-            pos = (dusk if view == "avond" else at) + mid - unreal.MathLibrary.get_forward_vector(rot) * (math.dist(z["min"], z["max"]) * 1.5 * far)
-            shots.append((f"nieuw_{car}_{view}", pos, rot, -2 if view == "avond" else -38))
+            pos = (dusk if view.startswith("avond") else at) + mid - unreal.MathLibrary.get_forward_vector(rot) * (math.dist(z["min"], z["max"]) * 1.5 * far)
+            shots.append((f"nieuw_{car}_{view}", pos, rot, -2 if view.startswith("avond") else -38))
     S["cam"] = eas.spawn_actor_from_class(unreal.CameraActor, V(0, 0, 0))
     S["cam"].camera_component.set_editor_property("field_of_view", 40.0)
     return sorted(shots, key=lambda s: s[3])      # by day first
@@ -96,7 +98,7 @@ def tick(dt):
         unreal.SystemLibrary.quit_editor()
         return
     name, pos, rot, sun = state["shots"][state["i"]]
-    f, wait = state["f"], 1500 if state["i"] == 0 else 110
+    f, wait = state["f"], 1500 if state["i"] == 0 else 700 if any(f"_{c}_" in name for c in PRINTED) else 110
     if f == 0:
         S["sun"].set_actor_rotation(R(roll=0, pitch=sun, yaw=-150), False)
         S["cam"].set_actor_location_and_rotation(pos, rot, False, True)

@@ -1,5 +1,5 @@
 """29-12: the American prints of the City Sample vehicles made Dutch and brand free (own invented names), number plates and police stripes.
-  python tools/life/autos_opdruk_nl.py <folder with the exported UDIM tiles, renders/autos/opdruk> <out folder>
+  python tools/life/autos_opdruk_nl.py <folder with the exported UDIM tiles, with Graphic and the C of the bus> <out folder>
 Writes every tile again (changed or not, so a UDIM import finds the whole set) plus kentekens.png (4 x 8 invented numbers, last row blue = taxi)
 and politie_r/l.png. The results derive from Epic's textures: use them in Unreal, do not commit them."""
 import pathlib
@@ -111,6 +111,35 @@ for k, _ in each(TAXI + ".1001"):
 
 for k, im in tiles.items():
     im.save(OUT / f"{k}.png")
+
+# The bus has more English baked into its base colour: the destination signs, and advertisements of made-up shops inside.
+def base(n, change):
+    im = Image.open(BASE.format(n)).convert("RGBA")
+    rgb = im.convert("RGB")
+    change(rgb)
+    rgb.putalpha(im.getchannel("A"))
+    rgb.save(OUT / f"T_vehBus_vehicle10_C.{n}.png")
+
+
+def signs(im):
+    d = ImageDraw.Draw(im)
+    d.rectangle((290, 890, 866, 1004), fill=(66, 66, 66))
+    for panel, box in (((128, 1072, 932, 1224), (144, 1101, 910, 1195)), ((56, 1350, 1948, 1602), (230, 1375, 1891, 1581)), ((1228, 1024, 1758, 1210), (1250, 1064, 1730, 1156))):
+        d.rectangle(panel, fill=(44, 40, 38))
+        text(im, box, "12 CENTRAAL", (226, 140, 40), italic=False)
+
+
+def adverts(im):
+    for x0, y0, x1, y1 in ((560, 38, 1052, 162), (40, 318, 892, 454), (916, 318, 1540, 454), (40, 602, 892, 738), (914, 602, 1535, 738), (46, 886, 666, 1022), (918, 886, 1534, 1022),
+                           (262, 1172, 880, 1308), (910, 1168, 1548, 1308), (156, 1456, 768, 1592), (918, 1456, 1540, 1594), (48, 1742, 892, 1876), (958, 1740, 1592, 1876)):
+        im.paste(im.crop((x0, y1 + 4, x1, y1 + 4 + y1 - y0)), (x0, y0))      # the bare wall right under it
+
+
+BASE = str(SRC / "T_vehBus_vehicle10_C.{}.png")
+for f in SRC.glob("T_vehBus_vehicle10_C.*.png"):
+    shutil.copy(f, OUT)
+base(1016, signs)
+base(1214, adverts)
 
 # Plates: every number has a Q, which no real Dutch plate has. Atlas of 4 x 8, each 512 x 128, the plate fills it (52 x 13 cm of picture, 52 x 11 cm of plate).
 rnd = random.Random(2912)
