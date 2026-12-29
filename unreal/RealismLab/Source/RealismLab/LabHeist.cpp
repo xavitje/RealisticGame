@@ -586,7 +586,7 @@ void ALabHeistState::Tick(float DeltaSeconds)
 			{
 				continue;
 			}
-			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("vlucht_octavia"), FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
+			const ALabCar* Car = ALabCar::SpawnModel(GetWorld(), TEXT("gezinsauto"), FTransform(Along, Hit.ImpactPoint + FVector(0.f, 0.f, 80.f)));
 			UE_LOG(LogTemp, Warning, TEXT("[heist] crew car %s at %s (place %d)"), *GetNameSafe(Car), *Hit.ImpactPoint.ToString(), i);
 			break;
 		}
@@ -647,9 +647,9 @@ void ALabHeistState::Tick(float DeltaSeconds)
 				Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Outfits/Politie/%s.%s"), *A, *A)));
 			}
 		}
-		for (const TCHAR* Part : {TEXT("body"), TEXT("wheel_l"), TEXT("wheel_r")})      // their car (SpawnPolice)
+		for (const TCHAR* Part : {TEXT("body"), TEXT("glass"), TEXT("wheel_l"), TEXT("wheel_r"), TEXT("rear_l"), TEXT("rear_r")})      // their car (SpawnPolice)
 		{
-			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie_touran/SM_politie_touran_%s.SM_politie_touran_%s"), Part, Part)));
+			Paths.Add(FSoftObjectPath(FString::Printf(TEXT("/Game/Life/CarsLean/politie/SM_politie_%s.SM_politie_%s"), Part, Part)));
 		}
 		Paths.Add(FSoftObjectPath(TEXT("/Game/Lab/Fx/S_Siren.S_Siren")));
 		const double T0 = FPlatformTime::Seconds();
@@ -949,7 +949,7 @@ FVector ALabHeistState::MuseumCentre()
 
 void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const TArray<FVector>& Search, bool bStreet)
 {
-	// a police Touran drives up the street to the door, stops, and its crew gets out. The street runs square to the
+	// a police car drives up the street to the door, stops, and its crew gets out. The street runs square to the
 	// door: walk along it both ways in 5 m steps (ground within 80 cm, no wall) and come from the longer side, up to 100 m
 	++PoliceCars;
 	const FVector Side = FVector::CrossProduct(Out, FVector::UpVector);
@@ -1048,7 +1048,7 @@ void ALabHeistState::SpawnPolice(const FVector& Door, const FVector& Out, const 
 	}
 	Algo::Reverse(Best);
 	const float Run = (Best.Num() - 1) * 500.f;
-	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie_touran"),
+	ALabCar* Car = Run >= 3000.f ? ALabCar::SpawnModel(GetWorld(), TEXT("politie"),
 		FTransform((Best[1] - Best[0]).GetSafeNormal2D().Rotation(), Best[0] + FVector(0.f, 0.f, 60.f))) : nullptr;
 	if (!Car)
 	{

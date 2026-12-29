@@ -12,7 +12,7 @@
 /** What differs per model (cm, kg, kW). One table, LabCar.cpp; a model without a row cannot be driven. */
 struct FLabCarSpec
 {
-	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r (twin tyres: _rear_l, _rear_r) and, parked, _full
+	const TCHAR* Name;                      // /Game/Life/CarsLean/<Name>/SM_<Name>_body, _wheel_l, _wheel_r (where they differ: _rear_l, _rear_r) and, parked, _full
 	float Front, Rear, Third;               // the axles from the middle (assets/life/cars/<Name>/car.json, city_sample_maten.json); Third 0 = two axles
 	float Half, HalfRear, Radius, RadiusRear;      // half the track and the wheel, in front and behind
 	float MassKg, PowerKw, TopKmh, MaxG;    // MaxG: the hardest it pulls away, in g
@@ -51,7 +51,7 @@ public:
 	bool HasSeat() const { return Driver && !bFlooded && Riders.Num() < 3; }
 	/** A player has driven it (it can become the getaway car). */
 	bool WasDriven() const { return bWasDriven; }
-	/** vlucht_octavia, kever ...: from the name of its body mesh (SM_<model>_body). */
+	/** sedan, politie ...: from the name of its body mesh (SM_<model>_body). */
 	FName GetModel() const;
 	/** It went into the water: engine, lights and siren dead, nobody gets in any more. */
 	bool IsFlooded() const { return bFlooded; }
@@ -86,7 +86,7 @@ private:
 	UPROPERTY() TMap<TObjectPtr<class UMaterialInstanceDynamic>, float> Lenses;      // and how bright each glows
 	void ShowLights();
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> BlueGlow;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BlueBar;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
 	FLabEngineSound Engine;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Tyres;
@@ -98,12 +98,14 @@ private:
 	/** The scenery it replaced, by name: that stays hidden on every machine, also when its part of the world streams in again. */
 	UPROPERTY(ReplicatedUsing = OnRep_Was) FName Was;
 	UPROPERTY(ReplicatedUsing = OnRep_Model) TObjectPtr<class UMaterialInterface> Paint;      // none: the model's own
+	UPROPERTY(ReplicatedUsing = OnRep_Model) TArray<float> Look;      // custom primitive data of the City Sample cars: 0 = paint, 8 = number plate (autos_ombouwen.py)
 	UFUNCTION() void OnRep_Was() { HideWas(nullptr); }
 	void HideWas(class ULevel* Only);
 	void OnLevelAdded(class ULevel* Level, UWorld* World);
 	FDelegateHandle LevelHandle;
 	const FLabCarSpec* Own = nullptr;             // its row in the table
 	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Tails;      // those of Lenses that are brake lights too
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> CityLamps;      // the lamps of the City Sample cars: one material, a switch per kind
 	UPROPERTY(ReplicatedUsing = OnRep_Braking) bool bBraking = false;
 	UFUNCTION() void OnRep_Braking() { ShowLights(); }
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
