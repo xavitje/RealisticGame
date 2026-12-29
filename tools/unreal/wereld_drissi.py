@@ -20,7 +20,7 @@ les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 
 
 def bays(cars):
-    """cars: (x, y, z, yaw) in cm. Middles of the gaps between neighbours in a row that are one car too wide, with the row's height and direction."""
+    """cars: (x, y, z, yaw, half length) in cm. Middles of the gaps between neighbours in a row where one more car fits, with the row's height and direction."""
     out = []
     for i, a in enumerate(cars):
         c, s = math.cos(math.radians(a[3])), math.sin(math.radians(a[3]))
@@ -33,10 +33,11 @@ def bays(cars):
             turned = abs((b[3] - a[3] + 90) % 180 - 90)
             if along > 0 and across < 60 and turned < 6 and (best is None or along < best[0]):
                 best = (along, b)
-        if best and 1100 <= best[0] <= 1900 and abs(best[1][2] - a[2]) < 25:
+        if best and 620 <= best[0] - a[4] - best[1][4] <= 1420 and abs(best[1][2] - a[2]) < 25:
             b = best[1]
-            p = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, a[3])
-            if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 540 for q in cars) and all(math.hypot(p[0] - q[0], p[1] - q[1]) > 300 for q in out):
+            m = (best[0] + a[4] - b[4]) / 2
+            p = (a[0] + m * c, a[1] + m * s, (a[2] + b[2]) / 2, a[3])
+            if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 270 + q[4] for q in cars) and all(math.hypot(p[0] - q[0], p[1] - q[1]) > 300 for q in out):
                 out.append(p)
     return out
 
@@ -51,8 +52,8 @@ def spread(places, n):
 
 
 def check():
-    row = [(0, 0, 0, 0), (600, 0, 0, 0), (1900, 5, 0, 180), (2500, 0, 0, 0), (0, 5000, 0, 90), (0, 6200, 0, 90), (0, 9900, 0, 90)]
-    assert [tuple(map(round, p)) for p in bays(row)] == [(1250, 2, 0, 0), (0, 5600, 0, 90)], bays(row)
+    row = [(0, 0, 0, 0, 240), (600, 0, 0, 0, 240), (1900, 5, 0, 180, 240), (2500, 0, 0, 0, 240), (0, 5000, 0, 90, 600), (0, 6600, 0, 90, 240), (0, 9900, 0, 90, 240)]
+    assert [tuple(map(round, p)) for p in bays(row)] == [(1250, 0, 0, 0), (0, 5980, 0, 90)], bays(row)
     assert len(set(spread([(0, 0), (1, 0), (100, 0), (0, 100)], 3))) == 3
 
 
@@ -92,9 +93,9 @@ for a in eas.get_all_level_actors():
             eas.destroy_actor(a)
         continue
     sm = a.static_mesh_component.static_mesh if isinstance(a, unreal.StaticMeshActor) else None
-    if sm and "/Life/CarsLean/" in sm.get_path_name() and sm.get_name().endswith(("_full", "_body")) and not a.get_attach_parent_actor():
+    if sm and "leven" in [str(t) for t in a.tags] and sm.get_name().endswith(("_full", "_body")) and not a.get_attach_parent_actor():
         q, w = a.get_actor_location(), a.get_actor_rotation()
-        cars.append((q.x, q.y, q.z, w.yaw))
+        cars.append((q.x, q.y, q.z, w.yaw, sm.get_bounding_box().max.x))
 found = bays(cars)
 skip = {int(i) for i in os.environ.get("LAB_NIET", "").split(",") if i}
 free = [p for i, p in enumerate(found) if i not in skip]
