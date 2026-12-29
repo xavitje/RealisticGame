@@ -687,21 +687,21 @@ void ALabCar::Tick(float Dt)
 	}
 	if (LocalPC.IsValid())
 	{
-		FRotator Look = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
-		Look.Pitch = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
+		FRotator View = LocalPC->GetControlRotation();            // mouse look: the player's own look input turns it
+		View.Pitch = FMath::Clamp(FRotator::NormalizeAxis(View.Pitch), -70.f, 8.f);      // higher and the camera lies under the car
 		// Rafi 27-12, "rijden is nog steeds niet soepel": the camera stayed where the mouse had left it, so every corner had to be
 		// steered twice. After a second without mouse it swings back behind the car (not in reverse)
 		const float Ahead = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Body->GetForwardVector());
-		LookIdle = Look.Equals(LookWas, 0.01f) ? LookIdle + Dt : 0.f;
+		LookIdle = View.Equals(LookWas, 0.01f) ? LookIdle + Dt : 0.f;
 		if (LookIdle > 1.f && Ahead > 200.f)
 		{
 			const float Ease = FMath::GetMappedRangeValueClamped(FVector2D(200.f, 1200.f), FVector2D(0.8f, 3.f), Ahead) * FMath::Min(1.f, LookIdle - 1.f);
-			Look = FMath::RInterpTo(Look, FRotator(-8.f, Body->GetForwardVector().Rotation().Yaw, 0.f), Dt, Ease);
+			View = FMath::RInterpTo(View, FRotator(-8.f, Body->GetForwardVector().Rotation().Yaw, 0.f), Dt, Ease);
 		}
-		LocalPC->SetControlRotation(Look);
+		LocalPC->SetControlRotation(View);
 		LookWas = LocalPC->GetControlRotation();
 		LookWas.Pitch = FMath::Clamp(FRotator::NormalizeAxis(LookWas.Pitch), -70.f, 8.f);
-		Arm->SetWorldRotation(Look);
+		Arm->SetWorldRotation(View);
 		if (!HasAuthority())
 		{
 			ServerDrive(Throttle, Steer, bHandbrake);              // every frame: a lost packet must not leave the gas stuck

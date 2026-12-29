@@ -124,12 +124,77 @@ def rectangle(p):
     return best[1:]
 
 
+def whole(tri, groups):
+    """Some cars fall apart in a front and a tail (their sills are in another slot): pieces that fit in one car together are one car.
+    Two cars never do, not even bumper to bumper."""
+    import numpy as np
+    turn = np.radians(np.arange(0, 360, 5))
+    way = np.stack([np.cos(turn), np.sin(turn)])
+
+    def rim(p):      # the outermost points are enough for a rectangle
+        return p[np.unique((p @ way).argmax(0))]
+    got = [(g, rim(tri[g].reshape(-1, 3)[:, :2])) for g in groups]
+    i = 0
+    while i < len(got):
+        for j in range(i + 1, len(got)):
+            if np.hypot(*(got[i][1].mean(0) - got[j][1].mean(0))) < 450:
+                p = rim(np.concatenate([got[i][1], got[j][1]]))
+                _, _, a, b = rectangle(p)
+                # a long piece spans the car already: what makes it wider is the mirror of its neighbour
+                span = [w for h, w in (rectangle(got[i][1])[2:], rectangle(got[j][1])[2:]) if h > 180]
+                if a < 260 and b < min([125] + [w + 10 for w in span]):
+                    got[i] = np.concatenate([got[i][0], got[j][0]]), p
+                    del got[j]
+                    i = -1      # it grew: look again from the start
+                    break
+        i += 1
+    return [g for g, _ in got]
+
+
 def inside(p, box, room=3):
     import numpy as np
     (x, y), yaw, a, b = box
     c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
     dx, dy = p[..., 0] - x, p[..., 1] - y
     return (np.abs(dx * c + dy * s) <= a + room) & (np.abs(dy * c - dx * s) <= b + room)
+
+
+_ground = {}
+
+
+def street(x, y):
+    """Height of the street there, read from the ground tile itself: right after loading the map a trace falls through the streets (their
+    collision is not built yet) down to the water, 107 cm too low."""
+    import unreal
+    best = None
+    for a, dm, tree in _ground_of(f"{math.floor(x / 10000)}_{math.floor(-y / 10000)}"):
+        q = a.get_actor_location()
+        got = unreal.GeometryScript_MeshSpatial.find_nearest_ray_intersection_with_mesh(
+            dm, tree, unreal.Vector(x - q.x, y - q.y, 200), unreal.Vector(0, 0, -1), unreal.GeometryScriptSpatialQueryOptions())
+        hit = next(o for o in got if isinstance(o, unreal.GeometryScriptRayHitResult))
+        if hit.get_editor_property("hit"):
+            z = 200 - hit.get_editor_property("ray_parameter") + q.z
+            best = z if best is None else max(best, z)
+    return best
+
+
+def _ground_of(k):
+    import unreal
+    if not _ground:
+        for a in unreal.get_editor_subsystem(unreal.EditorActorSubsystem).get_all_level_actors():
+            sm = a.static_mesh_component.static_mesh if isinstance(a, unreal.StaticMeshActor) else None
+            if sm and sm.get_name().startswith("SM_tile_") and sm.get_name().endswith("_grond"):
+                _ground[sm.get_name()[8:-6]] = [a, sm, None]
+    g = _ground.get(k)
+    if not g:
+        return []
+    if g[2] is None:
+        g[2] = unreal.DynamicMesh()
+        unreal.GeometryScript_AssetUtils.copy_mesh_from_static_mesh_v2(g[1], g[2], unreal.GeometryScriptCopyMeshFromAssetOptions(),
+                                                                      unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL), False)
+        got = unreal.GeometryScript_MeshSpatial.build_bvh_for_mesh(g[2])
+        g.append(next(o for o in (got if isinstance(got, tuple) else (got,)) if isinstance(o, unreal.GeometryScriptDynamicMeshBVH)))
+    return [(g[0], g[2], g[3])]
 
 
 def check():
@@ -154,6 +219,10 @@ def check():
     for w, g in zip(want, sorted(found, key=lambda g: g[0])):
         (x, y), yaw, a, b = rectangle(tri[g].reshape(-1, 3))
         assert abs(x - w[0]) + abs(y - w[1]) < 1 and abs(yaw - w[2]) < 1 and abs(a - w[3]) < 2 and abs(b - w[4]) < 2, (x, y, yaw, a, b)
+    # nose and tail of a car apart, and its neighbour in the next bay
+    tri = np.array(slab(0, 0, 0, 185, 110) + slab(248, 0, 0, 40, 100) + slab(0, 250, 0, 195, 80) + slab(60, 140, 0, 15, 5), float)
+    size = sorted(tuple(round(v) for v in rectangle(tri[g].reshape(-1, 3))[2:]) for g in whole(tri, clusters(tri)))
+    assert size == [(15, 5), (195, 80), (236, 110)], size
     return collections.Counter(got)
 
 
@@ -179,6 +248,7 @@ def main():
     def windows(a, model, label):
         g = eas.spawn_actor_from_object(mesh(model, "glass"), a.get_actor_location(), a.get_actor_rotation())
         g.tags = ["leven"]
+        g.set_actor_scale3d(a.get_actor_scale3d())
         g.set_actor_label(label + "_glas")
         g.set_folder_path(a.get_folder_path())
         c = g.static_mesh_component
@@ -239,7 +309,8 @@ def main():
                 t = corners(dm, which)
                 free = np.array([not any(inside(m, b[1]) for b in boxes) for m in t.mean(1)])      # the windows of a lorry are car_glass
                 which, t = np.array(which)[free], t[free]
-                for g in clusters(t) if len(t) else ():
+                parts = clusters(t) if len(t) else []
+                for g in whole(t, parts) if name == "car" else parts:
                     p = t[g].reshape(-1, 3)
                     mid, yaw, half, wide = rectangle(p)
                     size = f"{n}: {name} {half / 50:.1f} x {wide / 50:.1f} m at {mid[0] + q.x:.0f}, {mid[1] + q.y:.0f}"
@@ -300,18 +371,16 @@ def main():
                 nr = rnd.randrange(28)
                 for m in ("trekker", "oplegger"):
                     park(m, x + (1174 - half) * c, y + (1174 - half) * s, z, yaw, .035, nr, f"Auto_hal_{m}_{i}")
-        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
         for i, (m, x, y, yaw) in enumerate(PLACES):
             label = f"Auto_plek_{m}_{i}"
             if label in have:
                 continue
             x, y = x * 100, -y * 100
-            hit = unreal.SystemLibrary.line_trace_single(world, V(x, y, 200), V(x, y, -200), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
-            hit = pick(hit, unreal.HitResult) if hit else None
-            if not hit:
+            z = street(x, y)
+            if z is None:
                 unreal.log_warning(f"[autos] no street under {label}, not placed")
                 continue
-            park(m, x, y, hit.to_tuple()[4].z, -math.degrees(yaw), .035, rnd.randrange(28), label)
+            park(m, x, y, z, -math.degrees(yaw), .035, rnd.randrange(28), label)
         assert unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
         unreal.log_warning(f"[autos] tiles saved: {len(todo)} cars and lorries came loose")
 
@@ -339,8 +408,8 @@ def main():
         a.set_actor_label(f"Auto_{m}_{i}")
         windows(a, m, f"Auto_{m}_{i}")
     seq = unreal.load_asset("/Game/Life/SEQ_Leven") if moving else None
-    world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    bound = {o.get_path_name(): b for b in seq.get_bindings() for o in unreal.MovieSceneSequenceExtensions.locate_bound_objects(seq, b, world)} if seq else {}
+    # by name: the sequence was made in the Wijk and names that map, the game binds the same names in the Wereld (LabTrafficSubsystem)
+    bound = {str(b.get_name()): b for b in seq.get_bindings()} if seq else {}
     for i, (a, _) in enumerate(moving):
         m = ("sedan", "suv", "gezinsbus", "gezinsauto")[i % 4]
         paint, nr = look(m, rnd)
@@ -353,7 +422,7 @@ def main():
             hub = hubs[("Front" if front else "Rear") + side]
             dress(k, (not front and mesh(m, "rear_" + side.lower(), False)) or mesh(m, "wheel_" + side.lower()), paint, nr)
             k.set_actor_relative_location(V(*hub), False, False)
-            b = bound.get(k.get_path_name())
+            b = bound.get(k.get_actor_label())
             if not b:
                 unreal.log_warning(f"[autos] wheel {k.get_actor_label()} is not in SEQ_Leven: it will stand still")
                 continue
@@ -384,5 +453,6 @@ try:
 except ImportError:
     print(check())
 else:
-    check()
-    main()
+    if not os.environ.get("LAB_AUTOS_LIB"):      # autos_controle.py only needs outline() and overlap()
+        check()
+        main()

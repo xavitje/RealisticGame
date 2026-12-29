@@ -76,6 +76,9 @@ for k, _ in each(BUS + ".1102"):
 for k, _ in each(TRAILER + ".1002"):
     clear(tiles[k], (55, 435, 505, 570))      # the English LONG VEHICLE board
 
+for n, box in ((1032, (1330, 1180, 1890, 1240)), (1062, (50, 135, 560, 195))):      # WATCH YOUR STEP under the doors
+    for k, _ in each(f"{BUS}.{n}"):
+        clear(tiles[k], box)
 for k, _ in each(VAN + ".1032"):
     tiles[k] = recolour(tiles[k], (255, 1275, 590, 1427), TEAL)
     clear(tiles[k], (655, 1366, 1450, 1427))

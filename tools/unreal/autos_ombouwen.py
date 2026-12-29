@@ -22,6 +22,8 @@ CARS = dict(gezinsbus="vehicle01_Van", gezinsauto="vehicle02_Car", sedan_groot="
             vuilniswagen="vehicle11_Truck", taxi="vehicle12_Car")
 ONLY = [x for x in os.environ.get("LAB_AUTOS", "").split(",") if x]
 STEP = os.environ.get("LAB_STAP", "")
+# as delivered 1.2 to 3 million triangles: how many the body keeps, and which part of each wheel
+LIGHT = dict(vuilniswagen=(400_000, .35), stadsbus=(500_000, 1), trekker=(480_000, .4), bezorgbus=(480_000, 1))
 V, R, T = unreal.Vector, unreal.Rotator, unreal.Transform
 eal, mel, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -145,19 +147,25 @@ return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(
     g.out(g.code(3, rib + "return float3(0.01, 0.12, 1) * 60 * s * A * ((P.y > 0) == (frac(T * 2) >= 0.5));",
                  P=p, T=g.e("Time"), A=amt), "", MP.MP_EMISSIVE_COLOR)
     g.done()
+    # red and white warning stripes, pointing down and outward on both sides of the tail
+    g = Graph("M_Markering", blend_mode=unreal.BlendMode.BLEND_MASKED)
+    p = g.e("LocalPosition")
+    g.out(g.code(3, "return frac((P.z - abs(P.y)) / 28.0) < 0.5 ? float3(0.55, 0.01, 0.01) : float3(0.8, 0.8, 0.8);", P=p), "", MP.MP_BASE_COLOR)
+    g.out(g.code(1, "return abs(P.y) > 82 && abs(P.y) < 103 && P.z > 165 && P.z < 440;", P=p), "", MP.MP_OPACITY_MASK)
+    g.done()
     g = Graph("M_Zwart")
     g.out(g.e("Constant3Vector", constant=unreal.LinearColor(.012, .012, .013, 1)), "", MP.MP_BASE_COLOR)
     g.done()
 
 
-def instance(name, parent, vectors, switches=()):
+def instance(name, parent, vectors, switches=(), off=()):
     p = f"{MAT}/{name}"
     m = unreal.load_asset(p) if eal.does_asset_exist(p) else tools.create_asset(name, MAT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(m, unreal.load_asset(parent) if isinstance(parent, str) else parent)
     for k, v in vectors.items():
         mel.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*v))
-    for k in switches:
-        mel.set_material_instance_static_switch_parameter_value(m, k, True)
+    for k in (*switches, *off):
+        mel.set_material_instance_static_switch_parameter_value(m, k, k in switches)
     mel.update_material_instance(m)
     eal.save_loaded_asset(m)
     return m
@@ -299,8 +307,8 @@ def plates(name, body, warped):
         near = skin[(np.abs(skin[:, 1]) < 26) & (np.abs(skin[:, 2] - z) < 5.5) & (skin[:, 0] * side > 0)]
         deep = float((side * (near[:, 0] - x - math.tan(lean) * (near[:, 2] - z))).max()) if len(near) else 0      # a Dutch plate is wider than the American recess
         if deep + .6 > out:
-            unreal.log(f"[ombouw] {name}: plate {'front' if front else 'back'} {min(deep + .6, 6) - out:.1f} cm out ({deep:.1f} cm of bumper in front of it)")
-            out = min(deep + .6, 6)
+            unreal.log(f"[ombouw] {name}: plate {'front' if front else 'back'} {min(deep + .6, 10) - out:.1f} cm out ({deep:.1f} cm of bumper in front of it)")
+            out = min(deep + .6, 10)
         out *= side
         unreal.GeometryScript_Primitives.append_box(boxes, unreal.GeometryScriptPrimitiveOptions(), T(V(float(x) + out, 0, float(z)), R(roll=0, pitch=-math.degrees(lean), yaw=0)),
                                                     1.0, 52, 11, 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.CENTER)
@@ -437,6 +445,39 @@ def taxi(body):
     return out
 
 
+def dustcart(body):
+    """All white was bare: an orange load box behind a white cab, warning stripes along both edges of the tail."""
+    out = []
+    for slot, m, sub in body:
+        if slot != "veh_carPaint":
+            out.append([slot, m, sub])
+            continue
+        cab, box = dyn(), dyn()
+        for c in DEC.split_mesh_by_components(sub, None)[1]:
+            a, b = box_of(c)
+            ED.append_mesh(box if a[0] < 320 or b[2] > 340 else cab, c, T())      # the roof over the cab belongs to the box
+        orange = instance("MI_vuilniswagen_bak", m, dict(BaseColor=(.62, .13, .008, 1)), off=["Paint Variation"])      # off: no colour strip, its own colour
+        s = pick(SEL.select_mesh_elements_by_normal_angle(box, V(-1, 0, 0), 60, TRI), unreal.GeometryScriptMeshSelection)
+        k = pick(SEL.select_mesh_elements_in_box(box, unreal.Box(V(-540, -120, 150), V(-360, 120, 450)), TRI, False, 1), unreal.GeometryScriptMeshSelection)
+        s = pick(SEL.combine_mesh_selections(s, k, unreal.GeometryScriptCombineSelectionMode.INTERSECTION), unreal.GeometryScriptMeshSelection)
+        tail = dyn()
+        DEC.copy_mesh_selection_to_mesh(box, tail, s)
+        assert tail.get_triangle_count() and cab.get_triangle_count(), "no tail or no cab found"
+        move(tail, (-.4, 0, .1))
+        out += [[slot, m, cab], ["laadbak", orange, box], ["markering", unreal.load_asset(f"{MAT}/M_Markering"), tail]]
+    return out
+
+
+def lighter(parts, share):
+    """Fewer triangles; what is hidden (engine, underside, seats) gives up most. Slots under 3000 triangles stay as they are."""
+    o = unreal.GeometryScriptSimplifyMeshOptions()
+    for p in parts:
+        n = p[2].get_triangle_count()
+        want = int(n * share * (.4 if any(k in p[0] for k in ("engine", "undercar", "interior")) else 1))
+        if n > 3000 and want < n:
+            unreal.GeometryScript_MeshSimplification.apply_simplify_to_triangle_count(p[2], max(want, 1500), o)
+
+
 def convert(name):
     veh, folder = CARS[name], f"{ROOT}/{CARS[name]}/Mesh"
     M = {p.rsplit("/", 1)[1].split(".")[0]: unreal.load_asset(p) for p in eal.list_assets(folder, recursive=True)}
@@ -458,6 +499,10 @@ def convert(name):
     for slot, _, sub in body:
         if f and slot != "kenteken":
             warp(sub, f)
+    if name == "vuilniswagen":
+        body = dustcart(body)
+    if name in LIGHT:
+        lighter(body, LIGHT[name][0] / sum(p[2].get_triangle_count() for p in body) * 1.15)
     path = f"{OUT}/{name}/SM_{name}"
     if name == "politie":
         police(body)
@@ -478,6 +523,8 @@ def convert(name):
             continue
         hubs.append(facts["hub"])
         mine = pieces(M[k], base)
+        if name in LIGHT:
+            lighter(mine, LIGHT[name][1])
         wheels += mine
         part = {"Front_L": "wheel_l", "Front_R": "wheel_r", "Rear_L": "rear_l", "Rear_R": "rear_r"}.get("_".join(k.split("_")[2:4]))
         if part and name != "oplegger":
