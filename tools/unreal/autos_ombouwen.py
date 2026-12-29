@@ -137,21 +137,27 @@ return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(
     g.out(g.code(3, "return P.y > 0 ? A : B;", P=p, A=(r, "RGB"), B=(l, "RGB")), "", MP.MP_BASE_COLOR)
     g.out(g.code(1, "return all(U == saturate(U)) ? (P.y > 0 ? A : B) : 0;", P=p, A=(r, "A"), B=(l, "A"), U=uv), "", MP.MP_OPACITY_MASK)
     g.done()
-    # the lamps of the light bar: only blue, a double flash left and right in turn. Epic's own has red baked in. Same parameter name as Epic's.
+    # the light bar: closed blue hoods with a double flash left and right in turn. Epic's own has red baked in. Same parameter name as Epic's.
     g = Graph("M_Zwaailicht")
-    amt = g.e("ScalarParameter", parameter_name="PoliceLight Amt", default_value=0)
-    g.out(g.e("Constant3Vector", constant=unreal.LinearColor(.01, .02, .1, 1)), "", MP.MP_BASE_COLOR)
-    g.out(g.code(3, "float t = frac(T * 1.6 + (P.y > 0 ? 0.5 : 0.0)); return float3(0, 0.08, 1) * 800 * A * (t < 0.4 && frac(t * 5) < 0.6);",
-                 P=g.e("LocalPosition"), T=g.e("Time"), A=amt), "", MP.MP_EMISSIVE_COLOR)
+    amt, p = g.e("ScalarParameter", parameter_name="PoliceLight Amt", default_value=0), g.e("LocalPosition")
+    rib = "float s = 0.55 + 0.45 * smoothstep(0.0, 0.25, abs(frac(P.y / 5.0) - 0.5)); "
+    g.out(g.code(3, rib + "return float3(0.004, 0.05, 0.75) * s;", P=p), "", MP.MP_BASE_COLOR)
+    g.out(g.code(3, rib + "float t = frac(T * 1.6 + (P.y > 0 ? 0.5 : 0.0)); return float3(0.01, 0.12, 1) * 60 * s * A * (t < 0.4 && frac(t * 5) < 0.6);",
+                 P=p, T=g.e("Time"), A=amt), "", MP.MP_EMISSIVE_COLOR)
+    g.done()
+    g = Graph("M_Zwart")
+    g.out(g.e("Constant3Vector", constant=unreal.LinearColor(.012, .012, .013, 1)), "", MP.MP_BASE_COLOR)
     g.done()
 
 
-def instance(name, parent, vectors):
+def instance(name, parent, vectors, switches=()):
     p = f"{MAT}/{name}"
     m = unreal.load_asset(p) if eal.does_asset_exist(p) else tools.create_asset(name, MAT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     mel.set_material_instance_parent(m, unreal.load_asset(parent) if isinstance(parent, str) else parent)
     for k, v in vectors.items():
         mel.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*v))
+    for k in switches:
+        mel.set_material_instance_static_switch_parameter_value(m, k, True)
     mel.update_material_instance(m)
     eal.save_loaded_asset(m)
     return m
@@ -341,8 +347,8 @@ def no_emblems(name, body):
     return out
 
 
-def police(body, glass):
-    """Stripes just off the paint of both flanks, and the low light bar of vehicle13 on the roof, all blue."""
+def police(body):
+    """Stripes just off the paint of both flanks, and on the roof a low bar with the hoods of the one of vehicle13, all blue, without its American chrome middle."""
     paint = next(s for s in body if "paint" in s[0].lower())[2]
     side = dyn()
     band = unreal.Box(V(-206, -120, 47), V(196, 120, 93))
@@ -356,25 +362,79 @@ def police(body, glass):
         move(half, (0, .25 * y, 0))
         ED.append_mesh(side, half, T())
     body.append(["politie", unreal.load_asset(f"{MAT}/M_Politiestrepen"), side])
-    veh = f"{ROOT}/vehicle13_Car/Mesh/"
-    p, near = verts(paint), lambda x, y0, y1: p[(np.abs(p[:, 0] + 38) < x) & (np.abs(p[:, 1]) >= y0) & (np.abs(p[:, 1]) < y1)].max(0)[2]
-    bar, blue = [], None
-    for slot, m, sub in pieces(unreal.load_asset(veh + "SM_vehCar_vehicle13_No_Wheel")):
-        if "light" in m.get_editor_property("parent").get_name().lower():
-            m = instance("MI_politie_light", f"{MAT}/M_Zwaailicht", {})
-        for c in DEC.split_mesh_by_components(sub, None)[1]:
+    p = verts(paint)
+    roof = float(p[(np.abs(p[:, 0] + 43) < 15) & (np.abs(p[:, 1]) < 15)].max(0)[2])
+    hoods = dyn()
+    trans = next(p for p in eal.list_assets(f"{ROOT}/vehicle13_Car/Mesh", recursive=True) if "SM_All_Trans" in p and "LOD" not in p)
+    for slot, _, sub in pieces(unreal.load_asset(trans)):
+        for c in DEC.split_mesh_by_components(sub, None)[1] if "lightbar" in slot else ():
             a, b = box_of(c)
-            if a[2] > 149.5 and a[0] > -62 and (a[2] > 156 or max(q - p for p, q in zip(a, b)) > 1.3):      # not the aerial, not the loose bolts of the roof of 13
-                bar.append((slot, m, c, a[2]))
-    feet, drop = float(near(8, 41, 53)) - 151.0, float(near(15, 0, 15)) + .8 - min(b[3] for b in bar if b[3] > 156)      # feet on the edge of the roof, bar just above its middle
-    for slot, m, c, z in bar:
-        move(c, (0, 0, drop if z > 156 else feet))
-        body.append([slot, m, c])
-    for slot, m, sub in pieces(unreal.load_asset(veh + "Transparent/lightBar_01_trans")):
-        blue = blue or instance("MI_politie_blauw", m, {"Color": (.01, .06, 1, 1)})
-        move(sub, (0, 0, drop))
-        glass.append(["politie_blauw", blue, sub])
-    unreal.log(f"[ombouw] police: {side.get_triangle_count()} stripe triangles, {len(bar)} pieces of the light bar, {-drop:.1f} cm down, feet {-feet:.1f}")
+            move(c, (0, -13.3 if a[1] + b[1] > 0 else 13.3, 0))      # close the gap of the middle
+            ED.append_mesh(hoods, c, T())
+    assert hoods.get_triangle_count(), "no hoods found for the light bar"
+    a, b = box_of(hoods)
+    move(hoods, (0, 0, roof + 1 - a[2]))
+    foot = dyn()      # fills the air between the straight bar and the round roof
+    unreal.GeometryScript_Primitives.append_box(foot, unreal.GeometryScriptPrimitiveOptions(), T(V((a[0] + b[0]) / 2, 0, roof - 3)), 15, b[1] - a[1] - 6, 9, 0, 0, 0,
+                                                unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+    body += [["politie_light", instance("MI_politie_light", f"{MAT}/M_Zwaailicht", {}), hoods], ["politie_voet", unreal.load_asset(f"{MAT}/M_Zwart"), foot]]
+    unreal.log(f"[ombouw] police: {side.get_triangle_count()} stripe triangles, light bar {b[1] - a[1]:.0f} cm wide, {b[2] - a[2]:.1f} cm high on the roof at {roof:.1f}")
+
+
+def eyelids(body, glass):
+    """The round lamps gave the sports car away: the upper part of each lamp cover becomes bodywork, a slit stays open (measured on vehicle06: cover z 60-81, |y| 36-70)."""
+    slot, lak, paint = next(b for b in body if "paint" in b[0].lower())
+    near = dyn()
+    DEC.copy_mesh_selection_to_mesh(paint, near, pick(SEL.select_mesh_elements_in_box(paint, unreal.Box(V(120, -50, 60), V(150, 50, 95)), TRI, False, 3), unreal.GeometryScriptMeshSelection))
+    uv = pick(unreal.GeometryScript_MeshQueries.get_triangle_u_vs(near, 0, 0), unreal.Vector2D)      # one clean spot of the paint, the glass has its own layout
+    clear = {k: next(g[1] for g in glass if g[0] == k) for k in ("veh_glass", "veh_glass_inner")}
+    every, lids = unreal.GeometryScriptMeshSelection(), 0
+    for g in glass:
+        if "amber" in g[0]:
+            g[1] = clear["veh_glass_inner" if "inner" in g[0] else "veh_glass"]
+        if g[0] != "veh_glass":
+            continue
+        keep = dyn()
+        for c in DEC.split_mesh_by_components(g[2], None)[1]:
+            a, b = box_of(c)
+            if a[0] > 150 and b[2] - a[2] > 18 and b[0] - a[0] > 40:
+                s = 1 if a[1] > 0 else -1
+                cut = T(V(0, 40 * s, 64.5), unreal.MathLibrary.make_rot_from_z(V(0, -.217 * s, 1)))      # inside lower than outside
+                half = []
+                for flip in (False, True):
+                    d = dyn()
+                    ED.append_mesh(d, c, T())
+                    unreal.GeometryScript_MeshBooleans.apply_mesh_plane_cut(d, cut, unreal.GeometryScriptMeshPlaneCutOptions(fill_holes=False, fill_spans=False, flip_cut_side=flip))
+                    half.append(d)
+                low, lid = sorted(half, key=lambda d: box_of(d)[1][2])
+                unreal.GeometryScript_UVs.scale_mesh_u_vs(lid, 0, unreal.Vector2D(.001, .001), unreal.Vector2D(0, 0), every)
+                unreal.GeometryScript_UVs.translate_mesh_u_vs(lid, 0, uv, every)
+                body.append([slot, lak, lid])
+                lids += 1
+                c = low
+            ED.append_mesh(keep, c, T())
+        g[2] = keep
+    assert lids == 2, f"{lids} lamp covers found"
+
+
+def taxi(body):
+    """No yellow, no advertising box: a plain car (paint by custom primitive data, like the others) with a small TAXI light on the middle of the roof."""
+    out = []
+    for slot, m, sub in body:
+        if "paint" in slot.lower():
+            m = instance("MI_taxi_lak", m, {}, ["Paint Variation"])
+        elif slot in ("veh_plastic_gloss", "veh_metal_steel"):
+            keep = dyn()
+            for c in DEC.split_mesh_by_components(sub, None)[1]:
+                a, b = box_of(c)
+                if a[2] > 150 and slot == "veh_plastic_gloss" and a[0] < -6.8:
+                    continue
+                if a[2] > 153:
+                    move(c, (-35, 0, -2.6))
+                ED.append_mesh(keep, c, T())
+            sub = keep
+        out.append([slot, m, sub])
+    return out
 
 
 def convert(name):
@@ -386,6 +446,11 @@ def convert(name):
     f = sport if name == "sportauto" else None
     body = no_emblems(name, pieces(main))
     base = list(body)      # materials for wheels that miss one
+    if name == "taxi":
+        body = taxi(body)
+    glass = pieces(panes, base) if f else None
+    if f:
+        eyelids(body, glass)
     body = plates(name, body, f)
     for k, m in M.items():
         if "Brake_Pad" in k:
@@ -394,26 +459,19 @@ def convert(name):
         if f and slot != "kenteken":
             warp(sub, f)
     path = f"{OUT}/{name}/SM_{name}"
-    glass = None
     if name == "politie":
-        glass = pieces(panes, base)
-        police(body, glass)
-        eal.save_loaded_asset(write(glass, path + "_glass", panes, nanite=False))
+        police(body)
+    if eal.does_asset_exist(path + "_glass"):
+        eal.delete_asset(path + "_glass")
+    if f:
+        for g in glass:
+            warp(g[2], f)
+        sm = write(glass, path + "_glass", panes, nanite=False)
+        for i in range(1, sm.get_num_lods()):      # they still have the old shape
+            AU.copy_mesh_to_static_mesh(read(sm), sm, unreal.GeometryScriptCopyMeshToAssetOptions(), unreal.GeometryScriptMeshWriteLOD(lod_index=i), False)
+        eal.save_loaded_asset(sm)
     else:
-        if eal.does_asset_exist(path + "_glass"):
-            eal.delete_asset(path + "_glass")
-        g = eal.duplicate_asset(panes.get_path_name().split(".")[0], path + "_glass")      # keeps its LODs
-        for i in range(g.get_num_lods() if f else 0):
-            try:
-                d = read(g, i)
-                warp(d, f)
-            except Exception as e:
-                unreal.log_warning(f"[ombouw] {name} glass LOD {i}: {e}")      # a reduced LOD has no source mesh: it follows LOD 0
-                continue
-            o = unreal.GeometryScriptCopyMeshToAssetOptions()
-            o.set_editor_property("enable_recompute_tangents", True)
-            AU.copy_mesh_to_static_mesh(d, g, o, unreal.GeometryScriptMeshWriteLOD(lod_index=i), False)
-        eal.save_loaded_asset(g)
+        eal.save_loaded_asset(eal.duplicate_asset(panes.get_path_name().split(".")[0], path + "_glass"))
     hubs, wheels = [], []
     for k, facts in SIZES[veh]["parts"].items():
         if not facts.get("hub"):
