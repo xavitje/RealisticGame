@@ -91,7 +91,7 @@ def text(at):
 
 
 def trace(at):      # time, dt, x, y, z, camera xyz, yaw, pitch, camera yaw, speed cm/s
-    return [[float(v) for v in m.split()] for m in re.findall(r"\[trace\] ([-0-9. ]+)", text(at))]
+    return [q for m in re.findall(r"\[trace\] ([-0-9. ]+)\r?\n", text(at)) if len(q := [float(v) for v in m.split()]) == 12]      # the last line can be half written
 
 
 def size():
