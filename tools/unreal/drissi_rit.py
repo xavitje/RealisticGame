@@ -201,9 +201,9 @@ def drive(n, m, night):
 
 
 def parked(m):
-    """LAB_KANT=links (default) or rechts: which way out of the bay; one of the two goes over the kerb. A parked car can be taken once per game."""
+    """Out of the bay the way the place says (links, rechts, recht: 1.5 s straight on first). A parked car can be taken once per game."""
     x, y, z, yaw = PLACES[m][:4]
-    a, w, right = math.radians(yaw), 100 * INFO[m]["half_track"] + 13 + 45, os.environ.get("LAB_KANT") == "rechts"
+    a, w, way = math.radians(yaw), 100 * INFO[m]["half_track"] + 13 + 45, PLACES[m][4]
     go = f"lab.goto {x + math.sin(a) * w:.0f} {y - math.cos(a) * w:.0f} {z + 150:.0f} {yaw + 90:.0f}"
     run(["DestroyAll LabCar", go]); wait(25); run([go]); day(14); wait(2)
     for k, t in (("voor", 40), ("achter", 215)):
@@ -213,7 +213,7 @@ def parked(m):
     s0 = size()
     if get_in() is None:
         return "not in"
-    s = size(); hold([W, D if right else A_], 3); hold([W], 2.5); g = trace(s); photo(f"rand_{m}_{'rechts' if right else 'links'}"); hold([SPACE], 1.5)
+    s = size(); way == "recht" and hold([W], 1.5); hold([W, A_ if way == "links" else D], 3); hold([W], 1.5); g = trace(s); photo(f"rand_{m}"); hold([SPACE], 1.5)
     r = dict(car=re.findall(r"\[lab\] car .*", text(s0))[:1], moved=re.findall(r"\[lab\] \S+ stands in .*", text(s0)), way=round(math.dist(g[0][2:4], g[-1][2:4]) / 100, 1),
              z=[min(q[4] for q in g), max(q[4] for q in g)], pitch=[min(q[9] for q in g), max(q[9] for q in g)], top_kmh=round(max(q[-1] for q in g) * .036))
     hold([E], .3); wait(1.5)

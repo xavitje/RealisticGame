@@ -12,7 +12,7 @@ import pathlib
 import unreal
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLACES = json.loads((ROOT / "assets/life/drissi_plekken.json").read_text())      # car: x, y, z in cm, yaw
+PLACES = json.loads((ROOT / "assets/life/drissi_plekken.json").read_text())      # car: x, y, z in cm, yaw, way out
 TAG = "drissi"
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
