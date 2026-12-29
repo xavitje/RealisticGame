@@ -98,12 +98,14 @@ private:
 	/** The scenery it replaced, by name: that stays hidden on every machine, also when its part of the world streams in again. */
 	UPROPERTY(ReplicatedUsing = OnRep_Was) FName Was;
 	UPROPERTY(ReplicatedUsing = OnRep_Model) TObjectPtr<class UMaterialInterface> Paint;      // none: the model's own
+	UPROPERTY(ReplicatedUsing = OnRep_Model) TArray<float> Look;      // custom primitive data of the City Sample cars: 0 = paint, 8 = number plate (autos_ombouwen.py)
 	UFUNCTION() void OnRep_Was() { HideWas(nullptr); }
 	void HideWas(class ULevel* Only);
 	void OnLevelAdded(class ULevel* Level, UWorld* World);
 	FDelegateHandle LevelHandle;
 	const FLabCarSpec* Own = nullptr;             // its row in the table
 	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> Tails;      // those of Lenses that are brake lights too
+	UPROPERTY() TArray<TObjectPtr<class UMaterialInstanceDynamic>> CityLamps;      // the lamps of the City Sample cars: one material, a switch per kind
 	UPROPERTY(ReplicatedUsing = OnRep_Braking) bool bBraking = false;
 	UFUNCTION() void OnRep_Braking() { ShowLights(); }
 	UPROPERTY(ReplicatedUsing = OnRep_Lights) bool bBlue = false;
