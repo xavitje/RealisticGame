@@ -1,10 +1,13 @@
 """The brand-free cars: no mesh distance field. With one, Lumen drew black triangles on the street under every parked
 car (29-12, gone with the field off). Run it again after an import of these cars, in the GUI editor:
+  (LAB_CARS="dw_x1 dw_rossa": others than these)
   UnrealEditor.exe <project> /Engine/Maps/Entry -ExecutePythonScript=<this file>
 (in a commandlet the build settings do not stick, see fix_car_build.py)"""
+import os
+
 import unreal
 
-CARS = "sedan gezinsauto suv gezinsbus sportauto sedan_groot taxi pickup politie bezorgbus stadsbus vuilniswagen trekker oplegger".split()
+CARS = (os.environ.get("LAB_CARS") or "sedan gezinsauto suv gezinsbus sportauto sedan_groot taxi pickup politie bezorgbus stadsbus vuilniswagen trekker oplegger").split()
 lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
 EA = unreal.EditorAssetLibrary
 done = wrong = 0
