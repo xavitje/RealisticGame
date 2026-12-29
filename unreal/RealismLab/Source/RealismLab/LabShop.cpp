@@ -165,14 +165,20 @@ int32 ALabShop::FoodInView(const ULabPlayerComponent* L) const
 
 static ALabShop* ShopOf(const ULabPlayerComponent* L)
 {
+	ALabShop* Best = nullptr;
 	for (TActorIterator<ALabShop> It(L->GetWorld()); It; ++It)
 	{
-		if (It->Inside(L->GetOwner()->GetActorLocation()))
+		if (!It->Inside(L->GetOwner()->GetActorLocation()))
 		{
-			return *It;
+			continue;
 		}
+		if (It->AtCounter(Cast<APawn>(L->GetOwner())))
+		{
+			return *It;               // of two checkouts the one he stands at
+		}
+		Best = !Best || It->ShelfAt.Num() > Best->ShelfAt.Num() ? *It : Best;      // away from them the one that has the shelves
 	}
-	return nullptr;
+	return Best;
 }
 
 FString ALabShop::Prompt(const ULabPlayerComponent* L)
@@ -294,11 +300,16 @@ bool ALabShop::SellLook(ULabPlayerComponent* L)
 	return true;
 }
 
+bool ALabShop::FloorAt(FHitResult& Hit) const
+{
+	return GetWorld()->LineTraceSingleByChannel(Hit, ClerkAt + FVector(0.f, 0.f, 60.f), ClerkAt - FVector(0.f, 0.f, 60.f), ECC_Visibility, FCollisionQueryParams(TEXT("LabClerkFloor"), false, Clerk));
+}
+
 void ALabShop::SpawnClerk()
 {
 	FHitResult Hit;
 	const AGameModeBase* GM = GetWorld()->GetAuthGameMode();
-	if (!GM || !GM->DefaultPawnClass || !GetWorld()->LineTraceSingleByChannel(Hit, ClerkAt + FVector(0.f, 0.f, 60.f), ClerkAt - FVector(0.f, 0.f, 60.f), ECC_Visibility))
+	if (!GM || !GM->DefaultPawnClass || !FloorAt(Hit))
 	{
 		return;                       // the floor has not streamed in yet
 	}
@@ -383,7 +394,11 @@ void ALabShop::TickThieves(const TArray<APawn*>& Players)
 		const int32 Sum = Cost(L->Basket);
 		L->Pocket.Append(L->Basket);
 		L->Basket.Reset();
-		const bool bSeen = ClerkSees(P, Players);
+		bool bSeen = false;
+		for (TActorIterator<ALabShop> It(GetWorld()); It; ++It)
+		{
+			bSeen |= SameShop(*It) && It->ClerkSees(P, Players);      // any of its cashiers
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[shop] %s stole food worth EUR %d, seen %d"), *P->GetName(), Sum, bSeen);
 		if (!bSeen)
 		{
@@ -505,6 +520,17 @@ void ALabShop::Tick(float DeltaSeconds)
 	if (!IsValid(Clerk))
 	{
 		return;
+	}
+	// Rafi 29-12: nobody at the till. The floor can stream out under the cashier while the player is near enough to keep them:
+	// back to their place as soon as it is there again
+	if (FHitResult Floor; Now > Next && Standing(Clerk) && FVector::Dist(Clerk->GetActorLocation(), ClerkAt) > 220.f)
+	{
+		Next = Now + 1.f;
+		if (FloorAt(Floor))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[shop] %s: cashier was at %s, back to the till"), *NameEn, *Clerk->GetActorLocation().ToCompactString());
+			Clerk->TeleportTo(Floor.ImpactPoint + FVector(0.f, 0.f, 92.f), (CustomerAt - ClerkAt).GetSafeNormal2D().Rotation(), false, true);
+		}
 	}
 	if (Standing(Clerk))
 	{

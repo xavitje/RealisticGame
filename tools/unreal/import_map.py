@@ -18,7 +18,7 @@ tex = unreal.load_asset("/Game/Lab/Map/" + ASSET)
 assert tex, "map import failed"
 tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
 # the Wereld map (8192 px) is drawn shrunk on M: it needs mips there, or the streets flicker
-tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS if NAME == "wijk_map"
+tex.set_editor_property("mip_gen_settings", unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS if NAME != "wereld_map"
                         else unreal.TextureMipGenSettings.TMGS_SHARPEN4)
 tex.set_editor_property("never_stream", True)
 unreal.EditorAssetLibrary.save_loaded_asset(tex)

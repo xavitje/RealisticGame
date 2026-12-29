@@ -714,9 +714,9 @@ void ALabHUD::DrawHUD()
 		}
 	}
 	DrawMessages();
-	if (Panel == EPanel::Book || Panel == EPanel::Alarm)
+	if (Panel == EPanel::Book || Panel == EPanel::Alarm || Panel == EPanel::Cars)
 	{
-		Panel == EPanel::Book ? DrawBook() : DrawAlarm();
+		Panel == EPanel::Book ? DrawBook() : Panel == EPanel::Cars ? DrawCars() : DrawAlarm();
 		return;
 	}
 	DrawTutorial(L, bBoard);
@@ -1512,7 +1512,7 @@ void ALabHUD::MapWheel(float Delta)
 		WakeAt = FMath::Fmod(WakeAt + (Delta > 0.f ? 0.5f : 23.5f), 24.f);
 		return;
 	}
-	if (Panel == EPanel::Book)
+	if (Panel == EPanel::Book || Panel == EPanel::Cars)
 	{
 		PanelKey(Delta > 0.f ? EKeys::Up : EKeys::Down);
 		return;
