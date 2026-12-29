@@ -1,0 +1,442 @@
+"""29-12: Epic's City Sample vehicles -> our own brand-free Dutch cars, /Game/Life/CarsLean/<name>/SM_<name>_body, _glass, _wheel_l/_r, _rear_l/_r, _full.
+Runs without a window in the loose project D:/RG_voertuigen (virtual textures ON, plugin GeometryScripting):
+  UnrealEditor-Cmd.exe <project> -run=pythonscript -script=<repo>/tools/unreal/autos_ombouwen.py
+    LAB_OPDRUK=<out folder of tools/life/autos_opdruk_nl.py>   LAB_AUTOS=sedan,taxi: only those   LAB_STAP=materiaal | mesh: only that half
+Takes off: every emblem (assets/life/city_sample_materialen.json) and the American plates. Adds: Dutch plates with invented numbers (custom primitive data 8
+chooses one of 28 yellow or 4 blue ones), the lamps that arrive broken, police stripes, simple collision. Epic's own meshes are not changed;
+its print textures and two material graphs are. Colour of the paint: custom primitive data 0 (see "lak" in the json)."""
+import json
+import math
+import os
+import pathlib
+
+import numpy as np
+import unreal
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+FACTS = json.loads((REPO / "assets/life/city_sample_materialen.json").read_text(encoding="utf-8"))
+SIZES = json.loads((REPO / "assets/life/city_sample_maten.json").read_text(encoding="utf-8"))
+ROOT, OUT, MAT = "/Game/CitySampleVehicles", "/Game/Life/CarsLean", "/Game/Life/CarsLean/cs_materiaal"
+CARS = dict(gezinsbus="vehicle01_Van", gezinsauto="vehicle02_Car", sedan_groot="vehicle03_Car", pickup="vehicle04_Truck", suv="vehicle05_Car", sportauto="vehicle06_Car",
+            sedan="vehicle07_Car", politie="vehicle07_Car", trekker="vehicle08_Truck", oplegger="vehicle08_Trailer", bezorgbus="vehicle09_Van", stadsbus="vehicle10_Bus",
+            vuilniswagen="vehicle11_Truck", taxi="vehicle12_Car")
+ONLY = [x for x in os.environ.get("LAB_AUTOS", "").split(",") if x]
+STEP = os.environ.get("LAB_STAP", "")
+V, R, T = unreal.Vector, unreal.Rotator, unreal.Transform
+eal, mel, MP = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
+tools = unreal.AssetToolsHelpers.get_asset_tools()
+AU, DEC, ED, MM, SEL = (unreal.GeometryScript_AssetUtils, unreal.GeometryScript_MeshDecomposition, unreal.GeometryScript_MeshEdits, unreal.GeometryScript_Materials,
+                        unreal.GeometryScript_MeshSelection)
+TRI = unreal.GeometryScriptMeshSelectionType.TRIANGLES
+
+
+def pick(v, kind):
+    return next(x for x in (v if isinstance(v, tuple) else (v,)) if isinstance(x, kind))
+
+
+# ---------------------------------------------------------------- materials
+def textures():
+    """The Dutch prints over Epic's (same asset, so every material that uses it follows), the plates and the police stripes as plain textures."""
+    src = pathlib.Path(os.environ["LAB_OPDRUK"])
+    where = {p.rsplit("/", 1)[1].split(".")[0]: p.split(".")[0] for p in eal.list_assets(ROOT, recursive=True) if "/Texture/" in p}
+    for name in sorted({f.name.split(".")[0] for f in src.glob("*Graphic*.png")}):
+        old = unreal.load_asset(where[name])
+        keep = {k: old.get_editor_property(k) for k in ("compression_settings", "srgb", "virtual_texture_streaming", "lod_group")}
+        size = old.blueprint_get_size_x()
+        t = bring(sorted(src.glob(name + ".1*.png"))[0], where[name].rsplit("/", 1)[0], name)
+        for k, v in keep.items():
+            t.set_editor_property(k, v)
+        eal.save_loaded_asset(t)
+        unreal.log(f"[ombouw] {name}: {size} -> {t.blueprint_get_size_x()} px wide (must stay the same, else the UDIM set was not found)")
+    for f in ("kentekens", "politie_r", "politie_l"):
+        eal.save_loaded_asset(bring(src / f"{f}.png", MAT, f"T_{f}"))
+
+
+def bring(f, folder, name):
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path, t.destination_name = str(f), folder, name
+    t.automated, t.save, t.replace_existing = True, True, True
+    tools.import_asset_tasks([t])
+    a = unreal.load_asset(f"{folder}/{name}")
+    assert a, f"import failed: {f}"
+    return a
+
+
+def lamps():
+    """As delivered the output of M_Veh_Opaque skips print, lamps and dirt, and VehicleEmissive misses a function (autos_lak_licht.py found this). Saved here."""
+    fn = unreal.load_asset(ROOT + "/Material/MaterialFunction/VehicleEmissive")
+    c = unreal.find_object(None, fn.get_path_name() + ":MaterialExpressionMaterialFunctionCall_9")
+    c.set_editor_property("material_function", unreal.load_asset(ROOT + "/Material/MF_UnpackTrafficVehicleInstanceCustomData"))
+    mel.update_material_function(fn, None)
+    m = unreal.load_asset(ROOT + "/Material/M_Veh_Opaque")
+    end = unreal.find_object(None, m.get_path_name() + ":MaterialExpressionMaterialFunctionCall_5")
+    assert mel.connect_material_property(end, "", MP.MP_MATERIAL_ATTRIBUTES), "lamps not connected"
+    mel.recompile_material(m)
+    eal.save_loaded_asset(fn)
+    eal.save_loaded_asset(m)
+
+
+class Graph:
+    def __init__(self, name, **props):
+        p = f"{MAT}/{name}"
+        self.m = unreal.load_asset(p) if eal.does_asset_exist(p) else tools.create_asset(name, MAT, unreal.Material, unreal.MaterialFactoryNew())
+        mel.delete_all_material_expressions(self.m)
+        for k, v in dict(props, used_with_nanite=True).items():
+            self.m.set_editor_property(k, v)
+
+    def e(self, cls, **props):
+        x = mel.create_material_expression(self.m, getattr(unreal, "MaterialExpression" + cls), -700, 0)
+        for k, v in props.items():
+            x.set_editor_property(k, v)
+        return x
+
+    def code(self, kind, code, **links):
+        c = self.e("Custom", output_type=getattr(unreal.CustomMaterialOutputType, "CMOT_FLOAT" + str(kind)), code=code)
+        ins = [unreal.CustomInput() for _ in links]
+        for i, n in zip(ins, links):
+            i.set_editor_property("input_name", n)
+        c.set_editor_property("inputs", ins)
+        for n, x in links.items():
+            assert mel.connect_material_expressions(x, "", c, n), n
+        return c
+
+    def tex(self, asset, uv):
+        t = self.e("TextureSample", texture=unreal.load_asset(f"{MAT}/{asset}"))
+        assert mel.connect_material_expressions(uv, "", t, "UVs")
+        return t
+
+    def out(self, x, pin, prop):
+        assert mel.connect_material_property(x, pin, prop), prop
+
+    def done(self):
+        self.out(self.e("Constant", r=.35), "", MP.MP_ROUGHNESS)
+        mel.recompile_material(self.m)
+        eal.save_loaded_asset(self.m)
+
+
+def masters():
+    """Both find their place on the car from the position in the car (cm), not from UVs."""
+    g = Graph("M_Kenteken")
+    vec = {n: g.e("VectorParameter", parameter_name=n, default_value=unreal.LinearColor(50, 11, 0, 0)) for n in ("Voor", "Achter")}      # middle z, height in z
+    nr = g.e("ScalarParameter", parameter_name="Nummer", default_value=0, use_custom_primitive_data=True, primitive_data_index=8)
+    uv = g.code(2, """float2 a = P.x > 0 ? F.rg : B.rg; float u = 0.5 + (P.x > 0 ? 1.0 : -1.0) * P.y / 52.0;
+float2 q = saturate(float2(u, 0.5 - (P.z - a.x) / a.y)); float n = floor(N + 0.5);
+return (float2(fmod(n, 4.0), floor(n / 4.0)) + clamp(q, 0.004, 0.996)) / float2(4.0, 8.0);""", P=g.e("LocalPosition"), F=vec["Voor"], B=vec["Achter"], N=nr)
+    t = g.tex("T_kentekens", uv)
+    g.out(t, "RGB", MP.MP_BASE_COLOR)
+    g.done()
+    # seen from outside, right side of the car (+Y): the nose is on the right; left side: on the left
+    g = Graph("M_Politiestrepen", blend_mode=unreal.BlendMode.BLEND_MASKED)
+    box = g.e("VectorParameter", parameter_name="Vak", default_value=unreal.LinearColor(-205, 195, 48, 92))      # x from, x to, z from, z to
+    uv = g.code(2, "float u = (P.x - B.r) / (B.g - B.r); return float2(P.y > 0 ? u : 1.0 - u, 1.0 - (P.z - B.b) / (B.a - B.b));", P=g.e("LocalPosition"), B=box)
+    r, l = g.tex("T_politie_r", uv), g.tex("T_politie_l", uv)
+    p = g.e("LocalPosition")
+    for prop, pin, kind in ((MP.MP_BASE_COLOR, "RGB", 3), (MP.MP_OPACITY_MASK, "A", 1)):
+        c = g.e("Custom", output_type=getattr(unreal.CustomMaterialOutputType, f"CMOT_FLOAT{kind}"), code="return P.y > 0 ? A : B;")
+        ins = [unreal.CustomInput() for _ in "PAB"]
+        for i, n in zip(ins, "PAB"):
+            i.set_editor_property("input_name", n)
+        c.set_editor_property("inputs", ins)
+        assert mel.connect_material_expressions(p, "", c, "P") and mel.connect_material_expressions(r, pin, c, "A") and mel.connect_material_expressions(l, pin, c, "B")
+        g.out(c, "", prop)
+    g.done()
+
+
+def instance(name, parent, vectors):
+    p = f"{MAT}/{name}"
+    m = unreal.load_asset(p) if eal.does_asset_exist(p) else tools.create_asset(name, MAT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    mel.set_material_instance_parent(m, unreal.load_asset(parent) if isinstance(parent, str) else parent)
+    for k, v in vectors.items():
+        mel.set_material_instance_vector_parameter_value(m, k, unreal.LinearColor(*v))
+    mel.update_material_instance(m)
+    eal.save_loaded_asset(m)
+    return m
+
+
+# ---------------------------------------------------------------- meshes
+def dyn():
+    return unreal.DynamicMesh()
+
+
+def box_of(d):
+    b = unreal.GeometryScript_MeshQueries.get_mesh_bounding_box(d)
+    return [b.min.x, b.min.y, b.min.z], [b.max.x, b.max.y, b.max.z]
+
+
+def read(sm, lod=0):
+    d = dyn()
+    AU.copy_mesh_from_static_mesh_v2(sm, d, unreal.GeometryScriptCopyMeshFromAssetOptions(),
+                                     unreal.GeometryScriptMeshReadLOD(lod_type=unreal.GeometryScriptLODType.SOURCE_MODEL, lod_index=lod), False)
+    return d
+
+
+def pieces(sm, fallback=()):
+    """[slot, material, mesh] of a static mesh; a missing material comes from the same slot of the fallback pieces, else its underside."""
+    slots = sm.get_editor_property("static_materials")
+    out = []
+    _, subs, ids = DEC.split_mesh_by_material_i_ds(read(sm), None)
+    for sub, i in zip(subs, ids):
+        name, m = str(slots[i].material_slot_name), slots[i].material_interface
+        if not m or m.get_name() == "WorldGridMaterial":
+            m = next((x[1] for want in (name, "veh_undercar") for x in fallback if x[0] == want), None)
+            unreal.log_warning(f"[ombouw] {sm.get_name()}: slot {name} had no material -> {m and m.get_name()}")
+        out.append([name, m, sub])
+    return out
+
+
+def verts(d):
+    Q, L = unreal.GeometryScript_MeshQueries, unreal.GeometryScript_List
+    return np.array([(v.x, v.y, v.z) for v in pick(L.convert_vector_list_to_array(pick(Q.get_all_vertex_positions(d, False), unreal.GeometryScriptVectorList)), unreal.Array)])
+
+
+def smooth(v, a, b):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def sport(p):
+    """The sports car looked too much like one real model: a longer nose, slim lamps, a flatter roofline and an upswept tail."""
+    x, y, z = p.T
+    q = p.copy()
+    lamp = np.exp(-((np.abs(y) - 66) / 20) ** 2) * smooth(x, 120, 160) * np.exp(-((z - 66) / 16) ** 2)
+    q[:, 2] -= .45 * (z - 66) * lamp
+    q[:, 0] += 15 * smooth(x, 158, 221)
+    q[:, 2] += (8 * np.exp(-((x + 118) / 42) ** 2) * smooth(z, 82, 112) + 10 * np.exp(-((x + 192) / 24) ** 2) * smooth(z, 66, 88))
+    return q
+
+
+def warp(d, f):
+    L = unreal.GeometryScript_List
+    q = f(verts(d))
+    arr = pick(L.convert_array_to_vector_list([V(*map(float, r)) for r in q]), unreal.GeometryScriptVectorList)
+    ED.set_all_mesh_vertex_positions(d, arr)
+
+
+def move(d, by):
+    unreal.GeometryScript_MeshTransforms.translate_mesh(d, V(*by))
+
+
+def write(parts, path, like, nanite=True):
+    """All parts as one mesh with a slot per (name, material). `like` is copied for its Nanite and other settings."""
+    dst, mats = dyn(), []
+    for name, m, sub in parts:
+        if (name, m) not in mats:
+            mats.append((name, m))
+        d = dyn()
+        ED.append_mesh(d, sub, T())
+        MM.enable_material_i_ds(d)
+        MM.clear_material_i_ds(d, mats.index((name, m)))
+        ED.append_mesh(dst, d, T())
+    if eal.does_asset_exist(path):
+        eal.delete_asset(path)
+    sm = eal.duplicate_asset(like.get_path_name().split(".")[0], path)
+    names, seen = [], {}
+    for n, _ in mats:
+        seen[n] = seen.get(n, 0) + 1
+        names.append(n if seen[n] == 1 else f"{n}_{seen[n]}")
+    o = unreal.GeometryScriptCopyMeshToAssetOptions()
+    for k, v in dict(enable_recompute_normals=False, enable_recompute_tangents=True, replace_materials=True, new_materials=[m for _, m in mats], new_material_slot_names=names).items():
+        o.set_editor_property(k, v)
+    AU.copy_mesh_to_static_mesh(dst, sm, o, unreal.GeometryScriptMeshWriteLOD(), False)
+    s = sm.get_editor_property("nanite_settings")
+    if s.enabled != nanite:
+        s.enabled = nanite
+        sm.set_editor_property("nanite_settings", s)
+    unreal.log(f"[ombouw] {path.rsplit('/', 1)[1]}: {dst.get_triangle_count()} triangles, {len(mats)} slots")
+    return sm
+
+
+def collision(sm, points, hubs, top):
+    """Two boxes: the lower body (clear of kerbs) and the cabin or cargo box above it."""
+    lo, hi = points.min(0), points.max(0)
+    split = lo[2] + (top - lo[2]) * (.6 if top < 230 else .35)
+    up = points[points[:, 2] > split + 8]
+    a, b = np.percentile(up, 3, axis=0), np.percentile(up, 97, axis=0)
+    half = max(abs(h[1]) for h in hubs) + 13
+    d = dyn()
+    opt = unreal.GeometryScriptPrimitiveOptions()
+    for x0, x1, y0, y1, z0, z1 in ((lo[0], hi[0], -half, half, max(lo[2], 28), split), (a[0], b[0], max(a[1], -half), min(b[1], half), split + .5, top)):
+        unreal.GeometryScript_Primitives.append_box(d, opt, T(V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), x1 - x0, y1 - y0, z1 - z0, 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+    o = unreal.GeometryScriptCollisionFromMeshOptions()
+    o.set_editor_property("method", unreal.GeometryScriptCollisionGenerationMethod.ALIGNED_BOXES)
+    unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(d, sm, o)
+
+
+def plates(name, body, warped):
+    """Takes the American plates with their bolts out of the pieces and gives one 52 x 11 cm plate in front and at the back, at the same place and slope."""
+    # found by size: the slot also holds other things on the bus
+    k = next(b for b in FACTS["bodies"] if CARS[name].split("_")[0] in b and b.endswith("No_Wheel")) if name != "oplegger" else "SM_vehTruck_trailer01_No_Wheel"
+    rows = FACTS["bodies"][k]["stukken"]["veh_licensePlate"]
+    big = [r for r in rows if 24 < r["size"][1] < 40 and 10 < r["size"][2] < 18]
+    param, boxes = {}, dyn()
+    for front in (True, False):
+        mine = [r for r in big if (r["mid"][0] > 0) == front] if name != "oplegger" else [] if front else big
+        if not mine:
+            continue
+        r = max(mine, key=lambda r: abs(r["mid"][0]))
+        x, y, z = r["mid"]
+        bolt = [b for b in rows if b["size"][1] < 3 and abs(b["mid"][0] - x) < 12]
+        lean = 0.0
+        if r["size"][0] > 1.2 and bolt:
+            lean = math.copysign(math.atan((r["size"][0] - .5) / r["size"][2]), bolt[0]["mid"][0] - (.3 if front else -.3) - x)
+        if warped:
+            x, y, z = warped(np.array([[x, y, z]]))[0]
+        out = (1 if front else -1) * (abs(r["size"][0]) * .15 + .6)
+        unreal.GeometryScript_Primitives.append_box(boxes, unreal.GeometryScriptPrimitiveOptions(), T(V(float(x) + out, 0, float(z)), R(roll=0, pitch=-math.degrees(lean), yaw=0)),
+                                                    1.0, 52, 11, 0, 0, 0, unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+        param["Voor" if front else "Achter"] = (float(z), 11 * math.cos(lean), 0, 0)
+    out, off = [], 0
+    for slot, m, sub in body:
+        if m and "licenseplate" in m.get_editor_property("parent").get_name().lower():
+            keep = dyn()
+            for c in DEC.split_mesh_by_components(sub, None)[1]:
+                a, b = box_of(c)
+                size, mid = [q - p for p, q in zip(a, b)], [(p + q) / 2 for p, q in zip(a, b)]
+                if any(all(abs(u - w) < .3 for u, w in zip(mid, r["mid"])) and abs(size[1] - r["size"][1]) < .5 for r in rows if r in big or r["size"][1] < 3):
+                    off += 1
+                else:
+                    ED.append_mesh(keep, c, T())
+            if keep.get_triangle_count() == 0:
+                continue
+            sub = keep
+        out.append([slot, m, sub])
+    unreal.log(f"[ombouw] {name}: {off} plate pieces off, new plates {param}")
+    assert off and param, f"{name}: no plates found"
+    out.append(["kenteken", instance(f"MI_kenteken_{name}", f"{MAT}/M_Kenteken", param), boxes])
+    return out
+
+
+def no_emblems(name, body):
+    rows = list(FACTS["emblemen"].get(CARS[name], []))
+    want, off, out = len(rows), 0, []
+    for slot, m, sub in body:
+        mine = [r for r in rows if r["slot"] == slot]
+        if mine:
+            keep = dyn()
+            for c in DEC.split_mesh_by_components(sub, None)[1]:
+                a, b = box_of(c)
+                hit = next((r for r in mine if all(abs((p + q) / 2 - w) < .3 and abs(q - p - s) < .4 for p, q, w, s in zip(a, b, r["middelpunt"], r["afmeting"]))), None)
+                if hit:
+                    off += 1
+                else:
+                    ED.append_mesh(keep, c, T())
+            sub = keep
+        if sub.get_triangle_count():
+            out.append([slot, m, sub])
+    (unreal.log if off >= want else unreal.log_warning)(f"[ombouw] {name}: {off} of {want} emblem pieces off")
+    return out
+
+
+def police(body, glass):
+    """Stripes just off the paint of both flanks, and the low light bar of vehicle13 on the roof, all blue."""
+    paint = next(s for s in body if "paint" in s[0].lower())[2]
+    side = dyn()
+    band = unreal.Box(V(-206, -120, 47), V(196, 120, 93))
+    for y in (-1, 1):
+        s = pick(SEL.select_mesh_elements_by_normal_angle(paint, V(0, y, 0), 50, TRI), unreal.GeometryScriptMeshSelection)
+        b = pick(SEL.select_mesh_elements_in_box(paint, band, TRI, False, 1), unreal.GeometryScriptMeshSelection)
+        s = pick(SEL.combine_mesh_selections(s, b, unreal.GeometryScriptCombineSelectionMode.INTERSECTION), unreal.GeometryScriptMeshSelection)
+        half = dyn()
+        DEC.copy_mesh_selection_to_mesh(paint, half, s)
+        assert half.get_triangle_count(), "no flank for the police stripes"
+        move(half, (0, .25 * y, 0))
+        ED.append_mesh(side, half, T())
+    body.append(["politie", unreal.load_asset(f"{MAT}/M_Politiestrepen"), side])
+    veh = f"{ROOT}/vehicle13_Car/Mesh/"
+    drop = 143.1 - 152.3      # roof of 07 against roof of 03/13
+    bar = 0
+    for slot, m, sub in pieces(unreal.load_asset(veh + "SM_vehCar_vehicle13_No_Wheel")):
+        for c in DEC.split_mesh_by_components(sub, None)[1]:
+            if box_of(c)[0][2] > 149.5:
+                move(c, (0, 0, drop))
+                body.append([slot, m, c])
+                bar += 1
+    blue = None
+    for slot, m, sub in pieces(unreal.load_asset(veh + "lightBar_01_trans")):
+        blue = blue or instance("MI_politie_blauw", m, {"Color": (.01, .06, 1, 1)})
+        move(sub, (0, 0, drop))
+        glass.append(["politie_blauw", blue, sub])
+    unreal.log(f"[ombouw] police: {side.get_triangle_count()} stripe triangles, {bar} pieces of the light bar")
+
+
+def convert(name):
+    veh, folder = CARS[name], f"{ROOT}/{CARS[name]}/Mesh"
+    M = {p.rsplit("/", 1)[1].split(".")[0]: unreal.load_asset(p) for p in eal.list_assets(folder, recursive=True)}
+    M = {k: m for k, m in M.items() if isinstance(m, unreal.StaticMesh) and not k.endswith("_LOD")}
+    main = next(m for k, m in M.items() if k.endswith("_No_Wheel"))
+    panes = next(m for k, m in M.items() if "Trans" in k)      # not lightBar_01_trans
+    f = sport if name == "sportauto" else None
+    body = no_emblems(name, pieces(main))
+    base = list(body)      # materials for wheels that miss one
+    body = plates(name, body, f)
+    for k, m in M.items():
+        if "Brake_Pad" in k:
+            body += pieces(m, base)
+    for slot, _, sub in body:
+        if f and slot != "kenteken":
+            warp(sub, f)
+    path = f"{OUT}/{name}/SM_{name}"
+    glass = None
+    if name == "politie":
+        glass = pieces(panes, base)
+        police(body, glass)
+        write(glass, path + "_glass", panes, nanite=False)
+    else:
+        if eal.does_asset_exist(path + "_glass"):
+            eal.delete_asset(path + "_glass")
+        g = eal.duplicate_asset(panes.get_path_name().split(".")[0], path + "_glass")      # keeps its LODs
+        for i in range(g.get_num_lods() if f else 0):
+            try:
+                d = read(g, i)
+                warp(d, f)
+            except Exception as e:
+                unreal.log_warning(f"[ombouw] {name} glass LOD {i}: {e}")      # a reduced LOD has no source mesh: it follows LOD 0
+                continue
+            o = unreal.GeometryScriptCopyMeshToAssetOptions()
+            o.set_editor_property("enable_recompute_tangents", True)
+            AU.copy_mesh_to_static_mesh(d, g, o, unreal.GeometryScriptMeshWriteLOD(lod_index=i), False)
+        eal.save_loaded_asset(g)
+    hubs, wheels = [], []
+    for k, facts in SIZES[veh]["parts"].items():
+        if not facts.get("hub"):
+            continue
+        hubs.append(facts["hub"])
+        mine = pieces(M[k], base)
+        wheels += mine
+        part = {"Front_L": "wheel_l", "Front_R": "wheel_r", "Rear_L": "rear_l", "Rear_R": "rear_r"}.get("_".join(k.split("_")[2:4]))
+        if part and name != "oplegger":
+            own = []
+            for slot, m, sub in mine:
+                d = dyn()
+                ED.append_mesh(d, sub, T())
+                move(d, [-x for x in facts["hub"]])
+                own.append([slot, m, d])
+            eal.save_loaded_asset(write(own, f"{path}_{part}", M[k]))
+    assert len(hubs) >= 4, f"{name}: {len(hubs)} wheels"
+    pts = np.concatenate([verts(s) for _, _, s in body])
+    top = float(np.percentile(pts[:, 2], 99.9))
+    for part, what in (("body", body), ("full", body + wheels)):
+        if part == "body" and name == "oplegger":
+            continue
+        sm = write(what, f"{path}_{part}", main)
+        collision(sm, pts, hubs, top)
+        eal.save_loaded_asset(sm)
+    unreal.log(f"[ombouw] {name} ready ({veh})")
+
+
+if STEP != "mesh":
+    lamps()
+    textures()
+    masters()
+if STEP != "materiaal":
+    bad = []
+    for car in CARS:
+        if ONLY and car not in ONLY:
+            continue
+        try:
+            convert(car)
+        except Exception as e:      # one broken car must not cost the others their twenty minutes
+            bad.append(car)
+            unreal.log_error(f"[ombouw] {car}: {e!r}")
+        unreal.SystemLibrary.collect_garbage()
+    unreal.log(f"[ombouw] done, failed: {bad}")
