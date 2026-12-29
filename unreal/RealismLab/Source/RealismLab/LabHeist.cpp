@@ -763,6 +763,10 @@ void ALabHeistState::Tick(float DeltaSeconds)
 		NextLightScan = GetWorld()->GetTimeSeconds() + 10.f;    // World Partition streams lights in later
 		for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 		{
+			if (ALabCar* Car = Cast<ALabCar>(*It))
+			{
+				Car->ShowLights();      // its lamps are softer at night
+			}
 			if (It->ActorHasTag(TEXT("Nachtlicht")))
 			{
 				TInlineComponentArray<ULightComponent*> Lights(*It);

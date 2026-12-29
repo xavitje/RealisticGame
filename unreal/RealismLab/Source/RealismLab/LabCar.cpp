@@ -1,5 +1,6 @@
 #include "LabCar.h"
 
+#include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
@@ -21,6 +22,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "InputModifiers.h"
 #include "LabCombatComponent.h"
+#include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSwimComponent.h"
 #include "PasserbySubsystem.h"
@@ -31,6 +33,7 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 
+static TAutoConsoleVariable<float> CVarLampNight(TEXT("lab.CarLampNight"), 0.08f, TEXT("How bright the lamps of the cars look at night, against by day (get in again to see a change)"));
 static TAutoConsoleVariable<float> CVarBeam(TEXT("lab.CarBeam"), 3.f, TEXT("How visible the headlight beams are in the night haze (get in again to see a change)"));
 
 static TAutoConsoleVariable<int32> CVarLabWalkersMeet(TEXT("lab.walkersmeet"), 1, TEXT("Test: 0 = cars ignore the passers-by (fps with and without)"));
@@ -99,6 +102,7 @@ ALabCar::ALabCar()
 	RootComponent = Body;
 	Body->SetCollisionProfileName(TEXT("Vehicle"));
 	Body->SetSimulatePhysics(true);
+	Body->BodyInstance.SetMaxDepenetrationVelocity(100.f);      // a parked van touching a lamp post was shot 5 m up when you got in (29-12)
 	Body->SetLinearDamping(0.05f);
 	Body->SetAngularDamping(0.8f);           // no endless spinning after a knock
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
@@ -286,11 +290,14 @@ void ALabCar::ShowLights()
 	{
 		L.Key->SetScalarParameterValue(TEXT("Emit"), bOn ? L.Value * (bBraking && Tails.Contains(L.Key) ? 3.f : 1.f) : 0.f);
 	}
+	// the pack's lamps are 350-1000 bright, for a day camera: at our night exposure (EV 2) a light bar lit the whole road red
+	const ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	const float On = !bOn ? 0.f : H && H->IsNight() ? CVarLampNight.GetValueOnGameThread() : 1.f;
 	for (UMaterialInstanceDynamic* D : CityLamps)
 	{
-		D->SetScalarParameterValue(TEXT("Run Amt LE"), bOn ? 1.f : 0.f);
-		D->SetScalarParameterValue(TEXT("Headlight Amt LE"), bOn ? 1.f : 0.f);
-		D->SetScalarParameterValue(TEXT("Brake Amt LE"), bOn && bBraking ? 1.f : 0.f);
+		D->SetScalarParameterValue(TEXT("Run Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Headlight Amt LE"), On);
+		D->SetScalarParameterValue(TEXT("Brake Amt LE"), bBraking ? On : 0.f);
 	}
 }
 
@@ -728,6 +735,27 @@ void ALabCar::Tick(float Dt)
 			SetActorLocationAndRotation(FMath::VInterpTo(GetActorLocation() + NetVel * Dt, Want, Dt, 10.f), FMath::QInterpTo(GetActorQuat(), NetRot, Dt, 12.f));
 		}
 	}
+	else if (!bFlooded)
+	{
+		// an empty car far from every player: its street may be streamed out, and it would fall through the world. Hold it until
+		// someone is near and there is ground under it again
+		const FVector At = Body->GetComponentLocation();
+		bool bHold = !Driver && AutoWay.Num() == 0;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); bHold && It; ++It)
+		{
+			const APawn* P = It->IsValid() ? (*It)->GetPawn() : nullptr;
+			bHold = !P || FVector::DistSquared(P->GetActorLocation(), At) > FMath::Square(15000.f);
+		}
+		FHitResult Ground;
+		if (!bHold && !Driver && !Body->IsSimulatingPhysics())
+		{
+			bHold = !GetWorld()->LineTraceSingleByChannel(Ground, At + FVector(0, 0, 50), At - FVector(0, 0, 100), ECC_Visibility, FCollisionQueryParams(TEXT("LabCarGround"), false, this));
+		}
+		if (bHold == Body->IsSimulatingPhysics())
+		{
+			Body->SetSimulatePhysics(!bHold);
+		}
+	}
 	const FTransform X = Body->GetComponentTransform();
 	const FVector Up = X.GetUnitAxis(EAxis::Z), Fwd = X.GetUnitAxis(EAxis::X), Right = X.GetUnitAxis(EAxis::Y);
 	const float Speed = FVector::DotProduct(HasAuthority() ? Body->GetPhysicsLinearVelocity() : NetVel, Fwd);       // cm/s, + forward
@@ -1112,6 +1140,8 @@ AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach
 {
 	TArray<FOverlapResult> Hits;
 	World->OverlapMultiByObjectType(Hits, At, FQuat::Identity, FCollisionObjectQueryParams(FCollisionObjectQueryParams::AllObjects), FCollisionShape::MakeSphere(Reach));
+	AActor* Best = nullptr;      // between two parked cars: the nearest one, not the first in the list
+	double BestDist = TNumericLimits<double>::Max();
 	for (const FOverlapResult& H : Hits)
 	{
 		const AStaticMeshActor* A = Cast<AStaticMeshActor>(H.GetActor());
@@ -1124,10 +1154,17 @@ AActor* ALabCar::SceneryNear(const UWorld* World, const FVector& At, float Reach
 		}
 		if (M && (Spec(ModelOf(M, TEXT("_full"))) || Spec(ModelOf(M, TEXT("_body")))))
 		{
-			return const_cast<AStaticMeshActor*>(A);
+			// in the car's own frame: the world box of a car parked at an angle reaches over its neighbour
+			const FTransform T = A->GetStaticMeshComponent()->GetComponentTransform();
+			const double Dist = M->GetBoundingBox().ComputeSquaredDistanceToPoint(T.InverseTransformPosition(At));
+			if (Dist < BestDist)
+			{
+				BestDist = Dist;
+				Best = const_cast<AStaticMeshActor*>(A);
+			}
 		}
 	}
-	return nullptr;
+	return Best;
 }
 
 ALabCar* ALabCar::Take(AActor* Scenery)
@@ -1301,6 +1338,24 @@ static FAutoConsoleCommandWithWorldAndArgs GLabGoto(
 			const FRotator Rot(0.f, FCString::Atof(*Args[3]), 0.f);
 			PC->GetPawn()->TeleportTo(FVector(FCString::Atof(*Args[0]), FCString::Atof(*Args[1]), FCString::Atof(*Args[2])), Rot, false, true);
 			PC->SetControlRotation(Rot);
+		}
+	}));
+
+// lab.record <name>: record the game's sound, again without a name: stop and write Saved/BouncedWavFiles/<name>.wav
+static FAutoConsoleCommandWithWorldAndArgs GLabRecord(
+	TEXT("lab.record"), TEXT("Record the game's sound: lab.record <name> starts, lab.record stops and writes the wav"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		static FString Name;
+		if (Args.Num() > 0 && Name.IsEmpty())
+		{
+			Name = Args[0];
+			UAudioMixerBlueprintLibrary::StartRecordingOutput(World, 30.f);
+		}
+		else if (Args.Num() == 0 && !Name.IsEmpty())
+		{
+			UAudioMixerBlueprintLibrary::StopRecordingOutput(World, EAudioRecordingExportType::WavFile, Name, FString());
+			Name.Reset();
 		}
 	}));
 

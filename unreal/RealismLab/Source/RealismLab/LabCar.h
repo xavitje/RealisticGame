@@ -67,6 +67,7 @@ public:
 	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
 	void DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived);
 	/** Server: the blue lights of a police car; the siren sounds with them while it drives itself (until a player gets in). */
+	void ShowLights();
 	void SetBlueLights(bool bOn);
 
 	virtual void Tick(float DeltaSeconds) override;
@@ -84,7 +85,6 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Glass;      // SM_<model>_glass, if the model has one
 	UPROPERTY() TArray<TObjectPtr<class USpotLightComponent>> Lamps;
 	UPROPERTY() TMap<TObjectPtr<class UMaterialInstanceDynamic>, float> Lenses;      // and how bright each glows
-	void ShowLights();
 	UPROPERTY() TArray<TObjectPtr<class UPointLightComponent>> Blue;      // light bar: left, right
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> BlueBar;
 	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;

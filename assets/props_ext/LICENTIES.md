@@ -91,3 +91,5 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | S_AutoDeurOpen/Dicht (geluid) | https://freesound.org/people/DCPoke/sounds/387982/ | DCPoke | CC0 | - |
 | S_AutoStart (geluid) | https://freesound.org/people/RutgerMuller/sounds/50898/ | RutgerMuller | CC0 | - |
 | S_Banden (geluid) | https://freesound.org/people/craigsmith/sounds/438638/ | craigsmith | CC0 | - |
+
+wrak_c: textures changed by us on 29-12-2026 (brand letters, grille emblem and plates painted out, tools/life/wrak_merkloos.py); the shape is as the author made it.
