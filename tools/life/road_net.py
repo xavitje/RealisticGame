@@ -10,7 +10,7 @@ import pathlib
 import sys
 
 from shapely import STRtree, union_all
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
 from shapely.ops import unary_union
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -51,7 +51,8 @@ def built_roads():
     over = unary_union([outer(b["poly"]) for b in plan["blocks"] + plan["buildings"] + plan["squares"]])
     # its data also has streets that run under a house; in the game that house is solid (28-12: the route led into a front)
     homes = unary_union([Polygon([q[:2] for q in ring]).buffer(0) for b in wijk["buildings"] for ring in b["roof"] if len(ring) > 2]).buffer(-0.5)
-    wet = unary_union([wet, homes])
+    # Steeg 45 ends at the terrace MP_terras_w0 on the Museumplein (tools/district/museumplein.py); 29-12 the test car drove into it
+    wet = unary_union([wet, homes, box(-785.5, 39.5, -778.0, 60.0)])
     return [(r, lines(LineString(r["line"]).difference(wet.union(over) if own else wet)))
             for own, rs in ((False, plan["roads"]), (True, wijk["roads"])) for r in rs if len(r["line"]) > 1], wet
 
