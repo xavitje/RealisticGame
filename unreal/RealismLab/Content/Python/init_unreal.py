@@ -50,6 +50,8 @@ if task.exists():
         unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).load_level("/Game/Maps/Wijk")
         sys.path.insert(0, str(root / "tools" / "life"))
         import probe_trace  # noqa: F401
+    elif what == "wereld_shots":                # stad stap 4: screenshots of /Game/Maps/Wereld (no quit before frames)
+        import shoot_wereld  # noqa: F401
     elif what == "heist_shots":                 # museumkraak: product screenshots of the heist props
         import shoot_heist_props  # noqa: F401
     elif what in ("stad_grijs", "stad_sub"):    # stad stap 2: the grey city test map / its sublevel for the game

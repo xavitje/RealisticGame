@@ -1,0 +1,5 @@
+[2026.12.02-17.30.57:383][  0]LogTemp: Warning: [swim] 159 water planes open for swimming (water line -107 cm)
+[2026.12.02-17.31.01:420][  0]LogLoad: Took 77.202203 seconds to LoadMap(/Game/Maps/Wereld)
+[2026.12.02-17.31.03:580][  1]LogTemp: Warning: [swim] at z 88, mode 1, vel z 0
+[2026.12.02-17.31.03:581][  1]LogTemp: Warning: [swim] standing on StaticMeshActor_UAID_D85ED3E05716341903_1202115432 / StaticMeshComponent0 mesh SM_tile_-1_0 mat MI_Gevel_brass at z 0 (feet 2)
+[2026.12.02-17.31.22:753][737]LogTemp: Warning: [swim] BP_LabPlayer_C_0 in the water

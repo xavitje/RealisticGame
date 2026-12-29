@@ -1,0 +1,13 @@
+{
+  "id": "sparse_grass",
+  "name": "Sparse Grass",
+  "page": "https://polyhaven.com/a/sparse_grass",
+  "authors": [
+    "Amal Kumar"
+  ],
+  "real_size_cm": [
+    2000,
+    2000
+  ],
+  "license": "CC0"
+}

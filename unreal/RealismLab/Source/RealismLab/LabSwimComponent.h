@@ -18,10 +18,15 @@ class REALISMLAB_API ULabSwimComponent : public UActorComponent
 public:
 	ULabSwimComponent();
 	bool IsSwimming() const { return bSwimming; }
+	float GetSurface() const { return Surface; }
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
-	/** The water line (cm); -LabWaterZ= overrides it. */
+	/** The water line of the canals and other plain water planes (cm); -LabWaterZ= overrides it. */
 	float WaterZ = -106.7f;
+
+	/** The water surface at P (cm): the sea's real height with waves and tide where P is in the ocean (the Water plugin's
+	 *  ocean fills what lies outside its spline loop), else WaterZ. bOcean says which. */
+	float SurfaceAt(const FVector& P, bool& bOcean) const;
 
 protected:
 	virtual void BeginPlay() override;
@@ -37,6 +42,12 @@ private:
 	FVector ClimbFrom = FVector::ZeroVector, ClimbTo = FVector::ZeroVector;
 	float ClimbT = 0.f;
 	float SavedWalkSpeed = 0.f;
+	float Drop = 0.f;              // how much lower (cm) the body hangs in the capsule: keeps the head above the water
 	void SetClip(const TCHAR* Name, bool bLoop = true);    // /Game/Anim/Swim/<Name>_Pieter on the body, nullptr = none
 	FString Playing;
+	void Strokes(bool bOn);                                // the sound of swimming, while he moves through the water
+	UPROPERTY() TObjectPtr<class UAudioComponent> StrokeSound;
+	float Surface = 0.f;                       // this tick's water surface under the swimmer (SurfaceAt)
+	TWeakObjectPtr<class AWaterBody> Ocean;    // the world's ocean, if any
+	TArray<FVector2D> Land;                    // its spline loop (world xy): inside it is land, not sea
 };

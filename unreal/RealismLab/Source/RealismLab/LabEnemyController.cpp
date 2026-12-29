@@ -1,4 +1,5 @@
 #include "LabEnemyController.h"
+#include "MuseumDoor.h"
 
 #include "EngineUtils.h"
 #include "Engine/OverlapResult.h"
@@ -26,13 +27,144 @@ void ALabEnemyController::OnPossess(APawn* InPawn)
 	Super::OnPossess(InPawn);
 	if (ULabPlayerComponent* L = InPawn->FindComponentByClass<ULabPlayerComponent>())
 	{
-		L->ToggleGear(0);       // rifle in the hands from the start
+		L->ToggleGear(Weapon);  // the gun in the hands from the start (set before possession: police the pistol)
 	}
 	if (ACharacter* C = Cast<ACharacter>(InPawn))
 	{
 		// far away the hidden mannequin (motion matching) may update less often; the body copies it
 		C->GetMesh()->bEnableUpdateRateOptimizations = true;
 	}
+}
+
+void ALabEnemyController::SearchAlong(const TArray<FVector>& Points)
+{
+	SearchPath = Points;
+	SearchGoal = Points.Num() > 0 ? Points.Last() : FVector::ZeroVector;
+	bOnPath = false;
+	bHasLastSeen = false;            // the next tick without a target takes the first point
+}
+
+TArray<FVector> ALabEnemyController::FindWay(const UWorld* World, const FVector& From, const FVector& To)
+{
+	// 15-12: officers walked straight at their goal and stood against the first wall; the guards' rounds are too sparse
+	// to route over (44 points, the nearest 20 m from the entrance) and the map has no navmesh
+	constexpr float Cell = 40.f, Step = 48.f, Radius = 25.f;
+	constexpr int32 MaxNodes = 20000;      // shortcut: all in one frame; spread it out when the log shows more than ~30 ms
+	const double T0 = FPlatformTime::Seconds();
+	FCollisionQueryParams Q(TEXT("LabFindWay"), false);
+	for (TActorIterator<APawn> It(World); It; ++It)
+	{
+		Q.AddIgnoredActor(*It);
+	}
+	for (TActorIterator<AMuseumDoor> It(World); It; ++It)
+	{
+		if (!It->IsFullyOpen() && !It->NeedsCutter())      // a leaf that stands open is in the way like any wall
+		{
+			Q.AddIgnoredActor(*It);
+		}
+	}
+	struct FNode { FVector At; float G; int32 Prev; bool bDone; };
+	TArray<FNode> Nodes;
+	TMap<FIntVector, int32> Index;
+	TArray<TPair<float, int32>> Open;
+	const auto Less = [](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key < B.Key; };
+	const auto Key = [](const FVector& P) { return FIntVector(FMath::RoundToInt(P.X / Cell), FMath::RoundToInt(P.Y / Cell), FMath::RoundToInt(P.Z / 150.f)); };
+	FHitResult H;
+	const auto Floor = [&](const FVector& P, float Up, float Down)
+	{
+		return World->LineTraceSingleByChannel(H, P + FVector(0.f, 0.f, Up), P - FVector(0.f, 0.f, Down), ECC_Pawn, Q);
+	};
+	const FVector Start = Floor(From, 20.f, 300.f) ? H.ImpactPoint : From - FVector(0.f, 0.f, 90.f);
+	const FVector Goal = Floor(To, 20.f, 300.f) ? H.ImpactPoint : To - FVector(0.f, 0.f, 90.f);
+	Nodes.Add({Start, 0.f, INDEX_NONE, false});
+	Index.Add(Key(Start), 0);
+	Open.HeapPush(TPair<float, int32>(0.f, 0), Less);
+	int32 Best = 0;
+	float BestD = FVector::Dist(Start, Goal);
+	int32 BestAt = 0;             // how far the search was when it last came closer
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(Radius, 60.f);
+	while (Open.Num() > 0 && Nodes.Num() < MaxNodes)
+	{
+		TPair<float, int32> Top;
+		Open.HeapPop(Top, Less);
+		const int32 U = Top.Value;
+		if (Nodes[U].bDone)
+		{
+			continue;
+		}
+		Nodes[U].bDone = true;
+		const FVector At = Nodes[U].At;
+		const float D = FVector::Dist(At, Goal);
+		if (D < BestD)
+		{
+			BestD = D;
+			Best = U;
+			BestAt = Nodes.Num();
+		}
+		// close, and nothing closer since: the goal itself is out of reach (a plinth, a case). Looking on through the whole
+		// museum froze the game for 0.4 s (20-12)
+		if (D < Cell * 1.5f || Nodes.Num() - BestAt > (BestD < 1500.f ? 2500 : 8000))
+		{
+			break;
+		}
+		const FIntVector K = Key(At);
+		for (int32 N = 0; N < 9; ++N)
+		{
+			const int32 DX = N % 3 - 1, DY = N / 3 - 1;
+			if (DX == 0 && DY == 0)
+			{
+				continue;
+			}
+			// ground within a step of here (no quay edges), and room for a person above that step
+			const FVector Next((K.X + DX) * Cell, (K.Y + DY) * Cell, At.Z);
+			if (!Floor(Next, Step + 2.f, Step) || H.bStartPenetrating)
+			{
+				continue;
+			}
+			const FVector Ground = H.ImpactPoint;
+			const float G = Nodes[U].G + FVector::Dist(At, Ground);
+			int32* Seen = Index.Find(Key(Ground));
+			if (Seen && (Nodes[*Seen].bDone || Nodes[*Seen].G <= G))
+			{
+				continue;
+			}
+			const float Mid = FMath::Max(At.Z, Ground.Z) + Step + 60.f;
+			if (World->SweepTestByChannel(FVector(At.X, At.Y, Mid), FVector(Ground.X, Ground.Y, Mid), FQuat::Identity, ECC_Pawn, Body, Q))
+			{
+				continue;
+			}
+			int32 V;
+			if (Seen)
+			{
+				V = *Seen;
+				Nodes[V].At = Ground;
+				Nodes[V].G = G;
+				Nodes[V].Prev = U;
+			}
+			else
+			{
+				V = Nodes.Add({Ground, G, U, false});
+				Index.Add(Key(Ground), V);
+			}
+			Open.HeapPush(TPair<float, int32>(G + 1.5f * FVector::Dist(Ground, Goal), V), Less);      // a little greedy: far fewer traces
+		}
+	}
+	TArray<FVector> Way;
+	for (int32 i = Best; i != INDEX_NONE; i = Nodes[i].Prev)
+	{
+		Way.Insert(Nodes[i].At + FVector(0.f, 0.f, 90.f), 0);
+	}
+	// only the corners
+	for (int32 i = Way.Num() - 2; i > 0; --i)
+	{
+		if ((Way[i + 1] - Way[i]).GetSafeNormal2D().Equals((Way[i] - Way[i - 1]).GetSafeNormal2D(), 0.02f))
+		{
+			Way.RemoveAt(i);
+		}
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[heist] way: %d corners, ends %.1f m from the goal, %d nodes, %.0f ms"), Way.Num(), BestD / 100.f, Nodes.Num(),
+		(FPlatformTime::Seconds() - T0) * 1000.0);
+	return Way;
 }
 
 APawn* ALabEnemyController::FindTarget(FVector& OutAimPoint) const
@@ -95,6 +227,7 @@ bool ALabEnemyController::SafeToWalk(const FVector& Dir) const
 
 void ALabEnemyController::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(LabEnemyTick);
 	Super::Tick(DeltaSeconds);
 	ACharacter* Me = Cast<ACharacter>(GetPawn());
 	ULabCombatComponent* K = Me ? Me->FindComponentByClass<ULabCombatComponent>() : nullptr;
@@ -129,9 +262,19 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		{
 			LastSeen = Aim;
 			bHasLastSeen = true;
+			bOnPath = false;
+			NearestYet = 1e9f;
 			if (SeenSince < 0.f)
 			{
 				SeenSince = Now;
+				SearchPath.Reset();      // found him: the search is over
+				if (!Shout.IsEmpty())
+				{
+					if (ULabPlayerComponent* TL = T->FindComponentByClass<ULabPlayerComponent>())
+					{
+						TL->ClientNotice(Shout);
+					}
+				}
 			}
 		}
 		else
@@ -143,14 +286,50 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 	L->SetAimingAI(T != nullptr);
 	if (!T)
 	{
+		// someone he shot lies close by: he stands over him, gun low, looking at him
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			const ULabCombatComponent* V = It->IsPlayerControlled() ? It->FindComponentByClass<ULabCombatComponent>() : nullptr;
+			if (V && V->IsDown() && FVector::Dist(It->GetActorLocation(), Me->GetActorLocation()) < 250.f)
+			{
+				SetFocus(*It);
+				return;
+			}
+		}
 		ClearFocus(EAIFocusPriority::Gameplay);
 		if (bHasLastSeen)
 		{
 			// lost him: walk to where he was last seen, then wait there
 			const FVector To = LastSeen - Me->GetActorLocation();
-			if (To.Size2D() > 150.f)
+			if (To.Size2D() < NearestYet - 20.f)
 			{
-				if (SafeToWalk(To))
+				NearestYet = To.Size2D();
+				ProgressAt = Now;
+			}
+			else if (Now - ProgressAt > 2.f && Now >= NextWay)
+			{
+				NextWay = Now + 6.f;
+				FHitResult B;
+				FCollisionQueryParams BQ(TEXT("LabStuck"), false, Me);
+				GetWorld()->SweepSingleByChannel(B, Me->GetActorLocation(), Me->GetActorLocation() + To.GetSafeNormal2D() * 80.f, FQuat::Identity, ECC_Pawn,
+					FCollisionShape::MakeCapsule(30.f, 60.f), BQ);
+				UE_LOG(LogTemp, Warning, TEXT("[heist] %s stuck at %s, %.1f m to the next point, against %s %s"), *Me->GetName(), *Me->GetActorLocation().ToCompactString(),
+					To.Size2D() / 100.f, *GetNameSafe(B.GetActor()), *GetNameSafe(B.GetComponent()));
+				// a colleague in his way: FindWay looks past people and gave the same way every time (0.3 s each, 20-12): skip this point
+				if (!bOnPath || !Cast<ACharacter>(B.GetActor()))
+				{
+					SearchPath = FindWay(GetWorld(), Me->GetActorLocation(), bOnPath ? SearchGoal : LastSeen);
+					SearchGoal = bOnPath ? SearchGoal : LastSeen;
+				}
+				bHasLastSeen = false;
+			}
+			if (!bHasLastSeen)
+			{
+				// a new way: from its first point below
+			}
+			else if (To.Size2D() > (bOnPath ? 35.f : 150.f))
+			{
+				if (bOnPath || SafeToWalk(To))      // a found way has ground all along (stairs down look like an edge)
 				{
 					Me->AddMovementInput(FVector(To.X, To.Y, 0.f).GetSafeNormal(), 0.5f);
 				}
@@ -163,6 +342,14 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 			{
 				bHasLastSeen = false;
 			}
+		}
+		if (!bHasLastSeen && SearchPath.Num() > 0)
+		{
+			LastSeen = SearchPath[0];      // on to the next point of the search
+			SearchPath.RemoveAt(0);
+			bHasLastSeen = true;
+			bOnPath = true;
+			NearestYet = 1e9f;
 		}
 		return;
 	}
@@ -226,7 +413,7 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 		K->Reload();
 		return;
 	}
-	if (Now < NextShot || Now - SeenSince < 1.3f || K->IsReloading())       // ~1.3 s to react after spotting someone
+	if (Now < NextShot || Now - SeenSince < ReactTime || K->IsReloading())       // ~1.3 s to react after spotting someone
 	{
 		return;
 	}
@@ -234,14 +421,14 @@ void ALabEnemyController::Tick(float DeltaSeconds)
 	// (first burst ~2.4 m off at 40 m, after 4 s ~0.8 m; 30-11: three hits in one burst felt unfair)
 	if (BurstLeft <= 0)
 	{
-		BurstLeft = FMath::RandRange(3, 5);
+		BurstLeft = Weapon == 1 ? FMath::RandRange(1, 2) : FMath::RandRange(3, 5);   // a pistol: one or two aimed shots
 	}
 	const FVector Eye = Me->GetPawnViewLocation();
 	const float Settle = FMath::Clamp((Now - SeenSince) / 4.f, 0.f, 1.f);
 	const FVector Miss = FMath::VRand() * FMath::FRandRange(0.f, FMath::Lerp(0.06f, 0.02f, Settle) * Dist);
-	K->Fire(0, Eye, (Chest + Miss - Eye).GetSafeNormal());
+	K->Fire(Weapon, Eye, (Chest + Miss - Eye).GetSafeNormal());
 	--BurstLeft;
-	NextShot = Now + (BurstLeft > 0 ? 0.12f : FMath::FRandRange(0.8f, 1.6f));
+	NextShot = Now + (BurstLeft > 0 ? (Weapon == 1 ? 0.4f : 0.12f) : FMath::FRandRange(0.8f, 1.6f));
 }
 
 bool ALabEnemyController::IsCovered(const FVector& At, const FVector& Threat) const

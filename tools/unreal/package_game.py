@@ -26,6 +26,8 @@ def main():
     # 1-12: two Game Animation Sample ABPs reference the disabled MovieSceneAnimMixer plugin; everything else cooks
     ap.add_argument("--ignore-cook-errors", action="store_true")
     a = ap.parse_args()
+    # Git Bash turns /Game/... into C:/Program Files/Git/Game/... and the cook silently falls back to the default map
+    assert all(m.startswith("/Game/") and ":" not in m for m in a.maps.split("+")), f"bad map path {a.maps}: use MSYS_NO_PATHCONV=1"
     logf = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / "lab_package.log"
     argv = [str(UAT), "BuildCookRun", f"-project={PROJ}", "-noP4", "-platform=Win64", f"-clientconfig={a.config}",
             "-build", "-cook", f"-map={a.maps}", "-stage", "-pak", "-archive", f"-archivedirectory={a.out}",

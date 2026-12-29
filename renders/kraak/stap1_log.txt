@@ -1,0 +1,79 @@
+Kraak stap 1 -game test, 2026-12-13 00:07, Wereld, -LabTeleport=-67270_-13580_246 (hall guard Daan's first point), branch 7bec046
+[2026.12.13-00.07.22:588][  0]LogLoad: Took 29.518811 seconds to LoadMap(/Game/Maps/Wereld)
+[heist] lines: 30 (stuck: 22)
+[2026.12.13-00.07.22:075][  0]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.22:075][  0]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.22:075][  0]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.22:227][  0]LogTemp: Warning: [lab] first-person arms: head at X=0.000 Y=2.039 Z=165.115, sleeves 1, mesh SKM_Pieter_Heist_BodyMesh
+[2026.12.13-00.07.22:227][  0]LogTemp: Warning: [lab] screenshot in 65 s
+[2026.12.13-00.07.22:238][  0]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.22:385][  0]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_0: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.22:418][  0]LogTemp: Warning: [lab] loot bag: start 1 mesh 1
+[2026.12.13-00.07.22:423][  0]LogTemp: Warning: [lab] loot bag at X=-1260.000 Y=-6800.000 Z=10.000 (start X=-1260.000 Y=-7000.000 Z=100.000)
+[2026.12.13-00.07.25:291][  2]LogTemp: Warning: [lab] sample flag WantsToStrafe=0: 1 fields set (fields: WantsToSprint_1_840C190D4B23289C5C46E0B5A4C5C936 WantsToWalk_3_78963B154975E3BDE244A3BE438473E3 WantsToStrafe_5_64E842184F7691CD179DFCBA7158A4D9 WantsToAim_7_3A4AA0AA4DE529A3B213E68BECD246F8 WantsToCrouch_9_47D0791142F36BB93FFD9EA12F96F2B9 )
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_1: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.25:309][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716C21D03_1799477602 (Sem) at X=-62847.425 Y=-19862.877 Z=852.000, 15 route points
+[2026.12.13-00.07.25:312][  2]LogTemp: Warning: [lab] sample flag WantsToStrafe=0: 1 fields set (fields: WantsToSprint_1_840C190D4B23289C5C46E0B5A4C5C936 WantsToWalk_3_78963B154975E3BDE244A3BE438473E3 WantsToStrafe_5_64E842184F7691CD179DFCBA7158A4D9 WantsToAim_7_3A4AA0AA4DE529A3B213E68BECD246F8 WantsToCrouch_9_47D0791142F36BB93FFD9EA12F96F2B9 )
+[2026.12.13-00.07.25:328][  2]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.25:328][  2]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.25:328][  2]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.25:328][  2]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.25:328][  2]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_2: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.25:329][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716C21D03_1799166600 (Bram) at X=-62113.607 Y=-20271.699 Z=252.000, 20 route points
+[2026.12.13-00.07.25:332][  2]LogTemp: Warning: [lab] sample flag WantsToStrafe=0: 1 fields set (fields: WantsToSprint_1_840C190D4B23289C5C46E0B5A4C5C936 WantsToWalk_3_78963B154975E3BDE244A3BE438473E3 WantsToStrafe_5_64E842184F7691CD179DFCBA7158A4D9 WantsToAim_7_3A4AA0AA4DE529A3B213E68BECD246F8 WantsToCrouch_9_47D0791142F36BB93FFD9EA12F96F2B9 )
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_3: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.25:348][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716C21D03_1799511603 (Youssef) at X=-61819.641 Y=-20904.083 Z=252.000, 2 route points
+[2026.12.13-00.07.25:350][  2]LogTemp: Warning: [lab] sample flag WantsToStrafe=0: 1 fields set (fields: WantsToSprint_1_840C190D4B23289C5C46E0B5A4C5C936 WantsToWalk_3_78963B154975E3BDE244A3BE438473E3 WantsToStrafe_5_64E842184F7691CD179DFCBA7158A4D9 WantsToAim_7_3A4AA0AA4DE529A3B213E68BECD246F8 WantsToCrouch_9_47D0791142F36BB93FFD9EA12F96F2B9 )
+[2026.12.13-00.07.25:368][  2]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.25:368][  2]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.25:368][  2]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.25:369][  2]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.25:369][  2]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_4: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.25:369][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716C21D03_1799099599 (Henk) at X=-64939.831 Y=-20639.060 Z=252.000, 20 route points
+[2026.12.13-00.07.25:372][  2]LogTemp: Warning: [lab] sample flag WantsToStrafe=0: 1 fields set (fields: WantsToSprint_1_840C190D4B23289C5C46E0B5A4C5C936 WantsToWalk_3_78963B154975E3BDE244A3BE438473E3 WantsToStrafe_5_64E842184F7691CD179DFCBA7158A4D9 WantsToAim_7_3A4AA0AA4DE529A3B213E68BECD246F8 WantsToCrouch_9_47D0791142F36BB93FFD9EA12F96F2B9 )
+[2026.12.13-00.07.25:386][  2]LogTemp: Warning: [lab] body part Body (SkeletalMeshComponent) mesh SKM_Pieter_Heist_BodyMesh leader - visible 1
+[2026.12.13-00.07.25:386][  2]LogTemp: Warning: [lab] body part Face (SkeletalMeshComponent) mesh SKM_Pieter_Heist_FaceMesh leader Body visible 1
+[2026.12.13-00.07.25:387][  2]LogTemp: Warning: [lab] body part SkeletalMesh (SkeletalMeshComponent) mesh Pieter_Heist_Outfits leader Body visible 1
+[2026.12.13-00.07.25:387][  2]LogTemp: Warning: [lab] weapon sounds: rifle 3 shots 2 tails 4 reload steps, pistol 3/2/5
+[2026.12.13-00.07.25:387][  2]LogTemp: Warning: [lab] combat on BP_LabPlayer_C_5: sounds 1, decal 1, flash 1
+[2026.12.13-00.07.25:387][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716C21D03_1799204601 (Daan) at X=-67269.110 Y=-13580.415 Z=252.000, 10 route points
+[2026.12.13-00.07.26:660][  3]LogTemp: Warning: [lab] water: 576 moored boats rocking
+[2026.12.13-00.07.26:661][  3]LogTemp: Warning: [lab] traffic: 4 driving cars
+[2026.12.13-00.07.26:684][  3]LogTemp: Warning: [lab] traffic: 0 of 4 cars on their own clock (sequence at 1.2 s)
+[2026.12.13-00.07.32:200][  8]LogTemp: Warning: [lab] HUD drawing (pawn BP_LabPlayer_C_0, player component 1)
+[2026.12.13-00.07.47:810][ 25]LogTemp: Warning: [heist] ALARM: A guard saw you (police in 150 s)
+[2026.12.13-00.07.56:260][ 33]LogTemp: Warning: [heist] BP_LabPlayer_C_2 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213057843
+[2026.12.13-00.08.15:587][ 52]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 2 X=-62834.535 Y=-19962.043 Z=160.000: skipped
+[2026.12.13-00.08.17:891][ 74]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66564.032 Y=-20749.606 Z=248.150 going to point 2 X=-66712.914 Y=-20768.688 Z=160.000: skipped
+[2026.12.13-00.08.24:974][ 84]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 3 X=-62924.764 Y=-19267.882 Z=160.000: skipped
+[2026.12.13-00.08.30:642][ 89]LogTemp: Warning: [lab] screenshot D:/RG_k/renders/kraak/stap1_ingame_40s.png
+[2026.12.13-00.08.33:586][103]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.767 Y=-20620.657 Z=248.150 going to point 3 X=-66751.583 Y=-20471.191 Z=160.000: skipped
+[2026.12.13-00.08.33:742][109]LogTemp: Warning: [heist] BP_LabPlayer_C_4 opens MuseumDoor_UAID_D85ED3E057163B1A03_1213052842
+[2026.12.13-00.08.35:575][125]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 4 X=-62701.641 Y=-19238.880 Z=160.000: skipped
+[2026.12.13-00.08.38:626][280]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 4 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-00.08.39:578][333]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 5 X=-62924.764 Y=-19267.882 Z=160.000: skipped
+[2026.12.13-00.08.42:642][505]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 5 X=-67064.935 Y=-19806.033 Z=160.000: skipped
+[2026.12.13-00.08.43:593][557]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 6 X=-63160.003 Y=-17458.107 Z=160.000: skipped
+[2026.12.13-00.08.46:656][730]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 6 X=-66841.812 Y=-19777.030 Z=160.000: skipped
+[2026.12.13-00.08.47:598][783]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 7 X=-62936.880 Y=-17429.104 Z=160.000: skipped
+[2026.12.13-00.08.50:670][955]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 7 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-00.08.51:599][  7]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 8 X=-63160.003 Y=-17458.107 Z=160.000: skipped
+[2026.12.13-00.08.54:687][180]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 8 X=-67300.175 Y=-17996.257 Z=160.000: skipped
+[2026.12.13-00.08.55:604][231]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 9 X=-63411.355 Y=-15524.374 Z=160.000: skipped
+[2026.12.13-00.08.58:697][404]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 9 X=-67077.052 Y=-17967.255 Z=160.000: skipped
+[2026.12.13-00.08.59:613][455]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 10 X=-63188.232 Y=-15495.372 Z=160.000: skipped
+[2026.12.13-00.09.02:704][618]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 10 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+[2026.12.13-00.09.03:617][665]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 11 X=-63411.355 Y=-15524.374 Z=160.000: skipped
+[2026.12.13-00.09.06:723][809]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 11 X=-67551.526 Y=-16062.524 Z=160.000: skipped
+[2026.12.13-00.09.07:634][854]LogTemp: Warning: [heist] BP_LabPlayer_C_2 stuck at X=-62896.358 Y=-20156.641 Z=260.150 going to point 12 X=-63646.594 Y=-13714.598 Z=160.000: skipped
+[2026.12.13-00.09.10:756][ 14]LogTemp: Warning: [heist] BP_LabPlayer_C_4 stuck at X=-66573.824 Y=-20620.553 Z=248.150 going to point 12 X=-67328.403 Y=-16033.522 Z=160.000: skipped
+
+Notes (Claude): frame counter shows ~1 fps for ~70 s after the teleport while World Partition streaming was Critical (00:07:44 Good->Critical, 00:08:24 ->Slow, 00:08:36 ->Good); after that ~54 fps (1920x1080 windowed, window in front, estimate from log frame counter). stap1_start and stap1_40s were taken during that stall; stap1_80s after. stap1_ingame_40s is the in-game -LabShot=65 (HUD visible; its 'stat fps' reading is the screenshot hitch). The ALARM fires at the teleport because the player lands on Daan's own first point.

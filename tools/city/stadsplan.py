@@ -377,7 +377,7 @@ def build():
     bld("kerk", "Kerk (herkenningspunt)", "buiten", "gordel", (-200, -860, 25, 55))
     bld("supermarkt", "Supermarkt", "winkel", "tuinstad", (780, 230, 30, 22))
     bld("school", "School", "buiten", "tuinstad", (630, 520, 50, 25))
-    bld("theehuis", "Theehuis", "winkel", "park", rect(-700, -540, 16, 12), "aan de vijver", free=True)
+    bld("theehuis", "Theehuis", "winkel", "park", rect(-715.4, -566.6, 16, 12, -30.2), "aan de vijver: terras tot over de waterkant", free=True)
     bld("havenkantoor", "Havenkantoor", "buiten", "haven", (-300, 790, 30, 20))
     bld("veerpont", "Veerpont", "buiten", "haven", rect(-60, 886, 16, 10), "pont over het IJ, vlucht over water", free=True)
     bld("jachthaven", "Jachthaven", "buiten", "haven", rect(600, 900, 120, 30), "steigers in het IJ, sloepen en speedboten", free=True)

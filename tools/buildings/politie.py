@@ -662,10 +662,10 @@ def context(coll):
 
 
 def export(b, cars):
-    """The whole building as one Nanite mesh in the CITY frame of assets/city/stadsplan.json -> unreal/export/politie/."""
+    """The whole building as one Nanite mesh in the CITY frame of assets/city/stadsplan_v2.json -> unreal/export/politie/."""
     sys.path.insert(0, str(ROOT / "tools" / "street"))
     import export_ue
-    plan = json.loads((ROOT / "assets" / "city" / "stadsplan.json").read_text(encoding="utf-8"))
+    plan = json.loads((ROOT / "assets" / "city" / "stadsplan_v2.json").read_text(encoding="utf-8"))
     poly = next(p["poly"] for p in plan["buildings"] if p["id"] == "politie_hoofd")
     # poly: back-left, front-left (west), front-right (east), back-right; local x runs front-left -> front-right
     fl, fr = Vector((*poly[1], 0.0)), Vector((*poly[2], 0.0))

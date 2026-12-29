@@ -39,7 +39,7 @@ SPEC = {
                        wheels=dict(FL=r"_fl\.", FR=r"_fr\.", RL=r"_rl\.", RR=r"_rr\."), paint="Car_Body_Paint.000"),
     # Rafi 28-11: real brand logos may stay for now (local only, nothing is shared): no logo removal on these.
     # Parked only (wheels=None): no separate wheels in the file, so they cannot drive.
-    "vwbus": dict(length=4.28, rot=(0, 0, 90), drop=r"^$", plate=r"^$", wheels=None, paint="carroceria"),
+    "vwbus": dict(length=4.28, rot=(0, 0, 90), drop=r"^$", plate=r"^$", wheels=None, paint="carroceria", tris=600000),   # 26-12: whole (532k): cut to 150k its thin panels opened at the seams
     "audi_q8": dict(length=5.0, rot=(0, 0, 90), drop=r"^$", plate=r"^$", wheels=None, paint="Car Paint"),
 }
 WHEEL_MAX = 0.9  # m: anything this size that matches a wheel regex is not a wheel
@@ -131,7 +131,7 @@ def prep(name):
         out.mkdir(parents=True, exist_ok=True)
         CHECK.mkdir(parents=True, exist_ok=True)
         check_sheet(name, meshes, lo, hi)
-        lean = dict(full=export_lean(meshes, out / "full.fbx", 150000))
+        lean = dict(full=export_lean(meshes, out / "full.fbx", sp.get("tris", 150000)))
         info = dict(car=name, source=str(CARS[name].relative_to(ROOT)), size=[round(h - l, 3) for l, h in zip(lo, hi)],
                     parked_only=True, paint=sp["paint"], scale_applied=round(s, 5), lean_tris=lean)
         (out / "car.json").write_text(json.dumps(info, indent=1))

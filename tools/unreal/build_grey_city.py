@@ -157,11 +157,13 @@ def striping():
     return m
 
 
-def museum_extras(eas, info):
-    """museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
+def museum_extras(eas, info, tag=None, far=False):
+    """tag: put on every placed actor (build_world_city.py removes its own on a rerun). far (outdoor props in the
+    Wereld): no 60 m cull for anything over 2 m (boats, wrecks), small ones (tyres, drums) to 250 m.
+    museum.json: the free props (import_basis.py -> /Game/Stad/Props/<name>, 1 m tall, bottom centre on the origin,
     so the scale is the height in m) and the doors (AMuseumDoor: rollers open with the button inside, the staff door
     with a code)."""
-    if not (info.get("props") or info.get("doors")):
+    if not (info.get("props") or info.get("doors") or info.get("lamps")):
         return
     n, groups = 0, {}
     for p in info.get("props", []):
@@ -180,12 +182,20 @@ def museum_extras(eas, info):
                 comp.set_static_mesh(sm)
                 for t in tfs:
                     comp.add_instance(t, True)
+                if far:              # PropInstances culls at 60 m (museum rooms): from the street that hid every boat
+                    ext = sm.get_bounding_box().max - sm.get_bounding_box().min
+                    big = max(ext.x, ext.y, ext.z) / 100.0 * max(p["height"] for p in ps) > 2.0
+                    comp.set_cull_distances(0, 0 if big else 25000)
                 act.set_actor_label(f"Props_{name}_x{len(ps)}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
                 continue
             for k, t in enumerate(tfs):
                 act = eas.spawn_actor_from_object(sm, t.translation, t.rotation.rotator())
                 act.set_actor_scale3d(t.scale3d)
                 act.set_actor_label(f"Prop_{name}_{k}")
+                if tag:
+                    act.tags = list(act.tags) + [tag]
         n += len(ps) if sms else 0
     door_cls = getattr(unreal, "MuseumDoor", None)        # C++ (MuseumDoor.h); without it: closed doors as plain meshes
     for k, d in enumerate(info.get("doors", [])):
@@ -205,20 +215,50 @@ def museum_extras(eas, info):
             a.set_editor_property("open_height", d["height"] * 100.0)
         else:
             a.set_editor_property("kind", unreal.MuseumDoorKind.HINGED)
-            a.set_editor_property("open_angle", -95.0)        # inwards
+            a.set_editor_property("open_angle", float(d.get("open_angle", -95.0)))     # inwards
             a.set_editor_property("needs_code", bool(d.get("code", True)))
+            if d.get("public"):          # Rafi 13-12: visitors' door, the game clock opens / locks it (ALabHeistState)
+                a.set_editor_property("public", True)
         a.set_editor_property("card_required", d.get("card", 0) > 0)
         a.set_editor_property("card_level", int(d.get("card", 0)))
+    cube = unreal.load_asset("/Engine/BasicShapes/Cube")             # 1 m; a pass is a plain plastic card
+    for k, c in enumerate(info.get("cards", [])):
+        a = eas.spawn_actor_from_object(cube, bl.ue((c["pos"][0], c["pos"][1], c["pos"][2] + 0.001)),
+                                        unreal.Rotator(0, 0, -c["yaw"]))
+        a.set_actor_scale3d(unreal.Vector(0.0856, 0.054, 0.002))      # ISO ID-1 card, 85.6 x 54 mm
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        g0, bl.G = bl.G, "/Game/Stad"
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        a.static_mesh_component.set_material(0, bl.instance("Museum_pas", simple, dict(Color=(0.85, 0.87, 0.9),
+                                                                                        Roughness=0.35, Metallic=0.0)))
+        bl.G = g0
+        a.tags = [unreal.Name("lab_card"), unreal.Name(f"lab_card_level_{c['level']}")]
+        a.set_actor_label(f"Museum_pas_{k}_niveau{c['level']}")
+    for k, c in enumerate(info.get("notes", [])):      # a paper note with a pin code (A6), E shows the code
+        a = eas.spawn_actor_from_object(cube, bl.ue((c["pos"][0], c["pos"][1], c["pos"][2] + 0.0005)),
+                                        unreal.Rotator(0, 0, -c["yaw"]))
+        a.set_actor_scale3d(unreal.Vector(0.148, 0.105, 0.001))
+        a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+        g0, bl.G = bl.G, "/Game/Stad"
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        a.static_mesh_component.set_material(0, bl.instance("Museum_briefje", simple, dict(Color=(0.92, 0.9, 0.82),
+                                                                                           Roughness=0.8, Metallic=0.0)))
+        bl.G = g0
+        a.tags = [unreal.Name("lab_note"), unreal.Name(f"lab_note_{k}")]
+        a.set_actor_label(f"Museum_briefje_{k}")
+        a.set_editor_property("is_spatially_loaded", False)      # the game hides all but one (ALabHeistState.NoteSpot)
     for k, pos in enumerate(info.get("lamps", [])):     # hall lighting: warm, no shadows (many lights, keep fps)
         li = eas.spawn_actor_from_class(unreal.PointLight, bl.ue(pos))
         lc = li.point_light_component
         lc.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
-        lc.set_editor_property("intensity", 6000.0)
+        lc.set_editor_property("intensity", float(info.get("lamp_lm", 6000.0)))    # parkeergarage: tubes, 4000 K
         lc.set_editor_property("use_temperature", True)
-        lc.set_editor_property("temperature", 3200.0)
-        lc.set_editor_property("attenuation_radius", 1400.0)
+        lc.set_editor_property("temperature", float(info.get("lamp_k", 3200.0)))
+        lc.set_editor_property("attenuation_radius", float(info.get("lamp_radius_cm", 1400.0)))
         lc.set_editor_property("cast_shadows", False)
-        li.set_actor_label(f"Museum_Lamp_{k}")
+        li.set_actor_label(f"{info.get('lamp_label', 'Museum_Lamp')}_{k}")
+        if tag:
+            li.tags = list(li.tags) + [tag]
     unreal.log_warning(f"[ue] museum: {len(info.get('lamps', []))} lamps, {n} props, {len(info.get('doors', []))} doors (MuseumDoor: {door_cls is not None})")
 
 
@@ -232,6 +272,53 @@ def stage_level():
                 eas.destroy_actor(actor)
     else:
         les.new_level(MAP, False)          # no World Partition: a test map, everything stays loaded
+    place_city(eas)
+
+
+def place_real(eas, bname):
+    """A real building in the city frame (tools/buildings/<name>.py): mesh, glass, exposure rooms, props, police cars.
+    Stad v2 (wereld_stad2.py) calls it again for a building that moved to its new plot."""
+    pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
+    if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
+        return
+    info = json.loads(pol.read_text(encoding="utf-8"))
+    eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
+                                unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
+    gl = unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}_glas")
+    if gl:                                          # its glass: see-through, no shadow, so daylight comes in
+        ga = eas.spawn_actor_from_object(gl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+        ga.set_actor_label(f"{bname.capitalize()}_glas")
+        ga.static_mesh_component.set_editor_property("cast_shadow", False)
+    unreal.log(f"[ue] {bname} placed")
+    for k, r in enumerate(info.get("exposure_rooms", [])):
+        room_exposure(eas, bname, info["yaw_deg"], r, priority=1.0 + k)
+    museum_extras(eas, info)
+    if not info.get("cars"):
+        return
+    car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
+    if car:
+        g0, bl.G = bl.G, "/Game/Stad"
+        lak = striping()
+        # reuse M_Simple: recreating it orphans the building MIs made from it (the checker clock and spire)
+        simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
+        bar = bl.instance("Politie_zwaailicht", simple, dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
+                                                                        Metallic=0.0))
+        cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
+        for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
+            a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
+            for i, sl in enumerate(car.get_editor_property("static_materials")):
+                if "paint" in str(sl.material_slot_name).lower():     # white with the blue/orange striping
+                    a.static_mesh_component.set_material(i, lak)
+            a.set_actor_label(f"Politie_auto_{k}")
+            lb = eas.spawn_actor_from_object(cube, bl.ue((x, y, z + 1.47)), unreal.Rotator(0, 0, -yaw))
+            lb.set_actor_scale3d(unreal.Vector(0.3, 1.1, 0.1))          # light bar across the roof
+            lb.static_mesh_component.set_material(0, bar)
+            lb.set_actor_label(f"Politie_zwaailicht_{k}")
+        bl.G = g0
+
+
+def place_city(eas):
+    """Everything of the city into the open level; build_world.py calls this (with SUB) on /Game/Maps/Wereld."""
     n = 0
     for f in sorted(EXP.glob("*.fbx")):
         sm = unreal.load_asset(f"{G}/Meshes/SM_{f.stem}")
@@ -258,45 +345,10 @@ def stage_level():
             li.set_actor_label(f"Basis_Lamp_{k}")
         for k, r in enumerate(info.get("exposure_rooms", [])):
             room_exposure(eas, "basis", info["yaw_deg"], r, priority=1.0 + k)
+        museum_extras(eas, dict(props=info.get("props", [])))   # only its free models (basis.py PROPS), not its lamps
         unreal.log("[ue] crew base placed")
     for bname in ("politie", "museum"):               # real buildings in the city frame (tools/buildings/<name>.py)
-        pol = ROOT / "unreal" / "export" / bname / f"{bname}.json"
-        if not (pol.exists() and eal.does_asset_exist(f"/Game/Stad/Meshes/SM_{bname}")):
-            continue
-        info = json.loads(pol.read_text(encoding="utf-8"))
-        eas.spawn_actor_from_object(unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}"), unreal.Vector(0, 0, 0),
-                                    unreal.Rotator(0, 0, 0)).set_actor_label(bname.capitalize())
-        gl = unreal.load_asset(f"/Game/Stad/Meshes/SM_{bname}_glas")
-        if gl:                                          # its glass: see-through, no shadow, so daylight comes in
-            ga = eas.spawn_actor_from_object(gl, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
-            ga.set_actor_label(f"{bname.capitalize()}_glas")
-            ga.static_mesh_component.set_editor_property("cast_shadow", False)
-        unreal.log(f"[ue] {bname} placed")
-        for k, r in enumerate(info.get("exposure_rooms", [])):
-            room_exposure(eas, bname, info["yaw_deg"], r, priority=1.0 + k)
-        museum_extras(eas, info)
-        if not info.get("cars"):
-            continue
-        car = unreal.load_asset("/Game/Life/CarsLean/volvo_s90/SM_volvo_s90_full")       # niveau 8 car, parked
-        if car:
-            g0, bl.G = bl.G, "/Game/Stad"
-            lak = striping()
-            # reuse M_Simple: recreating it orphans the building MIs made from it (the checker clock and spire)
-            simple = unreal.load_asset("/Game/Stad/Materials/M_Simple") or bl.master_simple()
-            bar = bl.instance("Politie_zwaailicht", simple, dict(Color=(0.02, 0.08, 0.9), Roughness=0.2,
-                                                                            Metallic=0.0))
-            cube = unreal.load_asset("/Engine/BasicShapes/Cube")           # 1 m, pivot in the middle
-            for k, (x, y, z, yaw) in enumerate(info.get("cars", [])):
-                a = eas.spawn_actor_from_object(car, bl.ue((x, y, z)), unreal.Rotator(0, 0, -yaw))
-                for i, sl in enumerate(car.get_editor_property("static_materials")):
-                    if "paint" in str(sl.material_slot_name).lower():     # white with the blue/orange striping
-                        a.static_mesh_component.set_material(i, lak)
-                a.set_actor_label(f"Politie_auto_{k}")
-                lb = eas.spawn_actor_from_object(cube, bl.ue((x, y, z + 1.47)), unreal.Rotator(0, 0, -yaw))
-                lb.set_actor_scale3d(unreal.Vector(0.3, 1.1, 0.1))          # light bar across the roof
-                lb.static_mesh_component.set_material(0, bar)
-                lb.set_actor_label(f"Politie_zwaailicht_{k}")
-            bl.G = g0
+        place_real(eas, bname)
     n_t = n_tree = 0
     for p in [] if SUB else sorted(WIJK.glob("tile_*.json")):              # the Wijk exactly as in /Game/Maps/Wijk
         t = json.loads(p.read_text(encoding="utf-8"))
@@ -349,18 +401,25 @@ def room_exposure(eas, bname, yaw_deg, r, priority):
     v.set_actor_label(f"{bname}_exposure_{r['name']}")
     v.set_actor_scale3d(unreal.Vector(*[d / 2.0 for d in r["size"]]))     # the default brush is a 200 cm cube
     v.set_editor_property("priority", priority)
-    v.set_editor_property("blend_radius", 100.0)
+    v.set_editor_property("blend_radius", r.get("blend", 100.0))     # a shop open to the street: 400, or its doorway is black
     s = v.settings
     lum = 0.125 * 2.0 ** r["ev100"]
+    # ev100_min (Rafi 13-12: the museum too dark in the evening): the exposure may open that far when the room is
+    # darker (night: only its lamps), else fixed at ev100
+    lum_min = 0.125 * 2.0 ** r.get("ev100_min", r["ev100"])
     for k, val in dict(auto_exposure_method=unreal.AutoExposureMethod.AEM_HISTOGRAM,
                        auto_exposure_apply_physical_camera_exposure=False, auto_exposure_bias=-1.5,
-                       auto_exposure_min_brightness=lum, auto_exposure_max_brightness=lum).items():
+                       auto_exposure_min_brightness=lum_min, auto_exposure_max_brightness=lum).items():
         s.set_editor_property(f"override_{k}", True)
         s.set_editor_property(k, val)
+    if "hist_max" in r:         # 16-12: the meter stops at 2^4 by default; a sunlit hall is far brighter and was blown out
+        s.set_editor_property("override_histogram_log_max", True)
+        s.set_editor_property("histogram_log_max", r["hist_max"])
     v.set_editor_property("settings", s)
     ext = v.get_actor_bounds(False)[1]
     assert ext.x > 100.0, f"exposure volume {r['name']} has no brush (extent {ext})"     # watchdog stops on this
     unreal.log_warning(f"[ue] exposure {r['name']}: EV100 {r['ev100']}, extent {ext}")
+    return v
 
 
 def nanite_usage():
@@ -401,13 +460,17 @@ def nanite_usage():
                 base[m.get_path_name()] = m
     unreal.log_warning(f"[ue] {len(moved)} prop materials moved to the /Game copies {sorted(copies)}")
     bad, done = [], []
+    for m in base.values():
+        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
+        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_INSTANCED_STATIC_MESHES)
+    # Package has no is_dirty() in UE 5.8 python; ask the editor which packages are dirty instead
+    dirty = {x.get_name() for x in unreal.EditorLoadingAndSavingUtils.get_dirty_content_packages()}
     for p, m in base.items():
         # our own (/Game/Stad) always; shared Wijk masters (M_Simple, M_Scan, ...) only when changed: re-saving them
         # every run cost the Wijk a shader rebuild at its next start (M1, 01-12). The flag cannot be read to decide:
         # the editor sets it in memory by itself (M_Politie_striping stayed unsaved that way, 01-12 v3)
-        unreal.MaterialEditingLibrary.set_material_usage(m, unreal.MaterialUsage.MATUSAGE_NANITE)
         own = p.startswith("/Game/Stad/")
-        if not own and not m.get_outermost().is_dirty():
+        if not own and m.get_outermost().get_name() not in dirty:
             continue
         done.append(p)
         if not eal.save_loaded_asset(m, not own):
@@ -433,5 +496,5 @@ def _save_then_shoot(dt):
 if "stad_grijs" in sys.argv or SUB:
     stage_level()
     _handle = unreal.register_slate_post_tick_callback(_save_then_shoot)
-else:
+elif not os.environ.get("LAB_CITY_LIB"):     # build_world.py imports this file as a library
     stage_assets()

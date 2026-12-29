@@ -1,7 +1,11 @@
 #include "LabCombatComponent.h"
+#include "InputTriggers.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/DecalComponent.h"
+#include "Containers/Ticker.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "GameFramework/Volume.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EnhancedInputComponent.h"
@@ -15,6 +19,8 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "LabCar.h"
+#include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
 #include "PasserbySubsystem.h"
@@ -24,6 +30,8 @@
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+
+static TAutoConsoleVariable<bool> CVarGod(TEXT("lab.god"), false, TEXT("Test: players feel hits but do not go down (also -LabGod)"));
 
 namespace
 {
@@ -70,6 +78,10 @@ void ULabCombatComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabCombatComponent, Health);
 	DOREPLIFETIME(ULabCombatComponent, bDown);
 	DOREPLIFETIME(ULabCombatComponent, DownPush);
+	DOREPLIFETIME(ULabCombatComponent, Hauled);
+	DOREPLIFETIME(ULabCombatComponent, bHaulCarry);
+	DOREPLIFETIME(ULabCombatComponent, DodgeUntil);
+	DOREPLIFETIME(ULabCombatComponent, BusyUntil);
 	DOREPLIFETIME(ULabCombatComponent, bReloading);
 	DOREPLIFETIME(ULabCombatComponent, bReviving);
 	DOREPLIFETIME(ULabCombatComponent, Mag);
@@ -89,6 +101,7 @@ void ULabCombatComponent::BeginPlay()
 	ShotSounds = {LoadFx<USoundBase>(TEXT("S_RifleShot")), LoadFx<USoundBase>(TEXT("S_PistolShot"))};
 	ReloadSounds = {LoadFx<USoundBase>(TEXT("S_RifleReload")), LoadFx<USoundBase>(TEXT("S_PistolReload"))};
 	DrySound = LoadFx<USoundBase>(TEXT("S_DryFire"));
+	LoadMelee();
 	auto Wav = [](const FString& Path) -> USoundBase*
 	{
 		const FString Name = FPaths::GetBaseFilename(Path);
@@ -118,6 +131,11 @@ void ULabCombatComponent::BeginPlay()
 	       RifleTails.Num(), RifleReloadSteps.Num(), PistolShots.Num(), PistolTails.Num(), PistolReloadSteps.Num());
 	StoneSound = LoadFx<USoundBase>(TEXT("S_ImpactStone"));
 	FleshSound = LoadFx<USoundBase>(TEXT("S_ImpactFlesh"));
+	BrickSound = LoadFx<USoundBase>(TEXT("S_ImpactBrick"));
+	PlasterSound = LoadFx<USoundBase>(TEXT("S_ImpactPlaster"));
+	GlassSound = LoadFx<USoundBase>(TEXT("S_ImpactGlass"));
+	GlassMaterial = LoadFx<UMaterialInterface>(TEXT("M_GlassCrack"));
+	DustMaterial = LoadFx<UMaterialInterface>(TEXT("M_ImpactDust"));
 	HoleMaterial = LoadFx<UMaterialInterface>(TEXT("M_BulletHole"));
 	FlashMaterial = LoadFx<UMaterialInterface>(TEXT("M_MuzzleFlash"));
 	FlashMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"));
@@ -189,6 +207,7 @@ void ULabCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	Hurt = FMath::Max(0.f, Hurt - DeltaTime * 0.8f);
+	TickMelee(DeltaTime);
 	const APawn* P = Cast<APawn>(GetOwner());
 	if (bInCover && P && (P->IsLocallyControlled() || P->HasAuthority()))
 	{
@@ -216,7 +235,15 @@ void ULabCombatComponent::MapKeys()
 	Context->MapKey(FireAction, FLabSettings::Key(TEXT("k_fire")));
 	Context->MapKey(ReloadAction, FLabSettings::Key(TEXT("k_reload")));
 	Context->MapKey(CoverAction, FLabSettings::Key(TEXT("k_cover")));
-	Context->MapKey(RespawnAction, EKeys::Enter);
+	// Rafi 16-12 (HUD): starting over is Enter held for a second, never by accident; the HUD draws the ring
+	UInputTriggerHold* Hold = NewObject<UInputTriggerHold>(Context);
+	Hold->HoldTimeThreshold = 1.f;
+	Hold->bIsOneShot = true;
+	Context->MapKey(RespawnAction, EKeys::Enter).Triggers.Add(Hold);
+	Context->MapKey(DodgeAction, FLabSettings::Key(TEXT("k_dodge")));
+	Context->MapKey(WhistleAction, FLabSettings::Key(TEXT("k_whistle")));
+	Context->MapKey(CarryAction, FLabSettings::Key(TEXT("k_carry")));
+	Context->MapKey(LampAction, FLabSettings::Key(TEXT("k_lamp")));
 	const APawn* P = Cast<APawn>(GetOwner());
 	const APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	if (UEnhancedInputLocalPlayerSubsystem* S = PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr)
@@ -240,13 +267,21 @@ void ULabCombatComponent::BindInput()
 	ReloadAction = NewObject<UInputAction>(this, TEXT("IA_LabReload"));
 	CoverAction = NewObject<UInputAction>(this, TEXT("IA_LabCover"));
 	RespawnAction = NewObject<UInputAction>(this, TEXT("IA_LabRespawn"));
+	DodgeAction = NewObject<UInputAction>(this, TEXT("IA_LabDodge"));
+	WhistleAction = NewObject<UInputAction>(this, TEXT("IA_LabWhistle"));
+	CarryAction = NewObject<UInputAction>(this, TEXT("IA_LabCarry"));
+	LampAction = NewObject<UInputAction>(this, TEXT("IA_LabLamp"));
 	MapKeys();
 	FLabSettings::OnChanged.AddWeakLambda(this, [this]() { MapKeys(); });
-	In->BindAction(RespawnAction, ETriggerEvent::Started, this, &ULabCombatComponent::RequestRespawn);
+	In->BindAction(RespawnAction, ETriggerEvent::Triggered, this, &ULabCombatComponent::RequestRespawn);
 	In->BindAction(CoverAction, ETriggerEvent::Started, this, &ULabCombatComponent::ToggleCover);
 	In->BindAction(FireAction, ETriggerEvent::Started, this, &ULabCombatComponent::TriggerDown);
 	In->BindAction(FireAction, ETriggerEvent::Completed, this, &ULabCombatComponent::TriggerUp);
 	In->BindAction(ReloadAction, ETriggerEvent::Started, this, &ULabCombatComponent::Reload);
+	In->BindAction(DodgeAction, ETriggerEvent::Started, this, &ULabCombatComponent::DodgeLocal);
+	In->BindAction(WhistleAction, ETriggerEvent::Started, this, &ULabCombatComponent::WhistleLocal);
+	In->BindAction(CarryAction, ETriggerEvent::Started, this, &ULabCombatComponent::CarryLocal);
+	In->BindAction(LampAction, ETriggerEvent::Started, this, &ULabCombatComponent::LampLocal);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 2);
@@ -370,12 +405,21 @@ void ULabCombatComponent::BindInput()
 	}
 }
 
-void ULabCombatComponent::TriggerDown()
+void ULabCombatComponent::LampLocal()
 {
-	// the torch in the hand: left mouse switches it
+	// the torch in the hand: the left mouse button or its own key switches it (Rafi 26-12)
 	if (ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>(); L && L->GetGearInHand() == 2)
 	{
 		L->SetLamp(!L->IsLampOn());
+	}
+}
+
+void ULabCombatComponent::TriggerDown()
+{
+	if (WeaponInHand() == INDEX_NONE)
+	{
+		const ULabPlayerComponent* L = GetOwner()->FindComponentByClass<ULabPlayerComponent>();
+		L && L->GetGearInHand() == 2 ? LampLocal() : Punch();      // Rafi 13-12: empty hands, a fist; 26-12: the torch goes on and off
 		return;
 	}
 	bTrigger = true;
@@ -448,6 +492,9 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 	{
 		Q.AddIgnoredActor(L->GetBody());
 	}
+	// Rafi 14-12 ("schieten op een muur doet niets"): in the Wereld a PCG volume round the streets caught every bullet
+	// (invisible, at 0 m when you stand in it); no volume (PCG, post-process, blocking) stops a bullet
+	// (no walk over every volume per shot: a trace that lands on one ignores it and goes on)
 	// what the view points at, then the bullet's real path from the muzzle to that point
 	// by object type: the visibility channel passed straight through the players' capsules (30-11)
 	FCollisionObjectQueryParams Obj;
@@ -456,15 +503,31 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 	Obj.AddObjectTypesToQuery(ECC_Pawn);
 	Obj.AddObjectTypesToQuery(ECC_PhysicsBody);
 	Obj.AddObjectTypesToQuery(ECC_Vehicle);
+	auto Trace = [this, &Obj, &Q](FHitResult& Out, const FVector& A, const FVector& B)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (!GetWorld()->LineTraceSingleByObjectType(Out, A, B, Obj, Q))
+			{
+				return false;
+			}
+			if (!Cast<AVolume>(Out.GetActor()))
+			{
+				return true;
+			}
+			Q.AddIgnoredActor(Out.GetActor());
+		}
+		return false;
+	};
 	FHitResult H;
 	FVector Target = Start + Dir * Range;
-	if (GetWorld()->LineTraceSingleByObjectType(H, Start, Target, Obj, Q))
+	if (Trace(H, Start, Target))
 	{
 		Target = H.ImpactPoint;
 	}
 	const FVector From = Muzzle(Weapon);
 	const FVector Path = (Target - From).GetSafeNormal();
-	const bool bHit = GetWorld()->LineTraceSingleByObjectType(H, From, Target + Path * 10.f, Obj, Q);
+	const bool bHit = Trace(H, From, Target + Path * 10.f);
 	uint8 Surface = 0;
 	static int32 Logged = 0;
 	if (Logged++ < 12)
@@ -480,7 +543,7 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 		{
 			Victim = A->GetOwner()->FindComponentByClass<ULabCombatComponent>();   // the MetaHuman body of a player
 		}
-		Surface = Victim || Cast<USkeletalMeshComponent>(H.GetComponent()) ? 2 : 1;
+		Surface = Victim || Cast<USkeletalMeshComponent>(H.GetComponent()) ? 2 : SurfaceOf(H, Path);
 		if (Victim && Victim != this)
 		{
 			// shortcut: head = the top 25 cm of the capsule; per-bone hits once the bodies get hit boxes (M2 step 3)
@@ -500,6 +563,7 @@ void ULabCombatComponent::Fire(int32 Weapon, const FVector& Start, const FVector
 		const FVector End = bHit ? H.ImpactPoint : Target;
 		if (AActor* Person = PS->RayHitPerson(From, End, At))
 		{
+			LastHurt = GetWorld()->GetTimeSeconds();
 			MulticastPasserbyHit(Person, At, Path);
 			MulticastShot(Weapon, From, At, -Path, 2);
 			return;
@@ -545,23 +609,33 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 		}
 		// flash: a short orange light and a bright star facing the camera, gone after two or three frames
 		AActor* O = GetOwner();
-		UPointLightComponent* Light = NewObject<UPointLightComponent>(O);
-		Light->SetIntensityUnits(ELightUnits::Candelas);
-		Light->SetIntensity(bCan ? 60.f : Weapon == 0 ? 800.f : 500.f);
-		Light->SetAttenuationRadius(700.f);
-		Light->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
-		Light->SetCastShadows(false);
-		Light->RegisterComponent();
-		Light->SetWorldLocation(From);
-		UStaticMeshComponent* Star = nullptr;
+		if (!FlashLight)
+		{
+			FlashLight = NewObject<UPointLightComponent>(O);
+			FlashLight->SetIntensityUnits(ELightUnits::Candelas);
+			FlashLight->SetAttenuationRadius(700.f);
+			FlashLight->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
+			FlashLight->SetCastShadows(false);
+			FlashLight->SetUsingAbsoluteLocation(true);
+			FlashLight->RegisterComponent();
+		}
+		FlashLight->SetIntensity(bCan ? 60.f : Weapon == 0 ? 800.f : 500.f);
+		FlashLight->SetWorldLocation(From);
+		FlashLight->SetVisibility(true);
 		if (FlashMesh && FlashMaterial && !bCan)
 		{
-			Star = NewObject<UStaticMeshComponent>(O);
-			Star->SetStaticMesh(FlashMesh);
-			Star->SetMaterial(0, FlashMaterial);
-			Star->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			Star->SetCastShadow(false);
-			Star->RegisterComponent();
+			if (!FlashStar)
+			{
+				FlashStar = NewObject<UStaticMeshComponent>(O);
+				FlashStar->SetStaticMesh(FlashMesh);
+				FlashStar->SetMaterial(0, FlashMaterial);
+				FlashStar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+				FlashStar->SetCastShadow(false);
+				FlashStar->SetUsingAbsoluteLocation(true);
+				FlashStar->SetUsingAbsoluteRotation(true);
+				FlashStar->SetUsingAbsoluteScale(true);
+				FlashStar->RegisterComponent();
+			}
 			FVector Cam = From + FVector(0, 0, 100.f);
 			if (APlayerController* PC = W->GetFirstPlayerController())
 			{
@@ -569,22 +643,30 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 				PC->GetPlayerViewPoint(Cam, R);
 			}
 			const FMatrix M = FRotationMatrix::MakeFromZ((Cam - From).GetSafeNormal());
-			Star->SetWorldTransform(FTransform(FQuat(M.Rotator()) * FQuat(FVector::UpVector, FMath::FRandRange(0.f, PI)), From,
+			FlashStar->SetWorldTransform(FTransform(FQuat(M.Rotator()) * FQuat(FVector::UpVector, FMath::FRandRange(0.f, PI)), From,
 				FVector(Weapon == 0 ? 0.32f : 0.22f)));
+			FlashStar->SetVisibility(true);
 		}
-		TWeakObjectPtr<UPointLightComponent> WL(Light);
-		TWeakObjectPtr<UStaticMeshComponent> WS(Star);
-		FTimerHandle T;
-		W->GetTimerManager().SetTimer(T, FTimerDelegate::CreateLambda([WL, WS]()
+		TWeakObjectPtr<ULabCombatComponent> Self(this);
+		W->GetTimerManager().SetTimer(FlashTimer, FTimerDelegate::CreateLambda([Self]()
 		{
-			if (WL.IsValid()) WL->DestroyComponent();
-			if (WS.IsValid()) WS->DestroyComponent();
+			if (!Self.IsValid()) return;
+			if (Self->FlashLight) Self->FlashLight->SetVisibility(false);
+			if (Self->FlashStar) Self->FlashStar->SetVisibility(false);
 		}), 0.05f, false);
 	}
-	if (Surface == 1)
+	if (Surface == 1 || Surface >= 3)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, StoneSound, To, 0.5f, FMath::FRandRange(0.85f, 1.15f));
-		if (HoleMaterial)
+		USoundBase* Snd = Surface == 3 ? BrickSound.Get() : Surface == 4 ? PlasterSound.Get() : Surface == 5 ? GlassSound.Get() : StoneSound.Get();
+		UGameplayStatics::PlaySoundAtLocation(this, Snd ? Snd : StoneSound.Get(), To, Surface == 5 ? 0.8f : 0.6f, FMath::FRandRange(0.9f, 1.1f));
+		// dust as in the reference footage: reddish from brick, pale from plaster, grey from stone; glass gives none
+		if (Surface != 5)
+		{
+			SpawnDust(To, Normal, Surface == 3 ? FLinearColor(0.36f, 0.2f, 0.14f) : Surface == 4 ? FLinearColor(0.5f, 0.48f, 0.45f) : FLinearColor(0.42f, 0.4f, 0.37f));
+		}
+		UMaterialInterface* Mark = Surface == 5 && GlassMaterial ? GlassMaterial.Get() : HoleMaterial.Get();
+		const FVector MarkSize = Surface == 5 ? FVector(4.f, 16.f, 16.f) : FVector(5.f, 7.f, 7.f);
+		if (Mark)
 		{
 			// a bullet hole with its chipped ring, ~14 cm across with the chips, for a minute (5 cm was invisible beyond a few metres)
 			// Rafi 1-12 "kogelschoten visueel" on cars: on something that moves (a driving car) the hole rides along with it
@@ -598,8 +680,8 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 			}
 			const FRotator HoleRot = (-Normal).Rotation() + FRotator(0.f, 0.f, FMath::FRandRange(0.f, 360.f));
 			UDecalComponent* D = Moving
-				? UGameplayStatics::SpawnDecalAttached(HoleMaterial, FVector(5.f, 7.f, 7.f), Moving, NAME_None, To, HoleRot, EAttachLocation::KeepWorldPosition, 120.f)
-				: UGameplayStatics::SpawnDecalAtLocation(this, HoleMaterial, FVector(5.f, 7.f, 7.f), To, HoleRot, 60.f);
+				? UGameplayStatics::SpawnDecalAttached(Mark, MarkSize, Moving, NAME_None, To, HoleRot, EAttachLocation::KeepWorldPosition, 120.f)
+				: UGameplayStatics::SpawnDecalAtLocation(this, Mark, MarkSize, To, HoleRot, 60.f);
 			if (D)
 			{
 				D->SetFadeScreenSize(0.f);
@@ -619,6 +701,156 @@ void ULabCombatComponent::PlayShotFx(int32 Weapon, const FVector& From, const FV
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, FleshSound, To, 0.7f);
 	}
+}
+
+uint8 ULabCombatComponent::SurfaceOf(const FHitResult& H, const FVector& Path)
+{
+	UPrimitiveComponent* C = H.GetComponent();
+	if (!C)
+	{
+		return 1;
+	}
+	// the material under the bullet: a complex trace on just that component gives the face, the face its section
+	UMaterialInterface* M = nullptr;
+	FHitResult F;
+	FCollisionQueryParams CQ(TEXT("LabShotSurface"), true);
+	CQ.bReturnFaceIndex = true;
+	if (C->LineTraceComponent(F, H.ImpactPoint - Path * 20.f, H.ImpactPoint + Path * 20.f, CQ) && F.FaceIndex >= 0)
+	{
+		int32 Section = 0;
+		M = C->GetMaterialFromCollisionFaceIndex(F.FaceIndex, Section);
+	}
+	if (!M)
+	{
+		M = C->GetMaterial(0);
+	}
+	FString N = M ? M->GetName() + TEXT(" ") + (M->GetMaterial() ? M->GetMaterial()->GetName() : FString()) : FString();
+	N += TEXT(" ") + C->GetName();
+	N.ToLowerInline();
+	auto Has = [&N](std::initializer_list<const TCHAR*> Words)
+	{
+		for (const TCHAR* Wd : Words)
+		{
+			if (N.Contains(Wd)) return true;
+		}
+		return false;
+	};
+	static int32 Logged = 0;
+	if (Logged++ < 12)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[lab] surface of %s: %s"), *C->GetName(), *N);
+	}
+	if (Has({TEXT("glass"), TEXT("glas"), TEXT("window"), TEXT("raam"), TEXT("ruit")}))
+	{
+		return 5;
+	}
+	if (Has({TEXT("stucco"), TEXT("plaster"), TEXT("pleister"), TEXT("paint"), TEXT("verf"), TEXT("render")}))
+	{
+		return 4;
+	}
+	if (Has({TEXT("brick"), TEXT("baksteen"), TEXT("klinker"), TEXT("gevel"), TEXT("facade")}))
+	{
+		return 3;
+	}
+	return 1;
+}
+
+void ULabCombatComponent::SpawnDust(const FVector& At, const FVector& Normal, const FLinearColor& Color)
+{
+	UWorld* W = GetWorld();
+	AActor* O = GetOwner();
+	if (!W || !O || !DustMaterial || !FlashMesh)
+	{
+		return;
+	}
+	FVector Cam = At + Normal * 300.f;
+	if (APlayerController* PC = W->GetFirstPlayerController())
+	{
+		FRotator R;
+		PC->GetPlayerViewPoint(Cam, R);
+	}
+	// a few soft puffs blown out of the hole, growing and fading in about a second
+	struct FPuff
+	{
+		TWeakObjectPtr<UStaticMeshComponent> C;
+		TWeakObjectPtr<UMaterialInstanceDynamic> M;
+		FVector Vel;
+		float Size, Life;
+	};
+	struct FPuffUse
+	{
+		FPuff P;
+		int32 Slot;
+		uint32 Use;
+	};
+	static constexpr int32 PoolSize = 16;   // 4 puffs a hit, a puff lives <= 1.8 s: 4 hits in flight, older ones are taken over
+	static uint32 Uses = 0;
+	TArray<FPuffUse> Puffs;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (DustPuffs.Num() < PoolSize)
+		{
+			UStaticMeshComponent* NC = NewObject<UStaticMeshComponent>(O);
+			NC->SetStaticMesh(FlashMesh);
+			UMaterialInstanceDynamic* NM = UMaterialInstanceDynamic::Create(DustMaterial, NC);
+			NC->SetMaterial(0, NM);
+			NC->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			NC->SetCastShadow(false);
+			NC->SetUsingAbsoluteLocation(true);
+			NC->SetUsingAbsoluteRotation(true);
+			NC->SetUsingAbsoluteScale(true);
+			NC->RegisterComponent();
+			DustPuffs.Add(NC);
+			DustMids.Add(NM);
+			DustUse.Add(0);
+		}
+		const int32 Slot = DustNext;
+		DustNext = (DustNext + 1) % PoolSize;
+		UStaticMeshComponent* C = DustPuffs[Slot];
+		UMaterialInstanceDynamic* M = DustMids[Slot];
+		if (!C || !M)
+		{
+			continue;
+		}
+		M->SetVectorParameterValue(TEXT("Color"), Color * FMath::FRandRange(0.85f, 1.1f));
+		M->SetScalarParameterValue(TEXT("Opacity"), 0.f);
+		C->SetVisibility(true);
+		DustUse[Slot] = ++Uses;
+		const FVector V = (Normal + FMath::VRand() * 0.45f).GetSafeNormal() * FMath::FRandRange(40.f, 130.f);
+		Puffs.Add({{C, M, V, FMath::FRandRange(0.35f, 0.6f), FMath::FRandRange(1.0f, 1.8f)}, Slot, DustUse[Slot]});
+	}
+	TWeakObjectPtr<ULabCombatComponent> Self(this);
+	const FVector Face = (Cam - At).GetSafeNormal();
+	auto Age = MakeShared<float>(0.f);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Self, Puffs, At, Face, Age](float Dt)
+	{
+		*Age += Dt;
+		bool bAny = false;
+		for (const FPuffUse& U : Puffs)
+		{
+			const FPuff& P = U.P;
+			UStaticMeshComponent* C = P.C.Get();
+			if (!C || !Self.IsValid() || !Self->DustUse.IsValidIndex(U.Slot) || Self->DustUse[U.Slot] != U.Use)
+			{
+				continue;          // gone, or a newer hit took this puff over
+			}
+			const float T = *Age / P.Life;
+			if (T >= 1.f)
+			{
+				C->SetVisibility(false);
+				continue;
+			}
+			bAny = true;
+			const float Slow = (1.f - FMath::Exp(-3.f * *Age)) / 3.f;      // the puff brakes in the air, then sinks a little
+			C->SetWorldLocationAndRotation(At + P.Vel * Slow - FVector(0.f, 0.f, 12.f * *Age * *Age), FRotationMatrix::MakeFromZ(Face).Rotator());
+			C->SetWorldScale3D(FVector(0.06f + P.Size * FMath::Sqrt(T)));
+			if (UMaterialInstanceDynamic* M = P.M.Get())
+			{
+				M->SetScalarParameterValue(TEXT("Opacity"), 0.9f * FMath::Pow(1.f - T, 1.3f));
+			}
+		}
+		return bAny;
+	}));
 }
 
 void ULabCombatComponent::Reload()
@@ -664,12 +896,27 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	{
 		return;
 	}
-	if (FParse::Param(FCommandLine::Get(), TEXT("LabGod")) && Cast<APawn>(GetOwner())->IsPlayerControlled())
+	// guards and police are on one side: their stray shots do not hurt each other (15-12: officers shot their own)
+	const APawn* Me = Cast<APawn>(GetOwner());
+	const APawn* Shooter = Cast<APawn>(By);
+	if (Me && Shooter && !Me->IsPlayerControlled() && !Shooter->IsPlayerControlled())
+	{
+		return;
+	}
+	if ((CVarGod.GetValueOnGameThread() || FParse::Param(FCommandLine::Get(), TEXT("LabGod"))) && Cast<APawn>(GetOwner())->IsPlayerControlled())
 	{
 		ClientHurt(-Dir);       // test: players feel the hit but do not go down (watch the enemies at work)
 		return;
 	}
 	Health = FMath::Max(0.f, Health - Damage * (bHead ? 3.f : 1.f));
+	if (ULabCombatComponent* BK = By ? By->FindComponentByClass<ULabCombatComponent>() : nullptr)
+	{
+		BK->LastHurt = GetWorld()->GetTimeSeconds();
+	}
+	if (ALabGuardController* G = Me && Health > 0.f ? Cast<ALabGuardController>(Me->GetController()) : nullptr)
+	{
+		G->Attacked(Cast<APawn>(By));      // shot but still standing: he knows
+	}
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s for %.0f%s, health %.0f"), *GetOwner()->GetName(), By ? *By->GetName() : TEXT("-"),
 		Damage, bHead ? TEXT(" (head)") : TEXT(""), Health);
 	ClientHurt(-Dir);
@@ -681,7 +928,7 @@ void ULabCombatComponent::ApplyHit(float Damage, bool bHead, const FVector& Dir,
 	}
 }
 
-void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
+void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car, float DownKmh)
 {
 	if (bDown || !GetOwner()->HasAuthority())
 	{
@@ -690,7 +937,7 @@ void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
 	const float Kmh = Velocity.Size() * 0.036f;
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s hit by %s at %.0f km/h"), *GetOwner()->GetName(), Car ? *Car->GetName() : TEXT("a car"), Kmh);
 	ClientHurt(-Velocity.GetSafeNormal());
-	if (Kmh < 12.f)      // a car at 15-20 km/h knocks an adult over (the Wijk's cars drive about that)
+	if (Kmh < DownKmh)      // a car at 15-20 km/h knocks an adult over (the Wijk's cars drive about that)
 	{
 		// creeping: a shove out of the way and a bruise
 		Health = FMath::Max(1.f, Health - Kmh);
@@ -702,9 +949,37 @@ void ULabCombatComponent::HitByVehicle(const FVector& Velocity, AActor* Car)
 		return;
 	}
 	// faster: thrown over the bonnet, down at once (badly hurt; a team mate can still help him up)
+	const float Left = FMath::Max(30.f, Health - Kmh);
 	Health = 0.f;
 	DownPush = Velocity * 1.1f + FVector(0.f, 0.f, 250.f + Velocity.Size() * 0.2f);
 	GoDown();
+	if (!Cast<APawn>(GetOwner())->IsPlayerControlled())
+	{
+		const ALabCar* C = Cast<ALabCar>(Car);
+		GetWorld()->GetTimerManager().SetTimer(ReviveTimer, FTimerDelegate::CreateUObject(this, &ULabCombatComponent::BackUpAfterCar, Left,
+			TWeakObjectPtr<APawn>(C ? C->GetDriver() : nullptr)), 8.f, true);
+	}
+}
+
+void ULabCombatComponent::BackUpAfterCar(float NewHealth, TWeakObjectPtr<APawn> By)
+{
+	if (bDown && IsHauledBySomeone())
+	{
+		return;              // the timer comes back
+	}
+	GetWorld()->GetTimerManager().ClearTimer(ReviveTimer);
+	if (!bDown)
+	{
+		return;
+	}
+	Health = NewHealth;
+	bDown = false;
+	OnRep_Down();
+	UE_LOG(LogTemp, Warning, TEXT("[lab] %s gets up after the car (health %.0f)"), *GetOwner()->GetName(), Health);
+	if (ALabGuardController* G = Cast<ALabGuardController>(Cast<APawn>(GetOwner())->GetController()))
+	{
+		G->BackUp(By.Get());
+	}
 }
 
 void ULabCombatComponent::GoDown()
@@ -784,7 +1059,7 @@ void ULabCombatComponent::OnRep_Down()
 		M->SetSimulatePhysics(false);
 		M->SetCollisionProfileName(MeshProfile.IsNone() ? FName(TEXT("CharacterMesh")) : MeshProfile);
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		C->GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::QueryOnly);     // as in ULabPlayerComponent::BeginPlay
 		// stand up ON the ground under the body: trace down from above the pelvis to the street, capsule on top of it
 		const float Half = C->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		FVector Stand = Pelvis + FVector(0.f, 0.f, Half);
@@ -1068,7 +1343,19 @@ void ULabCombatComponent::ServerRespawn_Implementation()
 	{
 		if (It->GetClass()->GetName() == TEXT("PlayerStart"))
 		{
-			At = It->GetActorLocation() + It->GetActorRightVector() * FMath::FRandRange(-150.f, 150.f);
+			// a free spot beside it: the start in the base is right by a wall, and inside it you hang in the air
+			At = It->GetActorLocation();
+			for (int32 Try = 0; Try < 8; ++Try)
+			{
+				const FVector Side = At + It->GetActorRightVector() * FMath::FRandRange(-150.f, 150.f);
+				FHitResult Wall;
+				FCollisionQueryParams Q(TEXT("LabRespawn"), false, C);
+				if (!GetWorld()->EncroachingBlockingGeometry(C, Side, C->GetActorRotation()) && !GetWorld()->LineTraceSingleByChannel(Wall, At, Side, ECC_Visibility, Q))
+				{
+					At = Side;
+					break;
+				}
+			}
 			break;
 		}
 	}

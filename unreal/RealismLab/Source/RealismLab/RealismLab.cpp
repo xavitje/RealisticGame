@@ -1,9 +1,13 @@
 #include "Modules/ModuleManager.h"
 
 #include "HAL/PlatformTime.h"
+#include "Brushes/SlateDynamicImageBrush.h"
+#include "Misc/Paths.h"
 #include "MoviePlayer.h"
 #include "UObject/UObjectGlobals.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Layout/SBorder.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -28,6 +32,8 @@ public:
 
 private:
 	double Start = 0.0;
+	// a file, not a UTexture: the movie player runs while the map (and its assets) are still loading
+	FSlateDynamicImageBrush Picture{FName(*FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Splash/laadscherm.png"))), FVector2D(1920.f, 1080.f)};
 
 	void BeginLoad(const FString& MapName)
 	{
@@ -45,8 +51,9 @@ private:
 			SNew(SBorder)
 			.BorderBackgroundColor(FLinearColor::Black)
 			.BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
-			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
+			.HAlign(HAlign_Fill)
+			.VAlign(VAlign_Fill)
+			.Padding(0.f)
 			[
 				SNew(SOverlay)
 				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
@@ -57,7 +64,17 @@ private:
 					.ColorAndOpacity(FLinearColor(0.92f, 0.9f, 0.86f))
 					.Visibility_Lambda([Splash]() { return Splash() ? EVisibility::Visible : EVisibility::Collapsed; })
 				]
-				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+				+ SOverlay::Slot().HAlign(HAlign_Fill).VAlign(VAlign_Fill)
+				[
+					// Rafi 14-12: after the studio name the same blue-hour canal as ALabHUD's loading cover, not ~35 s of black
+					SNew(SScaleBox)
+					.Stretch(EStretch::ScaleToFill)
+					.Visibility_Lambda([Splash]() { return Splash() ? EVisibility::Collapsed : EVisibility::Visible; })
+					[
+						SNew(SImage).Image(&Picture)
+					]
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Bottom).Padding(0.f, 0.f, 0.f, 90.f)
 				[
 					SNew(STextBlock)
 					.Text(FText::FromString(TEXT("THE LONG WAY OUT\n\n               laden...")))

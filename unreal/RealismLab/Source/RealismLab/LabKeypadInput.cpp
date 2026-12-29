@@ -3,6 +3,9 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "LabKeypadView.h"
+#include "LabHUD.h"
+#include "LabPlanBoard.h"
+#include "LabSettings.h"
 
 TSharedRef<SWidget> ULabKeypadInput::RebuildWidget()
 {
@@ -17,19 +20,72 @@ TSharedRef<SWidget> ULabKeypadInput::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
+// the mouse in viewport pixels (the widget fills the viewport; DPI scale removed)
+static FVector2D ViewportPixel(const FGeometry& Geo, const FPointerEvent& E)
+{
+	const FVector2D Local = Geo.AbsoluteToLocal(E.GetScreenSpacePosition()), Size = Geo.GetLocalSize();
+	FVector2D VP(1.f);
+	if (GEngine && GEngine->GameViewport)
+	{
+		GEngine->GameViewport->GetViewportSize(VP);
+	}
+	return FVector2D(Local.X / Size.X * VP.X, Local.Y / Size.Y * VP.Y);
+}
+
+FReply ULabKeypadInput::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (Map.IsValid())
+	{
+		Map->MapMouse(ViewportPixel(InGeometry, InMouseEvent), bDragging);
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+}
+
+FReply ULabKeypadInput::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	const FVector2D At = ViewportPixel(InGeometry, InMouseEvent);
+	if (bDragging && Map.IsValid() && FVector2D::Distance(At, PressAt) < 6.)
+	{
+		Map->MapPin(At, false);
+	}
+	bDragging = false;
+	return Map.IsValid() ? FReply::Handled().ReleaseMouseCapture() : Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
+}
+
+FReply ULabKeypadInput::NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (Map.IsValid())
+	{
+		Map->MapWheel(InMouseEvent.GetWheelDelta());
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
+}
+
 FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
-	if (View.IsValid() && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	if (Map.IsValid())
 	{
-		// the click in viewport pixels (the widget fills the viewport; DPI scale removed)
-		const FVector2D Local = InGeometry.AbsoluteToLocal(InMouseEvent.GetScreenSpacePosition());
-		const FVector2D Size = InGeometry.GetLocalSize();
-		FVector2D VP(1.f);
-		if (GEngine && GEngine->GameViewport)
+		PressAt = ViewportPixel(InGeometry, InMouseEvent);
+		if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
 		{
-			GEngine->GameViewport->GetViewportSize(VP);
+			Map->MapPin(PressAt, true);
+			return FReply::Handled();
 		}
-		View->ClickAt(FVector2D(Local.X / Size.X * VP.X, Local.Y / Size.Y * VP.Y));
+		bDragging = true;
+		Map->MapClick(PressAt);
+		return FReply::Handled().CaptureMouse(TakeWidget());
+	}
+	if ((View.IsValid() || Board.IsValid()) && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		const FVector2D At = ViewportPixel(InGeometry, InMouseEvent);
+		if (Board.IsValid())
+		{
+			Board->ClickAt(At);
+			return FReply::Handled();
+		}
+		View->ClickAt(At);
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
@@ -37,6 +93,19 @@ FReply ULabKeypadInput::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 
 FReply ULabKeypadInput::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	if (Map.IsValid())
+	{
+		Map->PanelKey(InKeyEvent.GetKey());
+		return FReply::Handled();
+	}
+	if (Board.IsValid())
+	{
+		if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == FLabSettings::Key(TEXT("k_use")))
+		{
+			Board->End();
+		}
+		return FReply::Handled();
+	}
 	if (!View.IsValid())
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);

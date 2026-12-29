@@ -48,6 +48,9 @@ struct REALISMLAB_API FLabSettings
 
 	static bool Dutch() { return GetInt(TEXT("lang")) == 1; }
 	static FString L(const TCHAR* En, const TCHAR* Nl) { return Dutch() ? Nl : En; }
+	/** Text the host sends to a player: both languages, the receiver picks his own with Local(). */
+	static FString Both(const FString& En, const FString& Nl) { return FString::Printf(TEXT("\x02%s\x03%s\x04"), *En, *Nl); }
+	static FString Local(const FString& Text);
 	static int32 Lang() { return Dutch() ? 1 : 0; }
 	/** The options as shown (the resolution list comes from the monitor). */
 	static FString OptionText(const FLabSetting& S, int32 Index);

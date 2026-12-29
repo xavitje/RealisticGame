@@ -241,6 +241,86 @@ Wat we geleerd hebben en voortaan standaard doen. Nieuwe lessen hier toevoegen, 
 
 ---
 
+64. **Wapen in de derde persoon hoort aan de hand, niet aan het oog** (19-12): het pistool hing op de plek voor de eerste persoon
+    (38 cm voor de ogen) en IK trok de polsen ernaartoe; van dichtbij brak dat de armen en boog de agent de verkeerde kant op.
+    Nu hangt het aan `hand_r`, volgt de linkerhand, en buigen rug en armen samen. Altijd op 1,5 m, 5 m en 15 m van voren en
+    opzij bekijken (`lab.agent`, `lab.cam`).
+65. **Test of een camera door zijn eigen model heen kijkt** (19-12): alle 12 museumcamera's raakten hun eigen kap en zagen nooit
+    iemand. `heist.sightlog` laat zien waar de straal stopt.
+66. **Een render target met mips opnieuw laten rekenen na het tekenen** (19-12): het vluchtautobriefje op het planbord was van een
+    stap afstand wit en van dichtbij goed; na `EndDrawCanvasToRenderTarget` moet `UpdateResourceImmediate(false)` de kleinere maten maken.
+67. **Een puntlamp met schaduw is duur, een spot omlaag bijna gratis** (19-12): 90 museumlampen tegelijk schaduw geven crashte D3D12
+    ("No command list slot was available") en 18 kostten nog 12 ms GPU: hun schaduw werd elk beeld opnieuw getekend, zes vlakken
+    per lamp. Als spot van 80 graden omlaag (een lampenkap, één vlak) kosten dezelfde 18 minder dan 1 ms. De museumlampen hebben
+    van zichzelf geen schaduw en lekken dus door muren en vloer. Meet met `csvprofile start/stop` (GPUTime, RHI/DrawCalls).
+68. **Een nieuwe deursoort langs elke plek die deuren opent halen** (20-12): de poorten van het Leverplein zijn deuren met een ketting;
+   de politie zet bij aankomst alle deuren open (ForceOpen), dus de poort zwaaide open met de ketting er nog aan. Zoek eerst alle aanroepers.
+   Grond meten doe je in de game: in de editor raakt een straal alleen het zeevlak. Een belichtingszone met een vaste EV voor overdag
+   is 's nachts zwart: geef hem ook ev100_min (dienstingang).
+69. **Met twee spelers testen (20-12).** Een geplaatste mesh verbergen op de server ziet de ander niet: `SetReplicates(true)` alleen is niet genoeg,
+   want Unreal stuurt een verborgen actor zonder botsing niet mee; zet ook `bAlwaysRelevant`. Wie de Wereld laadt, geeft minuten geen teken
+   (194 s gemeten): `ConnectionTimeout` staat daarom op 240 s. Test pas als de medespeler echt binnen is, niet bij "Join succeeded".
+   Alt tikken om een venster naar voren te halen laat de speler wegduiken: gebruik toets 0xE8. Twee games op 8 GB videogeheugen past net.
+70. **"Dichtstbijzijnde deur" telt ook de deuren een verdieping hoger** (20-12): het briefje gaf de code van een deur boven (9 m) in plaats
+    van de personeelsdeur beneden (14 m). Bij zoeken op afstand in een gebouw eerst op hoogte filteren. Zelfde testrun: een actie op E
+    moet ook kijken of de speler ernaar kijkt (E sloeg een bewaker achter je neer), en wat je al hebt mag een ander ding niet afdekken.
+71. **De hele vlucht echt rijden (20-12)** vond wat losse tests misten. Een deur zonder vloer in de dikte van de muur is een sleuf waar je
+    in vastloopt (`Staff_sill`, `wereld_drempel.py`). Een auto met gewone wrijving (0,7) klemt zich tussen gevel en paal, ook achteruit: 0,15
+    op de carrosserie. Een agent die op een collega stuit krijgt steeds dezelfde route (0,3 s per keer): punt overslaan. De straten van de
+    wijk liepen op de spelkaart door over de grachten eromheen: drie bruggen die er niet zijn (`make_world_map.py`).
+72. **Videogeheugen (gemeten 20-12, 8 GB-kaart, budget 5,8 GB):** Nanite-pool 1088 MB, TSR-geschiedenis 193 MB, haar 312 MB, texturen 1,2 GB.
+    Live getest: `r.Nanite.Streaming.StreamingPoolSize 512` en `r.TSR.History.ScreenPercentage 100` geven 0,6-1 GB minder, geen rode
+    waarschuwing en 4-14 fps meer, zonder zichtbaar verschil op 3 plekken. Staat nu in DefaultEngine.ini. Voor/na op 9 vaste plekken:
+    350-530 MB minder, gemiddeld 3-10 fps erbij (hal met politie 63 -> 84, maar daar staan de agenten elke keer anders), rode waarschuwing
+    van 4 plekken naar 0. Haperingen tijdens het rijden (127 ms) blijven ook met vrij geheugen; oorzaak nog niet gemeten.
+73. **Loop ook het laatste stuk zelf (20-12):** alle verkooptests begonnen in de woonkamer van de basis, dus niemand zag dat de tv-kast
+    (2,36 m) 63 cm van de deur ernaartoe dichtzette (`wereld_tvkast.py`, `basis.py`). "E" op afstand alleen werkt door muren heen:
+    `NoWallTo` voor planbord, heler en zijn spullen. De tasbanden (SM_tasbanden) passen alleen Pieter; bij Anne steken ze ~10 cm uit
+    (`-LabBody=Anne_Heist` om te testen).
+74. **Haperingen tijdens het rijden waren het gras (20-12):** elke grassoort (`polder_pcg.py`) dekt de hele wereld en schoot
+    alle stralen van een cel in één frame (4096-9409 stralen: 38-85 ms), ook in de stad waar niets groeit. Nu eerst een
+    straal per 1,6 m en de fijne stralen alleen rond die treffers, en cellen van 16 m voor de soorten die maar 36-45 m ver
+    reiken (`LAB_PCG_GRAPHS=1` bouwt alleen de grafen opnieuw, de kaart blijft). Dezelfde rijroute: 92 → 14 frames boven
+    50 ms, 1% laagste 12 → 20 fps. Valkuil: een treffer kantelt mee met de helling, zijn zoekvak (±90 m hoog) miste dan de
+    straalstarts 40 m erboven: geen gras op bermen. Rechtop zetten (`absolute_rotation`); gras tellen per variant in de
+    editor (`generate` op losse volumes, niets opslaan) vond het in één ronde. Hoge bermpollen 4% minder, aan smalle randjes.
+75. **Een tweede speler had altijd € 0 (20-12, bestond al sinds de heler):** het saldo ging één keer naar de server, in
+    `OnRestarted`, voordat de server wist van wie de pion was; die RPC viel weg zonder melding. Kopen kon niet en zijn deel
+    van de buit bleef in `Owed` hangen. Nu stuurt de client het elke 2 s tot `bSaldoIn` (alleen naar de eigenaar
+    gerepliceerd) terugkomt. Test met twee spelers alles wat geld kost, niet alleen met de host. Heler (Rafi 20-12: "eerst
+    politie afschudden"): de basis ligt binnen 300 m van het museum, dus thuis wachten schudt niemand af.
+76. **De laatste haperingen tijdens het rijden waren ook gras (21-12):** een trace (`-trace=cpu,frame`, export met
+    `UnrealInsights.exe -OpenTraceFile=… -NoUI -AutoQuit -ExecOnAnalysisCompleteCmd=@=<rsp>`; het commando zelf in de
+    rsp, inline doet het niets) gaf 178 van de 188 frames boven 30 ms aan `FPCGWorldRaycastElement`: één cel schiet zijn
+    fijne stralen in één frame (~10 µs per straal). Cellen van 8 m voor wei, gazon en zode (berm 16 m): tweede rit 19 → 7
+    frames boven 50 ms, 1% laagste 19 → 34 fps, gras ziet er hetzelfde uit.
+77. **Een game die je sluit is pas weg als de log "Log file closed" zegt (21-12):** `quit` duurt met 60 GB geheugen ~4 min.
+    Wie dan al een nieuwe start of bouwt, krijgt een vastzittende DLL; na een crash bleven drie processen (samen ~114 GB)
+    hangen die geen `taskkill` weghaalde: alleen een herstart hielp. Wacht op het einde van de log, kijk vóór elke start
+    naar `Get-Process UnrealEditor` en het vastgelegde geheugen.
+78. **Meerijden (21-12):** een tweede speler die E drukt bij een auto met bestuurder stapt in als passagier (max 3), zijn
+    camera volgt de auto, E stapt uit aan de andere kant; in het water stappen alle passagiers eerst uit. Tasbanden
+    passen per lichaam (`AnneStraps`, `lab.straps` om te meten); `-LabGod` op de opdrachtregel wint van `lab.god 0`, dus
+    voor een speler die neer moet: zonder `-LabGod` starten en `lab.hurt <schade>` (politie raakt niet op commando).
+79. **Speeltest van een hele kraak (25-12):** onze code kost 's nachts maar ~0,6 ms per frame (camera's 0,21, bewakers
+    0,32, speler 0,13 ms; `TRACE_CPUPROFILER_EVENT_SCOPE` Lab*); twee spellen op één pc halen samen ~40 fps omdat ze
+    de cpu delen, niet door onze code. Wat de test vond: er stond nergens een auto die je kunt rijden (verkeer is geen
+    `ALabCar`), dus nu parkeert de server de crew-auto op de kade bij de basis; de klok liep 4 uur door achter het
+    laadscherm (nu stil tot `WorldReady`); E 0,7 s vasthouden zette de tas neer, ook als je E hield voor buit of een
+    slot net buiten bereik (nu 1,5 s). Ontsnappen telt álle spelers: wie thuis bleef (basis < 300 m) houdt de
+    politie bezig. Testlopen zonder teleport: `lab.walk x y zk` geeft het pad van de bewakers (FindWay) en de piloot
+    loopt het met echte toetsen; FindWay eindigt soms tientallen meters te vroeg of in de gracht.
+80. **Een stille kraak is te doen, maar niet blind (25-12):** de route werkt: briefje overdag bij een bezoekersplek
+    (drie van de vier plekken lagen achter de deur die het briefje opent, nu kassa, winkel, koffiebalie, hal),
+    's nachts ketting knippen, code, trap op, gang, monitorbewaker van achteren, pas, recorder (camera's uit, dan
+    alarm uit met pas 2), buit zonder alarm, heler. Wat het zwaar maakt: de camera boven het codeslot hangt binnen
+    3 m (licht telt daar niet) en rennen telt x1,6, dus rennend intoetsen gaf alarm; gebukt x0,45 ging goed. De
+    patrouille loopt ~150 s heen en terug langs de beveiligingsruimte. De bewaker valt binnen bereik van de recorder,
+    en E sleepte dan zijn lichaam in plaats van de recorder: nu gaat een recorder met werk voor. 1 speluur = 1 minuut,
+    dus een bezoeker heeft weinig tijd; de waarschuwing komt nu om 16:30. FindWay neemt de kortste weg, ook dwars door
+    het museum of over het plein langs de camera's: loop zulke stukken met losse punten.
+
+
 ## Niveau 0 – Lookdev-testscène
 
 ### Testscène draaien
@@ -1649,6 +1729,17 @@ kinderkopjes klein, vijanden gebruiken geen dekking, iedereen die meedoet is Pie
 ±40° en het wapen volgt die maar tot 30°, geparkeerde auto's 1348 → 555 met echte lengte en gaten en alleen waar de wijk
 gebouwd is, rijdende auto's op een eigen klok door de sequence (`ULabTrafficSubsystem`): ze remmen en stoppen voor
 mensen en spelers, kogelgaten blijven aan bewegende auto's hangen. Minimap + kaart op M (ontwerp B "tactisch").
+
+**26-12 (Rafi's speeltest, 16 punten):**
+- Grove auto's en huizen met driehoekige gaten waren geen slechte modellen maar een te kleine Nanite-pool: in de stad is
+  750-820 MB zichtbaar en de pool was 512 MB (`stat NaniteStreaming`: 146 %, kwaliteit 0,30). Nu 1024, en de texturepool
+  1400 in plaats van 2000 zodat het samen in 8 GB past.
+- De veerarm van de auto begon op straathoogte (het nulpunt van de carrosserie): bij een stoeprand of brug begint de botstest
+  dan in de grond en staat de camera onder de auto. Een veerarm begint boven het dak.
+- De wereldkaart tekent alleen wegen die echt gebouwd zijn (`road_net.built_roads()`), niet het stadsplan: dat gaf bruggen
+  die niet bestaan. Straatnamen staan op het langste rechte stuk.
+- Geen import draaien terwijl een `-game` uit dezelfde projectmap loopt: bestanden zijn dan op slot (fout 32).
+- "Rennen, makkelijk te zien" komt alleen als een bewaker je opmerkt of binnen 90 m van het gesloten museum.
 
 **Later (Rafi 1-12, niet deze fase, wel in de game):**
 - Elke auto stelen, geparkeerd en rijdend; in een rijdende auto zit een npc-bestuurder die je eruit haalt.

@@ -30,6 +30,10 @@ public:
 	/** Mouse click at a screen position: the key under it, if any. */
 	void ClickAt(const FVector2D& Screen);
 	virtual void Tick(float DeltaSeconds) override;
+	/** For the HUD's panel beside the keypad: the digits so far (after an answer: the code that was sent), and the
+	 *  server's answer to it (0 none yet, 1 right, -1 wrong) until the next key. */
+	const FString& GetShown() const { return Answer ? Sent : Typed; }
+	int32 GetAnswer() const { return Answer; }
 
 private:
 	void Submit();
@@ -40,11 +44,14 @@ private:
 	UPROPERTY() TObjectPtr<UPointLightComponent> Led[2];
 	UPROPERTY() TObjectPtr<class ULabKeypadInput> Input;
 	TWeakObjectPtr<APlayerController> Player;
+	TArray<TWeakObjectPtr<AActor>> Hid;     // your own body and what hangs on it: close to the wall it fills the view
+	TWeakObjectPtr<AActor> Before;   // what the player looked through: the pawn, or the first person camera
 	TWeakObjectPtr<AMuseumDoor> Door;
 	TWeakObjectPtr<AActor> Pad;
 	FVector KeyAt[12];
 	FVector Face = FVector::ForwardVector;      // out of the keypad, towards the player
-	FString Typed;
+	FString Typed, Sent;
+	int32 Answer = 0;
 	float LedLeft[2] = {0.f, 0.f};
 	float PressedLeft[12] = {};
 	float Blink = 0.f;

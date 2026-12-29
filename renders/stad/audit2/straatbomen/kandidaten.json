@@ -1,0 +1,38 @@
+{
+ "elm_jagobo": {
+  "label": "A iep (Ulmus), 7 bomen",
+  "uid": "0fee36ee370244688c91ab430f87b039",
+  "name": "High Detail Elm Tree Collection",
+  "user": "Jagobo",
+  "license": "CC Attribution",
+  "faces": 342480,
+  "url": "https://sketchfab.com/3d-models/high-detail-elm-tree-collection-0fee36ee370244688c91ab430f87b039"
+ },
+ "linden_intice": {
+  "label": "B linde (Tilia cordata)",
+  "uid": "c0c3aa73cc9945d2a36c01a0d8d6d4bb",
+  "name": "Linden tree",
+  "user": "intice184",
+  "license": "CC Attribution",
+  "faces": 46236,
+  "url": "https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb"
+ },
+ "maple_lolipop": {
+  "label": "C esdoorn, 12 met LODs",
+  "uid": "b5d2833c258f4054a01ee2b4ef85adf0",
+  "name": "Maple trees pack (lowpoly, game ready, LODs)",
+  "user": "lolipop_1707",
+  "license": "CC Attribution",
+  "faces": 152260,
+  "url": "https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0"
+ },
+ "platanus_javherre": {
+  "label": "D plataan (Platanus)",
+  "uid": "4b2e67ffce3c4b9cbd438a9c709eb635",
+  "name": "Platanus acerifolia",
+  "user": "javherre",
+  "license": "CC Attribution",
+  "faces": 1422920,
+  "url": "https://sketchfab.com/3d-models/platanus-acerifolia-4b2e67ffce3c4b9cbd438a9c709eb635"
+ }
+}

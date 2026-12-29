@@ -1,0 +1,29 @@
+{
+ "map": "/Game/Maps/Wereld",
+ "args": "",
+ "launch_to_loadmap_s": [
+  24.49225
+ ],
+ "launch_to_play_s": 35.9,
+ "ram_peak_mb": 20929,
+ "ram_steady_mb": 19042,
+ "vram_peak_mb": 6619,
+ "vram_steady_mb": 6011,
+ "memreport": "Pid21804_Wereld-WindowsEditor-02-18.48.11.memreport",
+ "memreport_process_mb": 18970.47,
+ "mic_count": 4024,
+ "nanite_gpu_mb": 1303.14,
+ "rhi_tracked_mb": 4782.07,
+ "csv_StreamingPool": 746.5,
+ "csv_SafetyPool": 5.0,
+ "csv_TemporaryPool": 50.0,
+ "csv_CachedMips": 0.4,
+ "csv_WantedMips": 746.5,
+ "csv_ResidentMeshMem": 0.0,
+ "csv_StreamedMeshMem": 0.0,
+ "csv_NonStreamingMips": 71.9,
+ "csv_PendingStreamInData": 0.0,
+ "csv_DesiredDataLoadedPercent": 100.0,
+ "csv_RenderAssetStreamingUpdate": 0.1,
+ "warnings": 0
+}

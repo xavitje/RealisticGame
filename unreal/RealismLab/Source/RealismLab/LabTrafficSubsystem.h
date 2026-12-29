@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Subsystems/WorldSubsystem.h"
+#include "LabEngineSound.h"
 #include "LabTrafficSubsystem.generated.h"
 
 class AStaticMeshActor;
@@ -38,6 +39,7 @@ private:
 		double Clock = 0.0;
 		float Rate = 1.f;
 		bool bWasBlocked = false;
+		FLabEngineSound Engine;
 	};
 	void GatherTracks(class UWorld* W);
 	void Place(FCar& C);

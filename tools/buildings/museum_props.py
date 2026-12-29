@@ -7,7 +7,7 @@ scene for the renders. The building export does not take them along: museum.py w
 Run alone to measure every prop (size, faces):  blender -b --factory-startup -P tools/buildings/museum_props.py
 -> assets/museum_props/sizes.json
 With -- --unreal: also one joined mesh per prop, bottom centre on the origin and 1 m tall, for Unreal
--> unreal/export/museum/props/<name>.glb (Unreal then scales each copy by its target height in metres).
+-> unreal/export/<museum|basis>/props/<name>.glb (Unreal then scales each copy by its target height in metres).
 """
 import json
 import math
@@ -18,8 +18,58 @@ from mathutils import Matrix, Vector
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIR = ROOT / "assets" / "museum_props"
+EXT = ROOT / "assets" / "props_ext"      # the city props (tankstations, marina, scrapyard): EXT/<name>/<name>.glb|.gltf
 _cache = {}
 _packs = {}
+_stripped = set()
+
+
+# Unreal-only material fixes (Rafi 13-12: dark, faceted sinks; black dryer): Unreal reads a missing glTF metallicFactor
+# as 1 (full metal), a 0.1 roughness ceramic mirrors the dark room, and the urinal's spec/gloss source exports IOR 1000.
+UE_MAT = {"wc_wastafel": {"Roughness": 0.35}, "wc_handdroger": {"Metallic": 0.0, "Roughness": 0.45},
+          "wc_urinoir": {"Roughness": 0.3, "IOR": 1.5, "Metallic": 0.0},
+          "buit_masker": {"Roughness": 0.45}}      # a polished gold scan mirrored the red velvet: blood red (13-12)
+# 13-12 game shots: the basin stayed dark and faceted at 9.7k fallback tris with metallic 0 / roughness 0.35, so its
+# imported normals point into the bowl; for Unreal they are recomputed outwards and shaded smooth
+UE_RENORMAL = {"wc_wastafel"}
+KEEP_LOOSE = {"slagboom"}      # long thin parts that belong (the barrier arm: few vertices, 7 m from the cabinet)
+
+
+def _strip_strays(meshes):
+    """City props (downloads): delete loose parts that reach far outside the model in plan, such as a sailing yacht's
+    rope line running hundreds of metres into the sky. Only x/y are tested, so a tall mast stays."""
+    import bmesh
+    import numpy as np
+    pts = np.array([tuple(o.matrix_world @ v.co)[:2] for o in meshes for v in o.data.vertices])
+    lo, hi = np.percentile(pts, 1, axis=0), np.percentile(pts, 99, axis=0)
+    pad = (hi - lo) * 0.5 + 0.1
+    lo, hi = lo - pad, hi + pad
+    gone = 0
+    for o in meshes:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        mw, seen, kill = o.matrix_world, set(), []
+        for v in bm.verts:
+            if v in seen:
+                continue
+            island, i = [v], 0
+            seen.add(v)
+            while i < len(island):
+                for e in island[i].link_edges:
+                    w = e.other_vert(island[i])
+                    if w not in seen:
+                        seen.add(w)
+                        island.append(w)
+                i += 1
+            if any(not (lo[0] <= c.x <= hi[0] and lo[1] <= c.y <= hi[1]) for c in (mw @ u.co for u in island)):
+                kill += island
+        if kill:
+            bmesh.ops.delete(bm, geom=kill, context="VERTS")
+            bm.to_mesh(o.data)
+            gone += len(kill)
+        bm.free()
+    if gone:
+        print(f"[props] removed {gone} stray vertices (loose parts outside the model)", flush=True)
 
 
 def safe(name):
@@ -65,7 +115,10 @@ def load(name):
     pack, _, spec = name.partition(":")
     if pack not in _packs:
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=str(DIR / f"{pack}.glb"))
+        src = DIR / f"{pack}.glb"
+        if not src.exists():
+            src = next((EXT / pack).glob(f"{pack}.gl*"), None) or next((EXT / pack).glob("*.gl*"))
+        bpy.ops.import_scene.gltf(filepath=str(src))
         objs = [o for o in bpy.data.objects if o not in before]
         coll = bpy.data.collections.new(f"Prop_{pack}")
         for o in objs:
@@ -75,6 +128,9 @@ def load(name):
         _packs[pack] = objs
     objs = _packs[pack]
     meshes = _pick(objs, pack, spec) if spec else [o for o in objs if o.type == "MESH"]
+    if not spec and not (DIR / f"{pack}.glb").exists() and pack not in _stripped | KEEP_LOOSE:
+        _strip_strays(meshes)
+        _stripped.add(pack)
     lo, hi = _bbox(meshes)
     _cache[name] = (meshes, lo, hi)
     return _cache[name]
@@ -90,7 +146,9 @@ def place(scene_coll, name, x, y, z, yaw_deg=0.0, height=None, scale=None):
         @ Matrix.Translation(-base)
     for o in meshes:
         c = o.copy()
-        c.matrix_world = m @ o.matrix_world
+        w = m @ o.matrix_world
+        c.parent = None              # a copy kept the template's parent: its transform came on top (a 300 m forestay)
+        c.matrix_world = w
         scene_coll.objects.link(c)
     return s, [base.x, base.y, base.z]
 
@@ -108,6 +166,8 @@ def for_unreal(name, out_dir):
         c.data = o.data.copy()
         c.data.transform(m @ o.matrix_world)
         c.parent = None                  # first: unparenting after would put the parent's scale/turn back
+        for mod in [md for md in c.modifiers if md.type == "ARMATURE"]:   # rigged models (modern_wooden_cabinet):
+            c.modifiers.remove(mod)                                      # Unreal must get a static mesh
         c.matrix_world = Matrix.Identity(4)
         bpy.context.scene.collection.objects.link(c)
         parts.append(c)
@@ -118,32 +178,54 @@ def for_unreal(name, out_dir):
         bpy.ops.object.join()
     j = bpy.context.view_layer.objects.active
     j.name = j.data.name = f"SM_prop_{safe(name)}"
+    if name in UE_RENORMAL:
+        import bmesh
+        if j.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bm = bmesh.new()
+        bm.from_mesh(j.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)     # the 65k-vertex split seams
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(j.data)
+        bm.free()
+        j.data.shade_smooth()
+    for mat in {ms.material for ms in j.material_slots if ms.material and ms.material.use_nodes} if name in UE_MAT else ():
+        for nd in [nd for nd in mat.node_tree.nodes if nd.type == "BSDF_PRINCIPLED"]:
+            for k, v in UE_MAT[name].items():
+                nd.inputs[k].default_value = v
+    if j.data.shape_keys:
+        j.shape_key_clear()          # a shape key (Poly Haven rims) makes Unreal's glTF import a skeletal mesh
     bpy.ops.export_scene.gltf(filepath=str(out_dir / f"{safe(name)}.glb"), use_selection=True, export_format="GLB",
-                              export_apply=True)
+                              export_apply=True, export_skins=False, export_animations=False)
     bpy.data.objects.remove(j)
 
 
 def main():
+    """Sizes of every prop; with --unreal also the Unreal meshes of what each building places (museum.json, basis.json
+    "props") -> unreal/export/<building>/props/ (import_basis.py, LAB_BUILDING=<building>)."""
     import sys
-    unreal_out = None
-    if "--unreal" in sys.argv:
-        unreal_out = ROOT / "unreal" / "export" / "museum" / "props"
-        unreal_out.mkdir(parents=True, exist_ok=True)
+    unreal = "--unreal" in sys.argv
     out = {}
     names = [f.stem for f in sorted(DIR.glob("*.glb"))]
-    mj = ROOT / "unreal" / "export" / "museum" / "museum.json"
-    if mj.exists():                                       # the single parts of packs that the museum uses
-        used = {p["file"] for p in json.loads(mj.read_text())["props"]}
-        names += sorted(n for n in used if ":" in n)
-        if unreal_out:                                    # Unreal gets only what the museum places (a whole 141-part
-            names = [n for n in names if n in used]       # pack would break Nanite's 64-section limit)
+    used = {}
+    for bname in ("museum", "basis"):
+        bj = ROOT / "unreal" / "export" / bname / f"{bname}.json"
+        if bj.exists():
+            j = json.loads(bj.read_text())
+            used[bname] = {p["file"] for p in j.get("props", []) + j.get("loot", [])}     # loot: wereld_heist.py ALabLoot
+    names += sorted({n for u in used.values() for n in u if ":" in n})   # the single parts of packs in use
+    names += sorted({n for u in used.values() for n in u} - set(names))  # props_ext models a building uses (stap 21)
     for n in names:
         meshes, lo, hi = load(n)
         out[n] = dict(size=[round(v, 3) for v in hi - lo], lo=[round(v, 3) for v in lo],
                       faces=sum(len(o.data.polygons) for o in meshes), parts=len(meshes))
         print(f"[props] {n}: {out[n]}", flush=True)
-        if unreal_out:
-            for_unreal(n, unreal_out)
+        # Unreal gets only what a building places (a whole 141-part pack would break Nanite's 64-section limit)
+        for bname, u in used.items() if unreal else ():
+            if n in u:
+                d = ROOT / "unreal" / "export" / bname / "props"
+                d.mkdir(parents=True, exist_ok=True)
+                for_unreal(n, d)
     (DIR / "sizes.json").write_text(json.dumps(out, indent=1), encoding="utf-8")
 
 

@@ -76,3 +76,39 @@ games, including commercial ones, as long as the authors are credited (put this 
 | `pinautomaat.glb` | [POS terminal](https://sketchfab.com/3d-models/91c277a25bc34c5bbd080cd1e74161cb) | Vladyslav.Yarovyi | CC Attribution |
 | `kunstboeken.glb` | [Stack of Books 3D scan](https://sketchfab.com/3d-models/975887dad9a2474bacb9fec3850c48c5) | grafi | CC Attribution |
 | `tijdschriften.glb` | [Book Stack](https://sketchfab.com/3d-models/198d3bdc5384426b9695394a82bc3825) | Visthétique | CC Attribution |
+
+# Crew base props (Poly Haven, CC0)
+
+Downloaded 01-12-2026 for the crew base (tools/buildings/basis.py) from polyhaven.com as glTF and packed to .glb with
+the textures inside. CC0: public domain, no credit needed (Poly Haven is thanked in the game credits anyway).
+sofa_02, modern_coffee_table_01, modern_wooden_cabinet, ArmChair_01, potted_plant_02, wooden_bookshelf_worn,
+dining_table, dining_chair_02, electric_stove, metal_office_desk, old_bed_frame, painted_wooden_nightstand,
+steel_frame_shelves_01, tool_cart, metal_tool_chest, drill_press_01, wooden_crate_01, wooden_crate_02,
+wooden_military_crate, Barrel_01, portable_generator, television_02, vintage_microwave, vintage_electric_kettle,
+desk_lamp_arm_01, classic_laptop, vintage_radio_transceiver, binder_notebook, metal_toolbox, plastic_crate_01,
+binoculars, ammo_box, medical_box, cardboard_box_01, and for the museum canteen wooden_table_02, metal_trash_can,
+wall_clock, potted_plant_01, industrial_wall_lamp (https://polyhaven.com/a/<name>).
+
+# Museum canteen kitchen (Sketchfab, CC Attribution)
+
+| file | model | author | license |
+|---|---|---|---|
+| `keukenblok.glb` | [Kitchen Set 3D model 5](https://sketchfab.com/3d-models/50cc5fd2149540ec952adbd11b160acc) (island removed) | OscarLomas3D | CC Attribution |
+| `keukenapparatuur.glb` | [Kitchen Appliances](https://sketchfab.com/3d-models/0b01a398fe1649aaacd6ebdf85bf5d6c) | nkilstrup | CC Attribution |
+| `wc_toilet.glb` | [FSS-WHT-29951PP](https://sketchfab.com/3d-models/fss-wht-29951pp-871a37b0a8c84e15a2e8d464f017e73e) (wall-hung toilet) | kaushikpaul5 | CC Attribution |
+| `wc_urinoir.glb` | [A Urinal](https://sketchfab.com/3d-models/543f6c56a6c4459db2e68e90e5781156) | protorenaissance | CC Attribution |
+| `wc_wastafel.glb` | [Geberit VariForm round countertop washbasin](https://sketchfab.com/3d-models/f0188ece07b8485ba2a352936b4e429e) | blahoerik | CC Attribution |
+| `wc_handdroger.glb` | [Hand Dryer Clean](https://sketchfab.com/3d-models/9a1e606c238540798c48b0ed79d6325a) | LadyLionStudios | CC Attribution |
+
+# Kraak buit (Sketchfab)
+
+| file | model | author | license |
+|---|---|---|---|
+| `buit_kroon.glb` | [A royal crown – a prop](https://sketchfab.com/3d-models/fcd365eacab747d58b8a54ccd178bcb4) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_scepter.glb` | [Rector's scepter](https://sketchfab.com/3d-models/c155f1ba6389419e95c2b8e58829b308) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_ring.glb` | [Ring with rubies and pearls](https://sketchfab.com/3d-models/5871ec8ba9974cc585b4e0e56c949d9f) | WirtualneMuzeaMalopolski | CC0 |
+| `buit_faberge.glb` | [Imperial Red Cross Easter Egg](https://sketchfab.com/3d-models/5581861292264aaab2220a9706351149) | clevelandart | CC Attribution |
+| `buit_kelk.glb` | [Chalice made of gold](https://sketchfab.com/3d-models/10ab0817519343ecb21748b0a8e3542e) | SebastianSosnowski | CC Attribution |
+| `buit_sieraden.glb` | [Victorian family heirloom jewellery](https://sketchfab.com/3d-models/5bc482245d3040c2be42e7e2dbc4b83e) | tijerin_art | CC Attribution |
+| `buit_masker.glb` | [The Mask of Agamemnon](https://sketchfab.com/3d-models/553289b777ee4c26910b09a1e78dafc1) | ingiringi | CC Attribution |
+| `buit_amulet.glb` | [Ruby amulet](https://sketchfab.com/3d-models/fdd25ac66b1749ac9ff132cbc0ef3f5a) | kingtem | CC Attribution |

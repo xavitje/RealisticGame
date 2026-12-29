@@ -25,7 +25,9 @@ def cladding(rng):
                   rust=0.05)
 
 
-def build(W, H, seed, mats, coll):
+def build(W, H, seed, mats, coll, shop=False):
+    """shop: a supermarket / DIY store: one delivery door at the end, a glazed shop front with sliding doors and a
+    canopy in the middle instead of the row of roller doors."""
     rng = random.Random(seed)
     tag = f"Hal{seed}"
     steel = bs.lib("metaal_geverfd", f"{tag}_steel", color=(0.08, 0.09, 0.10), wear=0.3, dirt=0.4, rust=0.15)
@@ -37,6 +39,22 @@ def build(W, H, seed, mats, coll):
     n = max(1, min(4, int(W // 13)))
     dw, dh = (4.5, min(5.0, H - 1.4)) if H > 6.0 else (3.5, H - 1.0)
     xs = [W * (i + 1) / (n + 1) - dw / 2 for i in range(n)]
+    if shop:
+        xs = [W - dw - 2.0]
+        g0, g1, gz = W * 0.15, W * 0.15 + min(18.0, W * 0.5), 3.0
+        nm = max(3, int((g1 - g0) / 1.5))
+        for i in range(nm):
+            a = g0 + (g1 - g0) * i / nm
+            b = g0 + (g1 - g0) * (i + 1) / nm
+            out.append(bs.slab(f"{tag}_shopglass{i}", (a + 0.03, -0.06, 0.05), (b - 0.03, -0.05, gz - 0.05), mats["glass"], coll=coll))
+            out.append(bs.slab(f"{tag}_shopin{i}", (a + 0.03, 0.02, 0.05), (b - 0.03, 0.03, gz - 0.05),
+                               bpy.data.materials.get("Gevel_shop") or mats["room"], coll=coll))
+            out.append(bs.slab(f"{tag}_shopmull{i}", (a - 0.04, -0.10, 0.0), (a + 0.04, 0.0, gz), steel, coll=coll))
+        out.append(bs.slab(f"{tag}_shopmull_end", (g1 - 0.04, -0.10, 0.0), (g1 + 0.04, 0.0, gz), steel, coll=coll))
+        out.append(bs.slab(f"{tag}_shophead", (g0 - 0.1, -0.12, gz), (g1 + 0.1, 0.0, gz + 0.25), steel, coll=coll))
+        out.append(bs.slab(f"{tag}_shopcanopy", (g0 - 1.0, -2.6, gz + 0.35), (g1 + 1.0, 0.0, gz + 0.55), steel, coll=coll))
+        sign = bs.simple(f"{tag}_sign", rng.choice(((0.75, 0.05, 0.03), (0.05, 0.20, 0.55), (0.95, 0.55, 0.05))), 0.4)
+        out.append(bs.slab(f"{tag}_signboard", (g0, -0.18, gz + 0.9), (g1, -0.05, gz + 2.0), sign, coll=coll))
     for k, x in enumerate(xs):
         # roller door: ribbed panel (horizontal slats), steel frame, guide rails, roller box on top, bump posts
         out.append(bs.slab(f"{tag}_frame{k}", (x - 0.15, -0.06, 0.0), (x + dw + 0.15, 0.0, dh + 0.15), steel, coll=coll))

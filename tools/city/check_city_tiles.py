@@ -16,17 +16,31 @@ OUT = ROOT / "renders" / "stad_proef"
 
 
 def views(scene, tile):
+    """A bird's-eye view plus two street views of fronts that can be seen from the street: the camera stands 12 m out
+    (on the street, not in a building or a courtyard) and nothing stands between it and the front."""
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import unary_union
     x0, y0, x1, y1 = tile["bounds"]
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     v = [f"lucht:{cx - 70:.1f},{cy - 70:.1f},55:{cx:.1f},{cy:.1f},0:24"]
+    near = unary_union([Polygon([p[:2] for p in r]).buffer(0) for b in scene["buildings"] for r in b["roof"]
+                        if len(r) > 2 and abs(r[0][0] - cx) < 160 and abs(r[0][1] - cy) < 160])
     fronts = sorted((f for i in tile["buildings"] for f in scene["buildings"][i]["fronts"]), key=lambda f: -f["width"])
-    for k, f in enumerate(fronts[:2]):
+    for f in fronts:
         (ax, ay), (bx, by) = f["a"], f["b"]
         L = math.hypot(bx - ax, by - ay)
         nx, ny = (by - ay) / L, -(bx - ax) / L               # outside is on the right of a -> b
         mx, my = (ax + bx) / 2, (ay + by) / 2
-        px, py = mx + nx * 14 - (bx - ax) / L * 8, my + ny * 14 - (by - ay) / L * 8
-        v.append(f"straat{k}:{px:.1f},{py:.1f},1.7:{mx:.1f},{my:.1f},7:18")
+        for d in (12, 9, 6):
+            px, py = mx + nx * d - (bx - ax) / L * d / 2, my + ny * d - (by - ay) / L * d / 2
+            sight = LineString([(px, py), (mx + nx * 0.5, my + ny * 0.5)])
+            if not near.intersects(sight.buffer(0.3)):
+                break
+        else:
+            continue
+        v.append(f"straat{len(v) - 1}:{px:.1f},{py:.1f},1.7:{mx:.1f},{my:.1f},7:18")
+        if len(v) == 3:
+            break
     return v
 
 
@@ -40,7 +54,7 @@ def main():
         p = subprocess.run([BLENDER, "-b", "--factory-startup", "--python-exit-code", "1", "-P",
                             str(ROOT / "tools" / "district" / "build_tile.py"), "--", "--name", "stad", f"--tile={k}", "--save"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
-        print(next((ln for ln in p.stdout.splitlines() if ln.startswith("[tile]")), p.stdout[-800:] + p.stderr[-800:]), flush=True)
+        print(([ln for ln in p.stdout.splitlines() if ln.startswith("[tile]")] or [p.stdout[-800:] + p.stderr[-800:]])[-1], flush=True)
         if p.returncode:
             continue
         q = subprocess.run([BLENDER, "-b", str(exp / f"tile_{k}.blend"), "-P", str(ROOT / "tools" / "district" / "check_tile.py"),

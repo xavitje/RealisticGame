@@ -95,7 +95,7 @@ namespace
 		Head(General, TEXT("HUD"), TEXT("HUD"));
 		Opt(TEXT("hud"), TEXT("HUD"), TEXT("HUD"), {TEXT("Full"), TEXT("Volledig"), TEXT("Minimal"), TEXT("Minimaal"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("Minimal hides the minimap and keycard level. Off also hides the ammo. What E does always stays."), TEXT("Minimaal verbergt de minimap en het pasjesniveau. Uit verbergt ook de munitie. Wat E doet blijft altijd staan."));
 		Opt(TEXT("minimap"), TEXT("Minimap"), TEXT("Minimap"), OO, 1, TEXT("The map in the top left. M always opens the full map."), TEXT("De kaart linksboven. M opent altijd de grote kaart."));
-		Opt(TEXT("cross"), TEXT("Crosshair"), TEXT("Richtkruis"), {TEXT("Dot"), TEXT("Punt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("The dot in the centre while holding a weapon."), TEXT("Het puntje in het midden als je een wapen vasthoudt."));
+		Opt(TEXT("cross"), TEXT("Crosshair"), TEXT("Richtkruis"), {TEXT("Dot"), TEXT("Punt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("The dot in the centre that shows what you look at."), TEXT("Het puntje in het midden dat laat zien waar je naar kijkt."));
 		Opt(TEXT("names"), TEXT("Player names"), TEXT("Spelersnamen"), {TEXT("Always"), TEXT("Altijd"), TEXT("When looking"), TEXT("Als je kijkt"), TEXT("Off"), TEXT("Uit")}, 0, TEXT("Names above your teammates."), TEXT("Namen boven je teamgenoten.")).bLater = true;
 		Head(General, TEXT("Online"), TEXT("Online"));
 		Opt(TEXT("ping"), TEXT("Show ping"), TEXT("Ping tonen"), OO, 0, TEXT("Shows your connection delay to the host in the top right, when playing online."), TEXT("Toont rechtsboven de vertraging naar de host, als je online speelt."));
@@ -121,6 +121,12 @@ namespace
 		Key(TEXT("k_gear3"), TEXT("Torch"), TEXT("Lamp"), EKeys::Three);
 		Key(TEXT("k_hol"), TEXT("Holster"), TEXT("Wegstoppen"), EKeys::X);
 		Key(TEXT("k_map"), TEXT("Map"), TEXT("Kaart"), EKeys::M);
+		Key(TEXT("k_dodge"), TEXT("Dodge"), TEXT("Ontwijken"), EKeys::LeftAlt);
+		Key(TEXT("k_whistle"), TEXT("Whistle"), TEXT("Fluiten"), EKeys::G);
+		Key(TEXT("k_carry"), TEXT("Carry a body"), TEXT("Lichaam optillen"), EKeys::F);
+		Key(TEXT("k_lamp"), TEXT("Torch on/off"), TEXT("Lamp aan/uit"), EKeys::T);
+		Key(TEXT("k_mask"), TEXT("Balaclava on/off"), TEXT("Bivakmuts op/af"), EKeys::N);
+		Key(TEXT("k_eat"), TEXT("Eat"), TEXT("Eten"), EKeys::B);
 
 		Head(Display, TEXT("Screen"), TEXT("Scherm"));
 		Opt(TEXT("win"), TEXT("Window mode"), TEXT("Venstermodus"), {TEXT("Fullscreen"), TEXT("Volledig scherm"), TEXT("Borderless window"), TEXT("Randloos venster"), TEXT("Window"), TEXT("Venster")}, 0, TEXT("Borderless makes alt-tabbing faster; fullscreen is usually a few fps quicker."), TEXT("Randloos maakt alt-tab sneller; volledig scherm is meestal een paar fps sneller."));
@@ -150,15 +156,17 @@ namespace
 		Q(TEXT("post"), TEXT("Post processing"), TEXT("Nabewerking"), 2, TEXT("Bloom, exposure and colour grading quality."), TEXT("Kwaliteit van gloed, belichting en kleurbewerking."));
 		Q(TEXT("shading"), TEXT("Materials"), TEXT("Materialen"), 1, TEXT("Detail in brick, skin, cloth and metal."), TEXT("Detail in baksteen, huid, stof en metaal."));
 		Q(TEXT("aa"), TEXT("Anti-aliasing"), TEXT("Anti-aliasing"), 1, TEXT("Smooths jagged edges."), TEXT("Maakt kartelranden glad."));
+		Opt(TEXT("clouds"), TEXT("Clouds"), TEXT("Wolken"), OO, 1, TEXT("Clouds with depth, and their shadows over the city."), TEXT("Wolken met diepte, en hun schaduw over de stad."));
+		Opt(TEXT("mist"), TEXT("Mist and light beams"), TEXT("Mist en lichtbundels"), OO, 1, TEXT("Haze around street lights, headlights and your torch at night."), TEXT("Waas rond lantaarns, koplampen en je lamp in het donker."));
 		Head(Graphics, TEXT("City life"), TEXT("Stadsleven"));
 		Opt(TEXT("crowd"), TEXT("Passers-by"), TEXT("Voorbijgangers"), {TEXT("Few"), TEXT("Weinig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Many"), TEXT("Veel")}, 2, TEXT("How many people walk the streets. Mostly uses the processor. Takes effect when the street loads again."), TEXT("Hoeveel mensen er over straat lopen. Kost vooral de processor. Gaat in als de wijk opnieuw laadt.")).Impact = 3;
 		Opt(TEXT("traffic"), TEXT("Traffic"), TEXT("Verkeer"), {TEXT("Quiet"), TEXT("Rustig"), TEXT("Normal"), TEXT("Normaal"), TEXT("Busy"), TEXT("Druk")}, 1, TEXT("Cars and boats in the canals."), TEXT("Auto's en boten in de grachten.")).bLater = true;
 		Head(Graphics, TEXT("Camera effects"), TEXT("Camera-effecten"));
-		Opt(TEXT("mblur"), TEXT("Motion blur"), TEXT("Bewegingsonscherpte"), {TEXT("Off"), TEXT("Uit"), TEXT("Low"), TEXT("Laag"), TEXT("High"), TEXT("Hoog")}, 2, TEXT("Blur when you turn quickly."), TEXT("Vervaging als je snel draait.")).Impact = 1;
-		Opt(TEXT("dof"), TEXT("Depth of field"), TEXT("Scherptediepte"), OO, 1, TEXT("Soft background where the camera focuses close."), TEXT("Zachte achtergrond waar de camera dichtbij scherpstelt.")).Impact = 1;
-		Opt(TEXT("grain"), TEXT("Film grain"), TEXT("Filmkorrel"), OO, 1, TEXT("Fine camera noise."), TEXT("Fijne cameraruis.")).Impact = 0;
-		Opt(TEXT("chroma"), TEXT("Chromatic aberration"), TEXT("Kleurschifting"), OO, 1, TEXT("Colour fringes at the edges of the lens."), TEXT("Kleurranden aan de randen van de lens.")).Impact = 0;
-		Opt(TEXT("flare"), TEXT("Lens flares"), TEXT("Lensflares"), OO, 1, TEXT("Flares from the sun and street lights."), TEXT("Flares van de zon en straatlantaarns.")).Impact = 0;
+		Opt(TEXT("mblur"), TEXT("Motion blur"), TEXT("Bewegingsonscherpte"), {TEXT("Off"), TEXT("Uit"), TEXT("Low"), TEXT("Laag"), TEXT("High"), TEXT("Hoog")}, 1, TEXT("Blur when you turn quickly."), TEXT("Vervaging als je snel draait.")).Impact = 1;
+		Opt(TEXT("dof"), TEXT("Depth of field"), TEXT("Scherptediepte"), OO, 1, TEXT("Soft background where the camera focuses close."), TEXT("Zachte achtergrond waar de camera dichtbij scherpstelt.")).bLater = true;
+		Opt(TEXT("grain"), TEXT("Film grain"), TEXT("Filmkorrel"), OO, 0, TEXT("Fine camera noise."), TEXT("Fijne cameraruis.")).Impact = 0;
+		Opt(TEXT("chroma"), TEXT("Chromatic aberration"), TEXT("Kleurschifting"), OO, 0, TEXT("Colour fringes at the edges of the lens."), TEXT("Kleurranden aan de randen van de lens.")).Impact = 0;
+		Opt(TEXT("flare"), TEXT("Lens flares"), TEXT("Lensflares"), OO, 0, TEXT("Flares from the sun and street lights."), TEXT("Flares van de zon en straatlantaarns.")).Impact = 0;
 
 		Head(Audio, TEXT("Volume"), TEXT("Volume"));
 		Sld(TEXT("master"), TEXT("Master"), TEXT("Totaal"), 0, 100, 5, TEXT("%"), 100, TEXT("Everything at once."), TEXT("Alles tegelijk."));
@@ -389,6 +397,10 @@ void FLabSettings::Load()
 			Values.Add(S.Id, V);
 		}
 	}
+	if (!Values.Contains(TEXT("upscaler")) && UDLSSLibrary::IsDLSSSupported())
+	{
+		Values.Add(TEXT("upscaler"), 2.f);       // never chosen: the best one the card has
+	}
 	// the engine's own: from UGameUserSettings (already loaded and applied at start-up, the command line included)
 	if (UGameUserSettings* G = GUS())
 	{
@@ -474,8 +486,12 @@ void FLabSettings::ApplyLive()
 	if (GetInt(TEXT("dof")) == 0) SetCVar(TEXT("r.DepthOfFieldQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("chroma")) == 0) SetCVar(TEXT("r.SceneColorFringeQuality"), 0, ECVF_SetByScalability);
 	if (GetInt(TEXT("flare")) == 0) SetCVar(TEXT("r.LensFlareQuality"), 0, ECVF_SetByScalability);
+	SetCVar(TEXT("r.VolumetricFog"), GetInt(TEXT("mist")), ECVF_SetByScalability);      // on means on: low shadows turn it off
+	SetCVar(TEXT("r.VolumetricFog.GridPixelSize"), 16, ECVF_SetByScalability);
+	SetCVar(TEXT("r.VolumetricFog.GridSizeZ"), 64, ECVF_SetByScalability);
 	const float Blur[] = {0.f, 0.2f, -1.f};       // -1: the post process volume's own amount
 	SetCVar(TEXT("r.MotionBlur.Amount"), Blur[FMath::Clamp(GetInt(TEXT("mblur")), 0, 2)], ECVF_SetByGameSetting);
+	SetCVar(TEXT("r.VolumetricCloud"), GetInt(TEXT("clouds")), ECVF_SetByGameSetting);
 	SetCVar(TEXT("r.FilmGrain"), GetInt(TEXT("grain")), ECVF_SetByGameSetting);
 	SetCVar(TEXT("r.Tonemapper.Sharpen"), Get(TEXT("sharp")) / 100.f, ECVF_SetByGameSetting);
 
@@ -558,3 +574,34 @@ FSlateFontInfo LabStyle::Font(EWeight W, float Size)
 	}
 	return FSlateFontInfo(Fonts[W], Size);
 }
+
+FString FLabSettings::Local(const FString& Text)
+{
+	FString Out;
+	int32 At = 0;
+	while (At < Text.Len())
+	{
+		const int32 B = Text.Find(TEXT("\x02"), ESearchCase::CaseSensitive, ESearchDir::FromStart, At);
+		const int32 M = B < 0 ? -1 : Text.Find(TEXT("\x03"), ESearchCase::CaseSensitive, ESearchDir::FromStart, B);
+		const int32 E = M < 0 ? -1 : Text.Find(TEXT("\x04"), ESearchCase::CaseSensitive, ESearchDir::FromStart, M);
+		if (E < 0)
+		{
+			break;
+		}
+		Out += Text.Mid(At, B - At) + (Dutch() ? Text.Mid(M + 1, E - M - 1) : Text.Mid(B + 1, M - B - 1));
+		At = E + 1;
+	}
+	return Out + Text.Mid(At);
+}
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FLabLanguageTest, "Lab.Language", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter)
+bool FLabLanguageTest::RunTest(const FString&)
+{
+	const FString Sent = FString::Printf(TEXT("%s: EUR %d (%s)"), *FLabSettings::Both(TEXT("Bought"), TEXT("Gekocht")), 5, *FLabSettings::Both(TEXT("bag"), TEXT("tas")));
+	TestEqual(TEXT("own language"), FLabSettings::Local(Sent), FString(FLabSettings::Dutch() ? TEXT("Gekocht: EUR 5 (tas)") : TEXT("Bought: EUR 5 (bag)")));
+	TestEqual(TEXT("plain text"), FLabSettings::Local(TEXT("plain")), FString(TEXT("plain")));
+	return true;
+}
+#endif

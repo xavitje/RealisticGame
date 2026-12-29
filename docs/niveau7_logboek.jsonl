@@ -768,3 +768,45 @@
 {"type": "end", "id": "n8_life", "result": "ok | [ue] leven: boat iddqd_a: bottom -0.01 m, height 0.97 m, draft 0.29 m / [ue] leven: boats: 521 moored / [ue] leven: klaar", "time": "2026-11-28T22:01:22.437552+01:00"}
 {"type": "start", "id": "n8_pie", "title": "N8 Play-test", "desc": "boten", "time": "2026-11-28T22:01:22.622448+01:00"}
 {"type": "end", "id": "n8_pie", "result": "ok | [ue] leven play herengracht_zonder_mensen: 86 fps, 1% low 30, pawn z 1.0 / [ue] leven play herengracht_zonder_leven: 103 fps, 1% low 33, pawn z 1.0 / [ue] leven play: 774 life actors in the game world -> D:/RealisticGame/unreal/RealismLab/Saved/life_fps.json", "time": "2026-11-28T22:03:27.747447+01:00"}
+{"type": "start", "id": "klinker_tint", "title": "Klinker tint", "desc": "materials", "time": "2026-12-09T21:22:40.629165+01:00"}
+{"type": "end", "id": "klinker_tint", "result": "ok | Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55'] / Warning: [ue] klinker tint (1): ['/Game/Stad2Tegels/Materials/Instances/MI_Real_klinkers was 0.72,0.58,0.55']", "time": "2026-12-09T21:23:20.933288+01:00"}
+{"type": "start", "id": "proto_linde", "title": "Proto linde_1", "desc": "zonder steltwortels", "time": "2026-12-09T21:24:30.573479+01:00"}
+{"type": "end", "id": "proto_linde", "result": "MISLUKT: [2026.12.09-20.24.46:039][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:24:50.650318+01:00"}
+{"type": "start", "id": "proto_linde", "title": "Proto linde_1", "desc": "zonder steltwortels", "time": "2026-12-09T21:25:04.788152+01:00"}
+{"type": "end", "id": "proto_linde", "result": "ok | Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 39 material instances / Warning: [ue] 1 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T21:25:35.104707+01:00"}
+{"type": "start", "id": "stad2_test_import", "title": "Stad2 testtegels", "desc": "6 tegels incl _winkel/_waar", "time": "2026-12-09T21:25:42.541546+01:00"}
+{"type": "end", "id": "stad2_test_import", "result": "ok | Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 21 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T21:34:32.695242+01:00"}
+{"type": "start", "id": "wereld_stad2_test", "title": "Wereld testtegels", "desc": "6 testtegels", "time": "2026-12-09T21:34:40.436196+01:00"}
+{"type": "end", "id": "wereld_stad2_test", "result": "ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 164 v1 actors, placed 6 v2 tiles, 6 props meshes, 1 floating layers, 136 trees, moved []; missing []; saved", "time": "2026-12-09T21:36:26.863957+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:36:31.887388+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.37.05:578][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:37:06.963048+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:37:12.517767+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.37.21:701][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:37:22.592908+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:37:31.663128+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.38.03:512][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:39:56.209338+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:40:15.616870+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "MISLUKT: [2026.12.09-20.40.39:816][  0]LogPython: Error: Traceback (most recent call last): | ", "time": "2026-12-09T21:40:41.198722+01:00"}
+{"type": "start", "id": "stadbomen_test", "title": "Stadbomen", "desc": "testtegels", "time": "2026-12-09T21:40:48.781461+01:00"}
+{"type": "end", "id": "stadbomen_test", "result": "ok | ", "time": "2026-12-09T21:42:19.033438+01:00"}
+{"type": "start", "id": "unreal_test_shots", "title": "Testtegels shots", "desc": "9 views", "time": "2026-12-09T21:42:27.685896+01:00"}
+{"type": "end", "id": "unreal_test_shots", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 35134, 50.2 fps / Warning: [ue] shot snelweg_rijden at frame 39840, 41.1 fps / Warning: [ue] wereld shots done: ['gordel_-1_-8', 'stadshart_1_5', 'plein_0_5', 'tegel_-9_0_a', 'tegel_-9_0_b', 'tegel_-2_-8_a', 'tegel_-2_-8_b', 'snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:07:03.433288+01:00"}
+{"type": "start", "id": "probe_snelweg", "title": "Probe", "desc": "water op snelweg", "time": "2026-12-09T22:07:53.888967+01:00"}
+{"type": "end", "id": "probe_snelweg", "result": "ok | ", "time": "2026-12-09T22:10:13.976558+01:00"}
+{"type": "start", "id": "dry_ring", "title": "Droog snelweg", "desc": "waterplaat 8_-10 uit", "time": "2026-12-09T22:10:42.661691+01:00"}
+{"type": "end", "id": "dry_ring", "result": "ok | ", "time": "2026-12-09T22:11:27.743414+01:00"}
+{"type": "start", "id": "unreal_test_snelweg", "title": "Snelweg shots", "desc": "na waterplaat uit", "time": "2026-12-09T22:11:35.084231+01:00"}
+{"type": "end", "id": "unreal_test_snelweg", "result": "ok | Warning: [ue] shot snelweg_8_-9 at frame 5044, 53.4 fps / Warning: [ue] shot snelweg_rijden at frame 9486, 52.7 fps / Warning: [ue] wereld shots done: ['snelweg_8_-9', 'snelweg_rijden']", "time": "2026-12-09T22:21:50.708031+01:00"}
+{"type": "start", "id": "snelweg_reimport", "title": "Snelweg tegels", "desc": "met grond", "time": "2026-12-09T22:25:41.218047+01:00"}
+{"type": "end", "id": "snelweg_reimport", "result": "ok | Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0 / Warning: [ue] 370 material instances / Warning: [ue] 4 tile meshes imported (Nanite), empty material slots: 0", "time": "2026-12-09T22:28:06.419625+01:00"}
+{"type": "start", "id": "wereld_snelweg", "title": "Wereld snelwegtegels", "desc": "8_-9 8_-10", "time": "2026-12-10T08:12:57.634534+01:00"}
+{"type": "end", "id": "wereld_snelweg", "result": "ok | Warning: [ue] Wereld binnenstad: 0 dry water planes off / Warning: [ue] Wereld binnenstad: removed 51 v1 actors, placed 2 v2 tiles, 2 props meshes, 0 floating layers, 47 trees, moved []; missing []; saved", "time": "2026-12-10T08:22:22.905276+01:00"}
+{"type": "start", "id": "stadbomen_eik", "title": "Stadbomen", "desc": "rode eik", "time": "2026-12-10T08:22:23.295304+01:00"}
+{"type": "end", "id": "stadbomen_eik", "result": "ok | ", "time": "2026-12-10T08:24:13.615278+01:00"}
+{"type": "start", "id": "shots_v2", "title": "Shots v2", "desc": "4 views", "time": "2026-12-10T08:24:26.202310+01:00"}
+{"type": "end", "id": "shots_v2", "result": "ok | Warning: [ue] shot snelweg_8_-9_v2 at frame 13251, 53.2 fps / Warning: [ue] shot tegel_-9_0_a_v2 at frame 15894, 54.1 fps / Warning: [ue] wereld shots done: ['stadshart_1_5_v2', 'snelweg_rijden_v2', 'snelweg_8_-9_v2', 'tegel_-9_0_a_v2']", "time": "2026-12-10T08:38:36.971670+01:00"}
+{"type": "start", "id": "shots_ev13", "title": "Shots EV13", "desc": "belichting test", "time": "2026-12-10T08:38:37.565543+01:00"}
+{"type": "end", "id": "shots_ev13", "result": "ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13']", "time": "2026-12-10T08:52:58.422636+01:00"}
+{"type": "start", "id": "wereld_licht", "title": "Wereld licht", "desc": "EV13 + glas", "time": "2026-12-10T08:55:11.631246+01:00"}
+{"type": "end", "id": "wereld_licht", "result": "ok | Warning: [ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5", "time": "2026-12-10T09:01:01.752938+01:00"}
+{"type": "start", "id": "shots_v3", "title": "Shot v3", "desc": "glas+EV13", "time": "2026-12-10T09:01:13.097460+01:00"}
+{"type": "end", "id": "shots_v3", "result": "ok | [ue] shoot_polder: editor kept open for the screenshots / Warning: [ue] shot tegel_-9_0_a_v3 at frame 4205, 55.6 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v3']", "time": "2026-12-10T09:07:08.487477+01:00"}

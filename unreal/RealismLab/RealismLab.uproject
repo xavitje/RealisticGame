@@ -9,6 +9,10 @@
    "Enabled": true
   },
   {
+   "Name": "ChaosVehiclesPlugin",
+   "Enabled": true
+  },
+  {
    "Name": "EditorScriptingUtilities",
    "Enabled": true
   },
@@ -105,6 +109,10 @@
   },
   {
    "Name": "GameplayInteractions",
+   "Enabled": true
+  },
+  {
+   "Name": "PCG",
    "Enabled": true
   }
  ],

@@ -59,3 +59,8 @@ Binaries/
 unreal/RealismLab/Plugins/
 unreal/NvidiaUnused/
 assets/street/stad/
+assets/models/
+
+# made by tools/drissi/naar_ue.py
+assets/life/cars/dw_*/*.fbx
+assets/life/cars/dw_*/*.png

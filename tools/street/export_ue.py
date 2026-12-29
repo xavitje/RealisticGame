@@ -40,6 +40,10 @@ def material_info(m):
     nodes = m.node_tree.nodes if m.node_tree else []
     knob = lambda k, d: (tuple(nodes[k].outputs[0].default_value[:3]) if nodes[k].type == "RGB" else  # noqa: E731
                          nodes[k].outputs[0].default_value) if k in nodes else d
+    if n.startswith("Gevel_winglass"):       # house windows: interior mapping (UV = room + 0-1 over the opening, gevel.window_uv)
+        return dict(master="M_Interior")     # own master, so build_tile's look-alike merge keeps it apart from M_Glass
+    if n.startswith("Gevel_shopglass"):      # shop windows: see-through, the display behind shows (10-12)
+        return dict(master="M_GlassClear")
     if m.get("glass") or n.startswith(("Gevel_glass", "Jar_glass", "Shed_glass")):
         return dict(master="M_Glass")
     if "tex" in m.keys():
@@ -50,14 +54,21 @@ def material_info(m):
         su, sv = sc.get("scale", (1.0, 1.0))
         paint = knob("knob_paint", 0.0)
         p = dict(tex=tex, size_u=size * su, size_v=size * sv, tint=knob("knob_color", (1, 1, 1)), paint=paint)
+        moss = knob("knob_moss", 0.0)
+        if moss:                             # 12-12: moss in the joints of the stoeptegels (M_ScanMoss)
+            return dict(master="M_ScanMoss", params=dict(p, moss=moss))
         return dict(master="M_Paint" if paint and paint > 0.5 else "M_Scan", params=p)
-    if n.startswith("Prop_leaf") or n.startswith("Leaf_fallen"):
+    if n.startswith(("Prop_leaf", "Leaf_fallen", "NB_haagblad")):       # stad v2: hedge leaves are leaf cards too
         img = next((nd.image.name for nd in nodes if nd.type == "TEX_IMAGE"), None)
         return dict(master="M_Leaf", params=dict(image=img))
     if n.startswith("Prop_bark"):
         return dict(master="M_Bark")        # niveau 7: world-projected (curve UVs stretch the scan along a branch)
     if n == "Canal_water" or n.startswith("Scum"):     # scum is a noise-masked film: no UE equivalent yet, render as water
         return dict(master="M_Water")
+    dec = next((nd.image for nd in nodes if nd.type == "TEX_IMAGE" and nd.image and "decals" in nd.image.filepath.replace("\\", "/")), None)
+    if dec is not None:          # stad v2 aankleding: signs, house numbers, graffiti, posters (an image with alpha on a card)
+        rel = dec.filepath.replace("\\", "/").split("/decals/", 1)[-1]
+        return dict(master="M_Leaf", params=dict(image=rel))
     b = next((nd for nd in nodes if nd.type == "BSDF_PRINCIPLED"), None)
     col = (0.4, 0.4, 0.4)
     if b and not b.inputs["Base Color"].is_linked:
@@ -68,7 +79,9 @@ def material_info(m):
             col = tuple(src.inputs[0].default_value[:3])
     rough = b.inputs["Roughness"].default_value if b and not b.inputs["Roughness"].is_linked else 0.7
     metal = b.inputs["Metallic"].default_value if b and not b.inputs["Metallic"].is_linked else 0.0
-    return dict(master="M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
+    if m.get("ue_glow"):                 # lit letters and lamps (26-12): cd/m2 in Unreal
+        return dict(master="M_Glow", params=dict(color=tuple(b.inputs["Emission Color"].default_value[:3]), glow=float(m["ue_glow"])))
+    return dict(master="M_Plant" if m.get("plant") else "M_Simple", params=dict(color=col, roughness=rough, metallic=metal))
 
 
 def realize_all(groups):
@@ -95,7 +108,8 @@ def export_group(name, items, out, rename=None):
     # bmesh.from_mesh still 65 s)
     t0 = time.time()
     mats, slot = [], {}
-    co, lv, ls, lt, mi, sm, uv = [], [], [], [], [], [], []
+    co, lv, ls, lt, mi, sm, uv, uv2 = [], [], [], [], [], [], [], []
+    any_size = False
     nv = nl = 0
     for me, mw in items:
         me.transform(mw)
@@ -122,8 +136,12 @@ def export_group(name, items, out, rename=None):
         u = np.zeros(len(me.loops) * 2, np.float32)
         if me.uv_layers:
             (me.uv_layers.get("UVMap") or me.uv_layers[0]).data.foreach_get("uv", u)
+        u2 = np.zeros(len(me.loops) * 2, np.float32)      # UV 1: window size in metres (gevel.pane), else 0
+        if me.uv_layers.get("Size"):
+            me.uv_layers["Size"].data.foreach_get("uv", u2)
+            any_size = True
         co.append(v); lv.append(lvi + nv); ls.append(st + nl); lt.append(tt); mi.append(remap[np.minimum(mm, len(remap) - 1)])
-        sm.append(ss); uv.append(u)
+        sm.append(ss); uv.append(u); uv2.append(u2)
         nv += len(me.vertices)
         nl += len(me.loops)
     t_read = time.time() - t0
@@ -139,6 +157,8 @@ def export_group(name, items, out, rename=None):
     jm.polygons.foreach_set("material_index", np.concatenate(mi).astype(np.int32))
     jm.polygons.foreach_set("use_smooth", np.concatenate(sm))
     jm.uv_layers.new(name="UVMap").data.foreach_set("uv", np.concatenate(uv))
+    if any_size:
+        jm.uv_layers.new(name="Size").data.foreach_set("uv", np.concatenate(uv2))
     jm.update(calc_edges=True)
     for m in mats or [None]:
         jm.materials.append(m)

@@ -1,0 +1,13 @@
+{
+  "id": "farm_soil",
+  "name": "Farm Soil",
+  "page": "https://polyhaven.com/a/farm_soil",
+  "authors": [
+    "Amal Kumar"
+  ],
+  "real_size_cm": [
+    1999.9992847442627,
+    2000.000238418579
+  ],
+  "license": "CC0"
+}

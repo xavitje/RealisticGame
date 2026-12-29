@@ -1,0 +1,33 @@
+Kraak stap 5a (speltest 3 opnieuw, nachtfix) -game, 2026-12-13 14:25, Wereld, -LabNoMenu -LabHour=22 -LabTeleport=-67270_-12780_246 -LabShot=150, 240 s, branch ec15dc8. Pawns: C_1 Sem, C_2 Henk, C_3 Daan, C_4 Youssef, C_5 Bram
+[heist] lines: 12 (stuck: 0)
+[2026.12.13-14.21.22:822][  0]LogProperty: Error: FStructProperty::Serialize Loading: Property 'StructProperty /Game/Blueprints/SandboxCharacter_CMC_ABP.SandboxCharacter_CMC_ABP_C:AnimBlueprintExtension_SequencerMixerTarget'. Unknown structure.
+[2026.12.13-14.21.25:762][  0]LogProperty: Error: FStructProperty::Serialize Loading: Property 'StructProperty /Game/Blueprints/SandboxCharacter_Mover_ABP.SandboxCharacter_Mover_ABP_C:AnimBlueprintExtension_SequencerMixerTarget'. Unknown structure.
+[2026.12.13-14.21.39:033][  0]LogTemp: Warning: [lab] screenshot in 150 s
+[2026.12.13-14.21.39:035][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/punch_l_Anim_Pieter.punch_l_Anim_Pieter'
+[2026.12.13-14.21.39:052][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/punch_r_Anim_Pieter.punch_r_Anim_Pieter'
+[2026.12.13-14.21.39:068][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/hit_face_Anim_Pieter.hit_face_Anim_Pieter'
+[2026.12.13-14.21.39:100][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/takedown_Anim_Pieter.takedown_Anim_Pieter'
+[2026.12.13-14.21.39:117][  0]LogUObjectGlobals: Warning: Failed to find object 'AnimSequenceBase /Game/Anim/Melee/taken_down_Anim_Pieter.taken_down_Anim_Pieter'
+[2026.12.13-14.21.39:191][  0]LogTemp: Warning: [melee] BP_LabPlayer_C_0 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.39:360][  0]LogTemp: [museum] MuseumDoor_UAID_D85ED3E05716F11D03_1937958015 code 0126
+[2026.12.13-14.21.39:360][  0]LogTemp: [museum] MuseumDoor_UAID_D85ED3E05716F11D03_1937830011 code 2121
+[2026.12.13-14.21.39:360][  0]LogTemp: [museum] MuseumDoor_UAID_D85ED3E05716F11D03_1937925014 code 7543
+[2026.12.13-14.21.39:542][  0]LogLoad: Took 29.128133 seconds to LoadMap(/Game/Maps/Wereld)
+[2026.12.13-14.21.41:792][  1]LogTemp: Warning: [heist] sun follows the clock: DirectionalLight_UAID_D85ED3E05716341903_1446578522, sky SkyLight_UAID_D85ED3E05716341903_1446592524
+[2026.12.13-14.21.41:793][  1]LogTemp: Warning: [heist] 22:00 museum closed, doors locked (4 public doors)
+[2026.12.13-14.21.42:277][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_1 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.42:277][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803991466 (Sem) at X=-62847.425 Y=-19862.877 Z=852.000, 15 route points
+[2026.12.13-14.21.42:298][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_2 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.42:298][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803785463 (Henk) at X=-66710.336 Y=-20788.521 Z=252.000, 16 route points
+[2026.12.13-14.21.42:317][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_3 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.42:318][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803926465 (Daan) at X=-67269.110 Y=-13580.415 Z=252.000, 10 route points
+[2026.12.13-14.21.42:336][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_4 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.42:336][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1804043467 (Youssef) at X=-61819.641 Y=-20904.083 Z=252.000, 2 route points
+[2026.12.13-14.21.42:356][  2]LogTemp: Warning: [melee] BP_LabPlayer_C_5 capsule Custom, pawn response was 0; clips missing: none
+[2026.12.13-14.21.42:356][  2]LogTemp: Warning: [heist] guard LabGuardPost_UAID_D85ED3E05716E91D03_1803859464 (Bram) at X=-62113.607 Y=-20271.699 Z=252.000, 20 route points
+[2026.12.13-14.22.04:151][ 25]LogTemp: Warning: [heist] BP_LabPlayer_C_2 opens MuseumDoor_UAID_D85ED3E05716F11D03_1937861012
+[2026.12.13-14.22.14:351][ 35]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E05716F11D03_1937892013
+[2026.12.13-14.24.10:052][ 34]LogTemp: Warning: [lab] screenshot D:\RG_k\renders\kraak\stap5a_ingame_150s.jpg
+[2026.12.13-14.24.31:891][151]LogTemp: Warning: [heist] BP_LabPlayer_C_1 opens MuseumDoor_UAID_D85ED3E05716F11D03_1937958015
+[2026.12.13-14.24.36:898][411]LogTemp: Warning: [heist] BP_LabPlayer_C_2 opens MuseumDoor_UAID_D85ED3E05716F11D03_1937861012
+[2026.12.13-14.24.42:275][691]LogTemp: Warning: [heist] BP_LabPlayer_C_5 opens MuseumDoor_UAID_D85ED3E05716F11D03_1937892013

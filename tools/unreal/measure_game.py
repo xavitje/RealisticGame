@@ -9,6 +9,7 @@ Writes media/niveau7/game_fps.json (average and 1 % lowest fps over the last hal
 import argparse
 import csv
 import json
+import os
 import re
 import pathlib
 import subprocess
@@ -16,8 +17,9 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 UE = r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe"
-PROJ = ROOT / "unreal" / "RealismLab" / "RealismLab.uproject"
-CSV = ROOT / "unreal" / "RealismLab" / "Saved" / "Profiling" / "CSV"
+# LAB_UEPROJ: the project dir to run (as run_ue.py), e.g. D:/RealisticGame/unreal/RealismLab
+PROJ = pathlib.Path(os.environ.get("LAB_UEPROJ", ROOT / "unreal" / "RealismLab")) / "RealismLab.uproject"
+CSV = PROJ.parent / "Saved" / "Profiling" / "CSV"
 
 
 def gpu_used_mb():
@@ -41,6 +43,8 @@ def main():
     ap.add_argument("--exe", help="a packaged (cooked) game exe instead of the editor, e.g. D:/RG_build/Windows/RealismLab.exe")
     ap.add_argument("--out", default="game_fps.json")
     a = ap.parse_args()
+    # Git Bash turns /Game/... into C:/Program Files/Git/Game/... and the cook silently falls back to the default map
+    assert all(m.startswith("/Game/") and ":" not in m for m in a.map.split("+")), f"bad map path {a.map}: use MSYS_NO_PATHCONV=1"
     global CSV
     if a.exe:     # a packaged game writes its Saved/ next to the exe
         CSV = pathlib.Path(a.exe).parent / "RealismLab" / "Saved" / "Profiling" / "CSV"
@@ -64,7 +68,8 @@ def main():
     if p.poll() is None:
         p.kill()
     if a.exe:     # the packaged game ignores -csvExitOnCompletion
-        subprocess.run(["taskkill", "/F", "/IM", "RealismLab-Win64-*.exe"], capture_output=True)
+        subprocess.run(["taskkill", "/F", "/IM", "RealismLab*.exe"], capture_output=True)
+        time.sleep(5)     # the killed game still holds the CSV for a moment
     assert f, "no CSV profile written (check -csvCaptureFrames in this engine version)"
     rows = list(csv.DictReader(f.open(encoding="utf-8", errors="replace")))
     ft = [float(r["FrameTime"]) for r in rows if r.get("FrameTime", "").replace(".", "", 1).isdigit()]

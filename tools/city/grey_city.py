@@ -26,7 +26,7 @@ COL = dict(stadshart=(0.30, 0.22, 0.18), grachten_west=(0.32, 0.26, 0.20), gorde
 # built for real in Blender (tools/buildings/<id>.py): grow = plan depth factor (the base's model brings its 10 m garden),
 # clear = the rest of its block goes too (the police HQ stands on its own block, the leftover becomes paved square)
 # margin = a paved alley of that width round it (the museum, an old exchange, stands free in its block)
-REAL = dict(basis=dict(grow=22.0 / 16.0), politie_hoofd=dict(clear=True), museum=dict(margin=6.0))
+REAL = dict(basis=dict(grow=22.0 / 16.0), politie_hoofd=dict(clear=True), museum=dict(margin=6.0), parkeergarage=dict())
 KEY_H = dict(hoofdgebouw=18.0, winkel=10.0, buiten=5.0, speelbaar=12.0)
 
 

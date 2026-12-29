@@ -54,6 +54,7 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 		return false;
 	}
 	Player = PC;
+	Answer = 0;
 	Door = InDoor;
 	// the keypad prop on the wall next to this door: the nearest keypad mesh within 3 m of where you stand, a single
 	// actor or one instance of the museum's instanced props (APropInstances)
@@ -180,6 +181,21 @@ bool ALabKeypadView::Begin(APlayerController* PC, AMuseumDoor* InDoor)
 		UE_LOG(LogTemp, Warning, TEXT("[keypad] mid %s cam %s, mesh scale %s, between: %s"), *Mid.ToString(), *GetActorLocation().ToString(),
 			*T.GetScale3D().ToString(), bHit && H.GetActor() ? *FString::Printf(TEXT("%s at %.0f cm"), *H.GetActor()->GetName(), H.Distance) : TEXT("nothing"));
 	}
+	Before = PC->GetViewTarget();
+	if (APawn* Body = PC->GetPawn())
+	{
+		TArray<AActor*> Own;
+		Body->GetAttachedActors(Own, true, true);
+		Own.Add(Body);
+		for (AActor* A : Own)
+		{
+			if (!PC->HiddenActors.Contains(A))
+			{
+				PC->HiddenActors.Add(A);
+				Hid.Add(A);
+			}
+		}
+	}
 	PC->SetViewTargetWithBlend(this, 0.35f, VTBlend_EaseInOut, 2.f);
 	Input = CreateWidget<ULabKeypadInput>(PC, ULabKeypadInput::StaticClass());
 	Input->View = this;
@@ -202,9 +218,14 @@ void ALabKeypadView::End()
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
+		for (const TWeakObjectPtr<AActor>& A : Hid)
+		{
+			PC->HiddenActors.Remove(A.Get());
+		}
+		Hid.Reset();
 		if (PC->GetPawn())
 		{
-			PC->SetViewTargetWithBlend(PC->GetPawn(), 0.3f, VTBlend_EaseInOut, 2.f);
+			PC->SetViewTargetWithBlend(Before.IsValid() ? Before.Get() : PC->GetPawn(), 0.3f, VTBlend_EaseInOut, 2.f);
 		}
 	}
 	SetLifeSpan(0.5f);       // the LEDs stay a moment while the view glides back
@@ -228,6 +249,7 @@ void ALabKeypadView::PressKey(int32 Index)
 		return;
 	}
 	PressedLeft[Index] = 0.15f;
+	Answer = 0;
 	SetLed(0, FLinearColor(0.2f, 1.f, 0.3f), 0.12f);
 	if (Index == 9)              // *: clear
 	{
@@ -264,6 +286,8 @@ void ALabKeypadView::Submit()
 
 void ALabKeypadView::Result(bool bOk)
 {
+	Sent = Typed;
+	Answer = bOk ? 1 : -1;
 	Typed.Empty();
 	if (Dots)
 	{

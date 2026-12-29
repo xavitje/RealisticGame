@@ -38,19 +38,28 @@ MATERIALS = {
                         shuffle=(1 / 6, 1 / 20, 0.0481)),  # 6 bricks x 20 courses per scan, mortar at v=0.048
     "baksteen_donker": dict(tex="brick_wall_10", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
                         scale=(0.72, 0.72)),   # measured (FFT of the height map): 86 mm courses -> waalformaat 62 mm
+    "baksteen_geel": dict(tex="yellow_brick", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028)),
+    # stadsaudit 09-12, more facade variety: weathered old brick with grey mortar, and a multi-coloured hand-made brick
+    # (both ~89 mm courses in the scan -> 0.72 for the 62 mm Dutch waalformaat, as baksteen_donker)
+    "baksteen_oud": dict(tex="red_bricks_02", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
+                         scale=(0.72, 0.72)),
+    "baksteen_bont": dict(tex="mixed_brick_wall", disp=0.010, poro=0.85, worn_rough=0.95, dirt=(0.035, 0.032, 0.028),
+                          scale=(0.72, 0.72)),
     "klinkers_oud": dict(tex="floor_klinkers_01", disp=0.012, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020),
                         tint=(0.72, 0.58, 0.55)),   # yellow scan tinted to the grey-red of Amsterdam street klinkers
     "stucwerk":    dict(tex="white_stucco_02",    disp=0.002, poro=0.70, worn_rough=0.95, dirt=(0.045, 0.042, 0.035),
                         tint=(0.92, 0.89, 0.83)),
     # square 30 x 30 tiles (300 mm period in both directions, measured)
     "stoeptegels": dict(tex="concrete_pavement_02", disp=0.006, poro=0.70, worn_rough=0.55, dirt=(0.030, 0.028, 0.024),
-                        shuffle=(0.0, 1 / 6, 0.1602)),  # 6 x 6 tiles; no sideways shift: the hand-laid tiles
+                        shuffle=(0.0, 1 / 6, 0.1602), joint_moss=True),  # 6 x 6 tiles; no sideways shift: the hand-laid tiles
                         # in the scan are not on an exact grid, sideways shifts made joints jump 5-10 mm (v3)
     "klinkers":    dict(tex="brick_pavement_04",  disp=0.010, poro=0.75, worn_rough=0.55, dirt=(0.025, 0.024, 0.020)),
     # asphalt_02 (Rafi prefers it over the smooth asphalt_04 of v3); its one crack repeated every 3 m as parallel lines,
     # blend2 turns half of the area 90 degrees so the cracks no longer line up
     "asfalt":      dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.60, dirt=(0.040, 0.037, 0.032),
                         blend2=True),
+    # motorways (ring, Snelweg A): porous asphalt (ZOAB) is darker and even, without the city streets' cracks
+    "zoab":        dict(tex="asphalt_04",         disp=0.003, poro=0.45, worn_rough=0.70, dirt=(0.040, 0.037, 0.032)),
     "beton":       dict(tex="concrete_floor_02",  disp=0.002, poro=0.70, worn_rough=0.60, dirt=(0.030, 0.028, 0.024),
                         tint=(0.93, 0.95, 1.0)),
     # S-shaped pantiles (Hollandse pan) instead of the Mediterranean barrel tiles of v1
@@ -61,20 +70,48 @@ MATERIALS = {
     "metaal":      dict(tex="metal_plate_02",     disp=0.002, poro=0.00, worn_rough=0.30, dirt=(0.030, 0.026, 0.020),
                         paint=True, rust="rust_coarse_01", metal=True),
     "glas":        dict(glass=True, dirt=(0.20, 0.18, 0.15)),
+    # park lawns and courtyards; v2 (Wereld ronde 2): the leafy_grass scan is mostly dead leaves (mean sRGB 151,131,89)
+    # and read as sand fields from the street and the air -> Grass004 (python tools/fetch_assets.py --acg Grass004 --size 2)
+    "gras":        dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
+                        tint=(0.85, 0.90, 0.72)),
+    # flat roofs (bitumen with grit); v2: was a plain colour without texture, a flat grey from the air
+    "bitumen":     dict(tex="asphalt_02",         disp=0.003, poro=0.45, worn_rough=0.80, dirt=(0.040, 0.037, 0.032),
+                        tint=(0.38, 0.38, 0.40)),
+    # natural slate (church spire and roofs); python tools/fetch_assets.py --tex roof_slates_03
+    "leisteen":    dict(tex="roof_slates_03",     disp=0.020, poro=0.30, worn_rough=0.70, dirt=(0.030, 0.032, 0.030),
+                        tint=(0.30, 0.32, 0.37)),   # the scan is light grey (mean 0.44): real slate albedo is ~0.12, blue-grey
+    # green pasture for the polder round the city; python tools/fetch_assets.py --acg Grass004 --size 2
+    "weiland":     dict(tex="Grass004",           disp=0.010, poro=0.55, worn_rough=0.95, dirt=(0.030, 0.028, 0.020),
+                        tint=(0.80, 0.90, 0.70)),   # olive scan (khaki in low sun); v2: (0.6, 1, 0.55) read lime under the Wereld sun
+    # stad v2 edges (Poly Haven CC0, fetched with tools/fetch_assets.py --tex <id>): soil, mud, sheds, ground under grass
+    "akker":       dict(tex="farm_soil",          disp=0.020, poro=0.85, worn_rough=0.95, dirt=(0.030, 0.026, 0.020)),
+    "slib":        dict(tex="brown_mud_02",       disp=0.010, poro=0.90, worn_rough=0.60, dirt=(0.030, 0.026, 0.020)),
+    "zand":        dict(tex="coast_sand_01",      disp=0.010, poro=0.90, worn_rough=0.90, dirt=(0.030, 0.028, 0.022)),
+    "basalt":      dict(tex="cobblestone_large_01", disp=0.020, poro=0.70, worn_rough=0.80, dirt=(0.020, 0.020, 0.018),
+                        tint=(0.35, 0.35, 0.37)),   # a basalt setting (zetting) reads as dark irregular cobbles
+    "graszode":    dict(tex="sparse_grass",       disp=0.010, poro=0.60, worn_rough=0.95, dirt=(0.030, 0.028, 0.020)),
+    "planken_bruin": dict(tex="weathered_plank_siding", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_groen": dict(tex="green_rough_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_blauw": dict(tex="blue_painted_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
+    "planken_wit": dict(tex="distressed_painted_planks", disp=0.004, poro=0.80, worn_rough=0.90, dirt=(0.030, 0.027, 0.022)),
 }
 # How each material sits on the 2x2 m test plane
 ORIENT = {"baksteen": "wall", "stucwerk": "wall", "hout": "wall", "metaal": "wall", "glas": "wall",
-          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof"}
+          "stoeptegels": "floor", "klinkers": "floor", "asfalt": "floor", "beton": "floor", "dakpannen": "roof", "leisteen": "roof", "weiland": "floor", "bitumen": "floor"}
 
 # Named knob sets. A preset = material + knob values (the material graph stays the same).
 PRESETS = {
     "baksteen":       ("baksteen",    dict(wear=0.2, dirt=0.35, wet=0.0)),
     "baksteen_donker": ("baksteen_donker", dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_geel":  ("baksteen_geel", dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_oud":   ("baksteen_oud", dict(wear=0.2, dirt=0.35, wet=0.0)),
+    "baksteen_bont":  ("baksteen_bont", dict(wear=0.2, dirt=0.35, wet=0.0)),
     "klinkers_oud":   ("klinkers_oud", dict(wear=0.4, dirt=0.6, wet=0.0)),
     "stucwerk":       ("stucwerk",    dict(wear=0.1, dirt=0.35, wet=0.0)),
     "stoeptegels":    ("stoeptegels", dict(wear=0.3, dirt=0.4, wet=0.0)),
     "klinkers":       ("klinkers",    dict(wear=0.3, dirt=0.45, wet=0.0)),
     "asfalt":         ("asfalt",      dict(wear=0.3, dirt=0.3, wet=0.0)),
+    "zoab":           ("zoab",        dict(wear=0.1, dirt=0.25, wet=0.0)),
     "beton":          ("beton",       dict(wear=0.2, dirt=0.35, wet=0.0)),
     "hout_kaal":      ("hout",        dict(wear=0.3, dirt=0.3, wet=0.0, paint=0.0)),
     "hout_geverfd":   ("hout",        dict(color=(0.70, 0.68, 0.60), wear=0.35, dirt=0.3, wet=0.0, paint=1.0)),
@@ -83,6 +120,19 @@ PRESETS = {
                                            color=(0.10, 0.14, 0.12))),
     "glas":           ("glas",        dict(color=(0.93, 0.97, 0.95), wear=0.2, dirt=0.45, wet=0.0)),
     "dakpannen":      ("dakpannen",   dict(wear=0.2, dirt=0.45, wet=0.0)),
+    "gras":           ("gras",        dict(wear=0.0, dirt=0.2, wet=0.0)),
+    "leisteen":       ("leisteen",    dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "weiland":        ("weiland",     dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "bitumen":        ("bitumen",     dict(wear=0.1, dirt=0.3, wet=0.0)),
+    "zand": ("zand", dict(wear=0.0, dirt=0.0, wet=0.0)),
+    "basalt": ("basalt", dict(wear=0.2, dirt=0.5, wet=0.0)),
+    "akker": ("akker", dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "slib": ("slib", dict(wear=0.0, dirt=0.0, wet=0.0)),
+    "graszode": ("graszode", dict(wear=0.0, dirt=0.1, wet=0.0)),
+    "planken_bruin": ("planken_bruin", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_groen": ("planken_groen", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_blauw": ("planken_blauw", dict(wear=0.0, dirt=0.35, wet=0.0)),
+    "planken_wit": ("planken_wit", dict(wear=0.0, dirt=0.35, wet=0.0)),
 }
 
 # ---------------------------------------------------------------------------- node helpers
@@ -385,6 +435,33 @@ def build(name):
     else:
         poro = spec["poro"]
 
+    if spec.get("joint_moss"):
+        # 12-12 (Rafi: "kijk hoe echt onkruid en mos eruit ziet"): old Dutch pavement has moss and algae in the joints,
+        # dark green to near black, thick in patches and thin elsewhere, and grit; knob_moss 0 leaves the tile as it was
+        k_moss = knob(g, "knob_moss", 0.0)
+        pos = g.n("NewGeometry").outputs["Position"]
+        # the scan's own joints are 3-5 mm and read as clean grout; moss swells out of them 0.5-2 cm. Distance to the
+        # joint grid in UV metres: 30 cm tiles, joints at u = 0 and v = 0.297 (mod 0.3), checked in a top-down render
+        uvs = g.n("SeparateXYZ", {0: uv})
+        def jdist(c, off):
+            f = g.math("FRACT", g.math("ADD", g.math("DIVIDE", c, 0.3), off))
+            return g.math("MULTIPLY", g.math("ABSOLUTE", g.math("SUBTRACT", f, 0.5)), 0.3)
+        d = g.math("MINIMUM", jdist(uvs.outputs[0], 0.5), jdist(uvs.outputs[1], 0.5 - 0.297 / 0.3))
+        patch = g.ramp(g.noise(pos, 0.9, detail=3.0), 0.38, 0.62)  # where it is thick (metres across)
+        fine = g.ramp(g.noise(pos, 25.0, detail=5.0, rough=0.75), 0.4, 0.62)
+        amount = g.math("MULTIPLY", k_moss, g.math("ADD", 0.25, g.math("MULTIPLY", patch, 0.75)))
+        width = g.math("ADD", 0.0015, g.math("MULTIPLY", g.math("MULTIPLY", amount, fine), 0.011))   # stays in the joint
+        joint = g.ramp(g.math("DIVIDE", d, width), 1.0, 0.55)       # ragged edge from the fine noise
+        moss = g.math("MINIMUM", g.math("MULTIPLY", joint, g.math("MINIMUM", g.math("MULTIPLY", amount, 2.0), 1.0)), 1.0)
+        moss_col = g.mix(g.ramp(g.noise(pos, 4.0, detail=3.0), 0.4, 0.65), (0.03, 0.06, 0.012), (0.08, 0.14, 0.025))   # dark to fresh green
+        grime = g.math("MULTIPLY", g.ramp(g.math("DIVIDE", d, 0.006), 1.0, 0.3), g.math("MULTIPLY", k_moss, 0.7))
+        base_col = g.mix(grime, base_col, (0.06, 0.055, 0.045))     # every joint is dark with dirt, moss or not
+        base_col = g.mix(moss, base_col, moss_col)
+        rval = g.mix(moss, rval, 0.92, "FLOAT")
+        # a grey-green algae film creeps a few mm onto the tile edges where the moss is thick
+        film = g.math("MULTIPLY", g.math("MULTIPLY", g.ramp(g.math("DIVIDE", d, width), 2.2, 1.0), g.math("MULTIPLY", amount, 0.3)),
+                      g.math("SUBTRACT", 1.0, moss))
+        base_col = g.mix(film, base_col, (0.12, 0.13, 0.09))
     w = g.n("Group")
     w.node_tree = weather_group()
     for key, val in [("Color", base_col), ("Rough", rval), ("Height", hval), ("AO", ao), ("Tint", tint),

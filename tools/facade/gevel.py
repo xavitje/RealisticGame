@@ -22,6 +22,7 @@ import math
 import pathlib
 import random
 import sys
+import zlib
 
 import bmesh
 import bpy
@@ -49,9 +50,13 @@ stucco (bool: painted plaster instead of brick), frame (rgb), door (rgb), door_s
 # deep red, ochre): in the CC0 canal photos about a third of the facades is painted
 PALETTE_BRICK = [(0.78, 0.60, 0.56), (0.52, 0.36, 0.32), (0.40, 0.27, 0.25), (0.86, 0.62, 0.50), (0.62, 0.42, 0.36),
                  (0.10, 0.10, 0.105), (0.26, 0.26, 0.27), (0.45, 0.12, 0.09), (0.95, 0.78, 0.50)]
-PALETTE_FRAME = [(0.80, 0.80, 0.76)] * 6 + [(0.78, 0.73, 0.60), (0.05, 0.12, 0.08), (0.10, 0.10, 0.10)]
+PALETTE_FRAME = [(0.80, 0.80, 0.76)] * 6 + [(0.78, 0.73, 0.60), (0.05, 0.12, 0.08), (0.10, 0.10, 0.10),
+                                           # stadsaudit 09-12: cream, oxblood, grey-blue frames
+                                           (0.85, 0.80, 0.66), (0.35, 0.07, 0.05), (0.35, 0.42, 0.48)]
 PALETTE_DOOR = [(0.04, 0.12, 0.08), (0.03, 0.03, 0.03), (0.30, 0.04, 0.03), (0.10, 0.15, 0.20), (0.35, 0.22, 0.10)]
-PALETTE_STUCCO = [(0.85, 0.82, 0.74), (0.70, 0.70, 0.68), (0.82, 0.76, 0.62)]
+PALETTE_STUCCO = [(0.85, 0.82, 0.74), (0.70, 0.70, 0.68), (0.82, 0.76, 0.62),
+                  # stadsaudit 09-12: grey-green, warm yellow, pinkish beige, grey-blue plaster
+                  (0.60, 0.70, 0.58), (0.92, 0.76, 0.46), (0.88, 0.64, 0.58), (0.58, 0.66, 0.78)]
 
 
 # ---------------------------------------------------------------------------- spec
@@ -66,10 +71,10 @@ def random_spec(rng, gable=None):
     win_w = math.floor(min(rng.uniform(1.05, 1.30), (width - (bays + 1) * PIER_MIN) / bays) * 100) / 100   # floor: piers stay >= PIER_MIN
     return dict(width=width, floors=floors, gable=g, bays=bays, win_w=win_w,
                 bars=rng.choice(("geen", "2x2", "2x2", "3x3", "6x6")),
-                brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.30 if g == "lijst" else 0.10)),
+                brick=rng.choice(PALETTE_BRICK), stucco=(rng.random() < (0.40 if g == "lijst" else 0.15)),
                 frame=rng.choice(PALETTE_FRAME), door=rng.choice(PALETTE_DOOR), door_side=rng.randint(0, 1),
                 steps=rng.randint(2, 4), seed=rng.randint(0, 10 ** 6), stucco_col=rng.choice(PALETTE_STUCCO),
-                brick_tex=rng.choice(("baksteen",) * 3 + ("baksteen_donker",) * 2), age=rng.uniform(0.35, 0.9),
+                brick_tex=rng.choice(("baksteen",) * 3 + ("baksteen_donker",) * 2 + ("baksteen_oud", "baksteen_bont")), age=rng.uniform(0.35, 0.9),
                 dirt=rng.uniform(0.25, 0.7), wear=rng.uniform(0.1, 0.45),
                 shop=(bays >= 2 and rng.random() < 0.3), dormer=(g == "lijst" and rng.random() < 0.65),
                 chimney=rng.random() < 0.8)
@@ -186,7 +191,9 @@ def materials():
                                                        ("glass", "Gevel_glass"), ("room", "Gevel_room"),
                                                        ("roof", "Gevel_roof"), ("far", "Gevel_window_far"),
                                                        ("iron", "Gevel_iron"), ("curtain", "Gevel_curtain"),
-                                                       ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"))}
+                                                       ("roof_dark", "Gevel_roof_dark"), ("brass", "Gevel_brass"),
+                                                       ("shopglass", "Gevel_shopglass"),
+                                                       ("winglass", "Gevel_winglass"))}
     glass = bs.shadow_transparent(bs.lib("glas", "Gevel_glass", dirt=0.3, wear=0.35))
     wavy_glass(glass)
     roof = bs.lib("dakpannen", "Gevel_roof", dirt=0.5, wear=0.3)
@@ -199,6 +206,14 @@ def materials():
              iron=bs.simple("Gevel_iron", (0.03, 0.03, 0.03), 0.5, metallic=0.6),
              brass=bs.simple("Gevel_brass", (0.62, 0.46, 0.20), 0.3, metallic=1.0, noise=0.2, scale=40.0),
              far=window_far_material())
+    # 10-12: shop windows get their own copy: in Unreal they go to see-through M_GlassClear (export_ue.material_info),
+    # house windows stay on the opaque dark M_Glass, else the display behind the pane is never seen
+    m["shopglass"] = glass.copy()
+    m["shopglass"].name = "Gevel_shopglass"
+    # 10-12: house windows get their own copy too: in Unreal M_Interior (a fake room behind the pane, interior mapping);
+    # its UV is set per window opening by pane(win=...), see window_uv
+    m["winglass"] = glass.copy()
+    m["winglass"].name = "Gevel_winglass"
     return m
 
 
@@ -312,12 +327,29 @@ def frame_ring(name, ox, x0, z0, x1, z1, y0, y1, w, mat, coll, bevel=0.003):
             bs.slab(f"{name}_r", (ox + x1 - w, y0, z0 + w), (ox + x1, y1, z1 - w), mat, grain=2, bevel=bevel, coll=coll)]
 
 
-def pane(name, ox, x0, z0, x1, z1, y, mat, coll):
+def window_uv(x0, z0, x1, z1, name):
+    """Interior-mapping key of one window opening (for pane(win=...)): the room number (0..15, the U integer) and the
+    height/width ratio in quarters (0..15, the V integer); the fraction is the 0-1 position in the opening. Integers
+    stay below 16 so the fraction keeps ~8 mm on Unreal's 16-bit UVs. The room comes from a hash of the window's name,
+    not from the tile rng, so the rest of the facade stays as it was."""
+    return x0, z0, x1, z1, zlib.crc32(name.encode()) % 16, min(15, max(1, round(4 * (z1 - z0) / max(x1 - x0, 0.1))))
+
+
+def pane(name, ox, x0, z0, x1, z1, y, mat, coll, win=None):
     bm = bmesh.new()
     v = [bm.verts.new((ox + x, y, z)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
     f = bm.faces.new(v)
     uvl = bm.loops.layers.uv.new("UVMap")
-    for lp, uv in zip(f.loops, ((0, 0), (2, 0), (2, 2), (0, 2))):
+    if win:        # one 0-1 frame over the whole window opening, room and aspect in the integer parts (window_uv)
+        wx0, wz0, wx1, wz1, room, asp = win
+        uvs = [(room + (x - wx0) / (wx1 - wx0), asp + (z - wz0) / (wz1 - wz0)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+        # stap 20 (Rafi: wide panes showed a giant room): the opening's real size in metres, for M_Interior (UV 1)
+        szl = bm.loops.layers.uv.new("Size")
+        for lp in f.loops:
+            lp[szl].uv = (wx1 - wx0, wz1 - wz0)
+    else:
+        uvs = ((0, 0), (2, 0), (2, 2), (0, 2))
+    for lp, uv in zip(f.loops, uvs):
         lp[uvl].uv = uv
     return bs.mesh_obj(name, bm, mat, coll)
 
@@ -354,8 +386,9 @@ def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
     out += [bs.slab(f"{name}_sill", (ox + x0 - 0.06, -0.05, z0 - 0.09), (ox + x1 + 0.06, yf0 + 0.02, z0),
                     mats["blue"], bevel=0.004, coll=coll)]
     out += frame_ring(f"{name}_kozijn", ox, x0, z0, x1, z1, yf0, yf1, 0.08, frame_m, coll)
+    win = window_uv(x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, name)
     if lod > 0:
-        out.append(pane(f"{name}_glass", ox, x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.14, mats["glass"], coll))
+        out.append(pane(f"{name}_glass", ox, x0 + 0.08, z0 + 0.08, x1 - 0.08, z1 - 0.08, 0.14, mats["winglass"], coll, win))
         return out
     cols, rows = BARS[s["bars"]]
     zm = (z0 + z1) / 2 + rng.uniform(-0.04, 0.04) * 0  # meeting rail
@@ -365,7 +398,7 @@ def sash_window(name, ox, x0, z0, x1, z1, s, frame_m, mats, coll, rng, lod):
         sx0, sx1 = x0 + 0.08, x1 - 0.08
         out += frame_ring(f"{name}_sash{k}", ox, sx0, a, sx1, b, y, y + 0.045, 0.055, frame_m, coll, bevel=0.002)
         gx0, gx1, gz0, gz1 = sx0 + 0.055, sx1 - 0.055, a + 0.055, b - 0.055
-        out.append(pane(f"{name}_glass{k}", ox, gx0, gz0, gx1, gz1, y + 0.022, mats["glass"], coll))
+        out.append(pane(f"{name}_glass{k}", ox, gx0, gz0, gx1, gz1, y + 0.022, mats["winglass"], coll, win))
         for c in range(1, cols):
             xc = gx0 + (gx1 - gx0) * c / cols
             out.append(bs.slab(f"{name}_barv{k}{c}", (ox + xc - 0.011, y + 0.008, gz0), (ox + xc + 0.011, y + 0.036, gz1),
@@ -446,7 +479,10 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
     tx0, tx1, tz0, tz1 = x0 + 0.09, x1 - 0.09, zt + 0.05, z1 - 0.09
     out.append(pane(f"{name}_transom", ox, tx0, tz0, tx1, tz1, 0.15, mats["glass"], coll))
     if tr == "roeden":
-        out += glazed(f"{name}_tr", ox, tx0, tz0, tx1, tz1, rng.choice((3, 4, 5)), 1, frame_m, mats, coll)[2:]
+        bars = glazed(f"{name}_tr", ox, tx0, tz0, tx1, tz1, rng.choice((3, 4, 5)), 1, frame_m, mats, coll)
+        for o in bars[:2]:      # the transom pane above already glazes it: drop room+glass, else they stay unplaced at 0,0
+            bpy.data.objects.remove(o, do_unlink=True)
+        out += bars[2:]
     elif tr == "waaier" and lod < 2:                   # fan light: bars radiating from the middle of the sill
         cx, n = (tx0 + tx1) / 2, 7
         for k in range(1, n):
@@ -497,7 +533,7 @@ def front_door(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lo
             out += room_box(f"{name}_room", ox, tx0, tz0, tx1, tz1, mats, coll, rng, 1)
     # stoop: steps up to the door sill
     n = s["steps"]
-    rise = z0 / n
+    rise = z0 / n if n else 0.0                         # steps 0: door at street level, no stoop
     for k in range(n):    # old stoop: every tread a little sunken/tilted and shifted, edges chipped (bevel), worn
         # (niveau 7: the lowest tread reaches 0.25 m into the ground, so it never floats over a sloping street)
         tilt = Matrix.Rotation(math.radians(rng.uniform(-0.8, 0.8)), 3, "X") @ Matrix.Rotation(
@@ -609,6 +645,8 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
     else:
         kind = s.get("brick_tex", "baksteen")
         tint = s["brick"] if kind == "baksteen" else tuple(min(1.0, c * 1.35) for c in s["brick"])
+        if kind in ("baksteen_oud", "baksteen_bont"):    # these scans carry their own colours: as-is, a touch lighter/darker
+            tint = (rng.uniform(0.85, 1.0),) * 3
         wall_m = bs.lib(kind, f"Brick_{tag}", color=tint, dirt=s.get("dirt", 0.35), wear=s.get("wear", 0.2))
     fc = tuple(c * f for c, f in zip(s["frame"], (1.0, rng.uniform(0.95, 1.0), rng.uniform(0.86, 0.98))))
     frame_m = bs.lib("hout_geverfd", f"Frame_{tag}", color=fc, wear=0.5, dirt=0.4, paint=1.0)
@@ -627,8 +665,10 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
             zd = PLINTH
             for i, x in enumerate(xs):
                 is_door = (i == 0 and s["door_side"] == 0) or (i == b - 1 and s["door_side"] == 1)
+                if s.get("portiek"):      # stad stap 3: 1930s portiek flat, the shared entrance in the middle bay
+                    is_door = i == b // 2
                 if is_door:
-                    dw = min(1.15, ww + 0.1)
+                    dw = min(1.6 if s.get("portiek") else 1.15, ww + 0.1)
                     cx = x + ww / 2
                     openings.append(("door", cx - dw / 2, zd, cx + dw / 2, zd + 2.95))
                 else:
@@ -643,15 +683,25 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
     openings = [o for o in openings if o[0] != "row"]
     if s.get("shop"):     # winkelpui: the ground-floor windows become one glazed front
         gw = [o for o in openings if o[0] == "win" and o[2] < 2.0]
-        if gw:
+        if gw and s.get("shop_type"):   # stadsaudit 09-12: a real winkelpui, glass from ~0.4 m above the pavement,
+            openings = [o for o in openings if o not in gw]          # wall to wall beside the house door
+            a, c = 0.35, W - 0.35
+            for d in (o for o in openings if o[0] == "door"):
+                a, c = (d[3] + 0.40, c) if d[1] < W / 2 else (a, d[1] - 0.40)
+            openings.append(("shop", a, 0.52, c, floors[0] - 0.40))
+        elif gw:
             openings = [o for o in openings if o not in gw]
             openings.append(("shop", min(o[1] for o in gw), PLINTH + 0.45, max(o[3] for o in gw), floors[0] - 0.50))
+    if s.get("warehouse"):    # stad stap 3, pakhuis: loading doors (luiken) up the middle bay instead of windows
+        mid = xs[b // 2]
+        openings = [("hatch",) + tuple(o[1:]) if o[0] == "win" and abs(o[1] - mid) < 1e-6 and o[2] > 2.0 else o
+                    for o in openings]
     # hand-built: nothing is exactly in line (+-12 mm sideways, +-15 mm in height, per opening)
     openings = [(k, a + d, z0_ + e, c + d, z1_ + e) for (k, a, z0_, c, z1_), d, e in
                 ((o, rng.uniform(-0.012, 0.012), rng.uniform(-0.015, 0.015)) for o in openings)]
     # basement windows (souterrain) in the plinth, half height, under the ground-floor windows
     for (k, a, z0_, c, z1_) in list(openings):
-        if k == "win" and z0_ < 2.0:
+        if k == "win" and z0_ < 2.0 and not s.get("portiek"):      # 1930s flats have no souterrain
             openings.append(("cellar", a + 0.1, 0.12, c - 0.1, 0.48))
 
     # gable
@@ -719,9 +769,12 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
                 sub.subdivision_type, sub.use_adaptive_subdivision = "SIMPLE", True
                 sub.adaptive_pixel_size = 2.0
     # plinth of blue stone across the front (stops at the door)
-    out.append(bs.slab(f"Plinth_{tag}", (ox, -0.03, 0.0), (ox + W, 0.02, PLINTH - 0.05), mats["blue"], coll=coll)
-               if lod == 2 else bs.slab(f"Plinth_{tag}", (ox, -0.03, PLINTH - 0.08), (ox + W, 0.0, PLINTH), mats["blue"],
-                                       bevel=0.004, coll=coll))
+    low = [o for o in openings if o[0] == "shop" and o[2] < PLINTH]     # a low winkelpui breaks the plinth
+    for k, (pa, pc) in enumerate([(0.0, low[0][1]), (low[0][3], W)] if low else [(0.0, W)]):
+        out.append(bs.slab(f"Plinth_{tag}{'_' * k}", (ox + pa, -0.03, 0.0), (ox + pc, 0.02, PLINTH - 0.05), mats["blue"],
+                           coll=coll)
+                   if lod == 2 else bs.slab(f"Plinth_{tag}{'_' * k}", (ox + pa, -0.03, PLINTH - 0.08), (ox + pc, 0.0, PLINTH),
+                                            mats["blue"], bevel=0.004, coll=coll))
 
     # side walls and body behind the facade (seen above lower neighbours) and the roof
     # (niveau 6: body=False, the real building volume and roof come from 3DBAG)
@@ -738,7 +791,17 @@ def build(s, x0=0.0, lod=0, mats=None, coll=None):
         # cornice houses mostly have dark (glazed or weathered) tiles; gable houses keep the red pantiles
         if has_body:
             out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb + 0.42, 3.2, mats["roof_dark"], coll, along="x", y0=0.3))
-        out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
+        if s.get("portiek"):
+            # 1930s: no wooden cornice but a brick parapet with a concrete coping, and concrete bands at every floor
+            out.append(bs.slab(f"Coping_{tag}", (ox - 0.03, -0.05, Hb + 0.42), (ox + W + 0.03, WALL + 0.02, Hb + 0.50),
+                               mats["stone"], bevel=0.005, coll=coll))
+            zf = 0.0
+            for h in floors[:-1]:
+                zf += h
+                out.append(bs.slab(f"Band_{tag}_{zf:.1f}", (ox, -0.035, zf - 0.12), (ox + W, 0.0, zf + 0.02),
+                                   mats["stone"], coll=coll))
+        else:
+            out += cornice(f"Cornice_{tag}", ox, W, Hb, frame_m, coll, lod)
     elif has_body:
         out.append(saddle_roof(f"Roof_{tag}", ox, W, Hb, ridge, mats["roof"], coll))
     elif s.get("plug"):
@@ -864,7 +927,7 @@ def weather_facade(objs, wall_m, rng):
     skip = ("Gevel_glass", "Gevel_window_far", "Gevel_room", "Gevel_curtain")
     mats = {sl.material for o in objs if o.type in ("MESH", "CURVE") for sl in o.material_slots if sl.material}
     for m in mats:
-        if m.name.startswith(skip) or m.get("glass") or "AGE" in m.node_tree.nodes:
+        if m.name.startswith(skip) or m.get("glass") or m.get("noage") or "AGE" in m.node_tree.nodes:
             continue
         age.wrap_material(m)
         a = getattr(weather_facade, "age", 0.55)
@@ -994,34 +1057,79 @@ def dormer(name, ox, xc, Hz, frame_m, roof_m, mats, coll, rng, lod):
     # window in the front: cut by putting the frame + glass + dark room on top of the front board (it is wood anyway)
     wx0, wx1, wz0, wz1 = xc - w / 2 + 0.15, xc + w / 2 - 0.15, zr + 0.15, zr + h - 0.15
     out += frame_ring(name + "_kozijn", ox, wx0, wz0, wx1, wz1, yd - 0.03, yd + 0.01, 0.07, frame_m, coll)
-    out.append(pane(name + "_glass", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.012, mats["glass"], coll))
+    out.append(pane(name + "_glass", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.012, mats["winglass"], coll,
+                    window_uv(wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, name)))
     out.append(pane(name + "_room", ox, wx0 + 0.07, wz0 + 0.07, wx1 - 0.07, wz1 - 0.07, yd - 0.006, mats["room"], coll))
     return out
 
 
 def shopfront(name, ox, x0, z0, x1, z1, s, frame_m, door_m, mats, coll, rng, lod):
-    """Winkelpui: a wide glazed front on the ground floor, wooden stallriser below, fascia board above, mullions."""
+    """Winkelpui: a wide glazed front on the ground floor, wooden stallriser below, fascia board above, mullions.
+    A typed shop (s["shop_type"], winkels.py) also gets its own glazed door in a recessed portiek at the far end."""
     out = frame_ring(name + "_kozijn", ox, x0, z0, x1, z1, 0.08, 0.20, 0.10, frame_m, coll)
-    n = max(2, round((x1 - x0) / 1.1))
-    for k in range(1, n):
-        xm = x0 + (x1 - x0) * k / n
-        out.append(bs.slab(f"{name}_mul{k}", (ox + xm - 0.04, 0.08, z0 + 0.1), (ox + xm + 0.04, 0.2, z1 - 0.1), frame_m,
-                           grain=2, bevel=0.003, coll=coll))
     zt = z1 - 0.55       # transom bar with small upper lights
+    dx = None            # the shop door's span (local x), away from the house door
+    if s.get("shop_type") and x1 - x0 > 2.2:
+        dx = (x1 - 1.15, x1 - 0.1) if s.get("door_side", 0) == 0 else (x0 + 0.1, x0 + 1.15)
+    spans = [(x0, x1)] if not dx else [(x0, dx[0]), (dx[1], x1)]
+    shop_glass = mats["shopglass"] if s.get("shop_type") else mats["glass"]
+    spans = [(a, c) for a, c in spans if c - a > 0.05]
+    for si, (a, c) in enumerate(spans):
+        n = max(1, round((c - a) / 1.1))
+        for k in range(1, n):
+            xm = a + (c - a) * k / n
+            out.append(bs.slab(f"{name}_mul{si}{k}", (ox + xm - 0.04, 0.08, z0 + 0.1), (ox + xm + 0.04, 0.2, zt), frame_m,
+                               grain=2, bevel=0.003, coll=coll))
+        out.append(pane(f"{name}_glass{si}", ox, max(a, x0 + 0.1), z0 + 0.1, min(c, x1 - 0.1), zt, 0.14, shop_glass, coll))
+    nu = max(2, round((x1 - x0) / 1.1))
+    for k in range(1, nu):      # upper lights over the whole width
+        xm = x0 + (x1 - x0) * k / nu
+        out.append(bs.slab(f"{name}_umul{k}", (ox + xm - 0.03, 0.08, zt), (ox + xm + 0.03, 0.2, z1 - 0.1), frame_m,
+                           grain=2, bevel=0.003, coll=coll))
+    out.append(pane(name + "_glassup", ox, x0 + 0.1, zt, x1 - 0.1, z1 - 0.1, 0.14, shop_glass, coll))
     out.append(bs.slab(name + "_transom", (ox + x0 + 0.1, 0.08, zt - 0.04), (ox + x1 - 0.1, 0.2, zt + 0.04), frame_m,
                        grain=0, bevel=0.003, coll=coll))
-    out.append(pane(name + "_glass", ox, x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, 0.14, mats["glass"], coll))
     # shop interior: lighter than a living room (white walls, shelves catch the light)
     room = mats.get("shop") or bs.simple("Gevel_shop", (0.25, 0.22, 0.18), 0.8, noise=0.5, scale=3.0)
     mats["shop"] = room
     out.append(pane(name + "_room", ox, x0, z0, x1, z1, WALL + 2.0, room, coll))
-    if lod == 0:
+    if lod == 0 and not s.get("shop_type"):
         for k in range(3):   # shelves / goods silhouettes in the window
             zz = z0 + 0.5 + k * 0.55
             out.append(bs.slab(f"{name}_shelf{k}", (ox + x0 + 0.2, WALL + 0.6, zz), (ox + x1 - 0.2, WALL + 0.9, zz + 0.03),
                                door_m, coll=coll))
-    # stallriser (wooden panel under the glass) and fascia
-    out.append(bs.slab(name + "_riser", (ox + x0, 0.02, PLINTH), (ox + x1, 0.12, z0), frame_m, bevel=0.004, coll=coll))
+    # stallriser (wooden panel under the glass, down to the pavement under a low pui) and fascia
+    rb = 0.0 if z0 < PLINTH else PLINTH
+    for si, (a, c) in enumerate(spans):
+        out.append(bs.slab(f"{name}_riser{si}", (ox + a, 0.02, rb), (ox + c, 0.12, z0 + 0.1), frame_m, bevel=0.004, coll=coll))
     out.append(bs.slab(name + "_fascia", (ox + x0 - 0.1, -0.06, z1), (ox + x1 + 0.1, 0.02, z1 + 0.42), door_m, bevel=0.006,
                        coll=coll))
+    if dx:
+        out += shop_door(name + "_deur", ox, dx[0], dx[1], zt, frame_m, mats, coll)
+    if s.get("shop_type") and lod == 0:   # stadsaudit 09-12: the shop's own lettering, signs, display, pavement stuff
+        import winkels
+        disp = spans[0] if not dx or s.get("door_side", 0) == 0 else spans[-1]
+        out += winkels.dress(s["shop_type"], name, ox, x0, z0, x1, z1, s, mats, coll, rng, disp=disp)
+    return out
+
+
+def shop_door(name, ox, a, c, zt, frame_m, mats, coll, R=0.85, step=0.12):
+    """Recessed shop entrance (portiek): glass cheeks, a blue-stone floor at the pavement, a glazed door with a push bar."""
+    steel = mats.get("steel") or bs.simple("Gevel_steel", (0.6, 0.6, 0.6), 0.25, metallic=1.0)
+    mats["steel"] = steel
+    out = [bs.slab(name + "_vloer", (ox + a, -0.02, 0.0), (ox + c, R + 0.05, step), mats["blue"], bevel=0.004, coll=coll),
+           bs.slab(name + "_plafond", (ox + a, 0.14, zt - 0.06), (ox + c, R, zt), frame_m, coll=coll)]
+    for k, x in enumerate((a, c)):          # glass cheeks: the display windows turn the corner into the portiek
+        x += 0.02 if k == 0 else -0.02
+        out.append(bs.slab(f"{name}_wang{k}", (ox + x - 0.004, 0.14, step), (ox + x + 0.004, R, zt), mats["glass"], coll=coll))
+        out.append(bs.slab(f"{name}_post{k}", (ox + x - 0.04, 0.08, step), (ox + x + 0.04, 0.2, zt), frame_m, grain=2,
+                           bevel=0.003, coll=coll))
+    out += frame_ring(name + "_kozijn", ox, a + 0.02, step, c - 0.02, zt - 0.06, R, R + 0.08, 0.06, frame_m, coll)
+    da, dc = a + 0.08, c - 0.08
+    out += frame_ring(name + "_blad", ox, da, step + 0.01, dc, zt - 0.13, R + 0.01, R + 0.06, 0.09, frame_m, coll)
+    out.append(pane(name + "_glas", ox, da + 0.09, step + 0.3, dc - 0.09, zt - 0.22, R + 0.035, mats["glass"], coll))
+    out.append(bs.slab(name + "_onder", (ox + da + 0.09, R + 0.015, step + 0.1), (ox + dc - 0.09, R + 0.055, step + 0.3),
+                       frame_m, coll=coll))
+    out.append(bs.slab(name + "_greep", (ox + dc - 0.18, R - 0.05, step + 0.75), (ox + dc - 0.15, R - 0.02, step + 1.35),
+                       steel, bevel=0.008, coll=coll))
     return out
