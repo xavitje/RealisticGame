@@ -1,7 +1,7 @@
 """The nine Drissi Works cars in the running game (after rit.py of the brandless cars, 29-12). Changes nothing in the project; closes the game with quit
 and puts Rafi's GameUserSettings.ini back (a -game run in a window overwrites the resolution).
   python tools/unreal/drissi_rit.py <out folder> [kies] [plek] [rijden] [nacht] [park]      LAB_CARS=x1,rossa: only those
-kies: the candidate places from above; plek: photos of the parking places of Saved/drissi_plekken.json; rijden: each car on a straight road (0-50, 0-100, top after 10 s, brake, turn, height, photo); nacht: photos with the lamps on;
+kies: the candidate places from above; plek: photos of the parking places of assets/life/drissi_plekken.json; rijden: each car on a straight road (0-50, 0-100, top after 10 s, brake, turn, height, photo); nacht: photos with the lamps on;
 park: gets into each car that stands parked there, photo, and drives out of the bay over the kerbs. Results: <out>/rit.json."""
 import ctypes
 import json
@@ -222,7 +222,7 @@ def parked(m):
 
 PLACES = {}
 if {"plek", "park"} & set(STEPS):
-    PLACES = {c: v for c, v in json.loads((P / "Saved" / "drissi_plekken.json").read_text())["auto"].items() if c in CARS}
+    PLACES = {c: v for c, v in json.loads((ROOT / "assets/life/drissi_plekken.json").read_text()).items() if c in CARS}
 res = json.loads((S / "rit.json").read_text()) if (S / "rit.json").exists() else {}
 try:
     ok = run(["stat none"], 1500)
