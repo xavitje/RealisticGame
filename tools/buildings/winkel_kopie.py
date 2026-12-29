@@ -34,6 +34,8 @@ def main(src, dst):
     w = d["winkel"]
     for k in ("kassier", "kassa", "klant", "midden", "deur"):
         w[k] = at(w[k])
+    for t in w.get("meer_kassas", []):
+        t.update({k: at(t[k]) for k in ("kassier", "kassa", "klant")})
     w["kassier_yaw"] += yaw
     w["eten"] = [[at(q), n] for q, n in w.get("eten", [])]
     # the shop stands inside its new plot, its door on the front line

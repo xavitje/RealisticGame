@@ -31,12 +31,15 @@ REMOVE = [k for k in os.environ.get("LAB_REMOVE", "").split(",") if k]     # lab
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
-def shop(w, props, yaw):
-    """The game's side of a shop (ALabShop, LabShop.h): "winkel" of the building's json plus the shelves with food on them."""
+def shop(w, props, yaw, nr=""):
+    """The game's side of a shop (ALabShop, LabShop.h): "winkel" of the building's json plus the shelves with food on them.
+    A second checkout is a shop of its own without shelves (ALabShop::SameShop: same middle)."""
+    for i, t in enumerate(w.get("meer_kassas", [])):
+        shop({**w, **t, "meer_kassas": [], "eten": []}, [], yaw, f"_kassa{i + 2}")
     a = eas.spawn_actor_from_class(unreal.LabShop, bwc.bl.ue(w["midden"]) - unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, -yaw))
     # city y north is Unreal -Y: the building's front (local -y) is the actor's +Y, so turn it: ALabShop's front is its -Y
     a.set_actor_rotation(unreal.Rotator(0, 0, 180.0 - yaw), False)
-    a.set_actor_label(f"{NAME.capitalize()}_winkel")
+    a.set_actor_label(f"{NAME.capitalize()}_winkel{nr}")
     a.tags = [TAG]
     a.set_editor_property("is_spatially_loaded", False)
     for k, v in dict(size=unreal.Vector2D(w["maat"][0] * 100, w["maat"][1] * 100), name_en=w["naam"][0], name_nl=w["naam"][1], body=w["lichaam"],
