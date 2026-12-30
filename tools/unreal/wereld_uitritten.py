@@ -41,11 +41,6 @@ def main():
         sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         unreal.EditorAssetLibrary.save_loaded_asset(sm, False)
         meshes.append(sm)
-    if not KEYS or "uitrit_snelweg" in KEYS:          # all asphalt left in this mesh is motorway (30-12): the polder's, no colour seam
-        sm = unreal.load_asset("/Game/Stad2Tegels/Meshes/SM_tile_8_-10")
-        i = [str(m.material_slot_name) for m in sm.static_materials].index("Real_asphalt")
-        sm.set_material(i, unreal.load_asset(MI + "P_asfalt"))
-        unreal.EditorAssetLibrary.save_loaded_asset(sm, False)
     gone = [a for a in eas.get_all_level_actors() if a.actor_has_tag(TAG) and (not KEYS or a.get_actor_label() in KEYS)]
     pkgs = [a.get_package() for a in gone]
     for a in gone:
