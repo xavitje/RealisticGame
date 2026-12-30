@@ -67,3 +67,18 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - `weg_check.py`: 19.990 palen, bomen en borden in het plan, 0 op de weg.
 - Foto's `eind_*`: zes hoeken vanaf de straat, vier woonstraten dag en nacht. Geen losse vlakken, geen zwarte schaduw.
 - Ritten: snelweg heen en terug, bocht_zuid, nieuwbouw en polder komen aan zonder hobbel. tuinstad_noord loopt vast bij (632,627), zoals op 28-12: bocht van 130 graden, de testbestuurder rijdt rechtdoor, de weg is vrij.
+
+## 30-12, avond: fietsen, los spul en de parkeergarage
+- Fietsen: 6.088 geteld, 230 met een wiel meer dan 15 cm op rijbaan of fietspad. 204 naar de stoep langs de band (`fiets_plan.py`, `wereld_fiets_stoep.py`), 24 pasten nergens en zijn weg, 2 hoorden bij een rek. In 182 tegels delen de banden het materiaal van de putroosters (AK_rooster): een telling op Prop_rubber mist die fietsen.
+- Rekken met fietsen verschoven in -6_5, -1_6 en -5_-3; het rek in -8_4 had nergens plek (`rek_plan.py`). Kast in -9_2 verschoven.
+- De "vuilniszakken" uit de eerste lijst waren zwarte fietsonderdelen: AK_vuilniszak wordt gedeeld.
+- Trammasten op zijstraten (5 paar) langs de lijn verschoven met hun dwarsdraad; 6 masten op het fietspad van de Utrechtseweg opzij, dwarsdraad meegerekt (`mast_plan.py`).
+- Parkeergarage: kolommen 12 cm de vloer en het plafond in. `import_basis` schrijft ook de gedeelde materialen in /Game/Stad/Materials opnieuw: daarna uit de reservekopie teruggezet.
+- Licht in de garage: afstandsveld uit, lampen 2500 lm, belichting EV 4 tot 10 (was 6000 lm en vast 7,5; terug met LAB_GARAGE=terug). Lampen en belichting in het spel veranderen heeft geen zin: LabHeist zet ze elke tik terug zolang het label lab_own_parkeergarage erop zit.
+- Terug: D:/RG_backup/hoeken_3012/v3 (props, garage, actors).
+- Dubbele modellen: 71 gevonden, alle exact gelijk; 56 decoratie weg (een blijft), 15 pompen, palen en lantaarns alleen op de lijst (`dubbele_modellen_3012.md`, `wereld_dubbel.py`).
+- Rek in -8_4 is weg met zijn fietsen.
+- Foto's: `fotos_3012/rekken_en_masten.jpg`, `fotos_3012/garage_eindstand.jpg`.
+- Eindritten (fps gemiddeld / laagste 1%): garage in 91/43, garage uit 81/43, nieuwbouw 83/27, snelweg uit 90/34, bocht zuid 87/17. Alles aangekomen, geen hobbels en geen botsingen. Slagboom gaat open en dicht.
+- `rij_route.py` wil de ritten met komma's. Rijd garage_uit los: na garage_in staat de vorige taxi op de startplek.
+- Start een nieuwe editor pas als de vorige helemaal weg is, anders mislukt het opslaan van een mesh.
