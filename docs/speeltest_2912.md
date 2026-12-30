@@ -57,3 +57,13 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - Geplaatst: snelwegnaad, 5 grondtegels (8_-10, 4_4, 4_6, 4_3, 5_5), schaduwinstelling uit op 2_5, 3_5, 5_5. `snelweg_wegdek`: 40 vlakken van 0 naar 2 cm.
 - Ritten over x = 900 en y = -1000: beide richtingen aangekomen, geen hobbel, niets geraakt, gemiddeld 96 fps, laagste 1% 54 tot 59.
 - Foto's: `docs/fotos_3012/proef_*.jpg`. Eén gat in de kantlijn boven op de helling: de lijnstukken van 4 m doken onder de bolling. Nu stukken van 1 m (`uitritten.py`), wordt met de laatste ronde opnieuw geplaatst.
+
+## 30-12, middag: hele stad
+
+- 284 grondtegels in 5 porties geimporteerd (zonder kaart, `wereld_grond3` LAB_STAP=mesh en `wereld_gazon_hoek`), geen onverwacht gesneden vlakken.
+- Weghaallijst 9.997 vlakken: 9.368 vandaag weg, 208 waren al weg (-14_-5, -14_-4), 421 niet gevonden, vooral bij de oude binnenstad (3_-4, 3_-3, 3_-2, 3_3, 4_-3, 4_-2). Natelling in de tegels zelf (`LAB_TEL=1`): boven de grond nog 25 vlakjes in 17 tegels. In het FBX-bestand zijn er 18 terug te vinden: allemaal staande randjes van 5 cm hoog (3 cm boven de grond) zonder bovenvlak.
+- Schaduwinstelling uit op 416 huizentegels (de overige 37 van de lijst staan niet in de Wereld). Oude waarden: `assets/street/stad2/schaduw_oud.json`, terug met LAB_SCHADUW=terug.
+- Kantlijn op de helling opnieuw geplaatst: het gat is weg (`eind_snelweg.jpg`).
+- `weg_check.py`: 19.990 palen, bomen en borden in het plan, 0 op de weg.
+- Foto's `eind_*`: zes hoeken vanaf de straat, vier woonstraten dag en nacht. Geen losse vlakken, geen zwarte schaduw.
+- Ritten: snelweg heen en terug, bocht_zuid, nieuwbouw en polder komen aan zonder hobbel. tuinstad_noord loopt vast bij (632,627), zoals op 28-12: bocht van 130 graden, de testbestuurder rijdt rechtdoor, de weg is vrij.
