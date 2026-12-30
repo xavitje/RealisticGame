@@ -205,8 +205,8 @@ def desk(b, m, pr, x, y0, nr, lit=True):
     b.box("Ck_wallbump", (xb, y0 + 0.36, 0.70), (xb + 0.016, yb, 0.76), m.black, bevel=0.006)
     b.box("Ck_mat", (x + 0.36, y0 + 0.50, 0.02), (xb - 0.09, y0 + 1.96, 0.030), m.black, bevel=0.004)
     b.box("Ck_door", (xb - 0.085, y0 + 0.38, 0.12), (xb - 0.060, y0 + 1.36, 0.90), m.panel, bevel=0.004)
-    pr.put("kassa_scherm", x + 0.53, y0 + 2.27, 0.755, 0.0, 0.42)
-    pr.put("kassa_printer", x + 0.755, y0 + 2.20, 0.755, 0.0, 0.17)
+    pr.put("kassa_scherm", x + 0.505, y0 + 2.27, 0.755, 0.0, 0.42)
+    pr.put("kassa_printer", x + 0.765, y0 + 2.20, 0.755, 0.0, 0.17)
     pr.put("kassa_scanner", x + 0.23, y0 + 1.80, SCAN, 90.0, 0.17)
     # customer display on the packing end, lane number on its post
     px = x + 0.29
