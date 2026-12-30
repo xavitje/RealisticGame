@@ -161,6 +161,7 @@ private:
 	FRotator LookWas = FRotator::ZeroRotator;      // the view as we left it: anything else is the mouse
 	float LookIdle = 1.f;         // s since the driver last moved the mouse
 	float StillFor = 0.f;         // s without a driver and without moving
+	FVector StillAt = FVector::ZeroVector;      // where it stood when StillFor began
 	float Spin = 0.f, SteerNow = 0.f;
 	TArray<float> LastCompress;
 	void OnThrottle(const struct FInputActionValue& V);

@@ -3,6 +3,7 @@
 In a running game (-game, window in front, r.VSync 0, t.MaxFPS 0): py D:/RealisticGame/tools/unreal/fps_winkel.py
 Wait until the shop is loaded (a minute on the same spot) first; do not move while it runs (about 45 s).
 Prints "[fps] <what is off>: <fps> (<ms>, worst <ms>)"; everything is put back after each step.
+Known (30-12): the cashiers are bald after a run until you leave the shop and come back; cause not found, only seen after this script.
 """
 import unreal
 

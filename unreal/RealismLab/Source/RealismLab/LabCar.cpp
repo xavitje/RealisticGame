@@ -843,9 +843,12 @@ void ALabCar::Tick(float Dt)
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * SteerMax, Dt, 6.f);
 	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed / WheelRadius) * Dt, 360.f);
 	// parked: an empty car that stood still for half a second sleeps, else it creeps down the slightest slope (a hit wakes it)
+	// on its springs it shakes on the spot at 6-9 cm/s and 6-8 deg/s (30-12), so what counts is that it stays within 2 cm
 	const bool bStill = !Driver && AutoWay.Num() == 0 && Algo::CountIf(LastCompress, [](float C) { return C > 0.f; }) >= 3      // one wheel may hang over a kerb
-		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 25.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 4.f;
+		&& FVector::DistSquared(Body->GetComponentLocation(), StillAt) < 4.f
+		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 400.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 225.f;
 	StillFor = bStill ? StillFor + Dt : 0.f;
+	StillAt = bStill ? StillAt : Body->GetComponentLocation();
 	const bool bParked = StillFor > 0.5f;
 	if (bParked && HasAuthority() && Body->RigidBodyIsAwake())
 	{
