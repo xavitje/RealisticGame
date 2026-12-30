@@ -20,8 +20,8 @@ SPOTS = {"bocht_oost": (415, 418), "bocht_zuid": (369, -331), "oude_stad": (-776
          "gordel_oost": (214, -954), "stadshart": (-150, 547), "tuinstad_noord": (633, 630), "tuinstad_oost": (961, 380), "haven": (117, 760),
          "haven_west": (-150, 880), "bedrijven": (711, -470), "bedrijven_oost": (893, -753), "ring_zuid": (-560, -1007), "polder": (-1250, -285),
          "nieuwbouw": (-1550, -476)}
-# in the car park (tools/buildings/parkeergarage.py, its own frame in m): (floor height, points). In and up the first ramp; down it and out; the barrier
-GARAGE = {"garage_in": (0.0, [(2.8, -9), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 7), (2.8, 17)])}
+# in the car park (tools/buildings/parkeergarage.py, its own frame in m): (floor height, points).  The car starts 8 m along: not under the height bar (y -2), and within 9 m of the barrier (y 5). In and up the first ramp; down it and out; the barrier
+GARAGE = {"garage_in": (0.0, [(2.8, -14.5), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 4), (2.8, 14)])}
 REACH = 65          # m before and after the junction
 
 
