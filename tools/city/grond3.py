@@ -277,9 +277,19 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     edging = [(k, on_asphalt(k)) for k in edge_lines(C, G)]
     band = [(k, 1) for k in edge_lines(brick, asph)]
 
+    def pieces(c):                      # cut half-way every straight over 3 m
+        out = [[c[0]]]
+        for p, q in zip(c, c[1:]):
+            if math.dist(p, q) > 3:
+                m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
+                out[-1].append(m)
+                out.append([m])
+            out[-1].append(q)
+        return out
+
     def strip(lines, w):                # flat-ended, so nothing is cut beyond the last stone (w > 0 = left of the line)
-        # the plain buffer as well: single_sided fills the inside of a line that nearly closes
-        return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2).intersection(LineString(k).buffer(abs(w) + 0.05, join_style=2)) for k in lines] or [Point(0, 0)])
+        lines = [h for k in lines for h in pieces(k)]          # single_sided of a line that (nearly) closes is the whole block: a third of all kerbs lay under the pavement (30-12)
+        return unary_union([LineString(k).buffer(w, single_sided=True, join_style=2) for k in lines] or [Point(0, 0)])
     return dict(brug=brug, wijk=[ln for ln, _ in wijk], C=C, P=P, G=G, zones=zones, exits=ex, axes=axes, roads=roads, houses=houses, flush=flush, land=land, rest=rest,
                 kerb=kerb, edging=edging, band=band, asphalt_all=asph,
                 asphalt=asph.difference(strip([k for k, h in kerb if h], GUTTER_A - 0.01)),
@@ -355,6 +365,8 @@ def main():
     print("[grond3] holes:", [(round(q.centroid.x), round(q.centroid.y), round(q.area, 1)) for q in holes][:20], len(holes))
     assert over < 1.0, f"pavement on the road: {over:.1f} m2"
     assert g["C"].intersection(g["houses"]).area < 5.0 + 0.02 * g["C"].area / 1000, f"road through houses {g['C'].intersection(g['houses']).area:.0f} m2"
+    under = [round(t.x, 1) for k, _ in g["kerb"] for t in [LineString(k).offset_curve(-0.06).intersection(g["walk"])] if t.length > 1 for t in [t.centroid]]
+    assert not under, f"kerb under the pavement: {under[:9]}"
     print(f"[grond3] {len(cells)} tiles, {len(g['exits'])} raised exits, {len(g['flush'])} flush, kerb {sum(LineString(k).length for k, _ in g['kerb']) / 1000:.1f} km, "
           f"edging {sum(LineString(k).length for k, _ in g['edging']) / 1000:.1f} km, band {len(g['band'])}")
     return g
