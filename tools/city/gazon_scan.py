@@ -13,7 +13,7 @@ from shapely.ops import unary_union
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wegvrij  # noqa: E402
 
-OVER = ("NB_gras", "NB_tegels", "NB_klinkers")
+OVER = ("NB_gras", "NB_tegels", "NB_klinkers", "Real_", "BT_erf", "Rand_gras")      # the old street: only what tegel_fbx.py lets through
 GREEN = ("Real_grass", "G3_wegverf", "Rand_gras")
 SKIP = {"5_-11"}                # its bank was made by hand (tegel_herstel29.py)
 
@@ -46,7 +46,7 @@ def scan(v):
         if on < (0.03 if flat else 0.05):
             continue
         rest = shows.difference(road).area * (1 if flat else 100)
-        (cut if rest < 0.5 or rest < on else big).append((q, round(on, 2), round(rest, 2), [round(c, 1) for c in g.centroid.coords[0]]))
+        (cut if rest < (0.2 if flat else 0.5) else big).append((q, round(on, 2), round(rest, 2), [round(c, 1) for c in g.centroid.coords[0]]))
     return cut, spots, big
 
 

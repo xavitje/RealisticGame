@@ -31,7 +31,7 @@ for k in todo:
 
     at = {}
     for i, slot in enumerate(slots):
-        if slot.startswith("NB_"):
+        if slot.startswith(("NB_", "Real_", "BT_erf", "Rand_gras")):
             s = first(GS.select_mesh_elements_by_material_id(dm, i, tri), unreal.GeometryScriptMeshSelection)
             for n in first(GS.convert_mesh_selection_to_index_array(dm, s), unreal.Array):
                 p = corners([c for v in unreal.GeometryScript_MeshQueries.get_triangle_positions(dm, n) if isinstance(v, unreal.Vector) for c in (v.x, v.y, v.z)])
