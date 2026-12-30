@@ -399,8 +399,11 @@ Automatisch bijgehouden door `tools/lablog.py` (ruwe data: `niveau7_logboek.json
 | 393 | Shots EV13 | 10-12 08:38:37 | 10-12 08:52:58 | 0:14:20 | belichting test | ok | Warning: [ue] shot tegel_-9_0_a_v2_ev13 at frame 4141, 54.4 fps / Warning: [ue] shot stadshart_1_5_v2_ev13 at frame 8134, 54.7 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v2_ev13', 'stadshart_1_5_v2_ev13'] |
 | 394 | Wereld licht | 10-12 08:55:11 | 10-12 09:01:01 | 0:05:50 | EV13 + glas | ok | Warning: [ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5 |
 | 395 | Shot v3 | 10-12 09:01:13 | 10-12 09:07:08 | 0:05:55 | glas+EV13 | ok | [ue] shoot_polder: editor kept open for the screenshots / Warning: [ue] shot tegel_-9_0_a_v3 at frame 4205, 55.6 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v3'] |
+| 396 | Supermarkt kassa's | 30-12 10:53:02 | 30-12 10:56:07 | 0:03:05 | import mesh en 4 apparaten | ok | Warning: [ue] /Game/Stad/Props/kassa_printer/kassa_printer/StaticMeshes/kassa_printer.kassa_printer: LOD0 12282 tris / Warning: [ue] prop kassa_printer: ['/Game/Stad/Props/kassa_printer/kassa_printer/StaticMeshes/kassa_printer.kassa_printer'] / Warning: [ue] /Game/Stad/Props/kassa_scanner/kassa_scan |
+| 397 | Autolijst | 30-12 10:56:07 | 30-12 10:56:22 | 0:00:15 | importeren | ok |  |
+| 398 | Wereld supermarkten | 30-12 11:00:30 | 30-12 11:02:57 | 0:02:27 | nieuwe kassa's in beide supermarkten | ok | Warning: [ue] museum: 24 lamps, 934 props, 0 doors (MuseumDoor: True) / Warning: [ue] exposure binnen: EV100 10.0, extent <Struct 'Vector' (0x00000206FA5A1230) {x: 1755.511114, y: 1500.109230, z: 254.000000}> / Warning: [ue] Wereld supermarkt_nb: removed 113, placed mesh, 934 props, 24 lamps, 1 expo |
 
-Totaal gelogde activiteitstijd: 1 day, 11:57:41
+Totaal gelogde activiteitstijd: 1 day, 12:03:29
 
 ## Notities (vondsten, fouten, beslissingen)
 

@@ -810,3 +810,9 @@
 {"type": "end", "id": "wereld_licht", "result": "ok | Warning: [ue] Wereld light: fog 0.005 from 150 m (max 0.6), exposure EV100 13-15.5, bias -0.5", "time": "2026-12-10T09:01:01.752938+01:00"}
 {"type": "start", "id": "shots_v3", "title": "Shot v3", "desc": "glas+EV13", "time": "2026-12-10T09:01:13.097460+01:00"}
 {"type": "end", "id": "shots_v3", "result": "ok | [ue] shoot_polder: editor kept open for the screenshots / Warning: [ue] shot tegel_-9_0_a_v3 at frame 4205, 55.6 fps / Warning: [ue] wereld shots done: ['tegel_-9_0_a_v3']", "time": "2026-12-10T09:07:08.487477+01:00"}
+{"type": "start", "id": "super_import", "title": "Supermarkt kassa's", "desc": "import mesh en 4 apparaten", "time": "2026-12-30T10:53:02.322197+01:00"}
+{"type": "end", "id": "super_import", "result": "ok | Warning: [ue] /Game/Stad/Props/kassa_printer/kassa_printer/StaticMeshes/kassa_printer.kassa_printer: LOD0 12282 tris / Warning: [ue] prop kassa_printer: ['/Game/Stad/Props/kassa_printer/kassa_printer/StaticMeshes/kassa_printer.kassa_printer'] / Warning: [ue] /Game/Stad/Props/kassa_scanner/kassa_scan", "time": "2026-12-30T10:56:07.688153+01:00"}
+{"type": "start", "id": "autolijst", "title": "Autolijst", "desc": "importeren", "time": "2026-12-30T10:56:07.840840+01:00"}
+{"type": "end", "id": "autolijst", "result": "ok | ", "time": "2026-12-30T10:56:22.914286+01:00"}
+{"type": "start", "id": "wereld_own", "title": "Wereld supermarkten", "desc": "nieuwe kassa's in beide supermarkten", "time": "2026-12-30T11:00:30.088833+01:00"}
+{"type": "end", "id": "wereld_own", "result": "ok | Warning: [ue] museum: 24 lamps, 934 props, 0 doors (MuseumDoor: True) / Warning: [ue] exposure binnen: EV100 10.0, extent <Struct 'Vector' (0x00000206FA5A1230) {x: 1755.511114, y: 1500.109230, z: 254.000000}> / Warning: [ue] Wereld supermarkt_nb: removed 113, placed mesh, 934 props, 24 lamps, 1 expo", "time": "2026-12-30T11:02:57.776558+01:00"}
