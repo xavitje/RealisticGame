@@ -1,6 +1,6 @@
 """30-12: models that stand twice on one spot in the Wereld. Writes a list; LAB_DUBBEL=weg takes the exact doubles of plain decoration out (one stays).
   LAB_KETEN=wereld_dubbel LAB_UIT=<json> [LAB_DUBBEL=weg]     Undo: D:/RG_backup/hoeken_3012/v3/actors/wereld_actoren.tar
-Plain = a StaticMeshActor with one mesh component and no tag that the game code asks for."""
+Plain = a StaticMeshActor or PropInstances (instanced props, no code of its own) with one mesh and no tag that the game code asks for, not a pump, post or lamp."""
 import collections
 import json
 import os
@@ -18,6 +18,10 @@ def used(tag):
     return any(tag == w or ("%" in w and tag.startswith(w.split("%")[0]) and w.split("%")[0]) or (w.endswith((":", "_")) and tag.startswith(w)) for w in WORDS)
 
 
+def all_of(c, many):
+    return [c.get_instance_transform(i, True) for i in range(many)] if many else [c.get_world_transform()]
+
+
 at = collections.defaultdict(list)
 for a in EAS.get_all_level_actors():
     for c in a.get_components_by_class(unreal.StaticMeshComponent):
@@ -30,14 +34,18 @@ rows, out = [], []
 for (mesh, many, *_), v in sorted(at.items(), key=lambda q: q[0]):
     if len({a.get_name() for a, _, _ in v}) < 2:
         continue
+    v.sort(key=lambda q: not any(str(g).startswith("lab_own_") for g in q[0].tags))      # the one its own script knows stays
     a0, c0, t0 = v[0]
+    first = all_of(c0, many)
     for a, c, t in v[1:]:
         gap = (t.translation - t0.translation).length()
-        same = gap < 0.05 and (t.scale3d - t0.scale3d).length() < 1e-3 and abs(t.rotation.angular_distance(t0.rotation)) < 1e-3
+        same = all((p.translation - q.translation).length() < 0.05 and (p.scale3d - q.scale3d).length() < 1e-3 and abs(p.rotation.angular_distance(q.rotation)) < 1e-3
+                   for p, q in zip(all_of(c, many), first))
         mats = [str(m and m.get_path_name()) for m in c.get_materials()] == [str(m and m.get_path_name()) for m in c0.get_materials()]
         why = [str(g) for x in (a, a0) for g in x.tags if used(str(g))]
-        plain = all(type(x) is unreal.StaticMeshActor and len(x.get_components_by_class(unreal.SceneComponent)) == 1 for x in (a, a0)) and not why
-        gone = same and mats and plain and not many
+        plain = all(type(x) in (unreal.StaticMeshActor, unreal.PropInstances) and len(x.get_components_by_class(unreal.StaticMeshComponent)) == 1
+                    and not x.get_components_by_class(unreal.LightComponent) for x in (a, a0)) and not why and not any(w in mesh for w in ("pomp", "paal", "lantaarn"))
+        gone = same and mats and plain
         rows.append(dict(mesh=mesh.split(".")[-1], labels=[a0.get_actor_label(), a.get_actor_label()], kind=[type(a0).__name__, type(a).__name__], x=round(t.translation.x / 100, 2),
                          y=round(-t.translation.y / 100, 2), z=round(t.translation.z / 100, 2), gap_cm=round(gap, 2), same=same, same_materials=mats, instances=many,
                          tags=sorted({str(g) for x in (a, a0) for g in x.tags}), game_tags=sorted(set(why)), can_go=gone))

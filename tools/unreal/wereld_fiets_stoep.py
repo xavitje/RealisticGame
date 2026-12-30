@@ -31,6 +31,32 @@ for j, k in enumerate(keys or sorted((set(plan) | set(group)) - set(skip))):
         def inside(px, py):
             return abs((px - x) * math.cos(a) + (py - y) * math.sin(a)) < hl and abs((py - y) * math.cos(a) - (px - x) * math.sin(a)) < hw
         own = [f for f in every if inside(f[1], f[2]) and (slots[f[4]].startswith(("AK_mast", "AK_koper")) if kind == "mast" else f[3] < 1.5 and not slots[f[4]].startswith(FLAT))]
+        if kind == "stretch":                  # one mast of a pair goes along the street (dx) and outward (dy); its half of the span wire stretches with it
+            def out(v):
+                return (v.x / 100 - x) * math.cos(a) + (-v.y / 100 - y) * math.sin(a)
+            half, T, deg = [], unreal.GeometryScript_MeshTransforms, math.degrees(a)
+            for f in every:
+                if slots[f[4]].startswith(("AK_mast", "AK_koper")) and f[0] not in gone:
+                    v = [v for v in Q.get_triangle_positions(dm, f[0]) if isinstance(v, unreal.Vector)]
+                    if sum(map(out, v)) > 0.9 and all(-0.1 < out(q) < hl + 0.6 and abs((-q.y / 100 - y) * math.cos(a) - (q.x / 100 - x) * math.sin(a)) < hw for q in v):
+                        half.append(f)
+            sizes = []
+            for slot, scale, shift in (("AK_mast", 1.0, dy), ("AK_koper", (hl + dy) / hl, 0.0)):
+                ids = [f[0] for f in half if slots[f[4]].startswith(slot)]
+                sizes.append(len(ids))
+                if not ids:
+                    continue
+                gone |= set(ids)
+                part = unreal.DynamicMesh()
+                unreal.GeometryScript_MeshDecomposition.copy_mesh_selection_to_mesh(dm, part, pick(SEL.convert_index_array_to_mesh_selection(dm, ids, TRI), unreal.GeometryScriptMeshSelection), False, False)
+                if scale != 1.0:
+                    mid = unreal.Vector(x * 100, -y * 100, 0)
+                    T.rotate_mesh(part, unreal.Rotator(roll=0, pitch=0, yaw=deg), mid)            # along the x axis, longer, and back
+                    T.scale_mesh(part, unreal.Vector(scale, 1, 1), mid)
+                    T.rotate_mesh(part, unreal.Rotator(roll=0, pitch=0, yaw=-deg), mid)
+                parts.append((part, (x + math.cos(a) * shift - math.sin(a) * dx, y + math.sin(a) * shift + math.cos(a) * dx, a), (x, y, a), PAVE * 100))
+            unreal.log_warning(f"[fiets] {k}: stretch at {x:.1f},{y:.1f}, along {dx}, out {dy}, {sizes[0]} mast and {sizes[1]} wire faces")
+            continue
         if kind == "mast":                     # the contact wire runs on: only faces wholly in the strip of the pair
             own = [f for f in own if all(inside(v.x / 100, -v.y / 100) for v in Q.get_triangle_positions(dm, f[0]) if isinstance(v, unreal.Vector))]
         names = {}
@@ -40,6 +66,7 @@ for j, k in enumerate(keys or sorted((set(plan) | set(group)) - set(skip))):
         ids = [f[0] for f in own]
         if ids:
             gone |= set(ids)
+        if ids and kind != "gone":
             part = unreal.DynamicMesh()
             unreal.GeometryScript_MeshDecomposition.copy_mesh_selection_to_mesh(dm, part, pick(SEL.convert_index_array_to_mesh_selection(dm, ids, TRI), unreal.GeometryScriptMeshSelection), False, False)
             parts.append((part, (x + dx, y + dy, a), (x, y, a), 0.0 if kind != "mast" else PAVE * 100))      # a mast keeps its height, the wires with it
