@@ -20,6 +20,8 @@ SPOTS = {"bocht_oost": (415, 418), "bocht_zuid": (369, -331), "oude_stad": (-776
          "gordel_oost": (214, -954), "stadshart": (-150, 547), "tuinstad_noord": (633, 630), "tuinstad_oost": (961, 380), "haven": (117, 760),
          "haven_west": (-150, 880), "bedrijven": (711, -470), "bedrijven_oost": (893, -753), "ring_zuid": (-560, -1007), "polder": (-1250, -285),
          "nieuwbouw": (-1550, -476)}
+# in the car park (tools/buildings/parkeergarage.py, its own frame in m): (floor height, points). In and up the first ramp; down it and out; the barrier
+GARAGE = {"garage_in": (0.0, [(2.8, -9), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 7), (2.8, 17)])}
 REACH = 65          # m before and after the junction
 
 
@@ -84,6 +86,14 @@ def plan(spot):
         off = min(wegvrij.depth(x, y, 0)[0] / 2, 3.0)
         lane.append((x + (b[1] - a[1]) / d * off, y - (b[0] - a[0]) / d * off))
     return [tuple(sum(q[k] for q in lane[max(0, i - 2):i + 3]) / len(lane[max(0, i - 2):i + 3]) for k in (0, 1)) for i in range(len(lane))]
+
+
+def garage(x, y):
+    """City point of a point in the car park's frame, from its first barrier (local 5.098, 4.975)."""
+    d = json.loads((ROOT / "unreal/export/parkeergarage/parkeergarage.json").read_text(encoding="utf-8"))
+    (ox, oy, _), t = d["barriers"][0]["pos"], math.radians(d["yaw_deg"])
+    x, y = x - 5.098, y - 4.975
+    return ox + x * math.cos(t) - y * math.sin(t), oy + x * math.sin(t) + y * math.cos(t)
 
 
 def main():
@@ -153,18 +163,31 @@ def main():
         print("game ready", round(time.time() - t0), "s", flush=True)
         wait(15)
         for name in names:
-            path = [(x, -y) for x, y in plan(SPOTS[name])]            # Unreal: y south, metres
+            floor, pts = GARAGE.get(name, (0.0, None))
+            path = [(x, -y) for x, y in (resample([garage(*q) for q in pts]) if pts else plan(SPOTS[name]))]            # Unreal: y south, metres
+            z = 130 + floor * 100
             (x, y), (bx, by) = path[0], path[4]
             d = math.dist(path[0], path[4])
             dx, dy = (bx - x) / d, (by - y) / d
             yaw = math.degrees(math.atan2(dy, dx))
             for s in (25, 12):                      # far away the first jump can fall through a street that is not loaded yet
-                run([f"lab.goto {x * 100:.0f} {y * 100:.0f} 130 {yaw:.2f}"])
+                run([f"lab.goto {x * 100:.0f} {y * 100:.0f} {z:.0f} {yaw:.2f}"])
                 wait(s)
             run(["lab.car taxi"])
             wait(3)
-            run([f"lab.goto {x * 100 + dx * 800 + dy * 170:.0f} {y * 100 + dy * 800 - dx * 170:.0f} 130 {yaw + 90:.1f}"])
+            run([f"lab.goto {x * 100 + dx * 800 + dy * 170:.0f} {y * 100 + dy * 800 - dx * 170:.0f} {z:.0f} {yaw + 90:.1f}"])
             wait(3)
+            if name == "slagboom":                  # from the street: down, up for a driver, and on its way down in slow motion
+                (cx, cy), (tx, ty) = garage(3.0, -3.5), garage(3.4, 4.975)
+                cam = f"lab.cam {cx * 100:.0f} {-cy * 100:.0f} 175 -2 {math.degrees(math.atan2(cy - ty, tx - cx)):.1f}"
+
+                def shot(n):
+                    run([cam, f'HighResShot 1600x900 filename="{(out / n).as_posix()}"'])
+
+                run([cam])
+                wait(15)
+                shot("slagboom_dicht.png")
+                wait(4)
             tr = Trace()
             for _ in range(8):                      # E is ignored while the start cover is up
                 key(0x45, 1), time.sleep(0.3), key(0x45, 0)
@@ -173,6 +196,20 @@ def main():
                     break
             else:
                 print(name, "NOT IN THE CAR", flush=True)
+                continue
+            if name == "slagboom":
+                run([cam])
+                wait(4)
+                shot("slagboom_open.png")
+                wait(4)
+                key(0x45, 1), time.sleep(0.3), key(0x45, 0)
+                time.sleep(1.5)
+                run(["slomo 0.05"])
+                for k in range(12):
+                    shot(f"slagboom_{k:02d}.png")
+                    time.sleep(2.5)
+                run(["slomo 1"])
+                print(name, "photos", flush=True)
                 continue
             rows, i, acc, slow, end, how = [], 0, 0.0, 0.0, time.time() + 75, "time"
             last = time.time()
