@@ -22,6 +22,8 @@ SPOTS = {"bocht_oost": (415, 418), "bocht_zuid": (369, -331), "oude_stad": (-776
          "nieuwbouw": (-1550, -476)}
 # in the car park (tools/buildings/parkeergarage.py, its own frame in m): (floor height, points).  The car starts 8 m along: not under the height bar (y -2), and within 9 m of the barrier (y 5). In and up the first ramp; down it and out; the barrier
 GARAGE = {"garage_in": (0.0, [(2.8, -14.5), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 4), (2.8, 14)])}
+# Snelweg A over both joins between city and polder, right lane: (floor height, from, to; m along the plan line)
+SNELWEG = {"snelweg_uit": (0.0, 32, 230), "snelweg_in": (0.5, 230, 32)}
 REACH = 65          # m before and after the junction
 
 
@@ -86,6 +88,13 @@ def plan(spot):
         off = min(wegvrij.depth(x, y, 0)[0] / 2, 3.0)
         lane.append((x + (b[1] - a[1]) / d * off, y - (b[0] - a[0]) / d * off))
     return [tuple(sum(q[k] for q in lane[max(0, i - 2):i + 3]) / len(lane[max(0, i - 2):i + 3]) for k in (0, 1)) for i in range(len(lane))]
+
+
+def snelweg(a, b):
+    line = next(r["line"] for r in json.loads((ROOT / "assets/city/stadsplan_v2.json").read_text(encoding="utf-8"))["roads"] if r["kind"] == "snelweg")
+    line = resample([tuple(p[:2]) for p in line])[min(a, b) // 2:max(a, b) // 2]
+    line = line if a < b else line[::-1]
+    return [(x + (q[1] - y) / math.dist((x, y), q) * 6.8, y - (q[0] - x) / math.dist((x, y), q) * 6.8) for (x, y), q in zip(line, line[1:])]
 
 
 def garage(x, y):
@@ -164,7 +173,9 @@ def main():
         wait(15)
         for name in names:
             floor, pts = GARAGE.get(name, (0.0, None))
-            path = [(x, -y) for x, y in (resample([garage(*q) for q in pts]) if pts else plan(SPOTS[name]))]            # Unreal: y south, metres
+            if name in SNELWEG:
+                floor = SNELWEG[name][0]
+            path = [(x, -y) for x, y in (snelweg(*SNELWEG[name][1:]) if name in SNELWEG else resample([garage(*q) for q in pts]) if pts else plan(SPOTS[name]))]  # Unreal: y south, metres
             z = 130 + floor * 100
             (x, y), (bx, by) = path[0], path[4]
             d = math.dist(path[0], path[4])

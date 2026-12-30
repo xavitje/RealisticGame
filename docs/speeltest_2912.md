@@ -50,3 +50,10 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - Oranje lijntje: niet de stoeprand maar een open strook van 30 cm rond de oude stoep in 9_-10, waar de bakstenen onderlaag doorheen kwam. Een dek van polderasfalt vanaf x = 900 ligt er nu over.
 - `wereld_grond3.py`: de randvlakken zakken niet meer elke ronde 2 cm; alleen nog met `LAB_ZAK=1` bij een vers geimporteerde tegel.
 - Zetten: `LAB_KEYS=8_-10` met `wereld_grond3` (mesh), dan `snelweg_wegdek` (zonder kaart), daarna `LAB_KEYS=uitrit_snelweg` met `wereld_uitritten.py`. Render: `docs/fotos_3012/snelwegnaad_render.jpg` (effen kleuren).
+
+## 30-12, middag: proef in het spel
+
+- Backup vooraf: `D:\RG_backup\hoeken_3012\v3` (630 meshes, 30.788 actoren, Wereld.umap, uitrit_snelweg).
+- Geplaatst: snelwegnaad, 5 grondtegels (8_-10, 4_4, 4_6, 4_3, 5_5), schaduwinstelling uit op 2_5, 3_5, 5_5. `snelweg_wegdek`: 40 vlakken van 0 naar 2 cm.
+- Ritten over x = 900 en y = -1000: beide richtingen aangekomen, geen hobbel, niets geraakt, gemiddeld 96 fps, laagste 1% 54 tot 59.
+- Foto's: `docs/fotos_3012/proef_*.jpg`. Eén gat in de kantlijn boven op de helling: de lijnstukken van 4 m doken onder de bolling. Nu stukken van 1 m (`uitritten.py`), wordt met de laatste ronde opnieuw geplaatst.

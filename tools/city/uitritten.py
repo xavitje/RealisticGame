@@ -108,6 +108,12 @@ def motorway(m, coll):
     st = stations("snelweg")
     for o in out:
         shift = o.name.startswith(("SW_lijn", "SW_streep"))
+        if shift:                                 # pieces of 1 m: a longer one dives under the crest of the ramp
+            bm = bmesh.new()
+            bm.from_mesh(o.data)
+            bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > 1], cuts=3)
+            bm.to_mesh(o.data)
+            bm.free()
         for v in o.data.vertices:
             x, y = v.co.x, v.co.y
             (px, py), nn, s = min(path.fr, key=lambda f: (f[0][0] - x) ** 2 + (f[0][1] - y) ** 2)[:3]
@@ -117,7 +123,7 @@ def motorway(m, coll):
                 d = (new - off) * smooth((s - s0) / (ends - s0))
                 v.co.x, v.co.y = x + nn[0] * d, y + nn[1] * d
             r = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / n
-            v.co.z += np.interp(r, [q[0] for q in st], [q[2] for q in st])
+            v.co.z += np.interp(r, [q[0] for q in st], [q[2] for q in st]) + 0.003 * shift
     deck = loft("snelweg", "stadsdek", [(q, [(-11.0, 0.024), (11.0, 0.024)]) for q in (-34.0, -IN)], m["P_asfalt"], coll)
     bm = bmesh.new()
     bm.from_mesh(deck.data)
