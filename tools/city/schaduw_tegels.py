@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 D = ROOT / "assets" / "street" / "stad2"
 INSIDE = {"museum", "basis", "politie_hoofd", "politiepost", "parkeergarage", "tank_stad", "tank_snelweg", "kleding", "restaurant", "kapper", "snackbar",
           "supermarkt", "supermarkt_nb", "theehuis", "autosloop"}
-KLAAR = set()          # buildings whose rooms were checked by day and night with the distance field off (tools/unreal/schaduw_gebouw.py)
+KLAAR = {"kapper", "supermarkt_nb", "supermarkt", "snackbar"}          # buildings whose rooms were checked by day and night with the distance field off (tools/unreal/schaduw_gebouw.py)
 
 
 def read(p):

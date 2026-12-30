@@ -82,3 +82,25 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - Eindritten (fps gemiddeld / laagste 1%): garage in 91/43, garage uit 81/43, nieuwbouw 83/27, snelweg uit 90/34, bocht zuid 87/17. Alles aangekomen, geen hobbels en geen botsingen. Slagboom gaat open en dicht.
 - `rij_route.py` wil de ritten met komma's. Rijd garage_uit los: na garage_in staat de vorige taxi op de startplek.
 - Start een nieuwe editor pas als de vorige helemaal weg is, anders mislukt het opslaan van een mesh.
+
+# 30-12 avond: zwarte schaduw bij winkels en hapering in de bocht
+
+## Hapering in de bocht (400, -312)
+- Vier trage beelden achter elkaar (170, 80, 62, 70 ms), bij elke rit op dezelfde plek. Gemeten met Unreal Insights (`rij_route.py`, `LAB_ARGS`, `LAB_CSV=1`).
+- Oorzaak 1: bij het laden van een nieuw stuk stad wacht het spel op alle modellen die nog klaargemaakt worden (`FinishCompilationsForGame`, 77 ms). Oorzaak 2: Unreal werkt na elk geladen bestand zijn bestandslijst bij (`Asset Registry Tick`, 20 tot 64 ms per beeld).
+- Beide bestaan alleen als het project zelf gestart wordt. Daarom alleen in `TheLongWayOut_test.bat`: `Editor.AsyncStaticMeshPlayInEditorMode=2`, `...Distance=2` en `bUpdateDiskCacheAfterLoad=false`.
+- Voor en na, dezelfde ritten: bocht 158/78/70/56 -> 100 ms, nieuwbouw 78/103/63/44 -> 42/82/39/48 ms, snelweg 43 -> 62/53 ms (een rit, kan toeval zijn).
+- Wat over is: tien modellen van de oude binnenstad komen daar tegelijk binnen met auto's en voetgangers erop; daar moet het spel op wachten.
+- `gezakt.py` telt poppen en auto's meer dan 4 m onder de straat: 0 na alle zeven ritten.
+
+## Zwarte schaduw bij betreedbare gebouwen
+- Zelfde oorzaak als in de woonstraten: het afstandsveld van de huistegels. Dat gaf ook het bleke blauwe licht overdag en de waas met groene gloed 's avonds in supermarkt 2 (aan, uit, weer aan getest).
+- Opgeslagen (8 tegels): supermarkt 1 (7_2, 7_3), supermarkt 2 (-13_-5, -14_-5, -14_-6), kapper (-1_-8, -2_-8), snackbar (0_-7). Belichtingscorrectie van beide supermarkten van -1,5 naar -1,1 (`wereld_binnenlicht.py`), geen lampen erbij.
+- Restaurant is goed, maar deelt tegels met museum en politie: samen met die twee doen. Kleding en tankstations: binnen nog niet gemeten (camera op straat).
+- Na het opslaan gecontroleerd in een nieuw gestart spel (`LAB_NU=1`), dag en nacht: gelijk aan de proef. `TheLongWayOut_test.bat` zelf ook gestart: wereld geladen, instellingen actief, netjes afgesloten.
+- Nog 32 tegels: museum, basis, politie, garage, restaurant, kleding, tankstations, autosloop, theehuis.
+- Meten: `schaduw_gebouw.py` (speler blijft op straat, camera zoekt zelf een plek binnen). Terug: `LAB_SCHADUW=terug` met `LAB_KEYS`, `LAB_BINNEN=terug`; kopie in `D:\RG_backup\schaduw2_3012`.
+- Foto's: `schaduw_<gebouw>.jpg`, links voor en rechts na.
+
+## Scherpe hoeken (morgen)
+- 98 tegels geexporteerd, niets geplaatst. Reservekopie: `D:\RG_backup\hoeken2_3012`. Weghaallijst voor gras: 4.808 vlakjes in 37 tegels (`hoeken2_gras.json`).

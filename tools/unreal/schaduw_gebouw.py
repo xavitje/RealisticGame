@@ -26,8 +26,58 @@ for c in unreal.ObjectIterator(unreal.StaticMeshComponent):
     if c.static_mesh and c.get_owner() and c.static_mesh.get_name() in {names}:
         c.set_editor_property("affect_distance_field_lighting", {on})
         n += 1
-unreal.log_warning(f"[proef] {{n}} house tiles field {on}")
+own = []
+base = unreal.__dict__.setdefault("lab_bias", {{}})          # the saved correction of each volume (-1.5), kept while the game runs
+for v in unreal.ObjectIterator(unreal.PostProcessVolume):          # the building's own exposure: LAB_BIAS=<building>:<stops>,... brighter while the field is off
+    if "lab_own_{own}" in [str(t) for t in v.tags]:
+        q = v.get_editor_property("settings")
+        own.append((round(q.auto_exposure_min_brightness, 3), round(q.auto_exposure_max_brightness, 3), round(q.auto_exposure_bias, 2), q.override_auto_exposure_bias))
+        q.set_editor_property("auto_exposure_bias", base.setdefault(v.get_path_name(), q.auto_exposure_bias) + {bias})
+        v.set_editor_property("settings", q)
+unreal.log_warning(f"[proef] {{n}} house tiles field {on}; {own} volumes (min, max, bias, used) {{own}} plus {bias}")
 '''
+
+CAM = """import json, math, unreal
+w = unreal.find_object(None, "/Game/Maps/Wereld.Wereld")
+own = lambda o: o and "lab_own_{own}" in [str(t) for t in o.tags]
+R = []          # the building's own exposure volumes: its rooms (the plan is no help, two shops stand elsewhere)
+for v in unreal.ObjectIterator(unreal.PostProcessVolume):
+    if own(v):
+        c, e = v.get_actor_bounds(False)
+        R.append((c.x - e.x, c.y - e.y, c.x + e.x, c.y + e.y))
+def free(a, d, n):          # cm without a hit from a in direction d, inside the room
+    if not d[2]:
+        far = [0]
+        for q in R:
+            if q[0] < a.x < q[2] and q[1] < a.y < q[3]:
+                tx = ((q[2] if d[0] > 0 else q[0]) - a.x) / d[0] if abs(d[0]) > .01 else n
+                ty = ((q[3] if d[1] > 0 else q[1]) - a.y) / d[1] if abs(d[1]) > .01 else n
+                far.append(min(n, tx, ty))
+        n = max(far)
+        if n < 1:
+            return 0
+    b = unreal.Vector(a.x + d[0] * n, a.y + d[1] * n, a.z + d[2] * n)
+    h = unreal.SystemLibrary.line_trace_single(w, a, b, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, True, [], unreal.DrawDebugTrace.NONE, True)
+    return n if h is None else (h.to_tuple()[4] - a).length()
+best, lamps = None, 0
+for v in unreal.ObjectIterator(unreal.LightComponent):
+    if not own(v.get_owner()):
+        continue
+    lamps += 1
+    for dx, dy in ((0, 0), (120, 0), (-120, 0), (0, 120), (0, -120)):          # beside the lamp too: under it stands a table
+        q = v.get_world_location() + unreal.Vector(dx, dy, -25)
+        down = free(q, (0, 0, -1), 700)
+        if not 140 < down < 700:
+            continue
+        e = unreal.Vector(q.x, q.y, q.z - down + 165)
+        f = [free(e, (math.cos(i * math.pi / 8), math.sin(i * math.pi / 8), 0), 1800) for i in range(16)]
+        k = max(range(16), key=lambda i: f[i] + f[i - 1] + f[(i + 1) % 16])
+        score = f[k] + f[k - 1] + f[(k + 1) % 16]
+        if min(f) > 40 and (best is None or score > best[0]):
+            best = (score, [round(e.x), round(e.y), round(e.z), -4, round(k * 22.5, 1)])
+open(r"{file}", "w").write(json.dumps(best and best[1]))
+unreal.log_warning(f"[proef] {own}: {{lamps}} lamps, {{len(R)}} rooms, camera {{best}}")
+"""
 
 
 def views(name):
@@ -39,7 +89,7 @@ def views(name):
     a, b, c = r[0], r[1], r[2]
     if math.dist(a, b) < math.dist(b, c):
         a, b, c = b, c, r[3]
-    m, u = house.centroid, ((b[0] - a[0]) * 0.36, (b[1] - a[1]) * 0.36)
+    m, u = house.centroid, ((b[0] - a[0]) * 0.28, (b[1] - a[1]) * 0.28)
     inside = INSIDE.get(name) or [[m.x + u[0], m.y + u[1], 1.75], [m.x - u[0], m.y - u[1], 1.4]]
     ground = json.loads((D / "grond3.json").read_text())
     ground = ground.get("tiles", ground)
@@ -101,20 +151,37 @@ def main():
             fs = {}
             for on in (True, False):
                 f = fs[on] = out / f"{n}_{on}.py"
-                f.write_text(PY.format(names=[f"SM_tile_{k}" for k in tiles], on=on))
+                f.write_text(PY.format(names=[f"SM_tile_{k}" for k in tiles], on=on, own=n, bias=0.0 if on else float(dict(q.split(":") for q in os.environ.get("LAB_BIAS", "").split(",") if q).get(n, 0))))
             for v, ((x, y, z), (a, b, c)) in vs.items():
+                if v not in os.environ.get("LAB_VIEWS", v).split(","):
+                    continue
                 dx, dy = a - x, -(b - y)
                 h, yaw = math.hypot(dx, dy), math.degrees(math.atan2(dy, dx))
                 cam = [f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {math.degrees(math.atan2(c - z, h)):.1f} {yaw:.1f}", "lab.Rain 0", "lab.Wet 0"]
-                run([f"lab.goto {x * 100:.0f} {-y * 100:.0f} {z * 100 - 40:.0f} {yaw:.1f}"])
-                wait(20)
+                # the player waits in the street outside: inside they fell through floors, and at the camera it looked out of the inside of their head
+                (px, py, pz), _ = vs.get("buiten", vs[v])
+                for t in (20, 8):          # the first jump can fall through a street that is not loaded yet
+                    run([f"lab.goto {px * 100:.0f} {-py * 100:.0f} {pz * 100 - 40:.0f} {yaw:.1f}"])
+                    wait(t)
+                if v == "binnen" and n not in INSIDE:          # a free spot under one of its lamps, with the longest view
+                    (out / f"{n}_cam.py").write_text(CAM.format(own=n, file=(out / f"{n}_cam.json").as_posix()))
+                    for _ in range(8):          # the shop is loaded later than its street
+                        run([f"py {(out / f'{n}_cam.py').as_posix()}"])
+                        wait(5)
+                        if spot := json.loads((out / f"{n}_cam.json").read_text()):
+                            cam[0] = "lab.cam " + " ".join(map(str, spot))
+                            break
+                    else:
+                        print(n, "NO FREE SPOT", flush=True)
                 for hour in HOURS:
-                    for on in (True, False):
-                        run([f"py {fs[on].as_posix()}", f"heist.hour {hour}", *cam])
-                        wait(45 if on else 35)
-                        run([f"heist.hour {hour}"])
+                    for on, tag in ((None, "nu"),) if os.environ.get("LAB_NU") else ((True, "voor"), (False, "na"), (True, "weer")):          # "weer": is a difference the setting, or the wait after the clock jump?
+                        if tag == "weer" and not os.environ.get("LAB_WEER"):
+                            continue
+                        run([*([] if on is None else [f"py {fs[on].as_posix()}"]), f"heist.hour {hour}", *cam])          # LAB_NU: as saved
+                        wait(35 if tag == "voor" else 28)
+                        run([f"heist.hour {hour}", cam[0]])
                         wait(2)
-                        f = out / f"{n}_{v}_{hour}_{'voor' if on else 'na'}.png"
+                        f = out / f"{n}_{v}_{hour}_{tag}.png"
                         f.unlink(missing_ok=True)
                         run([f'HighResShot 1600x900 filename="{f.as_posix()}"'])
                         wait(6)
@@ -122,8 +189,9 @@ def main():
                             px = list(Image.open(f).convert("L").resize((480, 270)).tobytes())
                             res[f.stem] = (round(sum(px) / len(px), 1), round(100 * sum(q < 8 for q in px) / len(px), 1))
                     q = [res.get(f"{n}_{v}_{hour}_{s}") for s in ("voor", "na")]
-                    print(n, v, hour, "mean, near-black %:", *q, f"{100 * (q[1][0] / max(q[0][0], 0.1) - 1):+.0f}%" if all(q) else "", flush=True)
-                run([f"py {fs[True].as_posix()}"])
+                    print(n, v, hour, "mean, near-black %: on, off", res.get(f"{n}_{v}_{hour}_nu", ""), *q, f"{100 * (q[1][0] / max(q[0][0], 0.1) - 1):+.0f}%" if all(q) else "", flush=True)
+                if not os.environ.get("LAB_NU"):
+                    run([f"py {fs[True].as_posix()}"])
     finally:
         if p.poll() is None:
             p.kill()
