@@ -28,9 +28,15 @@ def tri(q):
     return (g if g.area > 2e-3 else MultiPoint(p).convex_hull.buffer(0.005, cap_style="flat")), max(q[3::3])
 
 
-def scan(v):
-    """(faces to delete, street spots, faces that also show elsewhere) of one tile."""
-    every = [tri(q) + (m,) for m, r in v.get("nieuw", {}).items() for q in r]
+def top(v):
+    if "top" not in v:
+        v["top"] = [tri(q) + (m,) for m, r in v.get("nieuw", {}).items() for q in r]
+    return v["top"]
+
+
+def scan(v, ground=None):
+    """(faces to delete, street spots, faces that also show elsewhere) of one tile; ground: its own and its neighbours' new ground (30-12, a stub stayed on the seam)."""
+    every = [e for g in ground or [v] for e in top(g)]
     faces = [(q, *tri(q)) for m, r in v.get("oud", {}).items() if m.startswith(OVER) for q in r if max(q[3::3]) < 16]
     faces = [f for f in faces if f[2] > 0.4 and not f[1].is_empty]
     if not every or not faces:
@@ -42,12 +48,12 @@ def scan(v):
         street = shows.intersection(unary_union([every[i][0] for i in near if every[i][1] < z - 0.4 and every[i][2] not in GREEN]), grid_size=1e-5)
         seen.append((shows.buffer(0), street.buffer(0)))         # buffer(0): only the areas, GEOS trips over a mix with loose lines
     a = unary_union([s for _, s in seen if s.area > 1e-5]).buffer(0.02)
-    spots = [h for h in getattr(a, "geoms", [a]) if not h.is_empty and max(wegvrij.depth(x, y, 0)[0] for x, y in h.exterior.coords) > 0]
+    spots = [h for h in getattr(a, "geoms", [a]) if not h.is_empty and max(wegvrij.depth(x, y, 0)[0] for x, y in [*h.exterior.coords, *h.representative_point().coords]) > 0]      # a point inside too: the corners lie on the road edge itself
     road, cut, big = unary_union(spots), [], []
     for (q, g, z), (shows, street) in zip(faces, seen):
         flat = g.area > 0.011 * g.length / 2    # else a strip of 1 cm: its area says its length
         on = street.intersection(road).area * (1 if flat else 100)
-        if on < (0.03 if flat else 0.05):
+        if on < (0.01 if flat else 0.05):
             continue
         rest = shows.difference(road).area * (1 if flat else 100)
         (cut if rest < (0.2 if flat else 0.5) else big).append((q, round(on, 2), round(rest, 2), [round(c, 1) for c in g.centroid.coords[0]]))
@@ -66,8 +72,10 @@ def edges():
 
 if __name__ == "__main__":
     out, rep, shore = {}, {}, edges()
-    for k, v in json.loads(pathlib.Path(sys.argv[1]).read_text()).items():
-        cut, spots, big = scan(v)
+    tiles = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    for k, v in tiles.items():
+        x, y = map(int, k.split("_"))
+        cut, spots, big = scan(v, [v] + [tiles[n] for n in (f"{x + i}_{y + j}" for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j) if n in tiles])
         slot = {id(q): m for m, r in v.get("oud", {}).items() for q in r}
         big += [c for c in cut if slot[id(c[0])] == "NB_klinkers"]          # brick yards beside the street, no green: they stay
         cut = [c for c in cut if slot[id(c[0])] != "NB_klinkers"]

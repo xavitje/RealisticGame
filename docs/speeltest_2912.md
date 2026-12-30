@@ -8,7 +8,29 @@
 - Uitlezen gaat zonder Unreal: `tools/city/tegel_fbx.py` leest de FBX van de oude tegels en van de nieuwe grond in Blender. `wereld_gazon_hoek.py` zoekt de vlakken in Unreal op plaats terug.
 
 - **Eerste proef niet af** (foto's `hoek_noord`, `hoek_boven`): de staande zijkanten bleven staan. De "oude rechte stoepband" is het tegelblok `NB_tegels` van 12 cm, niet de oude stoepplaat: van de oude straat is in deze twee tegels niets over. Het zoekscript neemt nu ook staande vlakken mee; tweede proef volgt.
-- Stoepband die leek op te houden: opgelost in `grond3.py` (dd3dba7), 285 grondtegels opnieuw geexporteerd, nog niet in het spel.
+- Stoepband die leek op te houden: opgelost in `grond3.py` (dd3dba7), 285 grondtegels opnieuw geexporteerd; alleen -14_-5, -14_-4 en de vier garagetegels staan in het spel.
+
+### Tweede proef, 30-12 middag (klaar)
+- Nieuwe grond en alle resten weg op -14_-5 (129 vlakken) en -14_-4 (79). Foto's `hoek_*`, dag en nacht: de band loopt door, geen groen meer op straat. De supermarkt eronder staat er nog (`supermarkt_buiten`, ook van binnen bekeken).
+- Op de tegelnaad bleef eerst een stukje van 35 cm staan. `gazon_scan.py` neemt nu ook de grond van de buurtegels mee, en toetst een plek ook op een punt binnenin: de randpunten liggen precies op de wegrand.
+- Hele stad (`hoeken_telling_3012.json`, een regel per tegel): 95 tegels, 10.113 vlakken, waarvan 9.997 op de weghaallijst. 24 vlakken blijven liggen omdat ze ook elders te zien zijn (of klinkererf zijn), 116 liggen binnen 3 m van water, brug of landrand; die vlakken staan apart (een vlak kan in beide groepen zitten).
+- De m2 komen uit de exportbestanden. Op de bovenfoto's van 3_-2, 3_-3, 4_-2 en 3_3 ligt de straat in het spel al vrij. Het grasveld in 3_3 hoort bij de nieuwe grond en blijft.
+
+## Schaduwproef, 30-12 (niets opgeslagen)
+`affect_distance_field_lighting` tijdelijk uit in het draaiende spel, op 2_5, -14_-5 en SM_parkeergarage. Overal stond hij aan. Foto's `schaduw_*`: links aan (zoals nu), rechts uit.
+
+| Plek | Bijna zwart, aan -> uit | Helderheid, aan -> uit | fps, aan -> uit |
+|---|---|---|---|
+| Straat 2_5, dag | 42,3% -> 0,4% | 28 -> 60 | 102 -> 101 |
+| Straat 2_5, nacht | 2,3% -> 5,6% | 60 -> 53 | 105 -> 104 |
+| Woonerf B, dag | 8,1% -> 3,6% | 32 -> 49 | 86 -> 85 |
+| Woonerf B, nacht | 0% -> 0% | 73 -> 75 | 85 -> 85 |
+| Supermarkt binnen | 1,2% -> 2,3% | 95 -> 68 | 67 -> 67 |
+| Garage-inrit, dag | 50,5% -> 15,0% | 22 -> 41 | 96 -> 97 |
+| Garage binnen | 0,5% -> 0% | 65 -> 221 | 87 -> 87 |
+
+- De straatfoto's overdag zijn een enkele meting, met wisselend weer. Winkel en garage zijn bij droog weer twee keer heen en terug geschakeld, met telkens hetzelfde beeld.
+- Op straat een duidelijke winst. In de garage niet bruikbaar zonder de belichting binnen te verlagen: het beeld wordt bijna wit. De winkel wordt ruim een kwart donkerder.
 
 ## Parkeergarage
 - Rijtest in het spel: erin en de helling op, de helling af en eruit, zonder botsing; gemiddeld 91-94 fps, laagste 42-48. De slagboom gaat open en dicht, het uiteinde blijft horizontaal (foto's `slagboom_*`).
