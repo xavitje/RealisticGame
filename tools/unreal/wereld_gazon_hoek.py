@@ -1,6 +1,6 @@
 """29-12: delete the corners of old lawns and paths that stick out over the new streets (list: tools/city/gazon_scan.py). Meshes only, no map needed.
   LAB_KAART=0 LAB_KETEN=wereld_gazon_hoek LAB_HOEK=out.json   (GeometryScripting)
-Faces are found by their place (the list comes from the FBX), a face that is already gone is passed over: safe to run again. Undo: the old SM_tile_* (D:/RG_backup/hoeken_3012)."""
+Faces are found by their place (the list comes from the FBX), a face that is already gone is passed over: safe to run again. LAB_TEL=1 only counts what is still there (up to 10 cm higher or lower) and its top height. Undo: the old SM_tile_* (D:/RG_backup/hoeken_3012)."""
 import json
 import os
 import pathlib
@@ -22,6 +22,8 @@ def cell(p):
     return round(sum(v[0] for v in p) / 30), round(sum(v[1] for v in p) / 30)
 
 
+TEL = os.environ.get("LAB_TEL") == "1"
+DZ = 10 if TEL else 2.4
 todo = json.loads(pathlib.Path(os.environ["LAB_HOEK"]).read_text())
 for k in todo:
     sm, dm = unreal.load_asset(f"/Game/Stad2Tegels/Meshes/SM_tile_{k}"), unreal.DynamicMesh()
@@ -41,7 +43,11 @@ for k in todo:
         p = corners(q[1:])
         x, y = cell(p)
         ids |= {n for dx in (-1, 0, 1) for dy in (-1, 0, 1) for n, o in at.get((x + dx, y + dy), [])
-                if all(abs(s[0] - r[0]) < 0.35 and abs(s[1] - r[1]) < 0.35 and abs(s[2] - r[2]) < 2.4 for s, r in zip(p, o))}      # z: wereld_gazon_laag.py put some 2 cm lower
+                if all(abs(s[0] - r[0]) < 0.35 and abs(s[1] - r[1]) < 0.35 and abs(s[2] - r[2]) < DZ for s, r in zip(p, o))}      # z: wereld_gazon_laag.py put some 2 cm lower
+    if TEL:
+        z = [round(max(v[2] for v in p), 1) for ps in at.values() for n, p in ps if n in ids]
+        unreal.log_warning(f"[palen] {k}: {len(ids)} of {len(todo[k])} still there, tops {({v: z.count(v) for v in set(z)})}")
+        continue
     if not ids:
         unreal.log_warning(f"[palen] {k}: nothing left of the {len(todo[k])} faces in the list")
         continue
