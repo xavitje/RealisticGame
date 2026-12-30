@@ -13,7 +13,7 @@
 ### Tweede proef, 30-12 middag (klaar)
 - Nieuwe grond en alle resten weg op -14_-5 (129 vlakken) en -14_-4 (79). Foto's `hoek_*`, dag en nacht: de band loopt door, geen groen meer op straat. De supermarkt eronder staat er nog (`supermarkt_buiten`, ook van binnen bekeken).
 - Op de tegelnaad bleef eerst een stukje van 35 cm staan. `gazon_scan.py` neemt nu ook de grond van de buurtegels mee, en toetst een plek ook op een punt binnenin: de randpunten liggen precies op de wegrand.
-- Hele stad (`hoeken_telling_3012.json`, een regel per tegel): 95 tegels, 10.113 vlakken, waarvan 9.997 op de weghaallijst. 24 vlakken blijven liggen omdat ze ook elders te zien zijn (of klinkererf zijn), 116 liggen binnen 3 m van water, brug of landrand; die vlakken staan apart (een vlak kan in beide groepen zitten).
+- Hele stad (`hoeken_telling_3012.json`, een regel per tegel): 95 tegels, 10.113 vlakken, waarvan 9.997 op de weghaallijst. 24 andere vlakken blijven liggen omdat ze ook elders te zien zijn (of klinkererf zijn), 116 liggen binnen 3 m van water, brug of landrand; die vlakken staan apart.
 - De m2 komen uit de exportbestanden. Op de bovenfoto's van 3_-2, 3_-3, 4_-2 en 3_3 ligt de straat in het spel al vrij. Het grasveld in 3_3 hoort bij de nieuwe grond en blijft.
 
 ## Schaduwproef, 30-12 (niets opgeslagen)
