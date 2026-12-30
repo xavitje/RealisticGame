@@ -221,12 +221,17 @@ def build(plan, tiles, scene, wijk_scene, frame=None):
     C0 = unary_union(list(by.values()))
     fillets, z03 = [], zones.buffer(0.3)
     keep_off = houses.buffer(FACADE)                     # round: a sharp corner bit a notch out of the kerb
-    for k in (3, 2, 1):
-        R = RADIUS[k]
+    close_by = prep(keep_off)
+    for k, R in [(k, RADIUS[k]) for k in (3, 2, 1)] + [(1, 1.5)]:      # the last: the ends of a verge under 6 m wide
         base = unary_union([by[j] for j in by if j >= k])
         full = grow(grow(base, R, quad_segs=12), -R, quad_segs=12)
         for f in parts(full.difference(grow(base, 0.01))):
-            if 0.15 < f.area < R * R * 0.6 and not (exits and f.intersects(z03)):
+            # a very acute corner has a long fillet: also good if it lies against one corner of the road, not in a closed gap (30-12)
+            ok = f.area < R * R * 0.6
+            if not ok and f.area < R * R * 4 and f.length < R * 14 and not close_by.intersects(f.buffer(-0.1)):
+                near = shapely.clip_by_rect(base, *f.buffer(1).bounds)
+                ok = [len(LineString(e).simplify(0.3).coords) for e in edge_lines(f, near)] == [3]
+            if 0.15 < f.area and ok and not (exits and f.intersects(z03)):
                 fillets.append(f.buffer(0.02).intersection(full))    # not past the arc: that left a step in the kerb at both ends
     C = C0.union(unary_union(fillets).difference(keep_off)) if fillets else C0
     C = clean(C.intersection(land).difference(water.buffer(0.02)).difference(zones))
