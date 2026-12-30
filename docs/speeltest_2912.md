@@ -76,3 +76,9 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - Parkeergarage: kolommen 12 cm de vloer en het plafond in. `import_basis` schrijft ook de gedeelde materialen in /Game/Stad/Materials opnieuw: daarna uit de reservekopie teruggezet.
 - Licht in de garage: afstandsveld uit, lampen 2500 lm, belichting EV 4 tot 10 (was 6000 lm en vast 7,5; terug met LAB_GARAGE=terug). Lampen en belichting in het spel veranderen heeft geen zin: LabHeist zet ze elke tik terug zolang het label lab_own_parkeergarage erop zit.
 - Terug: D:/RG_backup/hoeken_3012/v3 (props, garage, actors).
+- Dubbele modellen: 71 gevonden, alle exact gelijk; 56 decoratie weg (een blijft), 15 pompen, palen en lantaarns alleen op de lijst (`dubbele_modellen_3012.md`, `wereld_dubbel.py`).
+- Rek in -8_4 is weg met zijn fietsen.
+- Foto's: `fotos_3012/rekken_en_masten.jpg`, `fotos_3012/garage_eindstand.jpg`.
+- Eindritten (fps gemiddeld / laagste 1%): garage in 91/43, garage uit 81/43, nieuwbouw 83/27, snelweg uit 90/34, bocht zuid 87/17. Alles aangekomen, geen hobbels en geen botsingen. Slagboom gaat open en dicht.
+- `rij_route.py` wil de ritten met komma's. Rijd garage_uit los: na garage_in staat de vorige taxi op de startplek.
+- Start een nieuwe editor pas als de vorige helemaal weg is, anders mislukt het opslaan van een mesh.
