@@ -1,5 +1,5 @@
 """30-12: moves the bicycles of the plan (tools/city/fiets_plan.py) inside SM_tile_<k>_props onto the pavement; one without a new place goes out of the mesh.
-  LAB_KAART=0 LAB_KETEN=wereld_fiets_stoep LAB_PLAN=<json> [LAB_KEYS=]      Not twice with the same plan (a moved bicycle is passed over).
+  LAB_KAART=0 LAB_KETEN=wereld_fiets_stoep LAB_PLAN=<json> [LAB_GROEP=<json of rek_plan.py>] [LAB_KEYS=] [LAB_NIET=keys done]      Not twice with the same plan (a moved bicycle is passed over).
 Undo: the props meshes in D:/RG_backup/hoeken_3012/v3/props."""
 import json
 import math
@@ -13,17 +13,37 @@ exec((HERE / "wereld_palen.py").read_text(encoding="utf-8").rsplit("clear(os.env
 PAVE = 0.12                                   # height of the new pavement (m)
 plan = json.loads(pathlib.Path(os.environ["LAB_PLAN"]).read_text())
 keys = [k for k in os.environ.get("LAB_KEYS", "").split(",") if k]
+skip = os.environ.get("LAB_NIET", "").split(",")
+group = json.loads(pathlib.Path(os.environ["LAB_GROEP"]).read_text()) if os.environ.get("LAB_GROEP") else {}
+FLAT = ("AK_naad", "AK_lap", "AK_plas", "AK_aarde", "celandine")
 EDIT, copy = unreal.GeometryScript_MeshEdits, unreal.GeometryScriptCopyMeshToAssetOptions()
 for flag in ("enable_recompute_normals", "enable_recompute_tangents", "emit_transaction"):
     copy.set_editor_property(flag, False)
 total = [0, 0]
-for j, k in enumerate(keys or sorted(plan)):
+for j, k in enumerate(keys or sorted((set(plan) | set(group)) - set(skip))):
     path = f"/Game/Stad2Tegels/Meshes/SM_tile_{k}_props"
     sm, dm = load(path)
     slots, before = [str(m.material_slot_name) for m in sm.static_materials], dm.get_triangle_count()
-    faces = [f for f in middles(dm, range(len(slots))) if f[3] < 1.4 and not slots[f[4]].startswith("celandine")]
+    every = list(middles(dm, range(len(slots))))
+    faces = [f for f in every if f[3] < 1.4 and not slots[f[4]].startswith(("celandine", "AK_verzinkt", "AK_bord"))]      # a sign beside it stays
     parts, gone = [], set()
-    for x, y, a, *new in plan[k]:
+    for kind, x, y, a, hl, hw, dx, dy in group.get(k, []):
+        def inside(px, py):
+            return abs((px - x) * math.cos(a) + (py - y) * math.sin(a)) < hl and abs((py - y) * math.cos(a) - (px - x) * math.sin(a)) < hw
+        own = [f for f in every if inside(f[1], f[2]) and (slots[f[4]].startswith(("AK_mast", "AK_koper")) if kind == "mast" else f[3] < 1.5 and not slots[f[4]].startswith(FLAT))]
+        if kind == "mast":                     # the contact wire runs on: only faces wholly in the strip of the pair
+            own = [f for f in own if all(inside(v.x / 100, -v.y / 100) for v in Q.get_triangle_positions(dm, f[0]) if isinstance(v, unreal.Vector))]
+        names = {}
+        for f in own:
+            names[slots[f[4]]] = names.get(slots[f[4]], 0) + 1
+        unreal.log_warning(f"[fiets] {k}: {kind} at {x:.1f},{y:.1f}, {len(own)} faces {names}")
+        ids = [f[0] for f in own]
+        if ids:
+            gone |= set(ids)
+            part = unreal.DynamicMesh()
+            unreal.GeometryScript_MeshDecomposition.copy_mesh_selection_to_mesh(dm, part, pick(SEL.convert_index_array_to_mesh_selection(dm, ids, TRI), unreal.GeometryScriptMeshSelection), False, False)
+            parts.append((part, (x + dx, y + dy, a), (x, y, a), 0.0 if kind != "mast" else PAVE * 100))      # a mast keeps its height, the wires with it
+    for x, y, a, *new in plan.get(k, []):
         own = [f for f in faces if f[0] not in gone and abs((f[1] - x) * math.cos(a) + (f[2] - y) * math.sin(a)) < 1.05
                and abs((f[2] - y) * math.cos(a) - (f[1] - x) * math.sin(a)) < 0.45]
         if not 2500 < len(own) < 3600:         # every bicycle is one model of about 3330 faces
@@ -34,7 +54,7 @@ for j, k in enumerate(keys or sorted(plan)):
         if new:
             part = unreal.DynamicMesh()
             sel = pick(SEL.convert_index_array_to_mesh_selection(dm, ids, TRI), unreal.GeometryScriptMeshSelection)
-            EDIT.copy_mesh_selection_to_mesh(dm, part, sel, False, False)
+            unreal.GeometryScript_MeshDecomposition.copy_mesh_selection_to_mesh(dm, part, sel, False, False)
             assert part.get_triangle_count() == len(ids)
             low = min(v.z for f in own if slots[f[4]].startswith(("Prop_rubber", "AK_rooster")) for v in Q.get_triangle_positions(dm, f[0]) if isinstance(v, unreal.Vector))
             parts.append((part, new, (x, y, a), low))
@@ -54,8 +74,8 @@ for j, k in enumerate(keys or sorted(plan)):
     assert sm.get_editor_property("nanite_settings").enabled, "Nanite went off"
     assert unreal.EditorAssetLibrary.save_loaded_asset(sm, False), k
     total[0] += len(parts)
-    total[1] += len(plan[k]) - len(parts)
-    unreal.log_warning(f"[fiets] {k}: {len(parts)} moved, {len(plan[k]) - len(parts)} other, faces {before} -> {dm.get_triangle_count()}")
+    total[1] += len(plan.get(k, [])) + len(group.get(k, [])) - len(parts)
+    unreal.log_warning(f"[fiets] {k}: {len(parts)} moved, {len(plan.get(k, [])) + len(group.get(k, [])) - len(parts)} other, faces {before} -> {dm.get_triangle_count()}")
     if j % 10 == 9:
         unreal.SystemLibrary.collect_garbage()
 unreal.log_warning(f"[fiets] {total[0]} bicycles moved, {total[1]} taken out or passed over")

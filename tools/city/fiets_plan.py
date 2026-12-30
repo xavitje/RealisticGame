@@ -60,7 +60,8 @@ def place(x, y, a, road, walk, things):
     return best
 
 
-def main(src, dst):
+def world(src):
+    """The props list, the roads, the pavements and everything a parked thing may not touch."""
     ground, tiles = (json.loads((wegvrij.OUT / f).read_text(encoding="utf-8")) for f in ("grond3.json", "tiles.json"))
     props = json.loads(open(src, encoding="utf-8").read())
 
@@ -75,6 +76,11 @@ def main(src, dst):
             if not slot.startswith(("Bike_", "Prop_", "AK_rooster", "celandine")) and f:
                 a = np.array(f)
                 block += [Point(p).buffer(0.25) for p in np.unique(np.round(a[a[:, 2] > 0.2][:, :2] / 0.25) * 0.25, axis=0)]
+    return props, road, walk, block
+
+
+def main(src, dst):
+    props, road, walk, block = world(src)
     bikes = [(k, *b[:3]) for k, v in props.items() for b in v["bikes"] if 1.2 < b[3] < 2.2]
     wrong, right = [], []
     for k, x, y, a in bikes:

@@ -154,7 +154,7 @@ def deck(b, m, i, rng):
 
 
 def column(b, m, x, y, z0, z1, r=0.25):
-    o = bs.slab(b.name("Column"), (x - r, y - r, z0), (x + r, y + r, z1), m.concrete, bevel=0.12, coll=b.coll)
+    o = bs.slab(b.name("Column"), (x - r, y - r, z0 - 0.12), (x + r, y + r, z1 + 0.12), m.concrete, bevel=0.12, coll=b.coll)      # its rounded ends inside the slabs: it looked like a loose pill (30-12)
     b.objs.append(o)
     return o
 
