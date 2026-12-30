@@ -425,6 +425,19 @@ void ALabShop::TickRobbery(float DeltaSeconds, const TArray<APawn*>& Players)
 		if (Standing(P) && L->IsAiming() && (L->GetGearInHand() == 0 || L->GetGearInHand() == 1) && To.Size() < AimRange
 			&& Inside(P->GetActorLocation(), 200.f) && FVector::DotProduct(To.GetSafeNormal2D(), P->GetBaseAimRotation().Vector().GetSafeNormal2D()) > 0.94f)
 		{
+			// two cashiers in one line (30-12: both tills emptied at once): only the one nearest to where the gun points
+			const FVector2D Aim(P->GetBaseAimRotation().Vector().GetSafeNormal2D());
+			const auto Off = [&](const APawn* C) { return FMath::Abs(FVector2D::CrossProduct(Aim, FVector2D(C->GetActorLocation() - P->GetPawnViewLocation()))); };
+			bool bOther = false;
+			for (TActorIterator<ALabShop> It(GetWorld()); It; ++It)
+			{
+				bOther |= *It != this && SameShop(*It) && Standing(It->Clerk) && FVector::DotProduct(It->Clerk->GetActorLocation() - P->GetPawnViewLocation(), FVector(Aim, 0.f)) > 0.f
+					&& Off(It->Clerk) < Off(Clerk);
+			}
+			if (bOther)
+			{
+				continue;
+			}
 			Robber = P;
 			AimedAt = Now;
 		}

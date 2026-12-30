@@ -43,7 +43,7 @@ LZ = 3.55                                 # the light rails
 DOOR = (3.0, 5.4)
 CHECKOUTS = (11.0, 15.0, 19.0)            # x of the belt; the cashier stands on its right
 CK_Y = 2.25                               # the end of the checkouts by the door
-CLERKS = ("Ineke", "Fatima")              # who sits at which checkout; the ones after them are closed
+CLERKS = ("Mila", "Fatima")               # who sits at which checkout; the ones after them are closed
 GONDOLAS = (11.0, 14.2, 17.4, 20.6, 23.8)
 G0, G1 = 8.5, 17.5                        # the double shelves run from y to y
 

@@ -321,7 +321,7 @@ void ALabHUD::DrawCars()
 {
 	const TConstArrayView<FLabCarSpec> All = ALabCar::Models();
 	const float SW = Canvas->ClipX, SH = Canvas->ClipY, CW = 236.f * Px, PH = 142.f * Px, CH = 176.f * Px, Gap = 10.f * Px, Pad = 34.f * Px;
-	const float W = CarCols * CW + (CarCols - 1) * Gap + 2.f * Pad, H = 1010.f * Px, X = (SW - W) * 0.5f, Y = (SH - H) * 0.5f;
+	const float W = CarCols * CW + (CarCols - 1) * Gap + 2.f * Pad, H = 990.f * Px, X = (SW - W) * 0.5f, Y = (SH - H - 64.f * Px) * 0.5f;      // the row of keys goes under it
 	bCarSwap &= CarFacing.IsValid();
 	if (!CarTex)
 	{
