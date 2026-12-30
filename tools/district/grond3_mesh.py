@@ -285,6 +285,22 @@ def signs(items, coll):
     return [bs.mesh_obj("G3_palen", st, steel, coll)] + ([bs.mesh_obj("G3_borden", fr, front, coll)] if fr.faces else [])
 
 
+def split_motorway(items):
+    """30-12: (city asphalt, motorway asphalt). From where its lines start the motorway has the polder's asphalt, no colour seam at the border."""
+    import snelweg
+    from shapely.geometry import LineString, Polygon
+    from shapely.ops import substring
+    road = substring(LineString([p[:2] for p in snelweg.snelweg_line()]), snelweg.START, 400).buffer(11.0, cap_style=2)
+    if not any(Polygon(r[0], r[1:]).buffer(0).intersection(road).area > 1 for r, _ in items):
+        return items, []
+    out = ([], [])
+    for r, ang in items:
+        p = Polygon(r[0], r[1:]).buffer(0)
+        for dst, g in zip(out, (p.difference(road), p.intersection(road))):
+            dst += [([list(map(list, c.coords)) for c in (q.exterior, *q.interiors)], ang) for q in getattr(g, "geoms", [g]) if q.area > 0.01]
+    return out
+
+
 def build(cell, coll, moss=False, seed=1):
     m = materials(moss)
     zf = walk_z(cell["zones"], cell["dips"])
@@ -296,7 +312,10 @@ def build(cell, coll, moss=False, seed=1):
     out.append(surface("G3_klinkers", cell["brick"], BRICK, m["brick"], coll))
     out.append(surface("G3_erf", flat(cell["rest"]), BRICK, rest, coll))
     # 0.65: the cracks of the 3 m scan came back every 3 m along the whole road
-    out.append(surface("G3_asfalt", cell["asphalt"], ASPH, m["asphalt"], coll, depth=0.04, scale=0.65))
+    city, motorway = split_motorway(cell["asphalt"])
+    out.append(surface("G3_asfalt", city, ASPH, m["asphalt"], coll, depth=0.04, scale=0.65))
+    if motorway:
+        out.append(surface("G3_snelweg", motorway, ASPH, bs.lib("asfalt", "P_asfalt", dirt=0.5, wear=0.4, color=(0.62, 0.62, 0.60)), coll, depth=0.04))
     out.append(surface("G3_fietsstrook", cell["red"], ASPH, m["red"], coll, depth=0.04, scale=0.65))
     for on, z in ((1, ASPH), (0, BRICK)):                 # paint 5 mm over the road: asphalt, or shark teeth on brick
         out.append(surface(f"G3_verf{on}", flat([[q] for q, h in cell["lines"] if h == on]), z + 0.005, m["paint"], coll))

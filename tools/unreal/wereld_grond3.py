@@ -27,6 +27,7 @@ import wegvrij  # noqa: E402
 
 G, TAG = "/Game/Stad2Tegels", "lab_grond3"
 SRC = pathlib.Path(os.environ.get("LAB_GROND", ROOT / "unreal" / "export" / "stad2_grond"))
+ZAK = os.environ.get("LAB_ZAK") == "1"      # only for a freshly imported tile: every run would lower its edge another 2 cm (all tiles had it 27-12)
 OLD = {"Real_tiles", "Real_tiles_mos", "Real_asphalt", "Real_grass", "Real_klinkers", "BT_erf", "Rand_gras"}
 bl, eal = bwc.bl, unreal.EditorAssetLibrary
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -81,7 +82,8 @@ def cut_old(sm, keep, land, count=False):
         return sel.get_mesh_selection_info(old)[1] - (sel.get_mesh_selection_info(edge)[1] if edge else 0)
     if edge:
         old = sel.combine_mesh_selections(old, edge, unreal.GeometryScriptCombineSelectionMode.SUBTRACT)
-        unreal.GeometryScript_MeshTransforms.translate_mesh_selection(dm, edge, unreal.Vector(0, 0, -2))
+        if ZAK:
+            unreal.GeometryScript_MeshTransforms.translate_mesh_selection(dm, edge, unreal.Vector(0, 0, -2))
         unreal.log_warning(f"[grond3] {sm.get_name()}: {sel.get_mesh_selection_info(edge)[1]} old faces beyond the land stay")
     if sm.get_name() == "SM_tile_4_-3":              # 28-12: the narrow old bridge beside Werfweg 3 makes room for brug_9 (tools/buildings/bruggen.py)
         for i in [i for i, m in enumerate(slots) if base(m).startswith("Bridge_")]:
@@ -90,7 +92,7 @@ def cut_old(sm, keep, land, count=False):
     before = dm.get_triangle_count()
     edits.delete_selected_triangles_from_mesh(dm, old)
     n = before - dm.get_triangle_count()
-    if n or held or edge:
+    if n or held or (edge and ZAK):
         o = unreal.GeometryScriptCopyMeshToAssetOptions()
         for flag in ("enable_recompute_normals", "enable_recompute_tangents", "emit_transaction"):
             o.set_editor_property(flag, False)
@@ -104,7 +106,7 @@ def cut_old(sm, keep, land, count=False):
 def materials():
     out = {}
     for n, info in json.loads((SRC / "materials.json").read_text(encoding="utf-8")).items():
-        mi = unreal.load_asset(f"{G}/Materials/Instances/MI_{n}")
+        mi = unreal.load_asset(f"{'/Game/PolderTegels' if n == 'P_asfalt' else G}/Materials/Instances/MI_{n}")
         if not mi:                          # new: kerb concrete, red asphalt, paint, posts, sign fronts
             bl.G, p = G, info["params"]
             master = unreal.load_asset(f"{G}/Materials/{info['master']}") or unreal.load_asset(f"/Game/Lab/Materials/{info['master']}")

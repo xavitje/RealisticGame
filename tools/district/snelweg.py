@@ -169,7 +169,8 @@ def facing_card(name, path, s, off, zc, w, h, side, png, coll, lift=0.0, emit=0.
 
 
 # ---------------------------------------------------------------------------- parts
-def markings(path, s0, s1, z, m, coll):
+def markings(path, s0, s1, z, m, coll, dashes=(12.0, None)):
+    """dashes: the lane line's period and its first dash (default s0)."""
     out = []
     zl = z + 0.004
     for side in (-1, 1):
@@ -178,7 +179,7 @@ def markings(path, s0, s1, z, m, coll):
             out.append(sweep(f"SW_lijn{c:+.1f}", path, s0, s1, lambda s, c=c, w=w: [(c - w / 2, zl), (c + w / 2, zl)],
                              m["lijn"], coll, step=4.0))
         bm = bmesh.new()                       # lane line: 3 m dash, 9 m gap
-        c, s = side * 4.85, s0
+        c, s = side * 4.85, s0 if dashes[1] is None else dashes[1]
         while s + 3.0 < s1:
             vs = [P(path, s, c - 0.075, zl), P(path, s + 3.0, c - 0.075, zl), P(path, s + 3.0, c + 0.075, zl),
                   P(path, s, c + 0.075, zl)]
@@ -186,7 +187,7 @@ def markings(path, s0, s1, z, m, coll):
             f.normal_update()
             if f.normal.z < 0:
                 f.normal_flip()
-            s += 12.0
+            s += dashes[0]
         bs.uv_world(bm)
         out.append(bs.mesh_obj(f"SW_streep{side:+d}", bm, m["lijn"], coll))
     return out

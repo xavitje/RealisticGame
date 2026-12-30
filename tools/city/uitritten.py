@@ -12,10 +12,12 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools" / "district"), str(ROOT / "tools" / "street")]
 import export_ue  # noqa: E402
+import snelweg  # noqa: E402
 from plein import bs  # noqa: E402
 
 # key: end of the city asphalt, start of the polder asphalt, width there and here, height, verge, white lines, pit
@@ -80,7 +82,7 @@ def build(k, m, coll):
     for sd in (-1, 1):
         out.append(loft(k, "berm", [(s, [(sd * w / 2, h), (sd * (w / 2 + 0.5), h - 0.03), (sd * (w / 2 + verge), -0.06)]) for s, w, h in st if s >= 2.0],
                         m["P_berm"], coll))
-        if lines:
+        if lines and k != "snelweg":
             out.append(loft(k, "lijn", [(s, [(sd * (w / 2 - 0.3) - 0.06, h + 0.005), (sd * (w / 2 - 0.3) + 0.06, h + 0.005)]) for s, w, h in st
                                         if s >= 2.0], m["PF_lijn"], coll))
     if pit:
@@ -88,6 +90,41 @@ def build(k, m, coll):
         out.append(loft(k, "dek", [(s, [(-half, -0.03), (half, -0.03)]) for s in (n - 32.0, n - 8.0, n + 0.5)] + [(n + 2.0, [(-half, -1.3), (half, -1.3)])],
                         m["P_berm"], coll))
     return out
+
+
+def motorway(m, coll):
+    """30-12: the ramp of the motorway (cell 9_-10) had no lane lines and no guard rail, and a brick strip of 30 cm showed round the old
+    pavement at (902,-933). Lines and rails go on from city tile 8_-10 and shift to where the 06-12 polder tiles have theirs; the side rails
+    end where the polder starts (it has none there). A deck of the polder's asphalt covers the city part up to x = 900."""
+    line = snelweg.snelweg_line()
+    path = snelweg.Path(line)
+    s0, s1, n = 72.5, 188.0, math.dist(*EXITS["snelweg"][:2])      # end of the city's lines; the ramp lies up to 188 over the polder road
+    ends = 175.6                                                     # start of the polder's own centre rail and lane line
+    dash = (ends - 76.0) / 8                                         # city dashes every 12 m from 28.0, polder from 175.6
+    out = snelweg.markings(path, s0, s1, 0.0, m, coll, dashes=(dash, 76.0))
+    for nm, off, face, e, ramp in (("rechts", -snelweg.RAIL, 1, s1, True), ("links", snelweg.RAIL, -1, s1, True), ("mid_n", 0.06, 1, ends, False), ("mid_z", -0.06, -1, ends, False)):
+        out += [o for o in snelweg.guardrail(f"SW_{nm}", path, s0, e, 0.0, off, face, m, coll, ramp=(False, ramp)) if "reflector" not in o.name]
+    (ax, ay), (bx, by) = EXITS["snelweg"][:2]
+    st = stations("snelweg")
+    for o in out:
+        shift = o.name.startswith(("SW_lijn", "SW_streep"))
+        for v in o.data.vertices:
+            x, y = v.co.x, v.co.y
+            (px, py), nn, s = min(path.fr, key=lambda f: (f[0][0] - x) ** 2 + (f[0][1] - y) ** 2)[:3]
+            if shift:
+                off = (x - px) * nn[0] + (y - py) * nn[1]
+                new = np.interp(abs(off), (0, 1.275, 4.85, 8.6, 11), (0, 0.9, 5.8, 10.7, 11)) * math.copysign(1, off)
+                d = (new - off) * smooth((s - s0) / (ends - s0))
+                v.co.x, v.co.y = x + nn[0] * d, y + nn[1] * d
+            r = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / n
+            v.co.z += np.interp(r, [q[0] for q in st], [q[2] for q in st])
+    deck = loft("snelweg", "stadsdek", [(q, [(-11.0, 0.024), (11.0, 0.024)]) for q in (-34.0, -IN)], m["P_asfalt"], coll)
+    bm = bmesh.new()
+    bm.from_mesh(deck.data)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(900, 0, 0), plane_no=(-1, 0, 0), clear_outer=True)
+    bm.to_mesh(deck.data)
+    bm.free()
+    return out + [deck]
 
 
 def main():
@@ -100,10 +137,11 @@ def main():
     coll = bpy.data.collections.new("Uitritten")
     bpy.context.scene.collection.children.link(coll)
     m = {n: bpy.data.materials.new(n) for n in ("P_asfalt", "P_berm", "PF_lijn")}
+    m |= {k: bpy.data.materials.new(n) for k, n in (("lijn", "SW_lijn"), ("rail", "SW_rail"), ("paal", "SW_paal"), ("refl", "SW_reflector"))}
     out = ROOT / "unreal" / "export" / "uitritten"
     out.mkdir(parents=True, exist_ok=True)
-    real = export_ue.realize_all({f"uitrit_{k}": build(k, m, coll) for k in EXITS})
-    tris = {g: export_ue.export_group(g, items, out, {n: n for n in m}) for g, items in real.items()}
+    real = export_ue.realize_all({f"uitrit_{k}": build(k, m, coll) + (motorway(m, coll) if k == "snelweg" else []) for k in EXITS})
+    tris = {g: export_ue.export_group(g, items, out, {n.name: n.name for n in m.values()}) for g, items in real.items()}
     (out / "uitritten.json").write_text(json.dumps(tris, indent=1), encoding="utf-8")
     print("[uitritten]", tris, flush=True)
 

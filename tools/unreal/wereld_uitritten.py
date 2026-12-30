@@ -19,6 +19,8 @@ sys.path.insert(0, str(ROOT / "tools" / "unreal"))
 import build_world_city as bwc  # noqa: E402
 
 TAG, SRC, MI = "lab_uitrit", ROOT / "unreal" / "export" / "uitritten", "/Game/PolderTegels/Materials/Instances/MI_"
+CITY = "/Game/Stad2Tegels/Materials/Instances/MI_"
+KEYS = [k for k in os.environ.get("LAB_KEYS", "").split(",") if k]          # e.g. uitrit_snelweg; empty = all nine
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
 
@@ -27,16 +29,24 @@ def main():
     bwc.load_all()
     meshes = []
     for g in json.loads((SRC / "uitritten.json").read_text(encoding="utf-8")):
+        if KEYS and g not in KEYS:
+            continue
         sm = bwc.bl.import_fbx(SRC / f"{g}.fbx", nanite=False)
         assert sm, g
         for i, s in enumerate(sm.static_materials):
-            mi = unreal.load_asset(MI + str(s.material_slot_name).split(".")[0])
+            n = str(s.material_slot_name).split(".")[0]
+            mi = unreal.load_asset((CITY + n.replace("SW_paal", "AK_verzinkt")) if n.startswith("SW_") else MI + n)
             assert mi, (g, s.material_slot_name)
             sm.set_material(i, mi)
         sm.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         unreal.EditorAssetLibrary.save_loaded_asset(sm, False)
         meshes.append(sm)
-    gone = [a for a in eas.get_all_level_actors() if a.actor_has_tag(TAG)]
+    if not KEYS or "uitrit_snelweg" in KEYS:          # all asphalt left in this mesh is motorway (30-12): the polder's, no colour seam
+        sm = unreal.load_asset("/Game/Stad2Tegels/Meshes/SM_tile_8_-10")
+        i = [str(m.material_slot_name) for m in sm.static_materials].index("Real_asphalt")
+        sm.set_material(i, unreal.load_asset(MI + "P_asfalt"))
+        unreal.EditorAssetLibrary.save_loaded_asset(sm, False)
+    gone = [a for a in eas.get_all_level_actors() if a.actor_has_tag(TAG) and (not KEYS or a.get_actor_label() in KEYS)]
     pkgs = [a.get_package() for a in gone]
     for a in gone:
         eas.destroy_actor(a)

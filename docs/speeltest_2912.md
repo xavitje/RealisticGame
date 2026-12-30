@@ -40,3 +40,13 @@
 - `rij_route.py <map> garage_in,garage_uit,slagboom`: de garage in en de helling op, de helling af en eruit, foto's van de slagboom.
 
 Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, alle actoren van de Wereld).
+
+## 30-12: snelwegnaad bij (900,-930), voorbereid buiten Unreal (nog niet in het spel)
+
+- Het zijn twee naden met een kale helling ertussen (cel 9_-10): x = 900 (stad 8_-10) en y = -1000 (polder 9_-11). De helling is `SM_uitrit_snelweg` (`uitritten.py`).
+- De poldertegels in het spel zijn van 06-12, van voor de nieuwe snelwegaankleding. Hun lijnen en middenrail beginnen al precies op de grens, dus geen poldertegel opnieuw geexporteerd: met de nieuwe code schuift de naad anders naar 9_-11/10_-11.
+- `uitritten.py`: lijnen en vangrail over de helling, van de stadsmaten (8.6 / 4.85 / 1.28 m) naar de poldermaten (10.7 / 5.8 / 0.9 m). Zijrails lopen af waar de polder begint, die heeft ze niet. Gemeten op beide naden: hoogte binnen 4 mm.
+- Wegdek polder: `MI_P_asfalt` (asphalt_02, 3 m, Tint 0.62/0.62/0.60). De snelweg in 8_-10 krijgt datzelfde materiaal: nieuwe grond via `grond3_mesh.py`, oude mesh via `wereld_uitritten.py` (al het asfalt dat daar over is, is snelweg). 9_-9 heeft geen snelweg.
+- Oranje lijntje: niet de stoeprand maar een open strook van 30 cm rond de oude stoep in 9_-10, waar de bakstenen onderlaag doorheen kwam. Een dek van polderasfalt vanaf x = 900 ligt er nu over.
+- `wereld_grond3.py`: de randvlakken zakken niet meer elke ronde 2 cm; alleen nog met `LAB_ZAK=1` bij een vers geimporteerde tegel.
+- Zetten: `LAB_KEYS=8_-10` met `wereld_grond3` (mesh), daarna `LAB_KEYS=uitrit_snelweg` met `wereld_uitritten.py`. Render: `docs/fotos_3012/snelwegnaad_render.jpg` (effen kleuren).
