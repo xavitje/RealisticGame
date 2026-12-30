@@ -122,7 +122,7 @@ def main():
     ini = pathlib.Path(proj, "Saved/Config/WindowsEditor/GameUserSettings.ini")          # the test window writes its own size into it
     own = ini.read_bytes() if ini.exists() else None
     p = subprocess.Popen([r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe", proj + "/RealismLab.uproject", "/Game/Maps/Wereld", "-game",
-                          "-windowed", "-ResX=1600", "-ResY=900", "-nosplash", "-LabNoMenu", "-LabHour=12", "-LabGod", "-LabCarTrace", f"-LabCmdFile={cmd}", f"-abslog={log}"])
+                          "-windowed", "-ResX=1600", "-ResY=900", "-nosplash", "-LabNoMenu", "-LabHour=12", "-LabGod", "-LabCarTrace", f"-LabCmdFile={cmd}", f"-abslog={log}", *os.environ.get("LAB_ARGS", "").split()])
     print("pid", p.pid, flush=True)
     t0, held, hwnd = time.time(), set(), []
 
@@ -222,6 +222,8 @@ def main():
                 run(["slomo 1"])
                 print(name, "photos", flush=True)
                 continue
+            if os.environ.get("LAB_CSV"):           # per frame times of every thread: Saved/Profiling/CSV
+                run(["csvprofile start"])
             rows, i, acc, slow, end, how = [], 0, 0.0, 0.0, time.time() + 75, "time"
             last = time.time()
             while time.time() < end and p.poll() is None:
@@ -253,6 +255,8 @@ def main():
                 time.sleep(0.05)
             for k in (0x57, 0x53, 0x44, 0x41):
                 key(k, 0)
+            if os.environ.get("LAB_CSV"):
+                run(["csvprofile stop"])
             if how != "arrived":
                 run([f'HighResShot 1600x900 filename="{(out / (name + ".png")).as_posix()}"'])
                 wait(4)
@@ -272,6 +276,7 @@ def main():
             result[name] = dict(how=how, fps=round(len(dt) / sum(dt)) if dt else None, low=round(1 / dt[int(len(dt) * 0.99)]) if dt else None, of=len(path) * 2, at=i * 2, pos=[round(q[-1][2] / 100, 1), round(-q[-1][3] / 100, 1)] if q else None, side=round(max(side, default=0), 1),
                                 z=[round(min(r[4] for r in q)), round(max(r[4] for r in q))] if q else None, bumps=bumps, hits=hits)
             print(name, json.dumps(result[name]), flush=True)
+            print("  slow frames (ms, x, y):", [(round(r[1] * 1000), round(r[2] / 100), round(-r[3] / 100)) for r in q if r[1] > 0.033], flush=True)
     finally:
         if p.poll() is None:
             p.kill()
