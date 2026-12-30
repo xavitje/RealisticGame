@@ -424,7 +424,7 @@ def build_roads(w, roads, coll, m, out):
             out["verges"].append(sweep(f"PF_berm_{r['id']}_{s}", line, pr, m["berm"], coll, 4.0))
         if r["style"] == "snelweg":       # stadsaudit 09-12: real guardrails, markings, hm plates, portals
             import snelweg
-            snelweg.dress(line, z, coll)
+            snelweg.dress(line, z, coll, start=0.0)        # goes on where city tile 8_-10 stops
         elif r["style"] == "n":
             for off in (-a / 2 + 0.3, a / 2 - 0.3):
                 sweep(f"PF_kant_{r['id']}_{off:.1f}", line, [(off - 0.06, z + 0.004), (off + 0.06, z + 0.004)],

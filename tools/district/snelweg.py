@@ -364,17 +364,18 @@ def roadside(name, path, s, z, side, off, panels, m, coll, posts=2, height=2.2):
 
 
 # ---------------------------------------------------------------------------- the whole dressing
-def dress(line, z, coll, s_range=None, m=None):
+def dress(line, z, coll, s_range=None, m=None, start=START):
     """Everything above on the stretch s_range (default: from START to the end of the line); fixed objects (portals,
-    boards) only where they fall inside it, so tiles that each build their own stretch never double them."""
+    boards) only where they fall inside it, so tiles that each build their own stretch never double them.
+    start=0: the line itself goes on from a city tile, so no gap and no ramped rail there."""
     m = m or M()
     path = Path(line)
-    s0, s1 = s_range or (START, path.L)
-    s0, s1 = max(s0, START), min(s1, path.L)
+    s0, s1 = s_range or (start, path.L)
+    s0, s1 = max(s0, start), min(s1, path.L)
     if s1 - s0 < 2.0:
         return []
     out = markings(path, s0, s1, z, m, coll)
-    ends = (s0 <= START + 1e-6, s1 >= path.L - 1e-6)     # ramped ends only at the real ends of the road
+    ends = (0 < start and s0 <= start + 1e-6, s1 >= path.L - 1e-6)     # ramped ends only at the real ends of the road
     out += guardrail("SW_vr_rechts", path, s0, s1, z, -RAIL, 1, m, coll, ramp=ends)
     out += guardrail("SW_vr_links", path, s0, s1, z, RAIL, -1, m, coll, ramp=ends)
     out += guardrail("SW_vr_mid_n", path, s0, s1, z, 0.06, 1, m, coll, ramp=ends)
