@@ -105,6 +105,9 @@ def garage(x, y):
     return ox + x * math.cos(t) - y * math.sin(t), oy + x * math.sin(t) + y * math.cos(t)
 
 
+FALLEN = "D:/RG_scan/tools/unreal/gezakt.py"          # shortcut: fixed path, the game console takes no relative one
+
+
 def main():
     if sys.argv[1] == "plan":
         for k, s in SPOTS.items():
@@ -276,6 +279,7 @@ def main():
             result[name] = dict(how=how, fps=round(len(dt) / sum(dt)) if dt else None, low=round(1 / dt[int(len(dt) * 0.99)]) if dt else None, of=len(path) * 2, at=i * 2, pos=[round(q[-1][2] / 100, 1), round(-q[-1][3] / 100, 1)] if q else None, side=round(max(side, default=0), 1),
                                 z=[round(min(r[4] for r in q)), round(max(r[4] for r in q))] if q else None, bumps=bumps, hits=hits)
             print(name, json.dumps(result[name]), flush=True)
+            run([f"py {FALLEN}"])
             print("  slow frames (ms, x, y):", [(round(r[1] * 1000), round(r[2] / 100), round(-r[3] / 100)) for r in q if r[1] > 0.033], flush=True)
     finally:
         if p.poll() is None:
