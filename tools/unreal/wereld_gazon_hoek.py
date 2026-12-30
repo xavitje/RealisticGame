@@ -41,7 +41,7 @@ for k in todo:
         p = corners(q[1:])
         x, y = cell(p)
         ids |= {n for dx in (-1, 0, 1) for dy in (-1, 0, 1) for n, o in at.get((x + dx, y + dy), [])
-                if all(abs(a - b) < 0.35 for s, r in zip(p, o) for a, b in zip(s, r))}
+                if all(abs(s[0] - r[0]) < 0.35 and abs(s[1] - r[1]) < 0.35 and abs(s[2] - r[2]) < 2.4 for s, r in zip(p, o))}      # z: wereld_gazon_laag.py put some 2 cm lower
     if not ids:
         unreal.log_warning(f"[palen] {k}: nothing left of the {len(todo[k])} faces in the list")
         continue
