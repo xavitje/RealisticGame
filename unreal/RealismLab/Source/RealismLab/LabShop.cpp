@@ -4,6 +4,7 @@
 #include "AIController.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
@@ -521,15 +522,26 @@ void ALabShop::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	// Rafi 29-12: nobody at the till. The floor can stream out under the cashier while the player is near enough to keep them:
-	// back to their place as soon as it is there again
-	if (FHitResult Floor; Now > Next && Standing(Clerk) && FVector::Dist(Clerk->GetActorLocation(), ClerkAt) > 220.f)
+	// Rafi 29-12: nobody at the till. The shop's floor streamed out for a second and the cashier sank into the water under it (a player
+	// is held then, ULabPlayerComponent::HoldOnFloor): held too, and put back at the till if they did leave it
+	if (ACharacter* C = Cast<ACharacter>(Clerk); C && Standing(Clerk))
 	{
-		Next = Now + 1.f;
-		if (FloorAt(Floor))
+		UCharacterMovementComponent* M = C->GetCharacterMovement();
+		const FVector At = C->GetActorLocation();
+		FHitResult Floor;
+		if (!FloorAt(Floor))
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[shop] %s: cashier was at %s, back to the till"), *NameEn, *Clerk->GetActorLocation().ToCompactString());
-			Clerk->TeleportTo(Floor.ImpactPoint + FVector(0.f, 0.f, 92.f), (CustomerAt - ClerkAt).GetSafeNormal2D().Rotation(), false, true);
+			M->DisableMovement();
+		}
+		else if (At.Z < ClerkAt.Z || FVector::Dist(At, ClerkAt) > 220.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[shop] %s: cashier was at %s, back to the till"), *NameEn, *At.ToCompactString());
+			C->TeleportTo(Floor.ImpactPoint + FVector(0.f, 0.f, 92.f), (CustomerAt - ClerkAt).GetSafeNormal2D().Rotation(), false, true);
+			M->SetMovementMode(MOVE_Falling);
+		}
+		else if (M->MovementMode == MOVE_None)
+		{
+			M->SetMovementMode(MOVE_Falling);
 		}
 	}
 	if (Standing(Clerk))
