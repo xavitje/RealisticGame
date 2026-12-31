@@ -10,7 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 D = ROOT / "assets" / "street" / "stad2"
 INSIDE = {"museum", "basis", "politie_hoofd", "politiepost", "parkeergarage", "tank_stad", "tank_snelweg", "kleding", "restaurant", "kapper", "snackbar",
           "supermarkt", "supermarkt_nb", "theehuis", "autosloop"}
-KLAAR = {"kapper", "supermarkt_nb", "supermarkt", "snackbar"}          # buildings whose rooms were checked by day and night with the distance field off (tools/unreal/schaduw_gebouw.py)
+KLAAR = INSIDE | {"stad_221_10"}          # buildings whose rooms were checked by day and night with the distance field off (tools/unreal/schaduw_gebouw.py)
 
 
 def read(p):
@@ -34,7 +34,7 @@ def main():
             stay[k] = near
         else:
             off.append(k)
-    assert KLAAR <= INSIDE and ("-14_-5" in stay) == ("supermarkt_nb" not in KLAAR) and "2_5" in off and len(stay) < 80
+    assert ("-14_-5" in stay) == ("supermarkt_nb" not in KLAAR) and "2_5" in off and len(stay) < 80
     (D / "schaduw_tegels.json").write_text(json.dumps(dict(uit=sorted(off), blijft=stay), indent=1), encoding="utf-8")
     print(len(off), "tiles off,", len(stay), "stay:", stay)
 

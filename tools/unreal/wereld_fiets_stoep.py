@@ -84,7 +84,7 @@ for j, k in enumerate(keys or sorted((set(plan) | set(group)) - set(skip))):
             unreal.GeometryScript_MeshDecomposition.copy_mesh_selection_to_mesh(dm, part, sel, False, False)
             assert part.get_triangle_count() == len(ids)
             low = min(v.z for f in own if slots[f[4]].startswith(("Prop_rubber", "AK_rooster")) for v in Q.get_triangle_positions(dm, f[0]) if isinstance(v, unreal.Vector))
-            parts.append((part, new, (x, y, a), low))
+            parts.append((part, new[:3], (x, y, a), low if len(new) < 4 else PAVE * 100))          # a fourth number: it keeps its height (grass)
     if not gone:
         continue
     sel = pick(SEL.convert_index_array_to_mesh_selection(dm, sorted(gone), TRI), unreal.GeometryScriptMeshSelection)

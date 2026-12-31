@@ -21,7 +21,7 @@ import wegvrij  # noqa: E402
 D = ROOT / "assets" / "street" / "stad2"
 INSIDE = {"museum": [[-661.2, 135.3, 3.3], [-649.2, 177.1, 6.6]], "museum_winkel": [[-627.3, 124.2, 3.3], [-645.5, 120.2, 2.5]], "museum_west": [[-668.4, 197.8, 3.3], [-670.8, 179.7, 2.9]],
           "museum_oost": [[-629.2, 192.7, 3.3], [-631.6, 174.6, 2.9]], "museum_boven": [[-629.2, 192.7, 9.3], [-631.6, 174.6, 8.9]],          # the guards' rounds
-          "basis": [[-643.4, 63.6, 2.25], [-637.7, 67.5, 1.8]]}
+          "basis": [[-643.4, 63.6, 2.25], [-637.7, 67.5, 1.8]], "theehuis": [[-700, -545, 1.9], [-712, -563, 2.2]]}          # the tea house has no rooms: from its lawn
 HOURS = (12, 22)
 PY = '''import unreal
 n = 0
@@ -148,6 +148,9 @@ def main():
 
     res = {}
     seen = out / "camera.py"
+    feet = out / "speler.py"
+    feet.write_text('import unreal\nw = unreal.find_object(None, "/Game/Maps/Wereld.Wereld")\np = unreal.GameplayStatics.get_player_controller(w, 0).get_controlled_pawn()\n'
+                    f'open(r"{(out / "speler_z.txt").as_posix()}", "w").write(str(p.get_actor_location().z))\n')
     seen.write_text('import unreal\nw = unreal.find_object(None, "/Game/Maps/Wereld.Wereld")\nt = unreal.GameplayStatics.get_player_controller(w, 0).get_view_target()\n'
                     'unreal.log_warning("[proef] VIEW " + ("ok" if isinstance(t, unreal.CameraActor) else "WRONG: " + t.get_name()))\n')
     try:
@@ -167,9 +170,15 @@ def main():
                 # the player waits in the street outside: inside they fell through floors, and at the camera it looked out of the inside of their head
                 (px, py, pz), _ = vs.get("buiten", vs[v])
                 px, py = wegvrij.free(px, py, 1.0, lambda a, b: wegvrij.dry(a, b, 0.6)) or (px, py)          # not on the road: a car knocks them down and the view jumps to them
-                for t in (20, 8):          # the first jump can fall through a street that is not loaded yet
+                for _ in range(8):          # a jump can fall through a street that is not loaded yet: again until they stand on it (in the water the view jumps to them)
                     run([f"lab.goto {px * 100:.0f} {-py * 100:.0f} {pz * 100 - 40:.0f} {yaw:.1f}"])
-                    wait(t)
+                    wait(15)
+                    run([f"py {feet.as_posix()}"])
+                    wait(2)
+                    if float((out / "speler_z.txt").read_text()) > 0:
+                        break
+                else:
+                    print(n, "THE PLAYER KEEPS FALLING THROUGH THE STREET", flush=True)
                 if v == "binnen" and n not in INSIDE:          # a free spot under one of its lamps, with the longest view
                     (out / f"{n}_cam.py").write_text(CAM.format(own=n, file=(out / f"{n}_cam.json").as_posix()))
                     for _ in range(8):          # the shop is loaded later than its street
