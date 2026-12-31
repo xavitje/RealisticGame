@@ -136,7 +136,8 @@ def make(p):
             cons["height"].target_measurement = p["height"]
             mhs.set_body_constraints(ch, list(cons.values()))
             mhs.commit_body_state(ch)
-        step(rep, "body", body)
+        if not p.get("base"):  # a copy has the body already (half a minute per outfit, 31-12)
+            step(rep, "body", body)
 
         def textures():
             r = unreal.MetaHumanCharacterTextureRequestParams()
