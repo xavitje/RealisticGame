@@ -1,7 +1,7 @@
 """31-12: photos of the barber's haircuts and dyes on the players' own heads, for Rafi to approve. Saves nothing.
   UnrealEditor.exe <project> "-ExecCmds=py <repo>/tools/people/kapsels_foto.py"      (tools/people/kapsels.py first)
 Writes Saved/Screenshots/WindowsEditor/kapper_<body>_<cut>_<colour>_<voor|achter>.png in an empty temporary level, then quits.
-The hair is set the way ULabPlayerComponent::ShowHair does it. LAB_KAPSELS=bob,lok: only those cuts. kapsels_blad.py makes the sheets."""
+The hair is set the way ULabPlayerComponent::ShowHair does it. LAB_FOTOS=Anne_Heist:kaal:eigen,...: only those (body:cut:colour). kapsels_blad.py makes the sheets."""
 import os
 import pathlib
 import re
@@ -14,11 +14,12 @@ COLOURS = {k: [float(x) for x in v.replace(" ", "").split(",")] for k, v in
            re.findall(r'\{TEXT\("(\w+)"\).*?FVector\(([^)]*)\)', SHOP.split("ColourList[]")[1].split("};")[0])}
 assert len(CUTS) == 10 and len(COLOURS) == 5, (CUTS, COLOURS)
 NAMES = ("hairMelanin", "hairRedness", "whiteAmount")
-ONLY = [x for x in os.environ.get("LAB_KAPSELS", "").split(",") if x]
 SHOTS = [("Pieter_Heist", c, "eigen") for c in CUTS] + [("Pieter_Heist", "eigen", k) for k in COLOURS]
 SHOTS += [("Pieter_Missie", "lok", "eigen"), ("Pieter_Undercover", "lok", "eigen")]
 SHOTS += [("Anne_Heist", c, "eigen") for c in ("eigen", "bob", "vlechten")]
-SHOTS = [s + (v,) for s in SHOTS if not ONLY or s[1] in ONLY for v in ("voor", "achter")]
+if os.environ.get("LAB_FOTOS"):
+    SHOTS = [tuple(x.split(":")) for x in os.environ["LAB_FOTOS"].split(",")]
+SHOTS = [s + (v,) for s in SHOTS for v in ("voor", "achter")]
 V, R = unreal.Vector, unreal.Rotator
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)

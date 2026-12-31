@@ -1,5 +1,5 @@
 """Contact sheets of the photos of kapsels_foto.py, Dutch names from LabShop.cpp under each look: renders/kapper/kapsels.jpg and kleuren.jpg.
-  python tools/people/kapsels_blad.py <folder with the kapper_*.png photos>"""
+  python tools/people/kapsels_blad.py <folder with the kapper_*.png photos> [kapsels kleuren proef controle]"""
 import pathlib
 import re
 import sys
@@ -17,6 +17,8 @@ def names(what):
 
 
 def sheet(out, looks):
+    if sys.argv[2:] and out.split(".")[0] not in sys.argv[2:]:
+        return
     rows = (len(looks) + 1) // 2
     im = Image.new("RGB", (4 * W + 20, rows * (W + BAR)), "white")
     d = ImageDraw.Draw(im)
@@ -33,3 +35,7 @@ sheet("kapsels.jpg", [(f"Pieter_Heist_{k}_eigen", n) for k, n in names("CutList"
 sheet("kleuren.jpg", [(f"Pieter_Heist_eigen_{k}", n) for k, n in names("ColourList")])
 sheet("proef.jpg", [("Pieter_Missie_lok_eigen", "Pieter, missiekleding: lok opzij"), ("Pieter_Undercover_lok_eigen", "Pieter, undercover: lok opzij"),
                     ("Anne_Heist_eigen_eigen", "Anne: eigen haar"), ("Anne_Heist_bob_eigen", "Anne: korte bob"), ("Anne_Heist_vlechten_eigen", "Anne: opgestoken vlechten")])
+CUT = dict(names("CutList"))
+sheet("controle.jpg", [("Pieter_Heist_eigen_rood", "Pieter: rood, eigen haar"), ("Pieter_Heist_laagjes_rood", "Pieter: rood, halflang in laagjes"),
+                       ("Pieter_Missie_buzzcut_eigen", "Pieter, missiekleding: kort haar onder de helm")]
+      + [(f"Anne_Heist_{k}_eigen", f"Anne: {CUT[k].lower()}") for k in ("kaal", "buzzcut", "krullen_fade", "lok", "laagjes", "kroes", "staart")])
