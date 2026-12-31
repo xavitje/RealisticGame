@@ -28,19 +28,19 @@ for man in MEN:
         d = f"/Game/MetaHumans/{donor}/Grooms/{name}"
         groom, ref = load(d), load(d + "_Binding")
         path = f"{OUT}/{key}_{man}"
-        if eal.does_asset_exist(path):
-            eal.delete_asset(path)
-        # the same source head and settings as the binding MetaHuman Creator made for the donor
-        src, num = ref.get_editor_property("source_skeletal_mesh"), ref.get_editor_property("num_interpolation_points")
+        # deleting it here leaves the old file, and Unreal then saves the new one as <path>1 (31-12)
+        assert not eal.does_asset_exist(path), f"{path} exists: close Unreal and delete Content/MetaHumans/Kapsels first"
+        # the groom sits on the donor's head: without that head as source it stays at the donor's height (a bob in the neck, 31-12)
+        src, num = load(f"/Game/MetaHumans/{donor}/Face/SKM_{donor}_FaceMesh"), ref.get_editor_property("num_interpolation_points")
         b = unreal.GroomLibrary.create_new_groom_binding_asset_with_path(path, groom, face, num, src, ref.get_editor_property("matching_section"))
-        assert b, f"no binding {path}"
+        assert b and b.get_path_name().split(".")[0] == path, f"no binding {path}: {b}"
         eal.save_loaded_asset(b)
-        unreal.log(f"[ue] kapsel {path}: source {src.get_name() if src else '-'}, {num} points")
+        unreal.log(f"[ue] kapsel {path}: source {src.get_name()}, {num} points")
 
 # the colour parameters ShowHair sets must exist in the hair material
 mi = load("/Game/MetaHumans/Pieter_Heist/Grooms/MI_WI_Hair_S_PulledBack_Hair")
 names = [str(n) for n in unreal.MaterialEditingLibrary.get_scalar_parameter_names(mi)]
 unreal.log(f"[ue] hair parameters: {names}")
-missing = {"hairMelanin", "hairRedness", "whiteAmount"} - set(names)
+missing = {"hairmelanin", "hairredness", "whiteamount"} - {n.lower() for n in names}      # Unreal names ignore case
 if missing:
     unreal.log_warning(f"[ue] not in the hair material: {missing}")
