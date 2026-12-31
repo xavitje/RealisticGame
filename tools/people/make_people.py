@@ -44,6 +44,21 @@ PEOPLE += [dict(naam=n, preset=pr, height=h, outfit=o) for n, pr, h, o in CROWD]
 UNIFORM = ["/Game/Outfits/Shirt_04/WI_OA_Shirt_04", "/Game/Outfits/Cargopants/WI_OA_Cargopants", "/Game/Outfits/Boots/WI_OA_Boots"]
 GUARDS = ["Henk", "Bram", "Daan", "Sem", "Youssef"]
 PEOPLE += [dict(naam=f"{n}_Bewaker", base=f"/Game/Mensen/{n}", height=h, outfit=UNIFORM) for n, _, h, _ in CROWD if n in GUARDS]
+# The clothes shop (31-12, Rafi: "3 outfits is niet genoeg"): new shapes for the shop, for any rigged
+# person: run make_people <naam>_<Key>. The recoloured ones (Sport), all colours and the waist push: dress_shop.py.
+_O = "/Game/Outfits/"
+SHIRT, ROLLED, JEANS, CARGO, BOOTS = (_O + f"{n}/WI_OA_{n}" for n in ("Shirt_04", "Shirt_02", "Jeans", "Cargopants", "Boots"))
+SNEAKERS = "/Game/01_New_Cloth/Custom_Sneakers/WI_Custom_Sneakers"
+SHOP = {
+    "Leer": [_SURV],
+    "Ruit": [SHIRT, JEANS, BOOTS],
+    "Werk": [ROLLED, _O + "KhaosMDF503/WI_KhaosMDF503", _O + "CasualSneakers/WI_OA_CasualSneakers"],
+    "Tshirt": ["/Game/T-Shirt/WI_T-Shirt", JEANS, SNEAKERS],
+    "Training": [_O + "SleevelessShirt/WI_SleevelessShirt", _O + "BaseSweatpants/WI_OA_BaseSweatpants", _O + "CasualSneakers/WI_OA_CasualSneakers"],
+    "Oranje": [SHIRT, CARGO, BOOTS],
+    "Donker": [SHIRT, JEANS, SNEAKERS],
+}
+
 DARK, GREY, NAVY = (0.012, 0.012, 0.014, 1), (0.05, 0.05, 0.055, 1), (0.02, 0.03, 0.07, 1)
 # Colours set on the outfits' own material instances (the MetaHuman per-item colour parameters are not reachable from
 # Python in 5.8: get_instance_parameters returned nothing). Shared by everyone wearing that item, which is fine here.
@@ -167,8 +182,13 @@ def colours():
     unreal.EditorAssetLibrary.save_loaded_asset(mic)
 
 
-step(report.setdefault("_sets", {}), "colours", colours)
 only = sys.argv[1:]  # run_ue.py make_people Pieter_Heist ... builds just those
+for naam, _, key in (n.partition("_") for n in only):
+    if key in SHOP:
+        height = next(p["height"] for p in PEOPLE if p["naam"] == naam)
+        PEOPLE.append(dict(naam=f"{naam}_{key}", base=f"/Game/Mensen/{naam}", height=height, outfit=SHOP[key]))
+if not only:  # the shared materials keep the colours they have when only some people are built
+    step(report.setdefault("_sets", {}), "colours", colours)
 for person in [p for p in PEOPLE if not only or p["naam"] in only]:
     try:
         make(person)

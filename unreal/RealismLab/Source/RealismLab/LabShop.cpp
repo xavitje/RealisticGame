@@ -67,6 +67,14 @@ namespace
 		{TEXT("Heist"), TEXT("Black work clothes"), TEXT("Zwarte werkkleding"), 80},
 		{TEXT("Missie"), TEXT("Mission clothes"), TEXT("Missiekleding"), 120},
 		{TEXT("Undercover"), TEXT("Everyday clothes"), TEXT("Gewone kleren"), 95},
+		{TEXT("Leer"), TEXT("Brown jacket and boots"), TEXT("Bruine jas en laarzen"), 180},
+		{TEXT("Sport"), TEXT("Yellow sports jacket"), TEXT("Geel sportjack"), 140},
+		{TEXT("Ruit"), TEXT("Checked shirt and jeans"), TEXT("Geruit overhemd en jeans"), 110},
+		{TEXT("Werk"), TEXT("Rolled sleeves, work trousers"), TEXT("Opgerolde mouwen, werkbroek"), 90},
+		{TEXT("Tshirt"), TEXT("Black T-shirt and jeans"), TEXT("Zwart T-shirt en jeans"), 75},
+		{TEXT("Training"), TEXT("Tracksuit bottoms"), TEXT("Trainingsbroek"), 55},
+		{TEXT("Oranje"), TEXT("Orange work shirt"), TEXT("Oranje werkshirt"), 85},
+		{TEXT("Donker"), TEXT("Dark shirt and black jeans"), TEXT("Donker overhemd, zwarte jeans"), 120},
 	};
 	constexpr int32 CutPrice = 28, DyePrice = 40;      // Rafi 31-12: you pay for the cutting, whichever haircut it becomes
 	const FLabLook CutList[] = {         // saved as an index: add at the end
