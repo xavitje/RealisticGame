@@ -24,7 +24,7 @@ public:
 	void TogglePause();
 	/** M: the whole map open/closed. */
 	/** What lies over the game with a mouse cursor: the map, the handbook, the alarm clock at a bed (LabPanels.cpp). */
-	enum class EPanel : uint8 { None, Map, Book, Alarm, Cars };
+	enum class EPanel : uint8 { None, Map, Book, Alarm, Cars, Look };
 	void ToggleMap() { OpenPanel(bMapOpen ? EPanel::None : EPanel::Map); }
 	/** K: every car with its picture and name; a click puts it ahead of you or in the place of the car you face. */
 	void ToggleCars();
@@ -94,6 +94,12 @@ private:
 	void DrawBook();
 	void DrawAlarm();
 	void DrawCars();
+	void DrawLook();                       // the barber and the clothing shop: a list beside yourself
+	void PickLook(int32 Group, int32 i);   // try it on
+	void BuyLook();
+	int32 Look[3] = {0, 0, 0};             // haircut, colour, clothes tried on
+	int32 LookGroup = 0;                   // the one the keys go through
+	float LookTurn = 0.f;
 	void PickCar(int32 i);
 	int32 CarAt = 0;                       // the picture chosen with the keys or under the mouse
 	bool bCarSwap = false;                 // in the place of CarFacing instead of ahead

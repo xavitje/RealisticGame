@@ -62,38 +62,36 @@ namespace
 	constexpr float HandsUpTime = 2.5f, EmptyTime = 6.f, LostAim = 4.f, AimRange = 900.f;
 	constexpr float LiveNear = 12000.f, LiveFar = 18000.f;      // the cashier exists while a player is this near
 
-	// the looks for sale; a player goes round them (Rafi 25-12: barber and clothing shop you can really use)
-	struct FLook { const TCHAR* Key; const TCHAR* En; const TCHAR* Nl; int32 Price; };
-	const FLook Outfits[] = {
-		{TEXT("Heist"), TEXT("black work clothes"), TEXT("zwarte werkkleding"), 80},
-		{TEXT("Missie"), TEXT("mission clothes"), TEXT("missiekleding"), 120},
-		{TEXT("Undercover"), TEXT("everyday clothes"), TEXT("gewone kleren"), 95},
+	// Rafi 25-12: barber and clothing shop you can really use; 31-12: choose from a list, real haircuts
+	const FLabLook OutfitList[] = {      // saved as an index ([LabUiterlijk]): add at the end
+		{TEXT("Heist"), TEXT("Black work clothes"), TEXT("Zwarte werkkleding"), 80},
+		{TEXT("Missie"), TEXT("Mission clothes"), TEXT("Missiekleding"), 120},
+		{TEXT("Undercover"), TEXT("Everyday clothes"), TEXT("Gewone kleren"), 95},
 	};
-	const FLook Haircuts[] = {      // ULabPlayerComponent::Haircut
-		{TEXT("own"), TEXT("your own hair"), TEXT("je eigen haar"), 24},
-		{TEXT("shaved"), TEXT("head shaved"), TEXT("kaalgeschoren"), 19},
-		{TEXT("blond"), TEXT("dyed blond"), TEXT("blond geverfd"), 36},
-		{TEXT("black"), TEXT("dyed black"), TEXT("zwart geverfd"), 36},
+	const FLabLook CutList[] = {         // saved as an index: add at the end
+		{TEXT("eigen"), TEXT("Your own hair"), TEXT("Je eigen haar"), 24},
+		{TEXT("kaal"), TEXT("Shaved"), TEXT("Kaalgeschoren"), 19},
+		{TEXT("buzzcut"), TEXT("Buzz cut"), TEXT("Gemillimeterd"), 19},
+		{TEXT("krullen_fade"), TEXT("Curls with a fade"), TEXT("Krullen, opgeschoren zijkant"), 32},
+		{TEXT("lok"), TEXT("Side-swept fringe"), TEXT("Lok opzij"), 29},
+		{TEXT("laagjes"), TEXT("Layered, half long"), TEXT("Halflang in laagjes"), 34},
+		{TEXT("bob"), TEXT("Short bob"), TEXT("Korte bob"), 34},
+		{TEXT("kroes"), TEXT("Short coils"), TEXT("Kort kroeshaar"), 32},
+		{TEXT("staart"), TEXT("Low ponytail"), TEXT("Lage staart"), 34},
+		{TEXT("vlechten"), TEXT("Braids, pinned up"), TEXT("Opgestoken vlechten"), 48},
 	};
-	const FLook* NextLook(FName Service, const ULabPlayerComponent* L, int32& Index)
+	const FLabLook ColourList[] = {      // saved as an index: add at the end
+		{TEXT("eigen"), TEXT("Your own colour"), TEXT("Je eigen kleur"), 20},
+		{TEXT("blond"), TEXT("Blond"), TEXT("Blond"), 36, FVector(0.28, 0.4, 0.)},
+		{TEXT("bruin"), TEXT("Dark brown"), TEXT("Donkerbruin"), 36, FVector(0.72, 0.3, 0.)},
+		{TEXT("zwart"), TEXT("Black"), TEXT("Zwart"), 36, FVector(1., 0., 0.)},
+		{TEXT("rood"), TEXT("Red"), TEXT("Rood"), 36, FVector(0.42, 1., 0.)},
+		{TEXT("grijs"), TEXT("Grey"), TEXT("Grijs"), 36, FVector(0.6, 0., 0.85)},
+	};
+
+	FString LookText(FName Service)
 	{
-		if (Service == TEXT("hair"))
-		{
-			Index = (L->Haircut + 1) % UE_ARRAY_COUNT(Haircuts);
-			return &Haircuts[Index];
-		}
-		if (Service == TEXT("clothes") && L->BodyClass)
-		{
-			for (int32 i = 0; i < (int32)UE_ARRAY_COUNT(Outfits); ++i)
-			{
-				if (L->BodyClass->GetName().Contains(FString(TEXT("_")) + Outfits[i].Key))
-				{
-					Index = (i + 1) % UE_ARRAY_COUNT(Outfits);
-					return &Outfits[Index];
-				}
-			}
-		}
-		return nullptr;
+		return Service == TEXT("hair") ? FLabSettings::L(TEXT("choose a haircut"), TEXT("kapsel kiezen")) : FLabSettings::L(TEXT("choose clothes"), TEXT("kleren kiezen"));
 	}
 
 	FString Eur(int32 N) { return TEXT("€ ") + FString::FromInt(N); }
@@ -194,10 +192,9 @@ FString ALabShop::Prompt(const ULabPlayerComponent* L)
 	{
 		return S->Serves() ? E + FLabSettings::L(TEXT("pay"), TEXT("betalen")) + FString::Printf(TEXT(" (%s)"), *Eur(Cost(L->Basket))) : FString();
 	}
-	int32 Look;
-	if (const FLook* K = S->AtCounter(Cast<APawn>(L->GetOwner())) && S->Serves() ? NextLook(S->Service, L, Look) : nullptr)
+	if (const FName Look = LookService(L); !Look.IsNone())
 	{
-		return E + FLabSettings::L(K->En, K->Nl) + FString::Printf(TEXT(" (%s)"), *Eur(K->Price));
+		return E + LookText(Look);
 	}
 	if (const int32 F = S->FoodInView(L); F != INDEX_NONE)
 	{
@@ -235,10 +232,6 @@ bool ALabShop::Use(ULabPlayerComponent* L)
 		UE_LOG(LogTemp, Warning, TEXT("[shop] %s paid EUR %d"), *L->GetOwner()->GetName(), Sum);
 		return true;
 	}
-	if (!S->Service.IsNone() && S->AtCounter(Cast<APawn>(L->GetOwner())) && S->Serves())
-	{
-		return S->SellLook(L);
-	}
 	if (const int32 F = S->FoodInView(L); F != INDEX_NONE)
 	{
 		if (L->Basket.Num() + L->Pocket.Num() < MaxFood)
@@ -251,54 +244,71 @@ bool ALabShop::Use(ULabPlayerComponent* L)
 	return false;
 }
 
-bool ALabShop::SellLook(ULabPlayerComponent* L)
+TConstArrayView<FLabLook> ALabShop::Cuts() { return CutList; }
+TConstArrayView<FLabLook> ALabShop::Colours() { return ColourList; }
+TConstArrayView<FLabLook> ALabShop::Outfits() { return OutfitList; }
+
+TSubclassOf<AActor> ALabShop::OutfitClass(const ULabPlayerComponent* L, int32 Outfit)
 {
-	int32 Index = 0;
-	const FLook* K = NextLook(Service, L, Index);
-	if (!K)
+	FString Man = L->BodyClass ? L->BodyClass->GetName() : FString();         // BP_<name>_<outfit>_C
+	if (!Outfits().IsValidIndex(Outfit) || !Man.RemoveFromStart(TEXT("BP_")))
 	{
-		return false;
+		return nullptr;
+	}
+	Man = Man.Left(Man.Find(TEXT("_"))) + TEXT("_") + OutfitList[Outfit].Key;
+	return LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Man, *Man, *Man));
+}
+
+FName ALabShop::LookService(const ULabPlayerComponent* L)
+{
+	const ALabShop* S = ShopOf(L);
+	const bool bLook = S && (S->Service == TEXT("hair") || S->Service == TEXT("clothes"));
+	return bLook && L->Basket.IsEmpty() && S->AtCounter(Cast<APawn>(L->GetOwner())) && S->Serves() ? S->Service : FName();
+}
+
+int32 ALabShop::LookPrice(const ULabPlayerComponent* L, int32 Cut, int32 Colour, int32 Outfit)
+{
+	return (Cut != L->Haircut ? CutList[Cut].Price : 0) + (Colour != L->HairColour ? ColourList[Colour].Price : 0) + (Outfit != L->Outfit ? OutfitList[Outfit].Price : 0);
+}
+
+void ALabShop::SellLook(ULabPlayerComponent* L, int32 Cut, int32 Colour, int32 Outfit)
+{
+	const FName Service = LookService(L);
+	// the barber only cuts and dyes, the clothing shop only sells clothes
+	if (Service.IsNone() || !Cuts().IsValidIndex(Cut) || !Colours().IsValidIndex(Colour) || !Outfits().IsValidIndex(Outfit)
+		|| (Service == TEXT("hair") ? Outfit != L->Outfit : Cut != L->Haircut || Colour != L->HairColour))
+	{
+		return;
+	}
+	const int32 Sum = LookPrice(L, Cut, Colour, Outfit);
+	if (Sum == 0)
+	{
+		return;                       // he looks like that already
 	}
 	APawn* P = Cast<APawn>(L->GetOwner());
-	ALabHeistState* H = ALabHeistState::Get(GetWorld());
+	ALabHeistState* H = ALabHeistState::Get(L->GetWorld());
 	if (H && !H->CanDisguise())
 	{
 		L->ClientNotice(FLabSettings::Both(TEXT("The police are watching you: lose them first"), TEXT("De politie ziet je: raak ze eerst kwijt")));
-		return true;
+		return;
 	}
-	TSubclassOf<AActor> Clothes;
-	if (Service == TEXT("clothes"))
+	const TSubclassOf<AActor> Clothes = OutfitClass(L, Outfit);
+	if (!Clothes)
 	{
-		FString Man = L->BodyClass->GetName();         // BP_<name>_<outfit>_C
-		Man.RemoveFromStart(TEXT("BP_"));
-		Man = Man.Left(Man.Find(TEXT("_"))) + TEXT("_") + K->Key;
-		Clothes = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Man, *Man, *Man));
-		if (!Clothes)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[shop] no outfit %s"), *Man);
-			return true;
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[shop] no outfit %s for %s"), OutfitList[Outfit].Key, *GetNameSafe(L->BodyClass));
+		return;
 	}
-	if (!L->Spend(K->Price))
+	if (!L->Spend(Sum))
 	{
-		L->ClientNotice(FLabSettings::Both(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(": ") + Eur(K->Price));
-		return true;
+		L->ClientNotice(FLabSettings::Both(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(": ") + Eur(Sum));
+		return;
 	}
-	if (Clothes)
-	{
-		L->BodyClass = Clothes;
-		L->OnRep_BodyClass();
-	}
-	else
-	{
-		L->Haircut = (uint8)Index;
-		L->OnRep_Haircut();
-	}
+	L->SetLook(Cut, Colour, Outfit);
+	L->ClientSaveLook(Cut, Colour, Outfit);
 	const bool bLost = H && H->Disguise(P);
-	L->ClientNotice(FLabSettings::Both(K->En, K->Nl) + TEXT(": ") + Eur(K->Price)
+	L->ClientNotice(FLabSettings::Both(TEXT("Paid"), TEXT("Betaald")) + TEXT(": ") + Eur(Sum)
 		+ (bLost ? TEXT(".  ") + FLabSettings::Both(TEXT("The police no longer recognise you"), TEXT("De politie herkent je niet meer")) : FString()));
-	UE_LOG(LogTemp, Warning, TEXT("[shop] %s bought %s for EUR %d, police lost him %d"), *P->GetName(), K->En, K->Price, bLost);
-	return true;
+	UE_LOG(LogTemp, Warning, TEXT("[shop] %s bought %s, %s, %s for EUR %d, police lost him %d"), *P->GetName(), CutList[Cut].Key, ColourList[Colour].Key, OutfitList[Outfit].Key, Sum, bLost);
 }
 
 bool ALabShop::FloorAt(FHitResult& Hit) const

@@ -1,0 +1,46 @@
+"""The barber's haircuts (Rafi 31-12): bind the grooms the crowd already wears to the players' own heads.
+
+Run: python tools/unreal/run_ue.py kapsels "kapsels" "grooms op de hoofden van de spelers" --cmd tools/people/kapsels.py
+Makes /Game/MetaHumans/Kapsels/<key>_<man> (GroomBindingAsset); keys as in LabShop.cpp CutList. Nothing existing is changed,
+so undoing it is deleting that folder. The game sets groom + binding on the Hair component (ULabPlayerComponent::ShowHair).
+"""
+import unreal
+
+OUT = "/Game/MetaHumans/Kapsels"
+CUTS = dict(buzzcut=("Ineke", "Hair_S_BuzzCut"), krullen_fade=("Sem", "Hair_S_CurlyFade"), lok=("Bram", "Hair_M_SideSweptFringe"),
+            laagjes=("Daan", "Hair_M_Layered"), bob=("Henk", "Hair_S_BobLayered"), kroes=("Lotte", "Hair_S_Coil"),
+            staart=("Fatima", "Hair_S_LowPonytail"), vlechten=("Mila", "Hair_S_UpdoBraids"))
+MEN = ("Pieter", "Anne")           # the bodies a player can have; their outfits share one head
+
+unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous(["/Game/MetaHumans"], True)
+eal = unreal.EditorAssetLibrary
+
+
+def load(path):
+    a = unreal.load_asset(path)
+    assert a, f"missing {path}"
+    return a
+
+
+for man in MEN:
+    face = load(f"/Game/MetaHumans/{man}_Heist/Face/SKM_{man}_Heist_FaceMesh")
+    for key, (donor, name) in CUTS.items():
+        d = f"/Game/MetaHumans/{donor}/Grooms/{name}"
+        groom, ref = load(d), load(d + "_Binding")
+        path = f"{OUT}/{key}_{man}"
+        if eal.does_asset_exist(path):
+            eal.delete_asset(path)
+        # the same source head and settings as the binding MetaHuman Creator made for the donor
+        src, num = ref.get_editor_property("source_skeletal_mesh"), ref.get_editor_property("num_interpolation_points")
+        b = unreal.GroomLibrary.create_new_groom_binding_asset_with_path(path, groom, face, num, src, ref.get_editor_property("matching_section"))
+        assert b, f"no binding {path}"
+        eal.save_loaded_asset(b)
+        unreal.log(f"[ue] kapsel {path}: source {src.get_name() if src else '-'}, {num} points")
+
+# the colour parameters ShowHair sets must exist in the hair material
+mi = load("/Game/MetaHumans/Pieter_Heist/Grooms/MI_WI_Hair_S_PulledBack_Hair")
+names = [str(n) for n in unreal.MaterialEditingLibrary.get_scalar_parameter_names(mi)]
+unreal.log(f"[ue] hair parameters: {names}")
+missing = {"hairMelanin", "hairRedness", "whiteAmount"} - set(names)
+if missing:
+    unreal.log_warning(f"[ue] not in the hair material: {missing}")

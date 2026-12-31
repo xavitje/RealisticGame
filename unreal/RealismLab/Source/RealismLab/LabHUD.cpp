@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
 #include "LabSettings.h"
+#include "LabShop.h"
 #include "LabKeypadWidget.h"
 #include "LabKeypadView.h"
 #include "LabKeypadInput.h"
@@ -714,9 +715,9 @@ void ALabHUD::DrawHUD()
 		}
 	}
 	DrawMessages();
-	if (Panel == EPanel::Book || Panel == EPanel::Alarm || Panel == EPanel::Cars)
+	if (Panel == EPanel::Book || Panel == EPanel::Alarm || Panel == EPanel::Cars || Panel == EPanel::Look)
 	{
-		Panel == EPanel::Book ? DrawBook() : Panel == EPanel::Cars ? DrawCars() : DrawAlarm();
+		Panel == EPanel::Look ? DrawLook() : Panel == EPanel::Book ? DrawBook() : Panel == EPanel::Cars ? DrawCars() : DrawAlarm();
 		return;
 	}
 	DrawTutorial(L, bBoard);
@@ -1468,6 +1469,17 @@ void ALabHUD::OpenPanel(EPanel Which)
 	{
 		return;
 	}
+	const APawn* Me = GetOwningPawn();
+	if (ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr; L && (Which == EPanel::Look || Panel == EPanel::Look))
+	{
+		Look[0] = L->Haircut;
+		Look[1] = L->HairColour;
+		Look[2] = L->Outfit;
+		LookGroup = Which == EPanel::Look && ALabShop::LookService(L) == TEXT("clothes") ? 2 : 0;
+		LookTurn = 0.f;
+		L->TryLook(Look[0], Look[1], Look[2]);      // closing: whatever was not paid for goes back
+		L->Mirror(Which == EPanel::Look);
+	}
 	Panel = Which;
 	bMapOpen = Which == EPanel::Map;
 	bTutBook |= Which == EPanel::Book;
@@ -1510,6 +1522,11 @@ void ALabHUD::MapWheel(float Delta)
 	if (Panel == EPanel::Alarm)
 	{
 		WakeAt = FMath::Fmod(WakeAt + (Delta > 0.f ? 0.5f : 23.5f), 24.f);
+		return;
+	}
+	if (Panel == EPanel::Look)
+	{
+		LookTurn += Delta * 15.f;
 		return;
 	}
 	if (Panel == EPanel::Book || Panel == EPanel::Cars)

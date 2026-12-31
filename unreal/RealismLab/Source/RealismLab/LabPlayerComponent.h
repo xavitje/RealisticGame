@@ -100,9 +100,18 @@ public:
 	/** The visible body: a MetaHuman actor whose parts follow the owner's (hidden) mannequin skeleton. */
 	UPROPERTY(EditAnywhere, ReplicatedUsing = OnRep_BodyClass, Category = "Lab") TSubclassOf<AActor> BodyClass;
 	UFUNCTION() void OnRep_BodyClass();        // other clothes from the shop: the body is built again, the gear moves over
-	/** Haircut from the barber: 0 his own, 1 shaved, 2 blond, 3 black (LabShop.cpp Haircuts). */
+	/** What he paid for at the barber and the clothing shop: indices into ALabShop::Cuts, Colours and Outfits. */
 	UPROPERTY(ReplicatedUsing = OnRep_Haircut) uint8 Haircut = 0;
+	UPROPERTY(ReplicatedUsing = OnRep_Haircut) uint8 HairColour = 0;
+	UPROPERTY(Replicated) uint8 Outfit = 0;
 	UFUNCTION() void OnRep_Haircut();
+	/** This machine: how he would look in it, before paying (Haircut, HairColour, Outfit: back to his own). Shortcut: clothes
+	 *  tried on by the host are seen by the others as well, BodyClass being replicated. */
+	void TryLook(int32 Cut, int32 Colour, int32 NewOutfit);
+	/** This machine: a camera in front of him while he chooses; Turn: degrees further round him. */
+	void Mirror(bool bOn);
+	void PlaceMirror(bool bFace, float Turn);
+	UFUNCTION(Server, Reliable) void ServerBuyLook(uint8 Cut, uint8 Colour, uint8 NewOutfit);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -259,7 +268,16 @@ private:
 	UPROPERTY(Replicated) int32 BagPieces = 0;
 	/** His own big bag, once it is out this game (one at a time). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> BigBag;
-	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved, int32 SavedOwned);
+	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit);
+	void SetLook(int32 Cut, int32 Colour, int32 NewOutfit);      // server
+	UFUNCTION(Client, Reliable) void ClientSaveLook(uint8 Cut, uint8 Colour, uint8 NewOutfit);
+	void ShowHair(int32 Cut, int32 Colour);
+	int32 ShownCut = 0;
+	UPROPERTY() TObjectPtr<class UGroomAsset> OwnGroom;      // the hair his body came with
+	UPROPERTY() TObjectPtr<class UGroomBindingAsset> OwnBinding;
+	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> OwnHair;
+	bool bMirror = false, bMirrorFirst = false;
+	float MirrorYaw = 0.f;
 	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo, int32 NewOwned);
 	/** Server: his share of the loot. Before his own balance has come in it waits, or it would overwrite his savings. */
 	void Earn(int32 Amount);

@@ -17,6 +17,17 @@ struct FLabFood
 	float Heal;
 };
 
+/** A haircut, a hair colour or an outfit for sale. Key: the groom binding /Game/MetaHumans/Kapsels/<Key>_<man> (tools/people/
+ *  kapsels.py), or the outfit in BP_<man>_<Key>. Tint: melanin, redness, grey (hair colours only). */
+struct FLabLook
+{
+	const TCHAR* Key;
+	const TCHAR* En;
+	const TCHAR* Nl;
+	int32 Price;
+	FVector Tint = FVector::ZeroVector;
+};
+
 UENUM()
 enum class ELabTill : uint8
 {
@@ -66,13 +77,24 @@ public:
 	static FString Prompt(const ULabPlayerComponent* L);
 	/** Server: E pressed. True: it was for the shop. */
 	static bool Use(ULabPlayerComponent* L);
+	/** What the barber and the clothing shop sell. The first two cuts are his own hair and shaved, the first colour is his own. */
+	static TConstArrayView<FLabLook> Cuts();
+	static TConstArrayView<FLabLook> Colours();
+	static TConstArrayView<FLabLook> Outfits();
+	/** The blueprint of this player's body in that outfit; null for an unknown one. */
+	static TSubclassOf<AActor> OutfitClass(const ULabPlayerComponent* L, int32 Outfit);
+	/** He can choose another look here now: "hair", "clothes", or none. */
+	static FName LookService(const ULabPlayerComponent* L);
+	/** What it costs to go from how he looks to this. */
+	static int32 LookPrice(const ULabPlayerComponent* L, int32 Cut, int32 Colour, int32 Outfit);
+	/** Server: he pays and gets it. */
+	static void SellLook(ULabPlayerComponent* L, int32 Cut, int32 Colour, int32 Outfit);
 	/** Out of the shop, straight from the door. */
 	FVector Out() const { return -GetActorRightVector(); }
 
 private:
 	void SpawnClerk();
 	bool FloorAt(FHitResult& Hit) const;    // under the cashier; false while that part of the world is not there
-	bool SellLook(ULabPlayerComponent* L);  // server: the next haircut or outfit, paid at the counter
 	bool Serves() const;                    // someone behind the till who is on his feet and not being robbed
 	void TickRobbery(float DeltaSeconds, const TArray<APawn*>& Players);
 	void TickThieves(const TArray<APawn*>& Players);

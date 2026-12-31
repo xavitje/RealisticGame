@@ -13,6 +13,7 @@
 #include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
+#include "LabShop.h"
 #include "Misc/ConfigCacheIni.h"
 
 namespace
@@ -60,6 +61,7 @@ namespace
 				 TEXT("# Shops"),
 				 TEXT("- The first money: aim a gun at the cashier of the supermarket and keep aiming. The till is emptied for you, 280 to 520 euros. The police come, so leave at once."),
 				 TEXT("- Food: take it from the shelf with {k_use}, pay at the checkout, eat with {k_eat} to recover health. Walking out without paying works too, if the cashier does not see you."),
+				 TEXT("- Barber and clothes shop: press {k_use} at the counter, try things on and pay. With another look the police no longer recognise you, once they have lost sight of you."),
 				 TEXT("Your money and tools are kept for the next game.")},
 				{TEXT("Je begint met 200 euro. Daarvan koop je een of twee stuks gereedschap, niet alles."),
 				 TEXT("# Buit uit het museum"),
@@ -69,6 +71,7 @@ namespace
 				 TEXT("# Winkels"),
 				 TEXT("- Het eerste geld: richt een wapen op de kassier van de supermarkt en blijf richten. De kassa wordt voor je leeggehaald, 280 tot 520 euro. De politie komt, dus ga meteen weg."),
 				 TEXT("- Eten: pak het van het schap met {k_use}, betaal bij de kassa en eet met {k_eat} om gezondheid terug te krijgen. Weglopen zonder te betalen kan ook, als de kassier je niet ziet."),
+				 TEXT("- Kapper en kledingwinkel: druk op {k_use} bij de toonbank, probeer wat uit en betaal. Met een ander uiterlijk herkent de politie je niet meer, als ze je eerst uit het oog verloren zijn."),
 				 TEXT("Je geld en gereedschap blijven bewaard voor het volgende spel.")}},
 			{TEXT("Preparing"), TEXT("Voorbereiden"),
 				{TEXT("The plan board hangs in the living room. Press {k_use} to look at it, click to look closer."),
@@ -392,6 +395,91 @@ void ALabHUD::PickCar(int32 i)
 	OpenPanel(EPanel::None);
 }
 
+void ALabHUD::PickLook(int32 Group, int32 i)
+{
+	const APawn* Me = GetOwningPawn();
+	if (ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+	{
+		LookGroup = Group;
+		Look[Group] = i;
+		L->TryLook(Look[0], Look[1], Look[2]);
+	}
+}
+
+void ALabHUD::BuyLook()
+{
+	const APawn* Me = GetOwningPawn();
+	if (ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr)
+	{
+		L->ServerBuyLook((uint8)Look[0], (uint8)Look[1], (uint8)Look[2]);
+	}
+}
+
+void ALabHUD::DrawLook()
+{
+	const APawn* Me = GetOwningPawn();
+	ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+	if (!L)
+	{
+		OpenPanel(EPanel::None);
+		return;
+	}
+	const bool bClothes = LookGroup == 2;
+	L->PlaceMirror(!bClothes, LookTurn);
+	const float SH = Canvas->ClipY, W = 520.f * Px, RowH = 42.f * Px, Pad = 34.f * Px, X = 60.f * Px;
+	const int32 Rows = bClothes ? ALabShop::Outfits().Num() : ALabShop::Cuts().Num() + ALabShop::Colours().Num();
+	const float H = Rows * RowH + (bClothes ? 250.f : 294.f) * Px, Y = (SH - H - 64.f * Px) * 0.5f;
+	const int32 Paid[3] = {L->Haircut, L->HairColour, L->Outfit};
+	auto Euro = [](int32 N) { return TEXT("\u20ac ") + FString::FromInt(N); };
+	auto Right = [&](const FString& T, float At, int32 Weight, float Size, const FLinearColor& C) { Txt(T, X + W - Pad - TextSize(T, Weight, Size).X, At, Weight, Size, C); };
+	DrawRect(Back, X, Y, W, H);
+	Txt(bClothes ? FLabSettings::L(TEXT("Clothes shop"), TEXT("Kledingwinkel")) : FLabSettings::L(TEXT("Barber"), TEXT("Kapper")), X + Pad, Y + 20.f * Px, LabStyle::Condensed, 44.f, Ink);
+	Right(FLabSettings::L(TEXT("You have "), TEXT("Je hebt ")) + Euro(L->GetSaldo()), Y + 40.f * Px, LabStyle::Medium, 20.f, Faint);
+	Buttons.Reset();
+	float RY = Y + 88.f * Px;
+	auto Group = [&](int32 g, TConstArrayView<FLabLook> All, const FString& Head)
+	{
+		Txt(Head, X + Pad, RY + 8.f * Px, LabStyle::SemiBold, 21.f, Amber);
+		RY += 44.f * Px;
+		for (int32 i = 0; i < All.Num(); ++i, RY += RowH)
+		{
+			const FBox2D B(FVector2D(X, RY), FVector2D(X + W, RY + RowH));
+			Buttons.Add(B);
+			if (i == Look[g] || B.IsInside(MouseAt))
+			{
+				DrawRect(Lit, X, RY, W, RowH);
+			}
+			if (i == Look[g])
+			{
+				DrawRect(Amber, X, RY, 3.f * Px, RowH);
+			}
+			Txt(FLabSettings::L(All[i].En, All[i].Nl), X + Pad, RY + 8.f * Px, LabStyle::Medium, 20.f, i == Look[g] ? Ink : Faint);
+			Right(i == Paid[g] ? FLabSettings::L(TEXT("yours now"), TEXT("heb je nu")) : Euro(All[i].Price), RY + 8.f * Px, LabStyle::Medium, 20.f, i == Look[g] ? Ink : Faint);
+		}
+	};
+	if (bClothes)
+	{
+		Group(2, ALabShop::Outfits(), FLabSettings::L(TEXT("Outfit"), TEXT("Kleding")));
+	}
+	else
+	{
+		Group(0, ALabShop::Cuts(), FLabSettings::L(TEXT("Haircut"), TEXT("Kapsel")));
+		Group(1, ALabShop::Colours(), FLabSettings::L(TEXT("Colour"), TEXT("Kleur")));
+	}
+	// the last button: pay
+	const int32 Sum = ALabShop::LookPrice(L, Look[0], Look[1], Look[2]);
+	const bool bCan = Sum > 0 && Sum <= L->GetSaldo();
+	const FBox2D B(FVector2D(X + Pad, Y + H - 82.f * Px), FVector2D(X + W - Pad, Y + H - 28.f * Px));
+	Buttons.Add(B);
+	DrawRect(bCan ? (B.IsInside(MouseAt) ? FLinearColor(1.f, 0.55f, 0.12f) : Amber) : FLinearColor(1.f, 1.f, 1.f, 0.08f), B.Min.X, B.Min.Y, B.GetSize().X, B.GetSize().Y);
+	const FString T = Sum == 0 ? FLabSettings::L(TEXT("This is how you look now"), TEXT("Zo zie je er nu uit"))
+		: Sum > L->GetSaldo() ? FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(" (") + Euro(Sum) + TEXT(")") : FLabSettings::L(TEXT("Buy"), TEXT("Kopen")) + TEXT("  ") + Euro(Sum);
+	const FVector2D TS = TextSize(T, LabStyle::SemiBold, 22.f);
+	Txt(T, (B.Min.X + B.Max.X - TS.X) * 0.5f, (B.Min.Y + B.Max.Y - TS.Y) * 0.5f, LabStyle::SemiBold, 22.f, bCan ? FLinearColor(0.005f, 0.005f, 0.005f) : Faint);
+	PromptRow({FLabSettings::L(TEXT("Wheel: turn round"), TEXT("Muiswiel: ronddraaien")), TEXT("Enter: ") + FLabSettings::L(TEXT("buy"), TEXT("kopen")),
+		TEXT("Esc: ") + FLabSettings::L(TEXT("close"), TEXT("sluiten"))}, X + W * 0.5f, Y + H + 8.f * Px, -1.f, FString());
+}
+
 void ALabHUD::Sleep()
 {
 	const APawn* Me = GetOwningPawn();
@@ -404,6 +492,12 @@ void ALabHUD::Sleep()
 
 void ALabHUD::PanelButton(int32 i)
 {
+	if (Panel == EPanel::Look)
+	{
+		const int32 N = LookGroup == 2 ? 0 : ALabShop::Cuts().Num(), M = LookGroup == 2 ? ALabShop::Outfits().Num() : N + ALabShop::Colours().Num();
+		i == M ? BuyLook() : LookGroup == 2 ? PickLook(2, i) : i < N ? PickLook(0, i) : PickLook(1, i - N);
+		return;
+	}
 	if (Panel == EPanel::Cars)
 	{
 		const int32 N = ALabCar::Models().Num();
@@ -459,6 +553,27 @@ void ALabHUD::PanelKey(const FKey& Key)
 	else if (Key == EKeys::Escape || (bUse && Panel == EPanel::Book) || (Panel == EPanel::Cars && Key == FLabSettings::Key(TEXT("k_cars"))))
 	{
 		OpenPanel(EPanel::None);
+	}
+	else if (Panel == EPanel::Look)
+	{
+		const int32 N = (LookGroup == 2 ? ALabShop::Outfits() : LookGroup == 1 ? ALabShop::Colours() : ALabShop::Cuts()).Num();
+		const int32 Step = Key == EKeys::Down || Key == EKeys::S ? 1 : Key == EKeys::Up || Key == EKeys::W ? N - 1 : 0;
+		if (Step != 0)
+		{
+			PickLook(LookGroup, (Look[LookGroup] + Step) % N);
+		}
+		else if (Key == EKeys::Tab && LookGroup != 2)
+		{
+			LookGroup = 1 - LookGroup;
+		}
+		else if (Key == EKeys::Left || Key == EKeys::A || Key == EKeys::Right || Key == EKeys::D)
+		{
+			LookTurn += Key == EKeys::Left || Key == EKeys::A ? -15.f : 15.f;
+		}
+		else if (Key == EKeys::Enter)
+		{
+			BuyLook();
+		}
 	}
 	else if (Panel == EPanel::Cars)
 	{
@@ -568,4 +683,34 @@ static FAutoConsoleCommandWithWorldAndArgs GLabCars(
 		{
 			L->ServerCar(*Args[0], Old);
 		}
+	}));
+
+// tests and photos: lab.look <cut> <colour> <outfit> shows him so, with the camera in front of him (nothing is paid); lab.look buy <cut> <colour> <outfit>
+// pays at the counter; lab.look alone: back to how he is
+static FAutoConsoleCommandWithWorldAndArgs GLabLook(
+	TEXT("lab.look"), TEXT("lab.look [buy] <cut> <colour> <outfit>: indices of ALabShop::Cuts, Colours, Outfits"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		ULabPlayerComponent* L = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		const bool bBuy = Args.Num() == 4 && Args[0] == TEXT("buy");
+		if (!L)
+		{
+			return;
+		}
+		if (Args.Num() < 3)
+		{
+			L->TryLook(L->Haircut, L->HairColour, L->Outfit);
+			L->Mirror(false);
+			return;
+		}
+		const int32 At = bBuy ? 1 : 0, Cut = FCString::Atoi(*Args[At]), Colour = FCString::Atoi(*Args[At + 1]), Outfit = FCString::Atoi(*Args[At + 2]);
+		if (bBuy)
+		{
+			L->ServerBuyLook((uint8)Cut, (uint8)Colour, (uint8)Outfit);
+			return;
+		}
+		L->TryLook(Cut, Colour, Outfit);
+		L->Mirror(true);
+		L->PlaceMirror(Outfit == L->Outfit, 0.f);
 	}));

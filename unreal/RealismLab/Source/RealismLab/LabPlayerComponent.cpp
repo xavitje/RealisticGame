@@ -44,6 +44,9 @@
 #include "UnrealClient.h"
 #include "LabSettings.h"
 #include "LabShop.h"
+#include "GroomAsset.h"
+#include "GroomBindingAsset.h"
+#include "GroomComponent.h"
 
 namespace
 {
@@ -212,6 +215,8 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, bLampOn);
 	DOREPLIFETIME(ULabPlayerComponent, BodyClass);
 	DOREPLIFETIME(ULabPlayerComponent, Haircut);
+	DOREPLIFETIME(ULabPlayerComponent, HairColour);
+	DOREPLIFETIME(ULabPlayerComponent, Outfit);
 }
 
 ACharacter* ULabPlayerComponent::Owner() const
@@ -253,7 +258,13 @@ void ULabPlayerComponent::BeginPlay()
 		FParse::Value(FCommandLine::Get(), TEXT("LabBody="), Name);      // tests: -LabBody=Anne_Heist
 		BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
 	}
+	if (C->HasAuthority() && BodyClass)
+	{
+		const int32 Worn0 = ALabShop::Outfits().IndexOfByPredicate([&](const FLabLook& O) { return BodyClass->GetName().EndsWith(FString::Printf(TEXT("_%s_C"), O.Key)); });
+		Outfit = (uint8)FMath::Max(0, Worn0);
+	}
 	SpawnBody();
+	OnRep_Haircut();                  // it can arrive before the body stands
 	BuildGear();
 	ApplyLoadout();
 	PlaceGear();
@@ -1238,7 +1249,7 @@ void ULabPlayerComponent::BuildFirstPersonArms()
 	USceneComponent* Root = FirstCam->GetRootComponent();
 	auto Copy = [&](USkeletalMeshComponent* Src, const TCHAR* Name)
 	{
-		USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(FirstCam, Name);
+		USkeletalMeshComponent* M = NewObject<USkeletalMeshComponent>(FirstCam, MakeUniqueObjectName(FirstCam, USkeletalMeshComponent::StaticClass(), Name));
 		M->SetSkeletalMeshAsset(Src->GetSkeletalMeshAsset());
 		for (int32 i = 0; i < Src->GetNumMaterials(); ++i)
 		{
@@ -1749,6 +1760,21 @@ void ULabPlayerComponent::Interact()
 		}
 		return;
 	}
+	// the barber and the clothing shop: choose from a list, this machine's own
+	if (const FString P = GetInteractPrompt(); !P.IsEmpty() && P == ALabShop::Prompt(this) && !ALabShop::LookService(this).IsNone())
+	{
+		const APlayerController* PC = Cast<APlayerController>(Owner() ? Owner()->GetController() : nullptr);
+		if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+		{
+			if (bMasked && ALabShop::LookService(this) == TEXT("hair"))
+			{
+				ClientNotice_Implementation(FLabSettings::L(TEXT("Take your balaclava off first"), TEXT("Zet eerst je bivakmuts af")));
+				return;
+			}
+			H->OpenPanel(ALabHUD::EPanel::Look);
+		}
+		return;
+	}
 	// a short press never puts the bag down (20-12: a step too far from the loot and it lay on the floor): hold the key
 	if (const FString P = GetInteractPrompt(); Carried && (P.IsEmpty() || P == PutDownPrompt()))
 	{
@@ -1984,8 +2010,20 @@ void ULabPlayerComponent::OnRep_BodyClass()
 	Body = nullptr;
 	Mask = nullptr;                   // part of the old body
 	HeadParts.Reset();
+	OwnGroom = nullptr;
 	Old->Destroy();
 	SpawnBody();
+	if (FPArms)                       // the sleeves in first person are copies of the clothes
+	{
+		FPArms->DestroyComponent();
+		FPArms = nullptr;
+		if (FPSleeves)
+		{
+			FPSleeves->DestroyComponent();
+			FPSleeves = nullptr;
+		}
+		BuildFirstPersonArms();
+	}
 	for (const FHung& H : Hung)
 	{
 		H.C->AttachToComponent(Visible, FAttachmentTransformRules::KeepRelativeTransform, H.Bone);
@@ -1998,29 +2036,179 @@ void ULabPlayerComponent::OnRep_BodyClass()
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s changed into %s, %d parts moved over"), *GetOwner()->GetName(), *BodyClass->GetName(), Hung.Num());
 }
 
-void ULabPlayerComponent::OnRep_Haircut()
+void ULabPlayerComponent::OnRep_Haircut() { ShowHair(Haircut, HairColour); }
+
+void ULabPlayerComponent::ShowHair(int32 Cut, int32 Colour)
 {
 	if (!Body)
 	{
 		return;
 	}
-	for (UMeshComponent* G : TInlineComponentArray<UMeshComponent*>(Body))
+	UGroomComponent* G = nullptr;
+	for (UGroomComponent* On : TInlineComponentArray<UGroomComponent*>(Body))
 	{
-		if (G->GetName() != TEXT("Hair"))
+		G = On->GetName() == TEXT("Hair") ? On : G;
+	}
+	ShownCut = Cut;
+	if (!G)
+	{
+		HideBody();
+		return;
+	}
+	if (!OwnGroom)
+	{
+		OwnGroom = G->GroomAsset;
+		OwnBinding = G->BindingAsset;
+		OwnHair.Reset();
+		for (int32 i = 0; i < G->GetNumMaterials(); ++i)
 		{
-			continue;
+			OwnHair.Add(G->GetMaterial(i));
 		}
-		G->EmptyOverrideMaterials();
-		for (int32 i = 0; Haircut > 1 && i < G->GetNumMaterials(); ++i)
+	}
+	UGroomAsset* Groom = OwnGroom;
+	UGroomBindingAsset* Binding = OwnBinding;
+	if (Cut > 1 && ALabShop::Cuts().IsValidIndex(Cut))
+	{
+		FString Man = BodyClass ? BodyClass->GetName() : FString();      // BP_<name>_<outfit>_C
+		Man.RemoveFromStart(TEXT("BP_"));
+		const FString N = FString(ALabShop::Cuts()[Cut].Key) + TEXT("_") + Man.Left(Man.Find(TEXT("_")));
+		// shortcut: loaded when first shown (a short hitch); stream it in if that bothers anyone
+		if (UGroomBindingAsset* B = LoadObject<UGroomBindingAsset>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/Kapsels/%s.%s"), *N, *N)); B && B->GetGroom())
 		{
-			if (UMaterialInstanceDynamic* M = G->CreateDynamicMaterialInstance(i))
+			Binding = B;
+			Groom = B->GetGroom();
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[shop] no haircut %s"), *N);
+		}
+	}
+	G->EmptyOverrideMaterials();
+	if (G->GroomAsset != Groom || G->BindingAsset != Binding)
+	{
+		G->SetGroomAsset(Groom, Binding);
+	}
+	const bool bOwnCut = Groom == OwnGroom;
+	for (int32 i = 0; bOwnCut && i < OwnHair.Num(); ++i)
+	{
+		G->SetMaterial(i, OwnHair[i]);
+	}
+	if ((Colour > 0 || !bOwnCut) && OwnHair.Num() && OwnHair[0])
+	{
+		// another cut comes in the colour of the person it was made for: give it his own, or the dye
+		const TCHAR* Names[3] = {TEXT("hairMelanin"), TEXT("hairRedness"), TEXT("whiteAmount")};
+		for (int32 i = 0; i < G->GetNumMaterials(); ++i)
+		{
+			UMaterialInstanceDynamic* M = G->CreateDynamicMaterialInstance(i);
+			for (int32 k = 0; M && k < 3; ++k)
 			{
-				M->SetScalarParameterValue(TEXT("hairMelanin"), Haircut == 2 ? 0.28f : 1.f);
-				M->SetScalarParameterValue(TEXT("hairRedness"), Haircut == 2 ? 0.4f : 0.f);
+				float V = 0.f;
+				if (Colour > 0 && ALabShop::Colours().IsValidIndex(Colour))
+				{
+					M->SetScalarParameterValue(Names[k], float(ALabShop::Colours()[Colour].Tint[k]));
+				}
+				else if (OwnHair[0]->GetScalarParameterValue(FMaterialParameterInfo(Names[k]), V))
+				{
+					M->SetScalarParameterValue(Names[k], V);
+				}
 			}
 		}
 	}
 	HideBody();
+}
+
+void ULabPlayerComponent::TryLook(int32 Cut, int32 Colour, int32 NewOutfit)
+{
+	if (const TSubclassOf<AActor> Clothes = ALabShop::OutfitClass(this, NewOutfit); Clothes && Clothes != BodyClass)
+	{
+		BodyClass = Clothes;
+		OnRep_BodyClass();
+	}
+	ShowHair(Cut, Colour);
+}
+
+void ULabPlayerComponent::SetLook(int32 Cut, int32 Colour, int32 NewOutfit)
+{
+	// it may come from a player's own ini file
+	Haircut = ALabShop::Cuts().IsValidIndex(Cut) ? (uint8)Cut : 0;
+	HairColour = ALabShop::Colours().IsValidIndex(Colour) ? (uint8)Colour : 0;
+	if (const TSubclassOf<AActor> Clothes = ALabShop::OutfitClass(this, NewOutfit))
+	{
+		Outfit = (uint8)NewOutfit;
+		BodyClass = Clothes;
+		OnRep_BodyClass();
+	}
+	OnRep_Haircut();
+}
+
+void ULabPlayerComponent::ServerBuyLook_Implementation(uint8 Cut, uint8 Colour, uint8 NewOutfit) { ALabShop::SellLook(this, Cut, Colour, NewOutfit); }
+
+void ULabPlayerComponent::ClientSaveLook_Implementation(uint8 Cut, uint8 Colour, uint8 NewOutfit)
+{
+	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kapsel"), Cut, GGameUserSettingsIni);
+	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kleur"), Colour, GGameUserSettingsIni);
+	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kleding"), NewOutfit, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void ULabPlayerComponent::Mirror(bool bOn)
+{
+	if (bOn == bMirror || !ShoulderCam || !Visible)
+	{
+		return;
+	}
+	bMirror = bOn;
+	if (bOn)
+	{
+		bMirrorFirst = bFirstPerson;
+		bFirstPerson = false;         // his whole body in the picture
+		ApplyView();
+		// the way his chest points (the sample turns the skeleton inside the actor)
+		const FVector Right = (Visible->GetSocketLocation(TEXT("upperarm_r")) - Visible->GetSocketLocation(TEXT("upperarm_l"))).GetSafeNormal2D();
+		MirrorYaw = (Right ^ FVector::UpVector).Rotation().Yaw;
+		if (APlayerController* PC = Cast<APlayerController>(Owner()->GetController()))
+		{
+			PC->SetViewTarget(ShoulderCam);
+		}
+		return;
+	}
+	ShoulderCam->GetCameraComponent()->SetFieldOfView(FLabSettings::Get(TEXT("fov")) - 10.f);
+	bFirstPerson = bMirrorFirst;
+	ApplyView();
+}
+
+void ULabPlayerComponent::PlaceMirror(bool bFace, float Turn)
+{
+	if (!bMirror || !ShoulderCam || !Visible)
+	{
+		return;
+	}
+	const ACharacter* C = Owner();
+	const FVector At = bFace ? Visible->GetSocketLocation(TEXT("head")) + FVector(0.f, 0.f, 6.f) : C->GetActorLocation();
+	const float Dist = bFace ? 120.f : 330.f, Fov = bFace ? 40.f : 60.f;
+	FCollisionQueryParams Q(TEXT("LabMirror"), false, C);
+	Q.AddIgnoredActor(Body);
+	Q.AddIgnoredActor(Carried);
+	// a counter or the cashier may stand in front of him: the freest of five directions
+	FVector Best = At;
+	float BestFree = -1.f, BestYaw = MirrorYaw;
+	for (const float Off : {0.f, 30.f, -30.f, 60.f, -60.f})
+	{
+		const FRotator Out(0.f, MirrorYaw + Turn + Off, 0.f);
+		// he stands right of the middle, the list is on the left
+		const FVector Want = At + Out.Vector() * Dist + FRotationMatrix(Out).GetUnitAxis(EAxis::Y) * Dist * FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f)) * 0.38f;
+		FHitResult H;
+		const bool bHit = GetWorld()->SweepSingleByChannel(H, At, Want, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(8.f), Q);
+		const float Free = bHit ? H.Time : 1.f;
+		if (Free > BestFree + 0.05f)
+		{
+			BestFree = Free;
+			Best = bHit ? H.Location : Want;
+			BestYaw = Out.Yaw;
+		}
+	}
+	ShoulderCam->GetCameraComponent()->SetFieldOfView(Fov);
+	ShoulderCam->SetActorLocationAndRotation(Best, FRotator(0.f, BestYaw + 180.f, 0.f));
 }
 
 void ULabPlayerComponent::OnRep_Masked()
@@ -2064,7 +2252,7 @@ void ULabPlayerComponent::HideBody()
 		// (Rafi 30-11: the hair came back in first person)
 		// under the balaclava: what would stick through the knit; brows and lashes show in the opening and stay
 		const FString N = P->GetName();
-		const bool bGone = P == Mask ? !bMasked : (Haircut == 1 && N == TEXT("Hair")) || bMasked && (N == TEXT("Hair") || N == TEXT("Beard") || N == TEXT("Mustache"));
+		const bool bGone = P == Mask ? !bMasked : (ShownCut == 1 && N == TEXT("Hair")) || bMasked && (N == TEXT("Hair") || N == TEXT("Beard") || N == TEXT("Mustache"));
 		P->SetCastHiddenShadow(!bGone);
 		P->SetHiddenInGame(bArms || bGone);
 	}
@@ -3254,10 +3442,21 @@ void ULabPlayerComponent::SendSaldo()
 	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Spullen"), SavedOwned, GGameUserSettingsIni);
 	NextSaldoSend = GetWorld()->GetTimeSeconds() + 2.0;
-	ServerSetSaldo(SavedSaldo, SavedOwned);
+	int32 Look[3] = {0, 0, 0};       // haircut, colour, clothes: paid for, so kept as well
+	const TCHAR* Names[3] = {TEXT("Kapsel"), TEXT("Kleur"), TEXT("Kleding")};
+	for (int32 i = 0; i < 3; ++i)
+	{
+		GConfig->GetInt(TEXT("LabUiterlijk"), Names[i], Look[i], GGameUserSettingsIni);
+	}
+	FString TestBody;
+	if (FParse::Value(FCommandLine::Get(), TEXT("LabBody="), TestBody))
+	{
+		Look[2] = Outfit;            // a test that names the body keeps it
+	}
+	ServerSetSaldo(SavedSaldo, SavedOwned, (uint8)Look[0], (uint8)Look[1], (uint8)Look[2]);
 }
 
-void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned)
+void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit)
 {
 	if (bSaldoIn)       // a repeat that crossed the reply: the server's balance may already hold new earnings
 	{
@@ -3267,6 +3466,7 @@ void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 Saved
 	Saldo = FMath::Max(0, Saved);
 	bSaldoIn = true;
 	Owned = SavedOwned & ((1 << UE_ARRAY_COUNT(LabWares)) - 1);
+	SetLook(Cut, Colour, NewOutfit);
 	if (Owed > 0)
 	{
 		Earn(Owed);
