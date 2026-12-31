@@ -85,8 +85,14 @@ namespace
 		 FTransform(FRotator(-90.f, 0.f, 0.f), FVector(5.f, -17.f, -2.f)), FTransform(FRotator::ZeroRotator, FVector(-3.f, 0.f, 0.f))},
 	};
 	const FVector BeltOffset(0.f, 0.f, -9.f);   // from the pelvis: on the trousers, below the jumper
-	// Anne is slimmer than Pieter: 4.5 cm back and 24% thinner front to back, else the straps stood ~10 cm off her chest (lab.straps -4.5 0 0.92 0.76, 21-12)
-	const FTransform AnneStraps(FQuat::Identity, FVector(-4.5f, 0.f, 0.f), FVector(0.92f, 0.76f, 1.f));
+	// SM_tasbanden was made on Pieter: cm ahead, cm up, scale across and front to back for the other bodies. Anne by eye
+	// (lab.straps, 21-12: they stood ~10 cm off her chest), the rest computed from that (tools/people/tasbanden.py, 31-12)
+	const struct { const TCHAR* Who; float Ahead, Up, Across, Deep; } StrapFits[] = {
+		{TEXT("Anne"), -4.5f, 0.f, 0.92f, 0.76f}, {TEXT("Bo"), 0.5f, -1.6f, 1.02f, 1.08f}, {TEXT("Dennis"), 0.5f, 0.9f, 0.96f, 1.02f},
+		{TEXT("Dewi"), -4.4f, 0.6f, 0.94f, 0.8f}, {TEXT("Esra"), -4.f, 0.6f, 1.f, 0.88f}, {TEXT("Femke"), -4.5f, 1.1f, 0.99f, 0.86f},
+		{TEXT("Jayden"), 0.4f, -0.5f, 0.85f, 0.79f}, {TEXT("Mei"), -4.6f, 1.f, 0.95f, 0.72f}, {TEXT("Milan"), -0.9f, 0.f, 0.91f, 0.86f},
+		{TEXT("Naomi"), -4.4f, 1.4f, 0.99f, 0.91f}, {TEXT("Ravi"), 0.f, -1.4f, 1.18f, 1.11f}, {TEXT("Tarik"), 0.f, 0.f, 0.84f, 0.86f},
+		{TEXT("Yara"), -4.4f, 1.f, 0.98f, 0.85f}};
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
 	// museum guards (coordinator 13-12, Rafi to confirm): a radio, no guns; true brings the rifle and pistol back on them
 	constexpr bool bGuardsArmed = false;
@@ -545,8 +551,15 @@ void ULabPlayerComponent::BuildGear()
 	Straps->SetHiddenInGame(!Carried);
 	Straps->SetupAttachment(Visible, TEXT("spine_03"));
 	Straps->RegisterComponent();
-	// SM_tasbanden was made on Pieter; other bodies get their own fit (21-12: on Anne they stood ~10 cm off her chest)
-	FitStraps(BodyClass && BodyClass->GetName().Contains(TEXT("Anne")) ? AnneStraps : FTransform::Identity);
+	FTransform Fit;
+	for (const auto& F : StrapFits)
+	{
+		if (BodyClass && BodyClass->GetName().StartsWith(FString::Printf(TEXT("BP_%s_"), F.Who)))
+		{
+			Fit = FTransform(FQuat::Identity, FVector(F.Ahead, 0.f, F.Up), FVector(F.Across, F.Deep, 1.f));
+		}
+	}
+	FitStraps(Fit);
 	if (bCivilian)
 	{
 		Belt->SetStaticMesh(nullptr);
