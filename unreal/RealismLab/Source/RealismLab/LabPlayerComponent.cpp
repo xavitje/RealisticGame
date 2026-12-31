@@ -622,6 +622,22 @@ void ULabPlayerComponent::BuildGear()
 	}
 }
 
+// how far (cm) the shop's loose clothes stand off the body: X = shirt (rifle on the back), Y = trousers (pistol on the thigh).
+// The gear was placed on the close-fitting work clothes and sank into these
+static FVector2D ClothesRoom(const UClass* Body)
+{
+	static const struct { const TCHAR* Key; FVector2D Value; } Room[] = {{TEXT("_Leer_C"), FVector2D(0.f, 3.f)}, {TEXT("_Sport_C"), FVector2D(0.f, 3.f)}, {TEXT("_Ruit_C"), FVector2D(3.5f, 0.f)},
+		{TEXT("_Werk_C"), FVector2D(3.5f, 3.f)}, {TEXT("_Tshirt_C"), FVector2D(3.5f, 0.f)}, {TEXT("_Training_C"), FVector2D(3.5f, 3.f)}, {TEXT("_Oranje_C"), FVector2D(3.5f, 0.f)}, {TEXT("_Donker_C"), FVector2D(3.5f, 0.f)}};
+	for (const auto& R : Room)
+	{
+		if (Body && Body->GetName().EndsWith(R.Key))
+		{
+			return R.Value;
+		}
+	}
+	return FVector2D::ZeroVector;
+}
+
 void ULabPlayerComponent::PlaceGear()
 {
 	ACharacter* C = Owner();
@@ -647,7 +663,8 @@ void ULabPlayerComponent::PlaceGear()
 		const FName Bone = bHand ? FName(TEXT("hand_r")) : G.HolsterBone;
 		const FTransform& O = bHand ? G.HandOffset : G.HolsterOffset;
 		G.Mesh->DetachFromComponent(FDetachmentTransformRules::KeepWorldTransform);
-		FVector At = M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation());
+		const FVector Room(0.f, !bHand && i == 1 ? ClothesRoom(BodyClass).Y : 0.f, 0.f);
+		FVector At = M->GetSocketLocation(Bone) + Q.RotateVector(O.GetLocation() + Room);
 		if (!bHand && i == 0 && G.Mesh->GetStaticMesh())
 		{
 			SlingRifle();
@@ -691,7 +708,7 @@ void ULabPlayerComponent::SlingRifle()
 	const FTransform O = Carried ? FTransform(FRotationMatrix::MakeFromXY(FVector(0.f, 0.1f, 1.f), FVector::BackwardVector).ToQuat(), FVector(-Deep, 0.f, 7.f)) : G.HolsterOffset;
 	const FName Bone = Carried ? FName(TEXT("spine_03")) : G.HolsterBone;
 	// the offset is for the rifle's middle (the mesh origin sits at the grip)
-	const FVector At = O.GetLocation() - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
+	const FVector At = O.GetLocation() - FVector(Carried ? 0.f : ClothesRoom(BodyClass).X, 0.f, 0.f) - O.GetRotation().RotateVector(G.Mesh->GetStaticMesh()->GetBoundingBox().GetCenter() * Scale);
 	G.Mesh->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, Bone);
 	G.Mesh->SetRelativeTransform(OnUprightBone(M, Bone, FTransform(O.GetRotation(), At, Scale)));
 }
@@ -2226,6 +2243,7 @@ void ULabPlayerComponent::Mirror(bool bOn)
 		MirrorYaw = (Right ^ FVector::UpVector).Rotation().Yaw;
 		if (APlayerController* PC = Cast<APlayerController>(Owner()->GetController()))
 		{
+			ShoulderCam->SetActorLocation(Owner()->GetPawnViewLocation());   // not from its last spot, see ApplyView
 			PC->SetViewTarget(ShoulderCam);
 		}
 		return;
@@ -3079,6 +3097,8 @@ void ULabPlayerComponent::ApplyView()
 	{
 		if (bFirstPerson && FirstCam)
 		{
+			// it still stands where he last looked through it: one frame from there and the street around him unloads
+			FirstCam->SetActorLocationAndRotation(C->GetPawnViewLocation(), PC->GetControlRotation());
 			PC->SetViewTarget(FirstCam);
 		}
 		else if (bAiming && ShoulderCam)

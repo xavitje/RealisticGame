@@ -485,7 +485,7 @@ void ALabHUD::DrawLook()
 		: Sum > L->GetSaldo() ? FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(" (") + Euro(Sum) + TEXT(")") : Do + TEXT("  ") + Euro(Sum);
 	const FVector2D TS = TextSize(T, LabStyle::SemiBold, 22.f);
 	Txt(T, (B.Min.X + B.Max.X - TS.X) * 0.5f, (B.Min.Y + B.Max.Y - TS.Y) * 0.5f, LabStyle::SemiBold, 22.f, bCan ? FLinearColor(0.005f, 0.005f, 0.005f) : Faint);
-	PromptRow({FLabSettings::L(TEXT("Wheel: turn round"), TEXT("Muiswiel: ronddraaien")), TEXT("Enter: ") + FLabSettings::L(TEXT("buy"), TEXT("kopen")),
+	PromptRow({FLabSettings::L(TEXT("Wheel: turn round"), TEXT("Wiel: ronddraaien")), TEXT("Enter: ") + FLabSettings::L(TEXT("buy"), TEXT("kopen")),
 		TEXT("Esc: ") + FLabSettings::L(TEXT("close"), TEXT("sluiten"))}, X + W * 0.5f, Y + H + 8.f * Px, -1.f, FString());
 }
 
