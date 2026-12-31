@@ -34,8 +34,8 @@ def setup():
     les.new_level(f"/Temp/Portretten{os.getpid()}")
     # a street lamp from the right, the evening sky on the left, a rim light on the hair; MetaHumans look along +Y
     face = V(0, 0, 160)
-    lamp((110, 170, 215), face, 9.0, (255, 214, 170), 90)
-    lamp((-190, 120, 170), face, 2.5, (150, 185, 255), 160)
+    lamp((110, 170, 215), face, 11.0, (255, 214, 170), 90)
+    lamp((-150, 170, 170), face, 7.0, (150, 185, 255), 160)
     lamp((60, -160, 230), face, 14.0, (255, 176, 96), 50)
     pp = eas.spawn_actor_from_class(unreal.PostProcessVolume, V(0, 0, 0))
     pp.set_editor_property("unbound", True)
@@ -75,7 +75,7 @@ def tick(dt):
         o, e, _ = unreal.SystemLibrary.get_component_bounds(parts["Face"])
         head = V(o.x, o.y, o.z + e.z - 14)
         rot = R(roll=0, pitch=-3, yaw=-90 - 18)
-        pos = head + V(0, 0, -17) - unreal.MathLibrary.get_forward_vector(rot) * 165
+        pos = head + V(0, 0, -11) - unreal.MathLibrary.get_forward_vector(rot) * 125
         state["cam"].set_actor_location_and_rotation(pos, rot, False, True)
         ues.set_level_viewport_camera_info(pos, rot)
         unreal.log(f"[portret] {who}: head at {head}")
