@@ -101,14 +101,14 @@ namespace
 			auto Age = [T0, i, N]() { double A = FMath::Fmod(FPlatformTime::Seconds() - T0 - i * Each, N * Each); return N == 1 ? A : A < 0.0 ? A + N * Each : A; };
 			O->AddSlot(i)
 			[
-				SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)
+				SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBorder")).Padding(0.f).Clipping(EWidgetClipping::ClipToBounds)
 				.Visibility_Lambda([Age, N]() { return N == 1 || Age() < Each + Fade ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-				.RenderOpacity_Lambda([Age, T0, N, i]()
+				.ColorAndOpacity_Lambda([Age, T0, N, i]()
 				{
 					// the newest lies on top or underneath: both fade, one in and one out
 					const double A = Age();
 					const bool bFirst = i == 0 && FPlatformTime::Seconds() - T0 < Fade;
-					return N == 1 || bFirst ? 1.f : float(FMath::Min(FMath::Clamp(A / Fade, 0.0, 1.0), FMath::Clamp((Each + Fade - A) / Fade, 0.0, 1.0)));
+					return FLinearColor(1.f, 1.f, 1.f, N == 1 || bFirst ? 1.f : float(FMath::Min(FMath::Clamp(A / Fade, 0.0, 1.0), FMath::Clamp((Each + Fade - A) / Fade, 0.0, 1.0))));
 				})
 				.RenderTransformPivot(FVector2D(0.6, 0.5))
 				.RenderTransform_Lambda([Age, N]() { return TOptional<FSlateRenderTransform>(FSlateRenderTransform(FScale2D(1.f + 0.004f * float(N == 1 ? 7.0 - 7.0 * FMath::Cos(Age() * 0.2) : Age())))); })
@@ -633,7 +633,7 @@ TSharedRef<SWidget> ULabStartWidget::ChoosePage()
 				SNew(SBorder).BorderImage(&Solid()).Padding(3.f)
 				.BorderBackgroundColor_Lambda([On]() { return FSlateColor(On() ? Accent : FLinearColor(0.014f, 0.015f, 0.012f)); })
 				[
-					SNew(SBox).Clipping(EWidgetClipping::ClipToBounds)
+					SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBorder")).Padding(0.f).Clipping(EWidgetClipping::ClipToBounds)
 					[
 						SNew(SOverlay)
 						+ SOverlay::Slot()[ Portrait(All[i]->Key, 0.8f) ]
@@ -644,7 +644,7 @@ TSharedRef<SWidget> ULabStartWidget::ChoosePage()
 			];
 		LineWidgets.Add(Card);
 		Grid->AddSlot(i % 5, i / 5)[ Card ];
-		Big->AddSlot()[ SNew(SBox).Clipping(EWidgetClipping::ClipToBounds).Visibility_Lambda([On]() { return On() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })[ Portrait(All[i]->Key) ] ];
+		Big->AddSlot()[ SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBorder")).Padding(0.f).Clipping(EWidgetClipping::ClipToBounds).Visibility_Lambda([On]() { return On() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })[ Portrait(All[i]->Key) ] ];
 	}
 	auto Name = [this, All](const FString& Before) { return TAttribute<FText>::CreateLambda([this, All, Before]() { return Str(All.IsValidIndex(At) ? Before + All[At]->Name : FString()); }); };
 	return SNew(SOverlay)

@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Interfaces/OnlineFriendsInterface.h"
 #include "Interfaces/OnlineIdentityInterface.h"
+#include "Interfaces/OnlinePresenceInterface.h"
 #include "LabSettings.h"
 #include "LabStart.h"
 #include "OnlineSubsystem.h"
@@ -17,7 +18,7 @@ namespace
 {
 	// with Valve's shared test app id every other game in development shows up as well: ours carry this mark
 	const FName KeyGame(TEXT("LABGAME")), KeyWorld(TEXT("LABWORLD")), KeyTitle(TEXT("LABTITLE"));
-	const FString Mark(TEXT("TheLongWayOut"));
+	const FString GameMark(TEXT("TheLongWayOut"));
 }
 
 ULabOnline* ULabOnline::Get(const UObject* Context)
@@ -136,7 +137,7 @@ void ULabOnline::Host(const FGuid& World, const FString& Title)
 		Set.bUseLobbiesIfAvailable = true;
 		Set.bAllowJoinViaPresence = true;
 		Set.bAllowJoinViaPresenceFriendsOnly = true;       // strangers never see it
-		Set.Set(KeyGame, Mark, EOnlineDataAdvertisementType::ViaOnlineService);
+		Set.Set(KeyGame, GameMark, EOnlineDataAdvertisementType::ViaOnlineService);
 		Set.Set(KeyWorld, World.ToString(), EOnlineDataAdvertisementType::ViaOnlineService);
 		Set.Set(KeyTitle, Title, EOnlineDataAdvertisementType::ViaOnlineService);
 		S->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
@@ -155,7 +156,7 @@ void ULabOnline::Host(const FGuid& World, const FString& Title)
 bool ULabOnline::Read(const FOnlineSessionSearchResult& R, const FString& Friend, FLabFriendGame& Out) const
 {
 	FString Game, World;
-	if (!R.IsValid() || !R.Session.SessionSettings.Get(KeyGame, Game) || Game != Mark
+	if (!R.IsValid() || !R.Session.SessionSettings.Get(KeyGame, Game) || Game != GameMark
 		|| !R.Session.SessionSettings.Get(KeyWorld, World) || !FGuid::Parse(World, Out.Id))
 	{
 		return false;

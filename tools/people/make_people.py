@@ -39,6 +39,12 @@ CROWD = [("Daan", "Lorenzo", 186.0, _CAS), ("Bram", "Mateo", 179.0, _SURV), ("He
          ("Lotte", "Ada", 165.0, _SURV), ("Fatima", "Sunita", 163.0, _TECH), ("Ineke", "Sook-ja", 166.0, _SURV),
          ("Mila", "Jelena", 175.0, _TECH)]
 PEOPLE += [dict(naam=n, preset=pr, height=h, outfit=o) for n, pr, h, o in CROWD]
+# The people you can play as, next to Pieter and Anne (31-12; LabCast in LabSave.cpp). Presets nobody on the street uses.
+# Only rigged here (no build): what they wear is built per set, run make_people <naam> <naam>_Heist.
+PLAYERS = [("Dennis", "Bruce", 185.0), ("Milan", "Victor", 188.0), ("Jayden", "Cameron", 186.0), ("Tarik", "Orlando", 180.0),
+           ("Bo", "Bo", 178.0), ("Ravi", "Jorge", 176.0), ("Naomi", "Zuri", 172.0), ("Yara", "Asha", 168.0),
+           ("Femke", "Celeste", 174.0), ("Esra", "Etta", 169.0), ("Mei", "Aera", 164.0), ("Dewi", "Tuya", 166.0)]
+PEOPLE += [dict(naam=n, preset=pr, height=h, rig_only=True) for n, pr, h in PLAYERS]
 # Kraak: the museum guards in uniform (Bewaker_Jan's outfit of 29-11), as set characters <naam>_Bewaker copied from the
 # rigged crowd person, so the same five still walk the streets in their own clothes. Colours/patches: dress_guard.py.
 UNIFORM = ["/Game/Outfits/Shirt_04/WI_OA_Shirt_04", "/Game/Outfits/Cargopants/WI_OA_Cargopants", "/Game/Outfits/Boots/WI_OA_Boots"]
@@ -156,6 +162,8 @@ def make(p):
             b.common_folder_path = "/Game/MetaHumans/Common"
             b.enable_wardrobe_item_validation = False
             mhs.build_meta_human(character=ch, params=b)
+        if p.get("rig_only"):
+            return unreal.EditorAssetLibrary.save_loaded_asset(ch)
         step(rep, "build", build)
         if rep["build"] != "ok":  # first build of a project also writes /Game/MetaHumans/Common and can fail on it once
             step(rep, "build_retry", build)
@@ -182,11 +190,12 @@ def colours():
     unreal.EditorAssetLibrary.save_loaded_asset(mic)
 
 
+WEAR = {**SETS, **SHOP}
 only = sys.argv[1:]  # run_ue.py make_people Pieter_Heist ... builds just those
 for naam, _, key in (n.partition("_") for n in only):
-    if key in SHOP:
+    if key in WEAR and f"{naam}_{key}" not in {p["naam"] for p in PEOPLE}:
         height = next(p["height"] for p in PEOPLE if p["naam"] == naam)
-        PEOPLE.append(dict(naam=f"{naam}_{key}", base=f"/Game/Mensen/{naam}", height=height, outfit=SHOP[key]))
+        PEOPLE.append(dict(naam=f"{naam}_{key}", base=f"/Game/Mensen/{naam}", height=height, outfit=WEAR[key]))
 if not only:  # the shared materials keep the colours they have when only some people are built
     step(report.setdefault("_sets", {}), "colours", colours)
 for person in [p for p in PEOPLE if not only or p["naam"] in only]:

@@ -14,9 +14,9 @@ namespace
 	// Pieter is the man Rafi calls Kevin; the files keep their name
 	const FLabCharacter LabCast[] = {
 		{TEXT("Pieter"), TEXT("Kevin")}, {TEXT("Dennis"), TEXT("Dennis")}, {TEXT("Milan"), TEXT("Milan")}, {TEXT("Jayden"), TEXT("Jayden")},
-		{TEXT("Tarik"), TEXT("Tarik")}, {TEXT("Willem"), TEXT("Willem")}, {TEXT("Ravi"), TEXT("Ravi")}, {TEXT("Anne"), TEXT("Anne")},
+		{TEXT("Tarik"), TEXT("Tarik")}, {TEXT("Bo"), TEXT("Bo")}, {TEXT("Ravi"), TEXT("Ravi")}, {TEXT("Anne"), TEXT("Anne")},
 		{TEXT("Naomi"), TEXT("Naomi")}, {TEXT("Yara"), TEXT("Yara")}, {TEXT("Femke"), TEXT("Femke")}, {TEXT("Esra"), TEXT("Esra")},
-		{TEXT("Mei"), TEXT("Mei")}, {TEXT("Roos"), TEXT("Roos")}};
+		{TEXT("Mei"), TEXT("Mei")}, {TEXT("Dewi"), TEXT("Dewi")}};
 
 	FString SlotOf(const ULabSave* S) { return TEXT("World_") + S->World.ToString(EGuidFormats::Digits); }
 }
