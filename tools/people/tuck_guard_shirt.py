@@ -17,13 +17,10 @@ TORSO_R = (21.0, 27.0)                              # full push inside 21 cm, no
 PUSH_CM = 3.0
 
 mel = unreal.MaterialEditingLibrary
-
-
-def tuck(mat):
-    """Give a shirt's master material the push (dress_shop.py uses it on its own copies of other shirts)."""
-    if "TuckPush" in [str(n) for n in mel.get_scalar_parameter_names(mat)]:
-        unreal.log("GUARDTUCK already there, only setting the amount")
-        return
+mat = unreal.load_asset(M)
+if "TuckPush" in [str(n) for n in mel.get_scalar_parameter_names(mat)]:
+    unreal.log("GUARDTUCK already there, only setting the amount")
+else:
     X = [-1400]
 
     def node(cls, **props):
@@ -78,11 +75,7 @@ def tuck(mat):
     mel.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     unreal.log(f"GUARDTUCK added (had offset before: {bool(old)})")
-
-
-if __name__ == "__main__":
-    tuck(unreal.load_asset(M))
-    mi = unreal.load_asset(MI)
-    mel.set_material_instance_scalar_parameter_value(mi, "TuckPush", PUSH_CM)
-    unreal.EditorAssetLibrary.save_loaded_asset(mi)
-    unreal.log(f"GUARDTUCK TuckPush = {PUSH_CM} cm")
+mi = unreal.load_asset(MI)
+mel.set_material_instance_scalar_parameter_value(mi, "TuckPush", PUSH_CM)
+unreal.EditorAssetLibrary.save_loaded_asset(mi)
+unreal.log(f"GUARDTUCK TuckPush = {PUSH_CM} cm")

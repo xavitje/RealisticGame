@@ -1,4 +1,4 @@
-"""The clothes shop's outfits (31-12): colours, patterns and the waist push for BP_<naam>_<Key> in RealismLab.
+"""The clothes shop's outfits (31-12): colours, patterns and a wider waist for BP_<naam>_<Key> in RealismLab.
 
 New shapes are built in MensenLab (make_people.py <naam>_<Key>, SHOP) and their folder is copied to RealismLab first; the
 recoloured ones (COPY) are made here from a set the person already has. Every outfit gets its own meshes and materials in
@@ -6,14 +6,12 @@ recoloured ones (COPY) are made here from a set the person already has. Every ou
 
   python tools/unreal/run_ue.py outfits "Outfits" "kleuren" --cmd tools/people/dress_shop.py -- Pieter [Key ...]
 """
+import math
 import os
 import pathlib
 import sys
 
 import unreal
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from tuck_guard_shirt import WAIST_LO, tuck  # noqa: E402
 
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 sds, lib = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem), unreal.SubobjectDataBlueprintFunctionLibrary
@@ -35,7 +33,7 @@ def casual(colour):
 
 def shirt(colour, side=None, buttons=(0.6, 0.6, 0.58), **more):
     side = side or colour
-    return dict(UseCustomColors=colour != (1, 1, 1), Color_Left_side=colour, Color_right_side=side, Color_left_pocket=colour, Color_right_pocket=side, Color_left_side=colour,
+    return dict(TuckPush=0.0, UseCustomColors=colour != (1, 1, 1), Color_Left_side=colour, Color_right_side=side, Color_left_pocket=colour, Color_right_pocket=side, Color_left_side=colour,
                 Color_Right_side=side, Color_buttons=buttons, **more)
 
 
@@ -58,7 +56,8 @@ LOOK = {
     "Donker": {"Shirt_04": shirt((0.018, 0.022, 0.04), buttons=(0.03, 0.03, 0.035), BaseColor="WhiteSquareTexture"),
                "jeans": dict(diffuse_color_1=(0.012, 0.012, 0.013), diffuse_color_2=(0.012, 0.012, 0.014)), "Sneakers": dict(Sneakers_Color=BLACK)},
 }
-PUSH = {"MI_Shirt_02": 3.0, "MI_Shirt_04": 3.0, "MI_SleevelessShirt": 3.0}      # shirts over trousers: cm outward at the waist
+WIDER = ("Shirt_0", "T-Shirt", "Sleeveless")     # worn loose over trousers that are not made for them
+WAIST, TORSO, CM = (108.0, 116.0), (21.0, 27.0), 3.0       # full below the first height, nothing above the second; the arms hang outside TORSO
 
 
 def texture(name):
@@ -93,24 +92,34 @@ def plain_sweatpants(old):
     return m
 
 
-def tucked(master):
-    """Our own copy of a shirt's master material with the push in it."""
-    path = f"{OWN}/{master.get_name()}_Taille"
-    m = unreal.load_asset(path) if eal.does_asset_exist(path) else eal.duplicate_asset(master.get_path_name().split(".")[0], path)
-    tuck(m)
-    todo, seen = [mel.get_material_property_input_node(m, unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)], set()
-    while todo:                             # the guard's push stops above his hem; ours goes on to the end of the shirt
-        n = todo.pop()
-        if not n or n in seen:
-            continue
-        seen.add(n)
-        if isinstance(n, unreal.MaterialExpressionSmoothStep) and abs(n.get_editor_property("const_max") - WAIST_LO[1]) < 0.1:
-            n.set_editor_property("const_min", 40.0)
-            n.set_editor_property("const_max", 45.0)
-        todo += mel.get_inputs_for_material_expression(m, n)
-    mel.recompile_material(m)
-    eal.save_loaded_asset(m)
-    return m
+def widen(mesh, body):
+    """Move the shirt outward around the waist, in our own copy of the mesh. The guard's fix does this in the material, along
+    the normals (tuck_guard_shirt.py): the edge of a hem then stays behind and shows through the trousers."""
+    if eal.get_metadata_tag(mesh, "Taille"):
+        return
+    geo = unreal.DynamicMesh()
+    G = unreal
+    G.GeometryScript_AssetUtils.copy_mesh_from_skeletal_mesh(mesh, geo, G.GeometryScriptCopyMeshFromAssetOptions(), G.GeometryScriptMeshReadLOD())
+    pts = G.GeometryScript_MeshQueries.get_all_vertex_positions(geo, False)
+    pts = next(x for x in (pts if isinstance(pts, tuple) else (pts,)) if isinstance(x, G.GeometryScriptVectorList))
+    v = list(G.GeometryScript_List.convert_vector_list_to_array(pts))
+    step = lambda lo, hi, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - lo) / (hi - lo))))  # noqa: E731
+    moved = 0
+    for q in v:
+        d = math.hypot(q.x, q.y)
+        cm = CM * (1 - step(*WAIST, q.z)) * (1 - step(*TORSO, d))
+        if cm > 0.01 and d > 1:
+            q.x, q.y, moved = q.x * (1 + cm / d), q.y * (1 + cm / d), moved + 1
+    assert moved, mesh.get_name()
+    G.GeometryScript_MeshEdits.set_all_mesh_vertex_positions(geo, G.GeometryScript_List.convert_array_to_vector_list(v))
+    o = G.GeometryScriptCopyMeshToAssetOptions()
+    o.enable_recompute_normals = o.enable_recompute_tangents = o.replace_materials = o.emit_transaction = False
+    G.GeometryScript_AssetUtils.copy_mesh_to_skeletal_mesh(geo, mesh, o, G.GeometryScriptMeshWriteLOD())
+    sk = G.EditorSkeletalMeshLibrary       # the other LODs again from this one, like outfit_lods.py
+    mesh.set_editor_property("lod_settings", body.get_editor_property("lod_settings"))
+    ok = sk.regenerate_lod(mesh, sk.get_lod_count(body), True, False)
+    eal.set_metadata_tag(mesh, "Taille", str(CM))
+    unreal.log(f"[winkel] {mesh.get_name()}: {moved} of {len(v)} vertices wider, LODs {ok} {sk.get_lod_count(mesh)}")
 
 
 def own_material(old, folder, key, part):
@@ -129,11 +138,6 @@ def own_material(old, folder, key, part):
 
 def paint(m, key):
     name = m.get_name()
-    base = m.get_base_material()
-    for n, cm in PUSH.items():
-        if n[3:] in name and not base.get_name().endswith("_Taille"):
-            mel.set_material_instance_parent(m, tucked(base))
-            mel.set_material_instance_scalar_parameter_value(m, "TuckPush", cm)
     have = {str(n) for f in (mel.get_static_switch_parameter_names, mel.get_vector_parameter_names, mel.get_scalar_parameter_names, mel.get_texture_parameter_names) for n in f(m)}
     for part, params in LOOK[key].items():
         if part.lower() not in name.lower().split("_", 2)[-1]:
@@ -186,6 +190,8 @@ def dress(person, key):
             mesh = unreal.load_asset(path) if eal.does_asset_exist(path) else eal.duplicate_asset(mesh.get_path_name().split(".")[0], path)
             comp.set_editor_property("skeletal_mesh_asset", mesh)
         slots = list(mesh.get_editor_property("materials"))
+        if any(w in s.get_editor_property("material_interface").get_name() for w in WIDER for s in slots) or slots[0].get_editor_property("material_interface").get_name() == "WorldGridMaterial":
+            widen(mesh, unreal.load_asset(f"{MH}/{person}_{key}/Body/SKM_{person}_{key}_BodyMesh"))
         over = list(comp.get_editor_property("override_materials"))
         for i, s in enumerate(slots):
             old = (over[i] if i < len(over) else None) or s.get_editor_property("material_interface")
