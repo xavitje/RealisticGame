@@ -102,5 +102,48 @@ Reservekopie: `D:\RG_backup\hoeken_3012` (tegels, garage, slagboom, oude DLL, al
 - Meten: `schaduw_gebouw.py` (speler blijft op straat, camera zoekt zelf een plek binnen). Terug: `LAB_SCHADUW=terug` met `LAB_KEYS`, `LAB_BINNEN=terug`; kopie in `D:\RG_backup\schaduw2_3012`.
 - Foto's: `schaduw_<gebouw>.jpg`, links voor en rechts na.
 
-## Scherpe hoeken (morgen)
+## Scherpe hoeken (30-12, voorbereiding)
 - 98 tegels geexporteerd, niets geplaatst. Reservekopie: `D:\RG_backup\hoeken2_3012`. Weghaallijst voor gras: 4.808 vlakjes in 37 tegels (`hoeken2_gras.json`).
+
+# 31-12
+## Scherpe hoeken
+- 98 tegels geplaatst: 2 als proef (622,-153 en 287,-763), daarna de rest. 57 bomen van de weg af gezet, 0 zonder plek. Regen, lampen en gras opnieuw berekend. Steekproef van 6 plekken op de foto: goed.
+- Losse fietsen op de nieuwe weg: 23 verplaatst als hele fiets, 1 weggehaald (geen plek). `fiets_plan.py` vindt ze aan de banden, `fiets_plan2.py` de rest aan het lakdeel (576 vlakken).
+- Let op: `AK_vuilniszak` is ook de lak van zwarte fietsen. Een "stapel vuilniszakken" is dus meestal een fiets; nooit losse stukken verplaatsen. 7 tegels zijn daarom uit de reservekopie teruggezet en opnieuw gedaan.
+- Terug: `D:\RG_backup\hoeken2_3012`.
+
+## Lindes: dunne stam (goedgekeurd door Rafi)
+- Oude stam 92 tot 129 cm dik op borsthoogte, nu ongeveer 50 cm. Alleen de punten van het model zijn verschoven (`linde_dun.py`, `linde_dun_ue.py`): zelfde driehoeken, LOD's, materialen en kroon. Kleinere LOD's worden opnieuw berekend.
+- Het model had helemaal geen botsing. Nu een capsule van 26 cm straal om de stam. Speler en taxi stoppen ertegen.
+- Iepen 35 tot 50 cm: goed. Kastanjes en eiken blijven zo.
+- Terug: `D:\RG_backup\linde_3112`.
+
+## Museumbewakers in het water
+- Oorzaak: ver van het museum verdwijnt de vloer uit het geheugen, en de rem daarvoor werkte pas nadat het startscherm weg was. Opgelost in `LabHeist.cpp`. Twee keer 1,7 km weg en terug: 5 van 5 op de vloer.
+- Testsprongen (`lab.goto`) naar een plek die nog niet geladen is laten de speler wel door de straat zakken: twee keer springen, met 18 s ertussen.
+
+## Zwarte schaduw: laatste 32 tegels
+Gemiddelde helderheid (0 tot 255) met de schaduw aan en uit:
+
+| Gebouw | Dag | Nacht |
+|---|---|---|
+| Museum, hal | 119 -> 116 | 51 -> 51 |
+| Museum, winkel en gangen | hooguit +9% | gelijk |
+| Restaurant | 93 -> 104 | 54 -> 77 |
+| Kledingzaak | 33 -> 67 | 20 -> 25 |
+| Parkeergarage | 191 -> 191 | 63 -> 63 |
+| Basis | 60 -> 62 | 26 -> 26 |
+| Tankstation stad | 109 -> 105 | 50 -> 73 |
+| Tankstation snelweg (buiten) | 116 -> 150 | 24 -> 65 |
+| Politiepost (buiten) | 67 -> 80 | 56 -> 60 |
+| Autosloop (buiten) | 116 -> 129 | 79 -> 84 |
+| Theehuis (buiten) | 122 -> 126 | 7 -> 4 |
+
+- Geen gebouw had een aanpassing nodig. Alleen supermarkt 1 kreeg een correctie van -1,1 naar -0,85, omdat het fruit overdag te donker was: 76 -> 85 overdag, 99 -> 109 's avonds.
+- Bewakers en camera's kijken niet naar licht, dus die zien je even goed als eerst.
+- `schaduw_gebouw.py` controleert nu eerst of de speler op straat staat. Zakt hij erdoor, dan springt de camera naar hem toe en klopt de meting niet.
+- Terug: `LAB_SCHADUW=terug` en `LAB_BINNEN=terug`; lijsten in `D:\RG_backup\schaduw3_3112`.
+- Foto's: `fotos_3112/schaduw_winkels.jpg` en `schaduw_overig.jpg`, steeds eerst voor en dan na.
+
+## Parkeergarage in en uit vanaf de straat
+- Vier ritten met `rij_route.py` (`straat_in_oost`, `straat_in_west`, `straat_uit_oost`, `straat_uit_west`): geen botsing, geen hobbel, 94 tot 103 fps.
