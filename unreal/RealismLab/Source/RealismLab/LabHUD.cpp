@@ -200,6 +200,8 @@ void ALabHUD::BeginPlay()
 	{
 		return;
 	}
+	PC->SetInputMode(FInputModeGameOnly());      // the start screen's "menu only" stays on in the viewport when the map changes
+	PC->SetShowMouseCursor(false);
 	FLabSettings::ApplyLive();        // the saved settings (graphics, sound, colour, ...) from the start
 	Loading = SNew(SLabLoading);
 	GetWorld()->GetGameViewport()->AddViewportWidgetContent(Loading.ToSharedRef(), 20);
