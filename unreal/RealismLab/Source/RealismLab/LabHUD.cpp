@@ -20,6 +20,7 @@
 #include "Rendering/SlateRenderer.h"
 #include "Fonts/FontMeasure.h"
 #include "ContentStreaming.h"
+#include "AssetCompilingManager.h"
 #include "GameFramework/Pawn.h"
 #include "LabCombatComponent.h"
 #include "LabPlayerComponent.h"
@@ -280,18 +281,19 @@ void ALabHUD::DrawHUD()
 		// Rafi 14-12: the cover also waits for World Partition round the player (he sank through a street that was not
 		// there yet), and for a -LabTeleport (20 s) to have happened; at most 120 s
 		const double Now = GetWorld()->GetRealTimeSeconds();
-		const int32 Wanting = IStreamingManager::Get().GetNumWantingResources();
+		int32 Wanting = IStreamingManager::Get().GetNumWantingResources();
+#if WITH_EDITOR
+		Wanting += FAssetCompilingManager::Get().GetNumRemainingAssets();      // started without packing: until then it is checkered
+#endif
 		const UWorldPartitionSubsystem* WP = GetWorld()->GetSubsystem<UWorldPartitionSubsystem>();
 		const bool bStreamed = !WP || WP->IsStreamingCompleted();
-		if (Wanting > 0 || !bStreamed)
-		{
-			QuietSince = Now;
-		}
+		// quiet time counted per frame: the first frames take many seconds and tell nothing about what comes after (31-12)
+		Quiet = Wanting > 0 || !bStreamed ? 0.f : Quiet + FMath::Min(GetWorld()->GetDeltaSeconds(), 0.1f);
 		const double MinTime = FParse::Param(FCommandLine::Get(), TEXT("LabTeleport")) || FCString::Strifind(FCommandLine::Get(), TEXT("LabTeleport=")) ? 24.0 : 6.0;
 		const APawn* Pawn = GetOwningPawn();
 		const ULabPlayerComponent* Me = Pawn ? Pawn->FindComponentByClass<ULabPlayerComponent>() : nullptr;
 		// and for the character he plays here (a friend's world asks for it the first time)
-		bWorldReady = ((Now - QuietSince > 2.0 && Now > MinTime) || Now > 120.0) && (Me ? !Me->IsArriving() : Now > 120.0) && !(Chooser && Chooser->IsInViewport());
+		bWorldReady = ((Quiet > 2.f && Now > MinTime) || Now > 120.0) && (Me ? !Me->IsArriving() : Now > 120.0) && !(Chooser && Chooser->IsInViewport());
 		if (bWorldReady && Loading.IsValid())
 		{
 			GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Loading.ToSharedRef());

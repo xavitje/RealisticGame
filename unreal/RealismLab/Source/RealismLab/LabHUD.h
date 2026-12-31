@@ -131,7 +131,7 @@ private:
 	FVector2D MouseAt = FVector2D(-1.);
 	TArray<FBox2D> MapRows;                // the legend's lines on screen, one per building
 	bool bWorldReady = false;       // the start cover is gone once streaming has settled
-	double QuietSince = 0.0;
+	float Quiet = 0.f;
 	TSharedPtr<class SWidget> Loading;
 	UPROPERTY() TObjectPtr<class ULabStartWidget> Chooser;
 };
