@@ -4,6 +4,7 @@
 """
 import math
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -32,17 +33,21 @@ def run(*lines, limit=1500):
     assert not cmd.exists(), "the game does not answer"
 
 
-X, Y = 25000, -51670
-def goto(): run(f"lab.goto {X} {Y} 150 0")
-run("lab.god", "DisableAllScreenMessages", "heist.hour 12")
-time.sleep(30); goto(); time.sleep(25); goto(); time.sleep(5)
+def where():            # he stands where a new game begins; the floor there is loaded before the game takes commands
+    t = re.findall(r"\[lichaam\] \S+ at V\(([^)]*)\)", log.read_text(encoding="utf-8", errors="replace"))[-1]
+    return [float((re.search(k + r"=(-?[\d.]+)", t) or [0, 0])[1]) for k in "XYZ"]
+
+
+run("lab.god", "DisableAllScreenMessages", "showhud", "heist.hour 12")
+time.sleep(60)
 for n in NAMES:
     body, geared = n.split(":")
     run(f"lab.body {body} {geared}")
     time.sleep(4)
+    X, Y, Z = where()
     for v, a in (("voor", 20), ("achter", 160)) if geared == "1" else (("voor", 15),):
         c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
-        run(f"lab.cam {X + 250 * c:.0f} {Y + 250 * s_:.0f} 130 -4 {a + 180}")
+        run(f"lab.cam {X + 250 * c:.0f} {Y + 250 * s_:.0f} {Z + 60:.0f} -8 {a + 180}")
         time.sleep(2.5)
         f = OUT / f"{body}_{v}.png"; f.unlink(missing_ok=True)
         run(f"HighResShot {W}x{H} filename=\"{f.as_posix()}\"")

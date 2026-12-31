@@ -164,6 +164,7 @@ void ULabPlayerComponent::TestBody(const FString& Name, bool bGeared)
 		Carried->SetActorRelativeTransform(BagOnBack(M));
 	}
 	Straps->SetHiddenInGame(!bGeared);
+	UE_LOG(LogTemp, Warning, TEXT("[lichaam] %s at %s"), *Name, *Owner()->GetActorLocation().ToCompactString());
 }
 
 static FAutoConsoleCommandWithWorldAndArgs GLabBody(TEXT("lab.body"), TEXT("Test: be somebody else: lab.body <Mei_Heist> [1 = with bag and balaclava]"),
