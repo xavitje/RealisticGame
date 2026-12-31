@@ -208,11 +208,11 @@ for person in [p for p in PEOPLE if not only or p["naam"] in only]:
     except Exception as e:
         report.setdefault(person["naam"], {})["error"] = str(e)
         unreal.log_error(f"[mensen] {person['naam']}: {e}")
-    unreal.SystemLibrary.collect_garbage()  # seven outfits took 44 GB and the PC stood still (31-12)
-try:  # save_directory raised on an Epic Common asset (ARKit mapping skeleton warning) and stopped the task: save softly
-    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-except Exception as e:
-    unreal.log_warning(f"[mensen] save: {e}")
+    try:  # save_directory raised on an Epic Common asset (ARKit mapping skeleton warning) and stopped the task: save softly
+        unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    except Exception as e:
+        unreal.log_warning(f"[mensen] save: {e}")
+    unreal.SystemLibrary.collect_garbage()  # unsaved: seven outfits took 44 GB and the PC stood still (31-12)
 out = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()) + "mensen_report.json"
 with open(out, "w") as f:
     json.dump(report, f, indent=1)
