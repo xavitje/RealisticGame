@@ -89,10 +89,10 @@ namespace
 	// (lab.straps, 21-12: they stood ~10 cm off her chest), the rest computed from that (tools/people/tasbanden.py, 31-12)
 	const struct { const TCHAR* Who; float Ahead, Up, Across, Deep; } StrapFits[] = {
 		{TEXT("Anne"), -4.5f, 0.f, 0.92f, 0.76f}, {TEXT("Bo"), 0.5f, -1.6f, 1.02f, 1.08f}, {TEXT("Dennis"), 0.5f, 0.9f, 0.96f, 1.02f},
-		{TEXT("Dewi"), -4.4f, 0.6f, 0.94f, 0.8f}, {TEXT("Esra"), -4.f, 0.6f, 1.f, 0.88f}, {TEXT("Femke"), -4.5f, 1.1f, 0.99f, 0.86f},
-		{TEXT("Jayden"), 0.4f, -0.5f, 0.85f, 0.79f}, {TEXT("Mei"), -4.6f, 1.f, 0.95f, 0.72f}, {TEXT("Milan"), -0.9f, 0.f, 0.91f, 0.86f},
-		{TEXT("Naomi"), -4.4f, 1.4f, 0.99f, 0.91f}, {TEXT("Ravi"), 0.f, -1.4f, 1.18f, 1.11f}, {TEXT("Tarik"), 0.f, 0.f, 0.84f, 0.86f},
-		{TEXT("Yara"), -4.4f, 1.f, 0.98f, 0.85f}};
+		{TEXT("Dewi"), -3.9f, 0.4f, 0.94f, 0.84f}, {TEXT("Esra"), -2.9f, 1.f, 0.98f, 0.96f}, {TEXT("Femke"), -3.8f, 1.2f, 0.98f, 0.92f},
+		{TEXT("Jayden"), 0.4f, -0.5f, 0.85f, 0.79f}, {TEXT("Mei"), -4.4f, 0.8f, 0.96f, 0.74f}, {TEXT("Milan"), -0.9f, 0.f, 0.91f, 0.86f},
+		{TEXT("Naomi"), -3.5f, 1.4f, 0.99f, 0.96f}, {TEXT("Ravi"), 0.f, -1.4f, 1.18f, 1.11f}, {TEXT("Tarik"), 0.f, 0.f, 0.84f, 0.86f},
+		{TEXT("Yara"), -3.9f, 0.9f, 0.98f, 0.89f}};
 	FTransform StrapFit(const UClass* BodyClass)
 	{
 		for (const auto& F : StrapFits)

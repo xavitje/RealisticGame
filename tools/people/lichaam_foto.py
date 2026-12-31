@@ -1,6 +1,6 @@
 """Pictures in the running game of people you can play as (lab.body), to check clothes, bag straps and balaclava (31-12).
 
-  python tools/people/lichaam_foto.py <out folder> Mei_Heist:1,Mei_Leer:0       (1 = with bag and balaclava, front and back)
+  python tools/people/lichaam_foto.py <out folder> Mei_Heist:1,Mei_Leer:0       (1 = with bag and balaclava, front only)
 """
 import math
 import pathlib
@@ -45,9 +45,9 @@ for n in NAMES:
     run(f"lab.body {body} {geared}")
     time.sleep(4)
     X, Y, Z = where()
-    for v, a in (("voor", 20), ("achter", 160)) if geared == "1" else (("voor", 15),):
+    for v, a in (("voor", 165),):          # he faces -X here; at the other side a brick wall is in the way
         c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
-        run(f"lab.cam {X + 250 * c:.0f} {Y + 250 * s_:.0f} {Z + 60:.0f} -8 {a + 180}")
+        run(f"lab.cam {X + 200 * c:.0f} {Y + 200 * s_:.0f} {Z + 60:.0f} -8 {a + 180}")
         time.sleep(2.5)
         f = OUT / f"{body}_{v}.png"; f.unlink(missing_ok=True)
         run(f"HighResShot {W}x{H} filename=\"{f.as_posix()}\"")

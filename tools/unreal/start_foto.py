@@ -33,7 +33,7 @@ def run(*lines, limit=1500):
     assert not cmd.exists(), "the game does not answer"
 
 
-run("lab.god", "DisableAllScreenMessages")
+run("lab.god", "DisableAllScreenMessages", "showhud")
 time.sleep(40)
 was = (1e9, 1e9)
 for name, hour, *v in SHOTS:
@@ -42,10 +42,11 @@ for name, hour, *v in SHOTS:
     yaw, pitch = math.degrees(math.atan2(-(ay - y), ax - x)), math.degrees(math.atan2(az - z, d))
     bx, by = x - (ax - x) / d * 5, y - (ay - y) / d * 5                    # the player stands behind the camera
     go, far = f"lab.goto {bx * 100:.0f} {-by * 100:.0f} 150 {yaw:.1f}", math.dist(was, (x, y)) > 60
-    run(go, f"heist.hour {hour}", f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {pitch:.1f} {yaw:.1f}")
+    cam = f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {pitch:.1f} {yaw:.1f}"
+    run(go, f"heist.hour {hour}", cam)
     time.sleep(22 if far else 6)
-    if far:                                                                 # the street was not there yet: once more
-        run(go)
+    if far:                                                                 # the street was not there yet and he fell in the water, whose camera wins: once more
+        run(go, cam)
         time.sleep(4)
     was, f = (x, y), OUT / f"{name}.png"
     f.unlink(missing_ok=True)
