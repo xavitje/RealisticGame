@@ -20,15 +20,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
 reg.scan_paths_synchronous(["/Game/Outfits", "/Game/MetaOutfits", "/Game/T-Shirt", "/Game/01_New_Cloth", MH], True)
 
-COPY = {"Zomer": "Undercover", "Groen": "Undercover", "Sport": "Heist"}
+COPY = {"Sport": "Heist"}
 BLACK, WHITE = (0.012, 0.012, 0.014), (0.55, 0.55, 0.53)
 _BOOTS = dict(diffuse_color_1=(0.045, 0.026, 0.014), diffuse_color_2=(0.02, 0.012, 0.007), B_diffuse_color_1=(0.02, 0.013, 0.008))
 _JEANS = dict(diffuse_color_1=(0.055, 0.085, 0.15), diffuse_color_2=(0.03, 0.055, 0.12))
-
-
-def casual(colour):
-    """The casual set paints by mask: one colour everywhere also hides the small chest logo."""
-    return dict(AlbedoTint=(1, 1, 1), Color_Base=colour, **{f"Color_0{n}": colour for n in range(1, 7)})
 
 
 def shirt(colour, side=None, buttons=(0.6, 0.6, 0.58), **more):
@@ -40,8 +35,6 @@ def shirt(colour, side=None, buttons=(0.6, 0.6, 0.58), **more):
 # outfit -> part of the original material's name -> parameters (a string is a texture, a number a scalar)
 LOOK = {
     "Leer": {},
-    "Zomer": {"Casual_Shirt": casual(WHITE), "Casual_Pant": casual((0.12, 0.21, 0.42)), "Slippers": casual((0.16, 0.09, 0.045))},
-    "Groen": {"Casual_Shirt": casual((0.035, 0.10, 0.035)), "Casual_Pant": casual((0.10, 0.058, 0.03)), "Slippers": casual((0.03, 0.025, 0.02))},
     "Sport": {"Jacket": dict(diffuse_color_1=WHITE, diffuse_color_2=(0.8, 0.42, 0.01), C_color=BLACK, B_diffuse_color_1=(0.8, 0.42, 0.01)),
               "Shoes": dict(diffuse_color_1=(0.8, 0.42, 0.01), diffuse_color_2=BLACK, B_diffuse_color_1=(0.8, 0.42, 0.01))},
     "Ruit": {"Shirt_04": shirt((1, 1, 1), BaseColor="T_Shirt_04_BaseColor_var2"), "jeans": _JEANS, "boots": _BOOTS},

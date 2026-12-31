@@ -68,8 +68,6 @@ namespace
 		{TEXT("Missie"), TEXT("Mission clothes"), TEXT("Missiekleding"), 120},
 		{TEXT("Undercover"), TEXT("Everyday clothes"), TEXT("Gewone kleren"), 95},
 		{TEXT("Leer"), TEXT("Brown jacket and boots"), TEXT("Bruine jas en laarzen"), 180},
-		{TEXT("Zomer"), TEXT("Summer clothes"), TEXT("Zomerkleding"), 65},
-		{TEXT("Groen"), TEXT("Green T-shirt"), TEXT("Groen T-shirt"), 60},
 		{TEXT("Sport"), TEXT("Yellow sports jacket"), TEXT("Geel sportjack"), 140},
 		{TEXT("Ruit"), TEXT("Checked shirt and jeans"), TEXT("Geruit overhemd en jeans"), 110},
 		{TEXT("Werk"), TEXT("Rolled sleeves, work trousers"), TEXT("Opgerolde mouwen, werkbroek"), 90},

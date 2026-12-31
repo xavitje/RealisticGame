@@ -5,7 +5,7 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-NAMES = {"Leer": "Bruine jas en laarzen", "Zomer": "Zomerkleding", "Groen": "Groen T-shirt", "Sport": "Geel sportjack", "Ruit": "Geruit overhemd en jeans",
+NAMES = {"Leer": "Bruine jas en laarzen", "Sport": "Geel sportjack", "Ruit": "Geruit overhemd en jeans",
          "Werk": "Opgerolde mouwen, werkbroek", "Tshirt": "Zwart T-shirt en jeans", "Training": "Trainingsbroek", "Oranje": "Oranje werkshirt",
          "Donker": "Donker overhemd, zwarte jeans"}
 photos, out, cols = pathlib.Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])

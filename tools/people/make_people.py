@@ -45,7 +45,7 @@ UNIFORM = ["/Game/Outfits/Shirt_04/WI_OA_Shirt_04", "/Game/Outfits/Cargopants/WI
 GUARDS = ["Henk", "Bram", "Daan", "Sem", "Youssef"]
 PEOPLE += [dict(naam=f"{n}_Bewaker", base=f"/Game/Mensen/{n}", height=h, outfit=UNIFORM) for n, _, h, _ in CROWD if n in GUARDS]
 # The clothes shop (31-12, Rafi: "3 outfits is niet genoeg"): new shapes for the shop, for any rigged
-# person: run make_people <naam>_<Key>. The recoloured ones (Zomer, Groen, Sport), all colours and the waist push: dress_shop.py.
+# person: run make_people <naam>_<Key>. The recoloured ones (Sport), all colours and the waist push: dress_shop.py.
 _O = "/Game/Outfits/"
 SHIRT, ROLLED, JEANS, CARGO, BOOTS = (_O + f"{n}/WI_OA_{n}" for n in ("Shirt_04", "Shirt_02", "Jeans", "Cargopants", "Boots"))
 SNEAKERS = "/Game/01_New_Cloth/Custom_Sneakers/WI_Custom_Sneakers"

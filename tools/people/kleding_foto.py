@@ -6,7 +6,7 @@ import unreal
 
 V, R = unreal.Vector, unreal.Rotator
 WHO = os.environ.get("WIE", "Pieter")
-ALL = "Leer Zomer Groen Sport Ruit Werk Tshirt Training Oranje Donker"
+ALL = "Leer Sport Ruit Werk Tshirt Training Oranje Donker"
 KEYS = os.environ.get("KLEREN", ALL).split()
 U = "/Game/Characters/UEFN_Mannequin/Animations"
 A = f"/Game/Anim/{WHO}"
