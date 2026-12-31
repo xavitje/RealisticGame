@@ -1,7 +1,7 @@
 """Niveau 8 (mensen): create MetaHuman Character assets from specs, in unreal/MensenLab.
 
 Run as a GUI editor task (the build needs the TextureGraph engine, which a commandlet does not start):
-  echo make_people > unreal/MensenLab/Saved/lab_task.txt && UnrealEditor.exe unreal/MensenLab/MensenLab.uproject
+  echo make_people <naam> [<naam>_<Set> ...] > unreal/MensenLab/Saved/lab_task.txt && UnrealEditor.exe unreal/MensenLab/MensenLab.uproject
 Per person: create /Game/Mensen/<naam> (MetaHumanCharacter), start from a MetaHuman Creator preset (duplicate), set body to measured Dutch sizes (CBS: men 183 cm, women
 169 cm on average, the tallest population on earth), then try the cloud steps (high-res textures, face rig;
 they need an Epic login) and build (assemble) the MetaHuman into /Game/MetaHumans/<naam>.
@@ -191,7 +191,10 @@ def colours():
 
 
 WEAR = {**SETS, **SHOP}
-only = sys.argv[1:]  # run_ue.py make_people Pieter_Heist ... builds just those
+# init_unreal.py keeps the names in sys.lab_argv, the editor empties sys.argv; without names everybody was made again (29-11, 31-12)
+only = getattr(sys, "lab_argv", sys.argv)[1:]
+assert only, "make_people <naam> [<naam>_<Set> ...], or make_people all"
+only = [] if only == ["all"] else only
 for naam, _, key in (n.partition("_") for n in only):
     if key in WEAR and f"{naam}_{key}" not in {p["naam"] for p in PEOPLE}:
         height = next(p["height"] for p in PEOPLE if p["naam"] == naam)
