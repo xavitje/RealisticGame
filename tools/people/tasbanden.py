@@ -56,7 +56,7 @@ for n in sorted(DATA["spine"]):
 
     def cost(f):
         e = far(Q * (f[3], f[2], 1) + (f[0], 0, f[1])) - base
-        sunk = np.minimum(far(Q * (f[3], f[2], 1) + (f[0], 0, f[1])) - np.minimum(base, 1.2), 0)   # a strap half in the chest shows at once
+        sunk = np.minimum(far(Q * (f[3], f[2], 1) + (f[0], 0, f[1])) - (1 if vrouw else np.minimum(base, 1.2)), 0)   # a strap half in the chest shows at once
         return float(np.mean(np.where(e < 0, 3, 1) * e ** 2) + 40 * np.mean(sunk ** 2) + (f - start) ** 2 @ (0.02, 0.02, 20, 5))
     f, step = start.copy(), np.array([2, 2, 0.08, 0.08])
     first = best = cost(f)
@@ -71,5 +71,4 @@ for n in sorted(DATA["spine"]):
         if not moved:
             step /= 2
     e = far(Q * (f[3], f[2], 1) + (f[0], 0, f[1]))
-    print("OFF", *(f"{a:.0f}/{z:.0f}:{b:.1f}({c:.1f})" for (a, _, z), b, c in zip(Q, e, base)))
     print(f'FIT {{TEXT("{n[:-6]}"), {f[0]:.1f}f, {f[1]:.1f}f, {f[2]:.2f}f, {f[3]:.2f}f}},   cost {first:.1f} -> {best:.1f}, off the clothes {e.min():.1f}..{e.max():.1f} cm')
