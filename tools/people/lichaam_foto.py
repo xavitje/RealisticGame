@@ -22,7 +22,7 @@ p = subprocess.Popen([r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64
 print("pid", p.pid, flush=True)
 
 
-def run(*lines, limit=600):
+def run(*lines, limit=1500):
     t = cmd.with_suffix(".tmp")
     t.write_text("\n".join(lines))
     t.replace(cmd)
