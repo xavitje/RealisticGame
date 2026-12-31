@@ -1477,7 +1477,7 @@ void ALabHUD::OpenPanel(EPanel Which)
 		Look[2] = L->Outfit;
 		LookGroup = Which == EPanel::Look && ALabShop::LookService(L) == TEXT("clothes") ? 2 : 0;
 		LookTurn = 0.f;
-		L->TryLook(Look[0], Look[1], Look[2]);      // closing: whatever was not paid for goes back
+		L->TryLook(Look[0], Look[1], Which == EPanel::Look ? WornInShop() : Look[2]);      // closing: whatever was not paid for goes back
 		L->Mirror(Which == EPanel::Look);
 	}
 	Panel = Which;

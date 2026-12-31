@@ -97,6 +97,7 @@ private:
 	void DrawLook();                       // the barber and the clothing shop: a list beside yourself
 	void PickLook(int32 Group, int32 i);   // try it on
 	void BuyLook();
+	int32 WornInShop() const;             // the barber takes the helmet off: the plain work clothes
 	int32 Look[3] = {0, 0, 0};             // haircut, colour, clothes tried on
 	int32 LookGroup = 0;                   // the one the keys go through
 	float LookTurn = 0.f;

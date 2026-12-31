@@ -395,6 +395,8 @@ void ALabHUD::PickCar(int32 i)
 	OpenPanel(EPanel::None);
 }
 
+int32 ALabHUD::WornInShop() const { return LookGroup != 2 && ALabShop::Outfits()[Look[2]].Key == FString(TEXT("Missie")) ? 0 : Look[2]; }
+
 void ALabHUD::PickLook(int32 Group, int32 i)
 {
 	const APawn* Me = GetOwningPawn();
@@ -402,7 +404,7 @@ void ALabHUD::PickLook(int32 Group, int32 i)
 	{
 		LookGroup = Group;
 		Look[Group] = i;
-		L->TryLook(Look[0], Look[1], Look[2]);
+		L->TryLook(Look[0], Look[1], WornInShop());
 	}
 }
 

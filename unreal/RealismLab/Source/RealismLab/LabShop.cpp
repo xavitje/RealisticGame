@@ -72,7 +72,7 @@ namespace
 		{TEXT("eigen"), TEXT("Your own hair"), TEXT("Je eigen haar"), 24},
 		{TEXT("kaal"), TEXT("Shaved"), TEXT("Kaalgeschoren"), 19},
 		{TEXT("buzzcut"), TEXT("Buzz cut"), TEXT("Gemillimeterd"), 19},
-		{TEXT("krullen_fade"), TEXT("Curls with a fade"), TEXT("Krullen, opgeschoren zijkant"), 32},
+		{TEXT("krullen_fade"), TEXT("Short with a fade"), TEXT("Kort, opgeschoren zijkant"), 32},
 		{TEXT("lok"), TEXT("Side-swept fringe"), TEXT("Lok opzij"), 29},
 		{TEXT("laagjes"), TEXT("Layered, half long"), TEXT("Halflang in laagjes"), 34},
 		{TEXT("bob"), TEXT("Short bob"), TEXT("Korte bob"), 34},
@@ -85,7 +85,7 @@ namespace
 		{TEXT("blond"), TEXT("Blond"), TEXT("Blond"), 36, FVector(0.28, 0.4, 0.)},
 		{TEXT("bruin"), TEXT("Dark brown"), TEXT("Donkerbruin"), 36, FVector(0.72, 0.3, 0.)},
 		{TEXT("zwart"), TEXT("Black"), TEXT("Zwart"), 36, FVector(1., 0., 0.)},
-		{TEXT("rood"), TEXT("Red"), TEXT("Rood"), 36, FVector(0.42, 1., 0.)},
+		{TEXT("rood"), TEXT("Red"), TEXT("Rood"), 36, FVector(0.65, 1., 0.)},
 		{TEXT("grijs"), TEXT("Grey"), TEXT("Grijs"), 36, FVector(0.6, 0., 0.85)},
 	};
 

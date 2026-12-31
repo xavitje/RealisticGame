@@ -2049,6 +2049,10 @@ void ULabPlayerComponent::ShowHair(int32 Cut, int32 Colour)
 	{
 		G = On->GetName() == TEXT("Hair") ? On : G;
 	}
+	if (Cut != 1 && BodyClass && BodyClass->GetName().Contains(TEXT("_Missie")))
+	{
+		Cut = 2;                      // long hair sticks through the helmet: millimetres under it
+	}
 	ShownCut = Cut;
 	if (!G)
 	{
