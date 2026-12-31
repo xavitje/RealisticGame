@@ -1,7 +1,8 @@
-"""31-12 proposal (nothing goes to Unreal): the lime scan (linde_1, trunk 1.3 m thick at 1.3 m) with a street tree's trunk of about 50 cm.
+"""31-12: the lime scan (linde_1, trunk 1.3 m thick at 1.3 m) with a street tree's trunk of about 50 cm.
 Trunk and roots shrink round the trunk's own axis, branches move in with it and get thinner near the trunk, leaves follow; crown and height stay.
   blender -b --factory-startup -P tools/city/linde_dun.py -- <outdir> [samples] [klein]        klein: also the whole tree at 60 percent"""
 import collections
+import json
 import math
 import pathlib
 import sys
@@ -15,9 +16,10 @@ sys.path.insert(0, "D:/RealisticGame/tools/lookdev")
 from cycles_gpu import use_gpu  # noqa: E402
 
 ARG = sys.argv[sys.argv.index("--") + 1:]
-OUT, SAMPLES = pathlib.Path(ARG[0]), int(ARG[1]) if len(ARG) > 1 else 96
+ZET = ARG[0] == "zet"                                             # the mesh of the game itself: see tools/unreal/linde_dun_ue.py
+OUT, SAMPLES = pathlib.Path(ARG[0]), int(ARG[1]) if len(ARG) > 1 and not ZET else 96
 SINK = 1.2                                                        # polder2.SINK: so far the root plate goes into the ground
-WANT = [(-1.5, .80), (0, .66), (.3, .57), (1.3, .50), (3, .46), (5, .42), (8, .35), (11, .26), (14, .14), (17, .06)]       # height above the pavement: trunk diameter (m)
+WANT = [(-1.5, .95), (0, .74), (.12, .66), (.3, .59), (.6, .54), (1.3, .50), (3, .46), (5, .42), (8, .35), (11, .26), (14, .14), (17, .06)]       # height above the pavement: trunk diameter (m)
 
 
 def lerp(t, h):
@@ -128,12 +130,22 @@ def thin(bark, leaf):
         p, s = w[i], k(w[i].z)
         cx, cy = lerp(T[0], p.z), lerp(T[1], p.z)
         x, y = (p.x - cx) * s, (p.y - cy) * s
-        far, even = math.hypot(x, y), lerp(WANT, p.z) / 2 * 1.02
-        near_foot = max(0, min(1, (3.4 - p.z) / .8)) * .8                      # the folds where the stilts sat: nearly round there
+        th, flare = math.atan2(y, x), max(0, min(1, 1 - p.z / .7)) ** 2
+        lobe = .5 * math.cos(5 * th + .7) + .3 * math.cos(3 * th - 1.1) + .2 * math.cos(8 * th + 2)
+        far, even = math.hypot(x, y), lerp(WANT, p.z) / 2 * (1.02 + (.05 + .22 * flare) * lobe)
+        near_foot = max(0, min(1, (3.4 - p.z) / .8))                           # the folds where the stilts sat go: a round trunk with low root ribs
         s = (far + (even - far) * near_foot) / max(far, 1e-4)
         new[i] = Vector((cx + x * s, cy + y * s, p.z))
     for g in isl:
         if g[0] in new:
+            continue
+        if min(w[i].z for i in g) < 2.6 and max(w[i].z for i in g) < 4.5:      # rests of the stilts: out of sight inside the trunk
+            print("[linde] rest", len(g), [round(f(w[i].z for i in g), 2) for f in (min, max)])
+            for i in g:
+                cx, cy = lerp(T[0], w[i].z), lerp(T[1], w[i].z)
+                d = math.hypot(w[i].x - cx, w[i].y - cy)
+                s = min(1, .35 * lerp(WANT, w[i].z) / max(d, 1e-4))
+                new[i] = Vector((cx + (w[i].x - cx) * s, cy + (w[i].y - cy) * s, w[i].z))
             continue
         gs = set(g)
         off = lambda i: math.hypot(w[i].x - lerp(T[0], w[i].z), w[i].y - lerp(T[1], w[i].z))
@@ -274,4 +286,30 @@ def main():
             print("[linde] done", shot, kind, flush=True)
 
 
-main()
+def game_mesh(src, dst):
+    d = json.loads(pathlib.Path(src).read_text())
+    leafy = {i for i, (slot, mi) in enumerate(d["slots"]) if "bark" not in slot.lower()}
+    assert len(leafy) == 1 and len(d["slots"]) == 2, d["slots"]
+    parts = []
+    for want in (False, True):
+        tris = [t for t, m in zip(d["tri"], d["mat"]) if (m in leafy) == want]
+        ids = sorted({i for t in tris for i in t})
+        at = {i: n for n, i in enumerate(ids)}
+        me = bpy.data.meshes.new("leaf" if want else "bark")
+        me.from_pydata([(d["pos"][i][0] / 100, -d["pos"][i][1] / 100, d["pos"][i][2] / 100 - SINK) for i in ids], [], [[at[i] for i in t] for t in tris])
+        o = bpy.data.objects.new(me.name, me)
+        bpy.context.scene.collection.objects.link(o)
+        parts.append((o, ids))
+    bpy.context.view_layer.update()
+    thin(parts[0][0], parts[1][0])
+    pos = [list(p) for p in d["pos"]]
+    for o, ids in parts:
+        for v, i in zip(o.data.vertices, ids):
+            pos[i] = [v.co.x * 100, -v.co.y * 100, (v.co.z + SINK) * 100]
+    ring = [p for p, i in ((v.co, i) for v, i in zip(parts[0][0].data.vertices, parts[0][1])) if .8 < p.z < 1.8 and math.hypot(p.x, p.y) < .8]
+    axis = [sum(p.x for p in ring) / len(ring) * 100, -sum(p.y for p in ring) / len(ring) * 100]
+    pathlib.Path(dst).write_text(json.dumps(dict(old=d["pos"], pos=pos, axis=axis)))
+    print("[linde] axis (cm)", [round(v) for v in axis], "largest move (cm)", round(max(math.dist(a, b) for a, b in zip(d["pos"], pos))), "height change", max(abs(a[2] - b[2]) for a, b in zip(d["pos"], pos)))
+
+
+game_mesh(*ARG[1:3]) if ZET else main()
