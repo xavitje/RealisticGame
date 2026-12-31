@@ -68,25 +68,26 @@ namespace
 		{TEXT("Missie"), TEXT("Mission clothes"), TEXT("Missiekleding"), 120},
 		{TEXT("Undercover"), TEXT("Everyday clothes"), TEXT("Gewone kleren"), 95},
 	};
+	constexpr int32 CutPrice = 28, DyePrice = 40;      // Rafi 31-12: you pay for the cutting, whichever haircut it becomes
 	const FLabLook CutList[] = {         // saved as an index: add at the end
-		{TEXT("eigen"), TEXT("Your own hair"), TEXT("Je eigen haar"), 24},
-		{TEXT("kaal"), TEXT("Shaved"), TEXT("Kaalgeschoren"), 19},
-		{TEXT("buzzcut"), TEXT("Buzz cut"), TEXT("Gemillimeterd"), 19},
-		{TEXT("krullen_fade"), TEXT("Short with a fade"), TEXT("Kort, opgeschoren zijkant"), 32},
-		{TEXT("lok"), TEXT("Side-swept fringe"), TEXT("Lok opzij"), 29},
-		{TEXT("laagjes"), TEXT("Layered, half long"), TEXT("Halflang in laagjes"), 34},
-		{TEXT("bob"), TEXT("Short bob"), TEXT("Korte bob"), 34},
-		{TEXT("kroes"), TEXT("Short coils"), TEXT("Kort kroeshaar"), 32},
-		{TEXT("staart"), TEXT("Low ponytail"), TEXT("Lage staart"), 34},
-		{TEXT("vlechten"), TEXT("Braids, pinned up"), TEXT("Opgestoken vlechten"), 48},
+		{TEXT("eigen"), TEXT("Your own hair"), TEXT("Je eigen haar"), CutPrice},
+		{TEXT("kaal"), TEXT("Shaved"), TEXT("Kaalgeschoren"), CutPrice},
+		{TEXT("buzzcut"), TEXT("Buzz cut"), TEXT("Gemillimeterd"), CutPrice},
+		{TEXT("krullen_fade"), TEXT("Short with a fade"), TEXT("Kort, opgeschoren zijkant"), CutPrice},
+		{TEXT("lok"), TEXT("Side-swept fringe"), TEXT("Lok opzij"), CutPrice},
+		{TEXT("laagjes"), TEXT("Layered, half long"), TEXT("Halflang in laagjes"), CutPrice},
+		{TEXT("bob"), TEXT("Short bob"), TEXT("Korte bob"), CutPrice},
+		{TEXT("kroes"), TEXT("Short coils"), TEXT("Kort kroeshaar"), CutPrice},
+		{TEXT("staart"), TEXT("Low ponytail"), TEXT("Lage staart"), CutPrice},
+		{TEXT("vlechten"), TEXT("Braids, pinned up"), TEXT("Opgestoken vlechten"), CutPrice},
 	};
 	const FLabLook ColourList[] = {      // saved as an index: add at the end
-		{TEXT("eigen"), TEXT("Your own colour"), TEXT("Je eigen kleur"), 20},
-		{TEXT("blond"), TEXT("Blond"), TEXT("Blond"), 36, FVector(0.28, 0.4, 0.)},
-		{TEXT("bruin"), TEXT("Dark brown"), TEXT("Donkerbruin"), 36, FVector(0.72, 0.3, 0.)},
-		{TEXT("zwart"), TEXT("Black"), TEXT("Zwart"), 36, FVector(1., 0., 0.)},
-		{TEXT("rood"), TEXT("Red"), TEXT("Rood"), 36, FVector(0.65, 1., 0.)},
-		{TEXT("grijs"), TEXT("Grey"), TEXT("Grijs"), 36, FVector(0.6, 0., 0.85)},
+		{TEXT("eigen"), TEXT("Your own colour"), TEXT("Je eigen kleur"), DyePrice},
+		{TEXT("blond"), TEXT("Blond"), TEXT("Blond"), DyePrice, FVector(0.28, 0.4, 0.)},
+		{TEXT("bruin"), TEXT("Dark brown"), TEXT("Donkerbruin"), DyePrice, FVector(0.72, 0.3, 0.)},
+		{TEXT("zwart"), TEXT("Black"), TEXT("Zwart"), DyePrice, FVector(1., 0., 0.)},
+		{TEXT("rood"), TEXT("Red"), TEXT("Rood"), DyePrice, FVector(0.65, 1., 0.)},
+		{TEXT("grijs"), TEXT("Grey"), TEXT("Grijs"), DyePrice, FVector(0.6, 0., 0.85)},
 	};
 
 	FString LookText(FName Service)

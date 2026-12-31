@@ -442,6 +442,10 @@ void ALabHUD::DrawLook()
 	auto Group = [&](int32 g, TConstArrayView<FLabLook> All, const FString& Head)
 	{
 		Txt(Head, X + Pad, RY + 8.f * Px, LabStyle::SemiBold, 21.f, Amber);
+		if (!bClothes)
+		{
+			Right(Euro(All[0].Price), RY + 8.f * Px, LabStyle::SemiBold, 21.f, Amber);      // one price, whatever he chooses
+		}
 		RY += 44.f * Px;
 		for (int32 i = 0; i < All.Num(); ++i, RY += RowH)
 		{
@@ -456,7 +460,7 @@ void ALabHUD::DrawLook()
 				DrawRect(Amber, X, RY, 3.f * Px, RowH);
 			}
 			Txt(FLabSettings::L(All[i].En, All[i].Nl), X + Pad, RY + 8.f * Px, LabStyle::Medium, 20.f, i == Look[g] ? Ink : Faint);
-			Right(i == Paid[g] ? FLabSettings::L(TEXT("yours now"), TEXT("heb je nu")) : Euro(All[i].Price), RY + 8.f * Px, LabStyle::Medium, 20.f, i == Look[g] ? Ink : Faint);
+			Right(i == Paid[g] ? FLabSettings::L(TEXT("yours now"), TEXT("heb je nu")) : bClothes ? Euro(All[i].Price) : FString(), RY + 8.f * Px, LabStyle::Medium, 20.f, i == Look[g] ? Ink : Faint);
 		}
 	};
 	if (bClothes)
@@ -465,8 +469,8 @@ void ALabHUD::DrawLook()
 	}
 	else
 	{
-		Group(0, ALabShop::Cuts(), FLabSettings::L(TEXT("Haircut"), TEXT("Kapsel")));
-		Group(1, ALabShop::Colours(), FLabSettings::L(TEXT("Colour"), TEXT("Kleur")));
+		Group(0, ALabShop::Cuts(), FLabSettings::L(TEXT("Cutting"), TEXT("Knippen")));
+		Group(1, ALabShop::Colours(), FLabSettings::L(TEXT("Dyeing"), TEXT("Verven")));
 	}
 	// the last button: pay
 	const int32 Sum = ALabShop::LookPrice(L, Look[0], Look[1], Look[2]);
@@ -474,8 +478,11 @@ void ALabHUD::DrawLook()
 	const FBox2D B(FVector2D(X + Pad, Y + H - 82.f * Px), FVector2D(X + W - Pad, Y + H - 28.f * Px));
 	Buttons.Add(B);
 	DrawRect(bCan ? (B.IsInside(MouseAt) ? FLinearColor(1.f, 0.55f, 0.12f) : Amber) : FLinearColor(1.f, 1.f, 1.f, 0.08f), B.Min.X, B.Min.Y, B.GetSize().X, B.GetSize().Y);
+	const bool bCut = Look[0] != Paid[0], bDye = Look[1] != Paid[1];
+	const FString Do = bClothes ? FLabSettings::L(TEXT("Buy"), TEXT("Kopen")) : bCut && bDye ? FLabSettings::L(TEXT("Cut and dye"), TEXT("Knippen en verven"))
+		: bCut ? FLabSettings::L(TEXT("Cut"), TEXT("Knippen")) : FLabSettings::L(TEXT("Dye"), TEXT("Verven"));
 	const FString T = Sum == 0 ? FLabSettings::L(TEXT("This is how you look now"), TEXT("Zo zie je er nu uit"))
-		: Sum > L->GetSaldo() ? FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(" (") + Euro(Sum) + TEXT(")") : FLabSettings::L(TEXT("Buy"), TEXT("Kopen")) + TEXT("  ") + Euro(Sum);
+		: Sum > L->GetSaldo() ? FLabSettings::L(TEXT("Not enough money"), TEXT("Te weinig geld")) + TEXT(" (") + Euro(Sum) + TEXT(")") : Do + TEXT("  ") + Euro(Sum);
 	const FVector2D TS = TextSize(T, LabStyle::SemiBold, 22.f);
 	Txt(T, (B.Min.X + B.Max.X - TS.X) * 0.5f, (B.Min.Y + B.Max.Y - TS.Y) * 0.5f, LabStyle::SemiBold, 22.f, bCan ? FLinearColor(0.005f, 0.005f, 0.005f) : Faint);
 	PromptRow({FLabSettings::L(TEXT("Wheel: turn round"), TEXT("Muiswiel: ronddraaien")), TEXT("Enter: ") + FLabSettings::L(TEXT("buy"), TEXT("kopen")),
