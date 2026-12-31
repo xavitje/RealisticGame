@@ -16,9 +16,12 @@ from shapely.ops import unary_union
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools" / "people"), str(ROOT / "tools" / "city")]
 from run_ue import front  # noqa: E402
+import wegvrij  # noqa: E402
 
 D = ROOT / "assets" / "street" / "stad2"
-INSIDE = {"museum": [[-661.2, 135.3, 3.3], [-649.2, 177.1, 6.6]], "museum_winkel": [[-627.3, 124.2, 3.3], [-645.5, 120.2, 2.5]], "basis": [[-643.4, 63.6, 2.25], [-637.7, 67.5, 1.8]]}
+INSIDE = {"museum": [[-661.2, 135.3, 3.3], [-649.2, 177.1, 6.6]], "museum_winkel": [[-627.3, 124.2, 3.3], [-645.5, 120.2, 2.5]], "museum_west": [[-668.4, 197.8, 3.3], [-670.8, 179.7, 2.9]],
+          "museum_oost": [[-629.2, 192.7, 3.3], [-631.6, 174.6, 2.9]], "museum_boven": [[-629.2, 192.7, 9.3], [-631.6, 174.6, 8.9]],          # the guards' rounds
+          "basis": [[-643.4, 63.6, 2.25], [-637.7, 67.5, 1.8]]}
 HOURS = (12, 22)
 PY = '''import unreal
 n = 0
@@ -82,7 +85,7 @@ unreal.log_warning(f"[proef] {own}: {{lamps}} lamps, {{len(R)}} rooms, camera {{
 
 def views(name):
     """[inside, outside]: along the long side of the building; from the road on its shady (north) side, nothing in between"""
-    base = name.replace("museum_winkel", "museum")
+    base = re.sub("^museum_.*", "museum", name)
     plan = json.loads((ROOT / "assets/city/stadsplan_v2.json").read_text(encoding="utf-8"))
     house = Polygon(next(b["poly"] for b in plan["buildings"] if b["id"] == base))
     r = list(house.minimum_rotated_rectangle.exterior.coords)
@@ -114,7 +117,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     stay = json.loads((D / "schaduw_tegels.json").read_text(encoding="utf-8"))
     stay = {**stay["blijft"], **stay.get("proef", {})}
-    work = {n: (sorted(k for k, v in stay.items() if n.replace("museum_winkel", "museum") in v), views(n)) for n in names}
+    work = {n: (sorted(k for k, v in stay.items() if re.sub("^museum_.*", "museum", n) in v), views(n)) for n in names}
     print(json.dumps(work), flush=True)
     if "--plan" in sys.argv:
         return
@@ -144,6 +147,9 @@ def main():
         return not cmd.exists()
 
     res = {}
+    seen = out / "camera.py"
+    seen.write_text('import unreal\nw = unreal.find_object(None, "/Game/Maps/Wereld.Wereld")\nt = unreal.GameplayStatics.get_player_controller(w, 0).get_view_target()\n'
+                    'unreal.log_warning("[proef] VIEW " + ("ok" if isinstance(t, unreal.CameraActor) else "WRONG: " + t.get_name()))\n')
     try:
         assert run(["stat none", "showhud"], 1500), "the game never took the commands"
         wait(15)
@@ -160,6 +166,7 @@ def main():
                 cam = [f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {math.degrees(math.atan2(c - z, h)):.1f} {yaw:.1f}", "lab.Rain 0", "lab.Wet 0"]
                 # the player waits in the street outside: inside they fell through floors, and at the camera it looked out of the inside of their head
                 (px, py, pz), _ = vs.get("buiten", vs[v])
+                px, py = wegvrij.free(px, py, 1.0, lambda a, b: wegvrij.dry(a, b, 0.6)) or (px, py)          # not on the road: a car knocks them down and the view jumps to them
                 for t in (20, 8):          # the first jump can fall through a street that is not loaded yet
                     run([f"lab.goto {px * 100:.0f} {-py * 100:.0f} {pz * 100 - 40:.0f} {yaw:.1f}"])
                     wait(t)
@@ -181,6 +188,7 @@ def main():
                         wait(35 if tag == "voor" else 28)
                         run([f"heist.hour {hour}", cam[0]])
                         wait(2)
+                        run([f"py {seen.as_posix()}"])
                         f = out / f"{n}_{v}_{hour}_{tag}.png"
                         f.unlink(missing_ok=True)
                         run([f'HighResShot 1600x900 filename="{f.as_posix()}"'])

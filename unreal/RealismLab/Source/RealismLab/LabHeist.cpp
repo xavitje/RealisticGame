@@ -1718,7 +1718,7 @@ void ALabGuardController::Setup(const ALabGuardPost* Post)
 	Next = 1;
 	if (GetPawn())
 	{
-		LastPos = GetPawn()->GetActorLocation();
+		LastPos = LastGround = GetPawn()->GetActorLocation();
 	}
 }
 
@@ -2120,12 +2120,8 @@ void ALabGuardController::Tick(float DeltaSeconds)
 	{
 		return;         // in a takedown: the arm is already round his neck
 	}
-	const float Now = GetWorld()->GetTimeSeconds();
-	if (Now < 10.f || !ALabHUD::WorldReady(GetWorld()))     // Rafi 14-12: no alarm while the start cover is up
-	{
-		return;         // the world is still streaming in
-	}
-	// World Partition can unload the museum when every player is far away: hold him in place until the floor is back
+	// World Partition can unload the museum when every player is far away: hold him in place until the floor is back.
+	// Before the start cover check: the floor also goes while the cover is up, and five guards ended in the canal (30-12)
 	{
 		FHitResult Hit;
 		FCollisionQueryParams Q(TEXT("LabGuardFloor"), false, Me);
@@ -2151,6 +2147,11 @@ void ALabGuardController::Tick(float DeltaSeconds)
 			return;
 		}
 		LastGround = Me->GetActorLocation();
+	}
+	const float Now = GetWorld()->GetTimeSeconds();
+	if (Now < 10.f || !ALabHUD::WorldReady(GetWorld()))     // Rafi 14-12: no alarm while the start cover is up
+	{
+		return;         // the world is still streaming in
 	}
 
 	// ---- eyes, 5x a second

@@ -21,7 +21,12 @@ SPOTS = {"bocht_oost": (415, 418), "bocht_zuid": (369, -331), "oude_stad": (-776
          "haven_west": (-150, 880), "bedrijven": (711, -470), "bedrijven_oost": (893, -753), "ring_zuid": (-560, -1007), "polder": (-1250, -285),
          "nieuwbouw": (-1550, -476)}
 # in the car park (tools/buildings/parkeergarage.py, its own frame in m): (floor height, points).  The car starts 8 m along: not under the height bar (y -2), and within 9 m of the barrier (y 5). In and up the first ramp; down it and out; the barrier
-GARAGE = {"garage_in": (0.0, [(2.8, -14.5), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 4), (2.8, 14)])}
+GARAGE = {"garage_in": (0.0, [(2.8, -14.5), (2.8, 57)]), "garage_uit": (3.0, [(2.8, 64), (2.8, 19), (7.4, 9), (7.4, -5)]), "slagboom": (0.0, [(2.8, 4), (2.8, 14)]),
+          # 31-12: from the street in and out again, both directions, on the right lane (the street before it: y -10.. -3)
+          "straat_in_oost": (0.0, [(42, -5.2), (8, -5.2), (3.6, -2.5), (2.8, 3), (2.8, 40)]),
+          "straat_in_west": (0.0, [(-10.3, 38), (-10.3, -2), (-7, -8), (-2, -8.4), (2, -5), (2.8, 1), (2.8, 40)]),
+          "straat_uit_oost": (0.0, [(2.8, 50), (2.8, 19), (7.4, 9), (7.4, -2), (10, -7.5), (14, -8.6), (45, -8.6)]),
+          "straat_uit_west": (0.0, [(2.8, 50), (2.8, 19), (7.4, 9), (7.4, -1), (4.5, -5), (0, -5.4), (-4.5, -4.5), (-6.7, 0), (-6.7, 35)])}
 # Snelweg A over both joins between city and polder, right lane: (floor height, from, to; m along the plan line)
 SNELWEG = {"snelweg_uit": (0.0, 32, 230), "snelweg_in": (0.5, 230, 32)}
 REACH = 65          # m before and after the junction
