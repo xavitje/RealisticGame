@@ -14,6 +14,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Misc/ConfigCacheIni.h"
 #include "MuseumDoor.h"
@@ -2136,7 +2137,8 @@ void ULabPlayerComponent::SetLook(int32 Cut, int32 Colour, int32 NewOutfit)
 	// it may come from a player's own ini file
 	Haircut = ALabShop::Cuts().IsValidIndex(Cut) ? (uint8)Cut : 0;
 	HairColour = ALabShop::Colours().IsValidIndex(Colour) ? (uint8)Colour : 0;
-	if (const TSubclassOf<AActor> Clothes = ALabShop::OutfitClass(this, NewOutfit))
+	const bool bHelmetOff = bMirror && NewOutfit == Outfit;      // the host at the barber: his helmet comes back when the list closes
+	if (const TSubclassOf<AActor> Clothes = ALabShop::OutfitClass(this, NewOutfit); Clothes && !bHelmetOff)
 	{
 		Outfit = (uint8)NewOutfit;
 		BodyClass = Clothes;
@@ -2155,6 +2157,8 @@ void ULabPlayerComponent::ClientSaveLook_Implementation(uint8 Cut, uint8 Colour,
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
+static TAutoConsoleVariable<float> CVarMirrorLight(TEXT("lab.MirrorLight"), 700.f, TEXT("Light on yourself at the barber and in the clothes shop (lux)"));
+
 void ULabPlayerComponent::Mirror(bool bOn)
 {
 	if (bOn == bMirror || !ShoulderCam || !Visible)
@@ -2162,6 +2166,19 @@ void ULabPlayerComponent::Mirror(bool bOn)
 		return;
 	}
 	bMirror = bOn;
+	if (!MirrorLight)
+	{
+		// his face is against the light of the shop window: a soft lamp above the camera, as at the mirror
+		MirrorLight = NewObject<UPointLightComponent>(ShoulderCam);
+		MirrorLight->SetIntensityUnits(ELightUnits::Candelas);
+		MirrorLight->SetAttenuationRadius(500.f);
+		MirrorLight->SetSourceRadius(15.f);
+		MirrorLight->SetCastShadows(false);
+		MirrorLight->SetupAttachment(ShoulderCam->GetRootComponent());
+		MirrorLight->SetRelativeLocation(FVector(0.f, 25.f, 30.f));
+		MirrorLight->RegisterComponent();
+	}
+	MirrorLight->SetVisibility(bOn);
 	if (bOn)
 	{
 		bMirrorFirst = bFirstPerson;
@@ -2212,6 +2229,7 @@ void ULabPlayerComponent::PlaceMirror(bool bFace, float Turn)
 		}
 	}
 	ShoulderCam->GetCameraComponent()->SetFieldOfView(Fov);
+	MirrorLight->SetIntensity(CVarMirrorLight.GetValueOnGameThread() * FMath::Square(FVector::Dist(At, Best) / 100.f));      // as bright on him from any distance
 	ShoulderCam->SetActorLocationAndRotation(Best, FRotator(0.f, BestYaw + 180.f, 0.f));
 }
 

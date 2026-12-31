@@ -277,6 +277,8 @@ private:
 	UPROPERTY() TObjectPtr<class UGroomBindingAsset> OwnBinding;
 	UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> OwnHair;
 	bool bMirror = false, bMirrorFirst = false;
+	UPROPERTY()
+	TObjectPtr<class UPointLightComponent> MirrorLight;
 	float MirrorYaw = 0.f;
 	UFUNCTION(Client, Reliable) void ClientSaveSaldo(int32 NewSaldo, int32 NewOwned);
 	/** Server: his share of the loot. Before his own balance has come in it waits, or it would overwrite his savings. */
