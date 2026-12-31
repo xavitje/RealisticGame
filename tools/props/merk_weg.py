@@ -3,19 +3,29 @@ textures. Only the letters: filled with the colour round them, plus the weave of
   1. UnrealEditor-Cmd <RealismLab> -run=pythonscript -script=<this file>      with MERK=uit: textures to $MERK_MAP/voor
   2. python tools/props/merk_weg.py clean <map>      voor/*.png -> na/*.png
   3. UnrealEditor <RealismLab> "-ExecCmds=py <this file>"                      with MERK=in: photo, import, photo. The map is not saved"""
+import math
 import os
 import sys
 
 P = "/Game/Stad/Props/"
 TEX = dict(rood=P + "jas_rood/jas_rood/Textures/Image_0_003", rood_glans=P + "jas_rood/jas_rood/Textures/Image_1_002",
-           wol=P + "jas_wol/jas_wol/Textures/Image_0_081", suede=P + "jas_suede/jas_suede/Textures/Image_0_080")
-# texture: (corners of the spot in the 4096 texture, +1 light letters / -1 dark ones, how much they differ; 0 = the whole spot)
+           wol=P + "jas_wol/jas_wol/Textures/Image_0_081", suede=P + "jas_suede/jas_suede/Textures/Image_0_080", hal=P + "jassen/jassen/Textures/Image_0_080")
+# texture: (corners of the spot in the 4096 texture, +1 light letters / -1 dark ones, how much they differ; 0 = the whole spot,
+#          then maybe a patch x, y, w, h of the same cloth to fill it with)
 SPOT = dict(
     rood=[([(640, 1655), (860, 1655), (860, 1740), (640, 1740)], 1, 22), ([(2270, 3100), (2392, 3100), (2392, 3210), (2270, 3210)], 1, 22),
           ([(1625, 88), (1720, 88), (1720, 180), (1625, 180)], 1, 22), ([(3722, 2246), (3790, 2246), (3790, 2320), (3722, 2320)], 1, 60)],
     wol=[([(185, 290), (335, 290), (335, 425), (185, 425)], 1, 14), ([(3410, 24), (3575, 72), (3530, 208), (3370, 160)], 1, 18),
          ([(95, 2236), (103, 2236), (93, 2283), (87, 2283)], 1, 0)],
-    suede=[([(352, 2050), (405, 2050), (405, 2145), (352, 2145)], -1, 10), ([(2775, 3860), (2935, 3860), (2935, 4015), (2775, 4015)], -1, 22)])
+    suede=[([(352, 2050), (405, 2050), (405, 2145), (352, 2145)], -1, 10), ([(2775, 3860), (2935, 3860), (2935, 4015), (2775, 4015)], -1, 22)],
+    # the scan of coats in the hall of the base: a Superdry label in three pieces, its hem print, the tiny letters round a badge
+    hal=[([(3735, 1287), (3752, 1286), (3778, 1296), (3786, 1316), (3786, 1345), (3764, 1346), (3735, 1336)], 1, 0, (3708, 1300, 20, 20)),
+         ([(3418, 1846), (3456, 1846), (3466, 1852), (3466, 1871), (3418, 1873)], 1, 0, (3392, 1857, 20, 10)),
+         ([(2827, 1739), (2846, 1739), (2868, 1756), (2876, 1766), (2876, 1778), (2827, 1778)], 1, 0, (2803, 1750, 20, 20)),
+         ([(2978, 1808), (3070, 1816), (3205, 1822), (3205, 1838), (3100, 1837), (3040, 1830), (2978, 1822)], 1, 0, (3050, 1780, 40, 20)),
+         ([(536, 1185), (558, 1185), (558, 1208), (536, 1208)], 1, 0, (3708, 1300, 20, 20)), ([(2870, 1535), (2886, 1535), (2886, 1563), (2870, 1563)], 1, 0, (3708, 1300, 20, 20)),
+         ([(1855, 1127), (1887, 1127), (1887, 1143), (1855, 1143)], 1, 0, (3050, 1780, 40, 20)),
+         ([(round(2928 + q * math.cos(h * math.pi / 18)), round(1553 + q * math.sin(h * math.pi / 18))) for q, hs in ((19, range(37)), (15, range(36, -1, -1))) for h in hs], 1, 0)])
 
 
 def clean(src, dst):
@@ -24,10 +34,10 @@ def clean(src, dst):
     os.makedirs(dst, exist_ok=True)
     for name, spots in SPOT.items():
         im = Image.open(f"{src}/{name}.png").convert("RGB")
-        assert im.size == (4096, 4096), (name, im.size)
+        assert im.size[0] == 4096, (name, im.size)
         gloss = np.array(Image.open(f"{src}/{name}_glans.png").convert("RGB")) if name + "_glans" in TEX else None
         a = np.array(im).astype(np.float32)
-        for poly, sign, t in spots:
+        for poly, sign, t, *patch in spots:
             x0, y0 = max(0, min(p[0] for p in poly) - 90), max(0, min(p[1] for p in poly) - 90)
             x1, y1 = min(4096, max(p[0] for p in poly) + 90), min(4096, max(p[1] for p in poly) + 90)
             c = a[y0:y1, x0:x1]
@@ -54,6 +64,12 @@ def clean(src, dst):
                         best = (e2, dx, dy)
             if best and best[0] > 1 and t > 14:                         # not on the plastic hanger and the tiny sleeve tag
                 fill[m] += np.roll(weave, (-best[2], -best[1]), (0, 1))[m]
+            if patch:
+                px, py, w, h = patch[0]
+                p = a[py:py + h, px:px + w]
+                p = np.concatenate([np.concatenate([p, p[:, ::-1]], 1), np.concatenate([p[::-1], p[::-1, ::-1]], 1)], 0)      # mirrored: no hard joins
+                yy, xx = np.nonzero(m)
+                fill[yy, xx] = p[yy % (2 * h), xx % (2 * w)]
             a[y0:y1, x0:x1] = fill.clip(0, 255)
             if gloss is not None:
                 gloss[y0:y1, x0:x1][np.array(area) > 0] = 0             # the letters shone too
@@ -100,7 +116,8 @@ def put_in():
 
 # close-up photos: name, mesh, spot in the texture (u, v), mesh turned so that spot looks at the camera
 SHOTS = [("rood_borst", "jas_rood", 750, 1697, 38), ("rood_mouw", "jas_rood", 2330, 3155, 38), ("rood_schouder", "jas_rood", 1672, 134, 38),
-         ("wol_kraag", "jas_wol", 3472, 116, 45), ("wol_hanger", "jas_wol", 260, 357, 45), ("suede_kraag", "jas_suede", 2855, 3938, 45)]
+         ("wol_kraag", "jas_wol", 3472, 116, 45), ("wol_hanger", "jas_wol", 260, 357, 45), ("suede_kraag", "jas_suede", 2855, 3938, 45),
+         ("hal_label", "jassen", 3725, 2 * 1315, 25), ("hal_zoom", "jassen", 3080, 2 * 1815, 45), ("hal_embleem", "jassen", 2928, 2 * 1553, 25)]      # half as high: v x 2
 S, state = {}, dict(ready=False, i=0, f=0, when="voor")
 
 
@@ -116,7 +133,7 @@ def setup():
     S.update(sun=sun, cam=eas.spawn_actor_from_class(unreal.CameraActor, V(0, 0, 0)), spots={})
     S["cam"].camera_component.set_editor_property("field_of_view", 30.0)
     S["cam"].camera_component.set_editor_property("constrain_aspect_ratio", False)
-    for i, mesh in enumerate(("jas_rood", "jas_wol", "jas_suede")):
+    for i, mesh in enumerate(sorted({s[1] for s in SHOTS})):
         a = eas.spawn_actor_from_class(unreal.StaticMeshActor, V(400 * i, 0, 300))
         a.static_mesh_component.set_static_mesh(unreal.load_asset(f"{P}{mesh}/{mesh}/StaticMeshes/{mesh}"))
         S[mesh] = a
@@ -164,6 +181,12 @@ def tick(dt):
         state.update(i=state["i"] + 1, f=-1)
     state["f"] += 1
 
+
+ONLY = os.environ.get("MERK_ALLEEN", "")        # one coat: rood, wol, suede or hal
+if ONLY:
+    TEX = {k: v for k, v in TEX.items() if k.split("_")[0] == ONLY}
+    SPOT = {ONLY: SPOT[ONLY]}
+    SHOTS = [s for s in SHOTS if s[0].startswith(ONLY)]
 
 if len(sys.argv) > 1 and sys.argv[1] == "clean":
     clean(sys.argv[2] + "/voor", sys.argv[2] + "/na")
