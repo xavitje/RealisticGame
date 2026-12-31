@@ -2,9 +2,14 @@
 // that lies in the base to look things up later, and the alarm clock at a bed. All drawn by ALabHUD in the look of the menus.
 #include "LabHUD.h"
 
+#include "Algo/Count.h"
 #include "Engine/Canvas.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "GameFramework/Pawn.h"
+#include "Engine/Texture2D.h"
 #include "GameFramework/PlayerController.h"
+#include "LabCar.h"
 #include "LabHeist.h"
 #include "LabPlayerComponent.h"
 #include "LabSettings.h"
@@ -138,6 +143,7 @@ namespace
 				 TEXT("- Right mouse: aim.  {k_fire}: fire.  {k_reload}: reload"),
 				 TEXT("- Left mouse or {k_lamp}: torch on or off.  {k_cover}: take cover.  {k_dodge}: dodge"),
 				 TEXT("- {k_whistle}: whistle.  {k_carry}: carry a body.  {k_mask}: balaclava"),
+				 TEXT("- {k_cars}: list of all cars. Put one in front of you, or swap the car you face"),
 				 TEXT("You can change the keys in Esc, Settings, Controls.")},
 				{TEXT("- W A S D: lopen.  Shift: rennen.  C: hurken.  Spatie: springen."),
 				 TEXT("- {k_use}: hier iets doen, oppakken, helpen"),
@@ -146,6 +152,7 @@ namespace
 				 TEXT("- Rechtermuis: richten.  {k_fire}: schieten.  {k_reload}: herladen"),
 				 TEXT("- Linkermuis of {k_lamp}: zaklamp aan of uit.  {k_cover}: dekking.  {k_dodge}: ontwijken"),
 				 TEXT("- {k_whistle}: fluiten.  {k_carry}: lichaam optillen.  {k_mask}: bivakmuts"),
+				 TEXT("- {k_cars}: lijst van alle auto's. Zet er een voor je neer, of wissel de auto voor je om"),
 				 TEXT("De toetsen verander je in Esc, Instellingen, Besturing.")}},
 		};
 		return P;
@@ -289,6 +296,102 @@ void ALabHUD::DrawAlarm()
 	Button(FLabSettings::L(TEXT("Stay awake"), TEXT("Wakker blijven")), X + W - 274.f * Px, Y + H - 88.f * Px, 240.f * Px, 54.f * Px, 22.f, false);
 }
 
+// the pictures: tools/life/make_car_sheet.py, 5 x 5 cells in the order of the car table
+constexpr int32 CarCols = 7;
+
+void ALabHUD::ToggleCars()
+{
+	const APawn* Me = GetOwningPawn();
+	if (Panel == EPanel::Cars || !Me || !WorldReady(GetWorld()))
+	{
+		OpenPanel(EPanel::None);
+		return;
+	}
+	if (Cast<ALabCar>(Me->GetAttachParentActor()))
+	{
+		ShowNotice(FLabSettings::L(TEXT("Get out first, then choose a car"), TEXT("Stap eerst uit en kies dan een auto")));
+		return;
+	}
+	CarFacing = ALabCar::InFront(Me);
+	bCarSwap = CarFacing.IsValid();
+	OpenPanel(EPanel::Cars);
+}
+
+void ALabHUD::DrawCars()
+{
+	const TConstArrayView<FLabCarSpec> All = ALabCar::Models();
+	const float SW = Canvas->ClipX, SH = Canvas->ClipY, CW = 236.f * Px, PH = 142.f * Px, CH = 176.f * Px, Gap = 10.f * Px, Pad = 34.f * Px;
+	const float W = CarCols * CW + (CarCols - 1) * Gap + 2.f * Pad, H = 990.f * Px, X = (SW - W) * 0.5f, Y = (SH - H - 64.f * Px) * 0.5f;      // the row of keys goes under it
+	bCarSwap &= CarFacing.IsValid();
+	if (!CarTex)
+	{
+		CarTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/Map/T_AutoLijst.T_AutoLijst"));
+	}
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0, 0, SW, SH);
+	DrawRect(Back, X, Y, W, H);
+	Txt(FLabSettings::L(TEXT("Choose a car"), TEXT("Kies een auto")), X + Pad, Y + 20.f * Px, LabStyle::Condensed, 44.f, Ink);
+	Buttons.Reset();
+	const float CellY[2] = {Y + 128.f * Px, Y + 548.f * Px};      // under the two headings
+	const int32 Works = Algo::CountIf(All, [](const FLabCarSpec& S) { return FCString::Strncmp(S.Name, TEXT("dw_"), 3) == 0; });
+	Txt(TEXT("Drissi Works"), X + Pad, CellY[0] - 34.f * Px, LabStyle::SemiBold, 21.f, Amber);
+	Txt(FLabSettings::L(TEXT("Other cars"), TEXT("Andere auto's")), X + Pad, CellY[1] - 34.f * Px, LabStyle::SemiBold, 21.f, Amber);
+	for (int32 i = 0; i < All.Num(); ++i)
+	{
+		const bool bWorks = i >= All.Num() - Works;            // they stand last in the table
+		const int32 k = bWorks ? i - (All.Num() - Works) : i;
+		const float BX = X + Pad + (k % CarCols) * (CW + Gap), BY = CellY[bWorks ? 0 : 1] + (k / CarCols) * (CH + Gap);
+		const FBox2D B(FVector2D(BX, BY), FVector2D(BX + CW, BY + CH));
+		Buttons.Add(B);
+		if (B.IsInside(MouseAt))
+		{
+			CarAt = i;
+		}
+		DrawRect(i == CarAt ? Amber : FLinearColor(1.f, 1.f, 1.f, 0.06f), BX, BY, CW, CH);
+		if (CarTex)
+		{
+			DrawTexture(CarTex, BX + 2.f * Px, BY + 2.f * Px, CW - 4.f * Px, PH - 2.f * Px, (i % 5) * 0.2f, (i / 5) * 0.2f, 0.2f, 0.2f, FLinearColor::White, BLEND_Opaque);
+		}
+		FString Name = FLabSettings::L(All[i].En, All[i].Nl);
+		Name.RemoveFromStart(TEXT("Drissi Works "));
+		Txt(Name, BX + 10.f * Px, BY + PH + 5.f * Px, LabStyle::SemiBold, 19.f, i == CarAt ? FLinearColor(0.005f, 0.005f, 0.005f) : Ink);
+	}
+	// what the chosen one is
+	const FLabCarSpec& S = All[CarAt];
+	const FString Drive = S.Drive == 0 ? FLabSettings::L(TEXT("front-wheel drive"), TEXT("voorwielaandrijving"))
+		: S.Drive == 1 ? FLabSettings::L(TEXT("rear-wheel drive"), TEXT("achterwielaandrijving")) : FLabSettings::L(TEXT("four-wheel drive"), TEXT("vierwielaandrijving"));
+	Txt(FString::Printf(TEXT("%s:  %d km/%s,  %d %s,  %d kg,  %s"), *FLabSettings::L(S.En, S.Nl), int32(S.TopKmh), *FLabSettings::L(TEXT("h"), TEXT("u")), FMath::RoundToInt(S.PowerKw * 1.36f),
+		*FLabSettings::L(TEXT("hp"), TEXT("pk")), int32(S.MassKg), *Drive), X + Pad, Y + H - 62.f * Px, LabStyle::Medium, 22.f, Ink);
+	// the two last buttons: where it goes
+	const FString Ahead = FLabSettings::L(TEXT("Put in front of me"), TEXT("Voor me neerzetten")), Swap = FLabSettings::L(TEXT("Swap the car in front of me"), TEXT("Auto voor me omwisselen"));
+	float BX = X + W - Pad;
+	for (const bool bSwap : {true, false})
+	{
+		const FString& T = bSwap ? Swap : Ahead;
+		const FVector2D TS = TextSize(T, LabStyle::SemiBold, 20.f);
+		const float BW = TS.X + 40.f * Px, BH = 46.f * Px, BY = Y + 24.f * Px;
+		BX -= BW;
+		const FBox2D B(FVector2D(BX, BY), FVector2D(BX + BW, BY + BH));
+		Buttons.Add(B);
+		const bool bOn = bSwap == bCarSwap, bCan = !bSwap || CarFacing.IsValid();
+		DrawRect(bOn ? Amber : FLinearColor(1.f, 1.f, 1.f, bCan && B.IsInside(MouseAt) ? 0.16f : 0.06f), BX, BY, BW, BH);
+		Txt(T, BX + 20.f * Px, BY + (BH - TS.Y) * 0.5f, LabStyle::SemiBold, 20.f, bOn ? FLinearColor(0.005f, 0.005f, 0.005f) : bCan ? Ink : FLinearColor(1.f, 1.f, 1.f, 0.22f));
+		BX -= Gap;
+	}
+	PromptRow({FLabSettings::L(TEXT("Enter: take this one"), TEXT("Enter: deze nemen")), FLabSettings::L(TEXT("Tab: ahead or swap"), TEXT("Tab: neerzetten of omwisselen")),
+		TEXT("Esc: ") + FLabSettings::L(TEXT("close"), TEXT("sluiten"))}, SW * 0.5f, Y + H + 8.f * Px, -1.f, FString());
+}
+
+void ALabHUD::PickCar(int32 i)
+{
+	const APawn* Me = GetOwningPawn();
+	ULabPlayerComponent* L = Me ? Me->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+	if (L && ALabCar::Models().IsValidIndex(i))
+	{
+		L->ServerCar(ALabCar::Models()[i].Name, bCarSwap ? CarFacing.Get() : nullptr);
+	}
+	OpenPanel(EPanel::None);
+}
+
 void ALabHUD::Sleep()
 {
 	const APawn* Me = GetOwningPawn();
@@ -301,6 +404,19 @@ void ALabHUD::Sleep()
 
 void ALabHUD::PanelButton(int32 i)
 {
+	if (Panel == EPanel::Cars)
+	{
+		const int32 N = ALabCar::Models().Num();
+		if (i < N)
+		{
+			PickCar(i);
+		}
+		else
+		{
+			bCarSwap = i == N && CarFacing.IsValid();      // the right-hand button (swap) comes first
+		}
+		return;
+	}
 	if (Panel == EPanel::Alarm)
 	{
 		switch (i)
@@ -340,9 +456,28 @@ void ALabHUD::PanelKey(const FKey& Key)
 			OpenPanel(EPanel::None);
 		}
 	}
-	else if (Key == EKeys::Escape || (bUse && Panel == EPanel::Book))
+	else if (Key == EKeys::Escape || (bUse && Panel == EPanel::Book) || (Panel == EPanel::Cars && Key == FLabSettings::Key(TEXT("k_cars"))))
 	{
 		OpenPanel(EPanel::None);
+	}
+	else if (Panel == EPanel::Cars)
+	{
+		const int32 Step = Key == EKeys::Right || Key == EKeys::D ? 1 : Key == EKeys::Left || Key == EKeys::A ? -1
+			: Key == EKeys::Down || Key == EKeys::S ? CarCols : Key == EKeys::Up || Key == EKeys::W ? -CarCols : 0;
+		const int32 N = ALabCar::Models().Num();
+		if (Step != 0)
+		{
+			CarAt = ((CarAt + Step) % N + N) % N;
+			MouseAt = FVector2D(-1.);          // or the picture under the mouse takes over again
+		}
+		else if (Key == EKeys::Tab)
+		{
+			bCarSwap = !bCarSwap && CarFacing.IsValid();
+		}
+		else if (Key == EKeys::Enter || bUse)
+		{
+			PickCar(CarAt);
+		}
 	}
 	else if (Panel == EPanel::Book)
 	{
@@ -416,3 +551,21 @@ void ALabHUD::DrawTutorial(const ULabPlayerComponent* L, bool bBoard)
 	Wrapped(T, X + 18.f * Px, Y + 32.f * Px, W - 36.f * Px, LabStyle::Medium, 20.f, Ink);
 	Txt(FLabSettings::L(TEXT("H: skip the lessons"), TEXT("H: uitleg overslaan")), X + 18.f * Px, Y + H - 32.f * Px, LabStyle::Regular, 15.f, Faint);
 }
+
+// the same without the K key: lab.cars opens the list, lab.cars <model> [swap] does it at once (names: lab.car without a name)
+static FAutoConsoleCommandWithWorldAndArgs GLabCars(
+	TEXT("lab.cars"), TEXT("The list of cars; lab.cars <model>: that car ahead of you; lab.cars <model> swap: in the place of the car you face"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+		const APawn* P = PC ? PC->GetPawn() : nullptr;
+		ULabPlayerComponent* L = P ? P->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		if (L && Args.Num() == 0)
+		{
+			L->ToggleCars();
+		}
+		else if (AActor* Old = L && Args.Num() > 1 ? ALabCar::InFront(P) : nullptr; L && (Old || Args.Num() == 1))
+		{
+			L->ServerCar(*Args[0], Old);
+		}
+	}));

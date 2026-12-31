@@ -167,6 +167,9 @@ public:
 	/** In bed with the alarm clock at this hour, < 0: awake. The clock jumps once every player on his feet is in bed. */
 	float GetWakeAt() const { return WakeAt; }
 	UFUNCTION(Server, Reliable) void ServerSleep(float Hour);
+	/** Rafi 29-12, the list of cars (K): this model ahead of him, or in the place of the car he faces (InPlaceOf). */
+	UFUNCTION(Server, Reliable) void ServerCar(FName Model, AActor* InPlaceOf);
+	void ToggleCars();
 	/** Server: the night is over (or the alarm broke it off). */
 	void WakeUp(bool bRested);
 	/** The picture goes black (true) or comes back, with the alarm clock's sound. */
@@ -229,6 +232,7 @@ private:
 	UPROPERTY() TObjectPtr<UInputAction> MapAction;
 	UPROPERTY() TObjectPtr<UInputAction> MaskAction;
 	UPROPERTY() TObjectPtr<UInputAction> EatAction;
+	UPROPERTY() TObjectPtr<UInputAction> CarsAction;
 	UPROPERTY() TArray<TObjectPtr<UInputAction>> GearActions;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InHand) int32 InHand = INDEX_NONE;

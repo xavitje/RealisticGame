@@ -66,6 +66,14 @@ public:
 	static FTransform FitBlob(class UDecalComponent* Patch, const FBox& Box, float Ground);
 	static AActor* SceneryNear(const UWorld* World, const FVector& At, float Reach, const FVector& Facing);
 	static ALabCar* Take(AActor* Scenery);
+	/** Rafi 29-12, the list of cars (K, LabPanels.cpp): the rows of the table; the empty car or parked scenery he faces, within a few
+	 *  metres; server: another model in the place of that one, or a new one on free ground ahead of him (none: no room). */
+	static TConstArrayView<FLabCarSpec> Models();
+	static AActor* InFront(const APawn* P);
+	static ALabCar* Swap(AActor* Old, const FString& Name);
+	static ALabCar* PutAhead(const APawn* P, const FString& Name);
+	/** Nobody in it and not driving itself: it can be swapped for another. */
+	bool IsIdle() const { return !Driver && Riders.Num() == 0 && AutoWay.Num() == 0; }
 	/** Server, empty car: drives itself through Way and stops at the last point, then calls Arrived (also after 40 s). */
 	void DriveAlong(const TArray<FVector>& Way, TFunction<void()> Arrived);
 	/** Server: the blue lights of a police car; the siren sounds with them while it drives itself (until a player gets in). */
@@ -153,6 +161,7 @@ private:
 	FRotator LookWas = FRotator::ZeroRotator;      // the view as we left it: anything else is the mouse
 	float LookIdle = 1.f;         // s since the driver last moved the mouse
 	float StillFor = 0.f;         // s without a driver and without moving
+	FVector StillAt = FVector::ZeroVector;      // where it stood when StillFor began
 	float Spin = 0.f, SteerNow = 0.f;
 	TArray<float> LastCompress;
 	void OnThrottle(const struct FInputActionValue& V);

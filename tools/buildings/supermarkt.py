@@ -33,6 +33,7 @@ import build_shed as bs  # noqa: E402
 import build_street as st  # noqa: E402
 import ext_props  # noqa: E402
 import gevel  # noqa: E402
+import kassa  # noqa: E402
 import politie  # noqa: E402
 
 NAME = "supermarkt"
@@ -41,6 +42,8 @@ T, H, HC = 0.3, 5.0, 4.68                 # walls, roof edge, underside of the r
 LZ = 3.55                                 # the light rails
 DOOR = (3.0, 5.4)
 CHECKOUTS = (11.0, 15.0, 19.0)            # x of the belt; the cashier stands on its right
+CK_Y = 2.25                               # the end of the checkouts by the door
+CLERKS = ("Mila", "Fatima")               # who sits at which checkout; the ones after them are closed
 GONDOLAS = (11.0, 14.2, 17.4, 20.6, 23.8)
 G0, G1 = 8.5, 17.5                        # the double shelves run from y to y
 
@@ -96,6 +99,7 @@ class M:
         self.white = s("Sm_white", (0.85, 0.85, 0.83), 0.35)
         self.glass = mats["glass"]
         self.clear = bpy.data.materials.get("Gevel_shopglass") or mats["glass"]
+        self.kassa = kassa.Mats(self.clear)
 
 
 def shell(b, m):
@@ -453,36 +457,19 @@ def produce(b, m, pr, x, y, goods):
             k += 1
 
 
-def checkout(b, m, pr, x, y0=2.6):
-    """Belt along y (the customer walks from the shop to the door), scanner, till, bagging end; the cashier at x + 0.95."""
-    y1 = y0 + 2.9
-    b.box("Ck_body", (x - 0.32, y0, 0.02), (x + 0.32, y1, 0.80), m.frame)
-    for k, y in enumerate(np.arange(y0 + 0.02, y1 - 0.05, 0.11)):
-        b.box("Ck_slat", (x - 0.335, y, 0.14), (x - 0.32, min(y + 0.085, y1), 0.78), m.slat)
-    b.box("Ck_kick", (x - 0.30, y0 + 0.03, 0.02), (x + 0.30, y1 - 0.03, 0.12), m.black)
-    b.box("Ck_top", (x - 0.35, y0 - 0.02, 0.80), (x + 0.35, y1 + 0.02, 0.84), m.steel)
-    b.box("Ck_belt", (x - 0.24, y0 + 1.45, 0.84), (x + 0.24, y1 - 0.05, 0.848), m.belt)
-    b.box("Ck_scan", (x - 0.17, y0 + 1.05, 0.84), (x + 0.17, y0 + 1.38, 0.846), m.black)
-    b.box("Ck_scan_glass", (x - 0.10, y0 + 1.12, 0.846), (x + 0.10, y0 + 1.31, 0.848), m.glass)
-    for s in (-0.34, 0.31):
-        b.box("Ck_edge", (x + s, y0, 0.84), (x + s + 0.03, y1, 0.90), m.steel)
-    # the till: its drawer block, screen on a stand, and the card terminal towards the customer
-    b.box("Ck_till", (x + 0.36, y0 + 0.75, 0.55), (x + 0.80, y0 + 1.20, 0.80), m.frame)
-    b.box("Ck_drawer", (x + 0.40, y0 + 0.752, 0.60), (x + 0.76, y0 + 0.745, 0.70), m.black)
-    b.box("Ck_side", (x + 0.32, y0 + 0.70, 0.02), (x + 0.82, y0 + 1.25, 0.55), m.frame)
-    b.box("Ck_pole", (x + 0.30, y0 + 0.88, 0.84), (x + 0.34, y0 + 0.92, 1.16), m.black)
-    b.box("Ck_screen", (x + 0.33, y0 + 0.70, 1.10), (x + 0.36, y0 + 1.08, 1.36), m.black)
-    pr.put("pinautomaat", x - 0.24, y0 + 0.85, 0.90, 90.0, 0.16)
-    # sweets at the head of the belt and on the side of the queue
+def checkout(b, m, pr, x, y0=CK_Y):
+    """The desk itself is kassa.py; sweets at the head of its belt."""
+    i = CHECKOUTS.index(x)
+    kassa.desk(b, m.kassa, pr, x, y0, i + 1, i < len(CLERKS))
+    if i >= len(CLERKS):
+        kassa.gate(b, m.kassa, CHECKOUTS[i - 1] + 1.45, x - 0.33, y0 + 0.9)
+    y1 = y0 + kassa.LONG
     b.box("Ck_rack", (x - 0.50, y1 + 0.06, 0.02), (x + 0.50, y1 + 0.50, 0.14), m.shelf)
     b.box("Ck_rackback", (x - 0.50, y1 + 0.04, 0.02), (x + 0.50, y1 + 0.07, 1.42), m.shelf)
     for z, v in ((0.14, "chips_a"), (0.52, "limo"), (0.90, "chocolade"), (1.12, "chocolade_b")):
         b.box("Ck_shelf", (x - 0.50, y1 + 0.07, z - 0.02), (x + 0.50, y1 + 0.50, z), m.shelf)
         b.box("Ck_strip", (x - 0.50, y1 + 0.50, z - 0.04), (x + 0.50, y1 + 0.506, z + 0.004), m.price)
         pr.put("vak_" + v, x, y1 + 0.285, z, 180.0)
-    b.box("Ck_lightpole", (x + 0.28, y1 - 0.08, 0.84), (x + 0.32, y1 - 0.04, 2.2), m.steel)
-    b.box("Ck_light", (x + 0.10, y1 - 0.12, 1.98), (x + 0.50, y1, 2.36), m.chalk)
-    politie.letters(b, m, politie.F(0.0, y1, -1.0, 0.0), -(x + 0.30), 2.06, 0.0, str(CHECKOUTS.index(x) + 1), 0.30, m.neon, 1.0, 0.012)
 
 
 def build(coll, mats):
@@ -648,13 +635,15 @@ def export(b, pr, lamps):
     real = {g: [(me, to_city @ mw) for me, mw in v] for g, v in real.items()}
     used = sorted({mt.name for v in real.values() for me, _ in v for mt in me.materials if mt})
     at = lambda *p: [round(v, 4) for v in to_city @ Vector(p)]      # noqa: E731
-    x, y = CHECKOUTS[0], 2.6
+    till = lambda x, who: dict(lichaam=who, **{k: at(x + p[0], CK_Y + p[1], p[2]) for k, p in      # noqa: E731
+                                               (("kassier", kassa.CLERK), ("klant", kassa.CUSTOMER), ("kassa", kassa.TILL))})
+    tills = [till(x, who) for x, who in zip(CHECKOUTS, CLERKS)]
     info = dict(yaw_deg=math.degrees(theta), triangles={}, props=pr.to_json(to_city, theta),
                 materials={n: export_ue.material_info(bpy.data.materials[n]) for n in used},
                 lamps=[at(*p) for p in lamps[::2]], lamp_lm=4200.0, lamp_k=4000.0, lamp_radius_cm=900.0, lamp_label="Supermarkt_Lamp",
                 exposure_rooms=[dict(name="binnen", centre=at(L / 2, DP / 2, HC / 2), size=[L - 0.2, DP - 0.2, HC + 0.4], ev100=10.0, ev100_min=8.0, blend=400.0)],
-                winkel=dict(naam=["Buurman supermarket", "supermarkt Buurman"], lichaam="Ineke", kassier=at(x + 1.15, y + 1.0, 0.02), kassier_yaw=math.degrees(theta) + 180.0, kassa=at(x + 0.58, y + 0.97, 0.80),
-                            klant=at(x - 0.75, y + 1.0, 0.02), midden=at(L / 2, DP / 2, 1.0), maat=[L, DP], deur=at(sum(DOOR) / 2, 0.0, 0.02)))
+                winkel=dict(tills[0], naam=["Buurman supermarket", "supermarkt Buurman"], kassier_yaw=math.degrees(theta) + 180.0,
+                            meer_kassas=tills[1:], midden=at(L / 2, DP / 2, 1.0), maat=[L, DP], deur=at(sum(DOOR) / 2, 0.0, 0.02)))
     if not os.environ.get("LAB_PROPS_KEEP"):       # set: only the building changed
         pr.for_unreal(out)
     assert len(used) <= 60, f"{len(used)} material slots (Nanite: at most 64)"
@@ -677,7 +666,7 @@ def main():
     bs.slab("Ctx_grass", (-60, -80, -0.2), (L + 60, 80, -0.16), bs.lib("gras", "Ctx_gras"), coll=sc.collection)
     sc.render.resolution_x, sc.render.resolution_y = (int(v) for v in a.res.split("x"))
     cams = {"straat": ((0.5, -8.5, 1.7), (10.5, 1.0, 2.1), 20), "binnen": ((4.2, 1.0, 1.7), (15.0, 14.0, 1.35), 19),
-            "kassa": ((9.0, 6.6, 1.65), (12.4, 2.8, 0.95), 24), "gangpad": ((15.8, 7.9, 1.65), (15.8, 18.0, 1.3), 22),
+            "kassa": ((8.7, 1.2, 1.65), (11.6, 4.0, 0.95), 24), "gangpad": ((15.8, 7.9, 1.65), (15.8, 18.0, 1.3), 22),
             "groente": ((8.9, 4.0, 1.65), (2.4, 10.4, 1.2), 22), "kaas": ((8.9, 12.7, 1.65), (2.0, 17.0, 1.35), 21),
             "kassa2": ((21.8, 7.7, 1.7), (9.0, 1.5, 1.0), 21), "achter": ((26.0, 7.0, 1.7), (28.6, 18.0, 1.5), 20), "schap": ((12.75, 11.4, 1.45), (14.2, 12.6, 1.0), 28)}
     nrng = np.random.default_rng(7)

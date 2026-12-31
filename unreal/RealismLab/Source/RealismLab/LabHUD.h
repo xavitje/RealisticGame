@@ -24,8 +24,10 @@ public:
 	void TogglePause();
 	/** M: the whole map open/closed. */
 	/** What lies over the game with a mouse cursor: the map, the handbook, the alarm clock at a bed (LabPanels.cpp). */
-	enum class EPanel : uint8 { None, Map, Book, Alarm };
+	enum class EPanel : uint8 { None, Map, Book, Alarm, Cars };
 	void ToggleMap() { OpenPanel(bMapOpen ? EPanel::None : EPanel::Map); }
+	/** K: every car with its picture and name; a click puts it ahead of you or in the place of the car you face. */
+	void ToggleCars();
 	void OpenPanel(EPanel Which);
 	/** A key while a panel is open. */
 	void PanelKey(const FKey& Key);
@@ -91,6 +93,12 @@ private:
 	// LabPanels.cpp
 	void DrawBook();
 	void DrawAlarm();
+	void DrawCars();
+	void PickCar(int32 i);
+	int32 CarAt = 0;                       // the picture chosen with the keys or under the mouse
+	bool bCarSwap = false;                 // in the place of CarFacing instead of ahead
+	TWeakObjectPtr<AActor> CarFacing;      // what stood in front when the list opened
+	UPROPERTY() TObjectPtr<class UTexture2D> CarTex;
 	void DrawTutorial(const class ULabPlayerComponent* L, bool bBoard);
 	float Wrapped(const FString& T, float X, float Y, float W, int32 Weight, float Size, const FLinearColor& C, bool bDraw = true);
 	void Sleep();

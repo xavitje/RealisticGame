@@ -60,6 +60,8 @@ public:
 	/** The food this player looks at within arm's reach, or INDEX_NONE. */
 	int32 FoodInView(const class ULabPlayerComponent* L) const;
 	bool AtCounter(const APawn* P) const;
+	/** A second staffed checkout of one supermarket is an actor of its own, without shelves (wereld_own.py). */
+	bool SameShop(const ALabShop* O) const { return FVector::Dist2D(O->GetActorLocation(), GetActorLocation()) < 100.f; }
 	/** What E does here for him; empty = nothing. */
 	static FString Prompt(const ULabPlayerComponent* L);
 	/** Server: E pressed. True: it was for the shop. */
@@ -69,6 +71,7 @@ public:
 
 private:
 	void SpawnClerk();
+	bool FloorAt(FHitResult& Hit) const;    // under the cashier; false while that part of the world is not there
 	bool SellLook(ULabPlayerComponent* L);  // server: the next haircut or outfit, paid at the counter
 	bool Serves() const;                    // someone behind the till who is on his feet and not being robbed
 	void TickRobbery(float DeltaSeconds, const TArray<APawn*>& Players);

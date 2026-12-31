@@ -4,6 +4,7 @@
 #include "AIController.h"
 #include "EngineUtils.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameModeBase.h"
 #include "LabCar.h"
 #include "LabCombatComponent.h"
@@ -165,14 +166,20 @@ int32 ALabShop::FoodInView(const ULabPlayerComponent* L) const
 
 static ALabShop* ShopOf(const ULabPlayerComponent* L)
 {
+	ALabShop* Best = nullptr;
 	for (TActorIterator<ALabShop> It(L->GetWorld()); It; ++It)
 	{
-		if (It->Inside(L->GetOwner()->GetActorLocation()))
+		if (!It->Inside(L->GetOwner()->GetActorLocation()))
 		{
-			return *It;
+			continue;
 		}
+		if (It->AtCounter(Cast<APawn>(L->GetOwner())))
+		{
+			return *It;               // of two checkouts the one he stands at
+		}
+		Best = !Best || It->ShelfAt.Num() > Best->ShelfAt.Num() ? *It : Best;      // away from them the one that has the shelves
 	}
-	return nullptr;
+	return Best;
 }
 
 FString ALabShop::Prompt(const ULabPlayerComponent* L)
@@ -294,11 +301,16 @@ bool ALabShop::SellLook(ULabPlayerComponent* L)
 	return true;
 }
 
+bool ALabShop::FloorAt(FHitResult& Hit) const
+{
+	return GetWorld()->LineTraceSingleByChannel(Hit, ClerkAt + FVector(0.f, 0.f, 60.f), ClerkAt - FVector(0.f, 0.f, 60.f), ECC_Visibility, FCollisionQueryParams(TEXT("LabClerkFloor"), false, Clerk));
+}
+
 void ALabShop::SpawnClerk()
 {
 	FHitResult Hit;
 	const AGameModeBase* GM = GetWorld()->GetAuthGameMode();
-	if (!GM || !GM->DefaultPawnClass || !GetWorld()->LineTraceSingleByChannel(Hit, ClerkAt + FVector(0.f, 0.f, 60.f), ClerkAt - FVector(0.f, 0.f, 60.f), ECC_Visibility))
+	if (!GM || !GM->DefaultPawnClass || !FloorAt(Hit))
 	{
 		return;                       // the floor has not streamed in yet
 	}
@@ -383,7 +395,11 @@ void ALabShop::TickThieves(const TArray<APawn*>& Players)
 		const int32 Sum = Cost(L->Basket);
 		L->Pocket.Append(L->Basket);
 		L->Basket.Reset();
-		const bool bSeen = ClerkSees(P, Players);
+		bool bSeen = false;
+		for (TActorIterator<ALabShop> It(GetWorld()); It; ++It)
+		{
+			bSeen |= SameShop(*It) && It->ClerkSees(P, Players);      // any of its cashiers
+		}
 		UE_LOG(LogTemp, Warning, TEXT("[shop] %s stole food worth EUR %d, seen %d"), *P->GetName(), Sum, bSeen);
 		if (!bSeen)
 		{
@@ -409,6 +425,19 @@ void ALabShop::TickRobbery(float DeltaSeconds, const TArray<APawn*>& Players)
 		if (Standing(P) && L->IsAiming() && (L->GetGearInHand() == 0 || L->GetGearInHand() == 1) && To.Size() < AimRange
 			&& Inside(P->GetActorLocation(), 200.f) && FVector::DotProduct(To.GetSafeNormal2D(), P->GetBaseAimRotation().Vector().GetSafeNormal2D()) > 0.94f)
 		{
+			// two cashiers in one line (30-12: both tills emptied at once): only the one nearest to where the gun points
+			const FVector2D Aim(P->GetBaseAimRotation().Vector().GetSafeNormal2D());
+			const auto Off = [&](const APawn* C) { return FMath::Abs(FVector2D::CrossProduct(Aim, FVector2D(C->GetActorLocation() - P->GetPawnViewLocation()))); };
+			bool bOther = false;
+			for (TActorIterator<ALabShop> It(GetWorld()); It; ++It)
+			{
+				bOther |= *It != this && SameShop(*It) && Standing(It->Clerk) && FVector::DotProduct(It->Clerk->GetActorLocation() - P->GetPawnViewLocation(), FVector(Aim, 0.f)) > 0.f
+					&& Off(It->Clerk) < Off(Clerk);
+			}
+			if (bOther)
+			{
+				continue;
+			}
 			Robber = P;
 			AimedAt = Now;
 		}
@@ -505,6 +534,28 @@ void ALabShop::Tick(float DeltaSeconds)
 	if (!IsValid(Clerk))
 	{
 		return;
+	}
+	// Rafi 29-12: nobody at the till. The shop's floor streamed out for a second and the cashier sank into the water under it (a player
+	// is held then, ULabPlayerComponent::HoldOnFloor): held too, and put back at the till if they did leave it
+	if (ACharacter* C = Cast<ACharacter>(Clerk); C && Standing(Clerk))
+	{
+		UCharacterMovementComponent* M = C->GetCharacterMovement();
+		const FVector At = C->GetActorLocation();
+		FHitResult Floor;
+		if (!FloorAt(Floor))
+		{
+			M->DisableMovement();
+		}
+		else if (At.Z < ClerkAt.Z || FVector::Dist(At, ClerkAt) > 220.f)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[shop] %s: cashier was at %s, back to the till"), *NameEn, *At.ToCompactString());
+			C->TeleportTo(Floor.ImpactPoint + FVector(0.f, 0.f, 92.f), (CustomerAt - ClerkAt).GetSafeNormal2D().Rotation(), false, true);
+			M->SetMovementMode(MOVE_Falling);
+		}
+		else if (M->MovementMode == MOVE_None)
+		{
+			M->SetMovementMode(MOVE_Falling);
+		}
 	}
 	if (Standing(Clerk))
 	{

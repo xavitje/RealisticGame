@@ -2898,6 +2898,7 @@ void ULabPlayerComponent::BindInput()
 	MapAction = NewAction(TEXT("IA_LabMap"));
 	MaskAction = NewAction(TEXT("IA_LabMask"));
 	EatAction = NewAction(TEXT("IA_LabEat"));
+	CarsAction = NewAction(TEXT("IA_LabCars"));
 	for (int32 i = 0; i < Gear.Num() && i < 3; ++i)
 	{
 		UInputAction* A = NewAction(*FString::Printf(TEXT("IA_LabGear%d"), i + 1));
@@ -2911,6 +2912,7 @@ void ULabPlayerComponent::BindInput()
 	In->BindAction(MapAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMap);
 	In->BindAction(MaskAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleMask);
 	In->BindAction(EatAction, ETriggerEvent::Started, this, &ULabPlayerComponent::Eat);
+	In->BindAction(CarsAction, ETriggerEvent::Started, this, &ULabPlayerComponent::ToggleCars);
 	if (UEnhancedInputLocalPlayerSubsystem* S = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
 	{
 		S->AddMappingContext(Context, 1);    // above the sample's IMC_Sandbox
@@ -2926,6 +2928,7 @@ void ULabPlayerComponent::MapKeys()
 	Context->MapKey(MapAction, FLabSettings::Key(TEXT("k_map")));
 	Context->MapKey(MaskAction, FLabSettings::Key(TEXT("k_mask")));
 	Context->MapKey(EatAction, FLabSettings::Key(TEXT("k_eat")));
+	Context->MapKey(CarsAction, FLabSettings::Key(TEXT("k_cars")));
 	Context->MapKey(InteractAction, FLabSettings::Key(TEXT("k_use")));
 	Context->MapKey(PauseAction, EKeys::Escape);
 	Context->MapKey(ViewAction, FLabSettings::Key(TEXT("k_view")));
@@ -2949,6 +2952,32 @@ void ULabPlayerComponent::ToggleMap()
 	{
 		H->ToggleMap();
 	}
+}
+
+void ULabPlayerComponent::ToggleCars()
+{
+	APlayerController* PC = Owner() ? Cast<APlayerController>(Owner()->GetController()) : nullptr;
+	if (ALabHUD* H = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+	{
+		H->ToggleCars();
+	}
+}
+
+void ULabPlayerComponent::ServerCar_Implementation(FName Model, AActor* InPlaceOf)
+{
+	const ACharacter* C = Owner();
+	const ULabCombatComponent* K = C ? C->FindComponentByClass<ULabCombatComponent>() : nullptr;
+	const FLabCarSpec* S = ALabCar::Spec(Model.ToString());
+	if (!C || !S || (K && K->IsDown()) || Cast<ALabCar>(C->GetAttachParentActor()))
+	{
+		return;
+	}
+	// only what he can really face from where the server has him
+	const bool bSwap = InPlaceOf && InPlaceOf == ALabCar::InFront(C);
+	const ALabCar* Car = InPlaceOf ? (bSwap ? ALabCar::Swap(InPlaceOf, S->Name) : nullptr) : ALabCar::PutAhead(C, S->Name);
+	ClientNotice(Car ? FLabSettings::Both(S->En, S->Nl)
+		: InPlaceOf ? FLabSettings::Both(TEXT("That car cannot be swapped now"), TEXT("Die auto kan nu niet gewisseld worden"))
+		: FLabSettings::Both(TEXT("No room for this car here: turn to an open spot"), TEXT("Hier is geen plek voor deze auto: draai naar een open stuk")));
 }
 
 void ULabPlayerComponent::Pause()

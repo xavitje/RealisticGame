@@ -1,5 +1,7 @@
 #include "LabCar.h"
 
+#include "Algo/AnyOf.h"
+#include "Algo/Count.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
@@ -84,6 +86,18 @@ namespace
 		return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Life/CarsLean/%s/SM_%s_%s.SM_%s_%s"), *N, *N, Part, *N, Part), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
 }
+
+// what keeps a body of box B from standing at T (over the kerb, without its mirrors), or none; bPawns: people and other cars count too
+static const AActor* InTheWay(const UWorld* World, const FBox& B, const FTransform& T, const FCollisionQueryParams& Q, bool bPawns)
+{
+	const FVector Low(B.Min.X + 3.f, B.Min.Y + 12.f, B.Min.Z + 45.f), High(B.Max.X - 3.f, B.Max.Y - 12.f, B.Max.Z - 3.f);
+	TArray<FOverlapResult> Hits;
+	World->OverlapMultiByProfile(Hits, T.TransformPosition((Low + High) * 0.5f), T.GetRotation(), TEXT("Vehicle"), FCollisionShape::MakeBox((High - Low) * 0.5f), Q);
+	const FOverlapResult* H = Hits.FindByPredicate([bPawns](const FOverlapResult& O) { return O.bBlockingHit && O.GetActor() && (bPawns || !O.GetActor()->IsA<APawn>()); });
+	return H ? H->GetActor() : nullptr;
+}
+
+TConstArrayView<FLabCarSpec> ALabCar::Models() { return Specs; }
 
 const FLabCarSpec* ALabCar::Spec(const FString& Model)
 {
@@ -829,9 +843,12 @@ void ALabCar::Tick(float Dt)
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * SteerMax, Dt, 6.f);
 	Spin = FMath::Fmod(Spin + FMath::RadiansToDegrees(Speed / WheelRadius) * Dt, 360.f);
 	// parked: an empty car that stood still for half a second sleeps, else it creeps down the slightest slope (a hit wakes it)
-	const bool bStill = !Driver && AutoWay.Num() == 0 && LastCompress.Num() > 0 && !LastCompress.ContainsByPredicate([](float C) { return C <= 0.f; })
-		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 25.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 4.f;
+	// on its springs it shakes on the spot at 6-9 cm/s and 6-8 deg/s (30-12), so what counts is that it stays within 2 cm
+	const bool bStill = !Driver && AutoWay.Num() == 0 && Algo::CountIf(LastCompress, [](float C) { return C > 0.f; }) >= 3      // one wheel may hang over a kerb
+		&& FVector::DistSquared(Body->GetComponentLocation(), StillAt) < 4.f
+		&& Body->GetPhysicsLinearVelocity().SizeSquared() < 400.f && Body->GetPhysicsAngularVelocityInDegrees().SizeSquared() < 225.f;
 	StillFor = bStill ? StillFor + Dt : 0.f;
+	StillAt = bStill ? StillAt : Body->GetComponentLocation();
 	const bool bParked = StillFor > 0.5f;
 	if (bParked && HasAuthority() && Body->RigidBodyIsAwake())
 	{
@@ -1262,10 +1279,18 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 	Car->Look.Init(0.f, 9);
 	Car->Look[0] = N == TEXT("politie") ? 0.035f : N == TEXT("gezinsauto") ? 0.64f : 0.2f;      // white, grey (the crew's own car), else silver
 	Car->Look[8] = N == TEXT("taxi") ? 28.f + FMath::RandHelper(4) : FMath::RandHelper(28);      // blue plates for taxis
+	if (const ALabCar* Old = Cast<ALabCar>(InPlaceOf))
+	{
+		Car->Was = Old->Was;            // the scenery that one replaced stays hidden
+	}
 	if (const AStaticMeshActor* A = Cast<AStaticMeshActor>(InPlaceOf))
 	{
 		Car->Was = A->GetFName();
-		const UStaticMeshComponent* C = A->GetStaticMeshComponent();
+		Car->HideWas(nullptr);      // before it lands: the two would push each other away
+	}
+	const UStaticMeshComponent* C = InPlaceOf ? InPlaceOf->FindComponentByClass<UStaticMeshComponent>() : nullptr;
+	if (C && InPlaceOf->IsA<AStaticMeshActor>() && (ModelOf(C->GetStaticMesh(), TEXT("_full")) == N || ModelOf(C->GetStaticMesh(), TEXT("_body")) == N))
+	{
 		if (const TArray<float>& Same = C->GetCustomPrimitiveData().Data; Same.Num() > 8)
 		{
 			Car->Look = Same;      // the car you get into is the one that stood there: same paint, same plate
@@ -1277,24 +1302,16 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 				Car->Paint = C->GetMaterialByName(Slot);
 			}
 		}
-		Car->HideWas(nullptr);      // before it lands: the two would push each other away
 	}
 	FTransform Place = T;
 	if (InPlaceOf && Car->BodyMesh)
 	{
 		// a parked van that touched a lamp post fell on its side once it became a real car (29-12): start on the nearest free spot of its bay
 		const FBox B = Car->BodyMesh->GetBoundingBox();
-		const FVector Low(B.Min.X + 3.f, B.Min.Y + 12.f, B.Min.Z + 45.f), High(B.Max.X - 3.f, B.Max.Y - 12.f, B.Max.Z - 3.f);      // over the kerb, without the mirrors
 		FCollisionQueryParams Q(SCENE_QUERY_STAT(LabCarPlace), false, Car);
 		Q.AddIgnoredActor(InPlaceOf);
-		auto InTheWay = [&](const FVector& Shift) -> const AActor*
-		{
-			TArray<FOverlapResult> Hits;
-			World->OverlapMultiByProfile(Hits, T.TransformPosition((Low + High) * 0.5f + Shift), T.GetRotation(), TEXT("Vehicle"), FCollisionShape::MakeBox((High - Low) * 0.5f), Q);
-			const FOverlapResult* H = Hits.FindByPredicate([](const FOverlapResult& O) { return O.bBlockingHit && O.GetActor() && !O.GetActor()->IsA<APawn>(); });
-			return H ? H->GetActor() : nullptr;
-		};
-		if (const AActor* What = InTheWay(FVector::ZeroVector))
+		auto Blocked = [&](const FVector& Shift) { return InTheWay(World, B, FTransform(T.GetRotation(), T.TransformPosition(Shift)), Q, false); };
+		if (const AActor* What = Blocked(FVector::ZeroVector))
 		{
 			TArray<FVector> Steps;
 			for (int32 X = -10; X <= 10; ++X)
@@ -1305,7 +1322,7 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 				}
 			}
 			Steps.Sort([](const FVector& P, const FVector& O) { return P.SizeSquared() < O.SizeSquared(); });
-			const FVector* Free = Steps.FindByPredicate([&](const FVector& P) { return !InTheWay(P); });
+			const FVector* Free = Steps.FindByPredicate([&](const FVector& P) { return !Blocked(P); });
 			UE_LOG(LogTemp, Warning, TEXT("[lab] %s stands in %s: %s"), *InPlaceOf->GetName(), *What->GetName(), Free ? *FString::Printf(TEXT("moved %.0f along, %.0f across"), Free->X, Free->Y) : TEXT("no free spot"));
 			Place.SetLocation(T.TransformPosition(Free ? *Free : FVector::ZeroVector));
 		}
@@ -1315,14 +1332,103 @@ ALabCar* ALabCar::SpawnModel(UWorld* World, const FString& N, const FTransform& 
 	return Car;
 }
 
-// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car sedan
+AActor* ALabCar::InFront(const APawn* P)
+{
+	constexpr float Reach = 400.f;
+	const FVector Fwd = FRotator(0.f, P->GetBaseAimRotation().Yaw, 0.f).Vector(), At = P->GetActorLocation() + Fwd * 250.f;
+	ALabCar* Best = nullptr;
+	double BestDist = FMath::Square(Reach);
+	for (TActorIterator<ALabCar> It(P->GetWorld()); It; ++It)
+	{
+		const double Dist = It->BodyMesh ? It->BodyMesh->GetBoundingBox().ComputeSquaredDistanceToPoint(It->GetActorTransform().InverseTransformPosition(At)) : BestDist;
+		if (Dist < BestDist && It->IsIdle())
+		{
+			BestDist = Dist;
+			Best = *It;
+		}
+	}
+	return Best ? Best : SceneryNear(P->GetWorld(), At, Reach, Fwd);
+}
+
+ALabCar* ALabCar::Swap(AActor* Old, const FString& N)
+{
+	ALabCar* Car = Cast<ALabCar>(Old);
+	if (!Old || !Spec(N) || (Car && !Car->IsIdle()))
+	{
+		return nullptr;
+	}
+	if (Car)
+	{
+		Car->SetActorEnableCollision(false);
+	}
+	ALabCar* New = SpawnModel(Old->GetWorld(), N, FTransform(Old->GetActorRotation(), Old->GetActorLocation()), Old);
+	if (Car && New)
+	{
+		Car->Destroy();
+	}
+	return New;
+}
+
+ALabCar* ALabCar::PutAhead(const APawn* P, const FString& N)
+{
+	UWorld* World = P->GetWorld();
+	const UStaticMesh* M = Spec(N) ? ModelMesh(N, TEXT("body")) : nullptr;
+	if (!M)
+	{
+		return nullptr;
+	}
+	const FBox B = M->GetBoundingBox();
+	const FRotator Aim(0.f, P->GetBaseAimRotation().Yaw, 0.f);
+	const FVector Feet = P->GetActorLocation() - FVector(0.f, 0.f, P->GetSimpleCollisionHalfHeight());
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(LabCarAhead), false, P);
+	if (const ULabPlayerComponent* L = P->FindComponentByClass<ULabPlayerComponent>())
+	{
+		Q.AddIgnoredActor(L->GetBody());
+	}
+	for (float Gap = 200.f; Gap <= 1400.f; Gap += 100.f)
+	{
+		for (const float Turn : {0.f, 90.f})           // nose away from him, or across his way
+		{
+			const FVector Mid = Feet + Aim.Vector() * (Gap + (Turn == 0.f ? -B.Min.X : B.GetExtent().Y));
+			FHitResult Ground, Wall;
+			if (!World->LineTraceSingleByChannel(Ground, Mid + FVector(0.f, 0.f, 200.f), Mid - FVector(0.f, 0.f, 200.f), ECC_Visibility, Q)
+				|| Ground.ImpactNormal.Z < 0.9f || World->LineTraceSingleByChannel(Wall, P->GetPawnViewLocation(), Ground.ImpactPoint + FVector(0.f, 0.f, 100.f), ECC_Visibility, Q))
+			{
+				continue;                               // a canal, a slope, or behind a wall
+			}
+			const FTransform T(Aim + FRotator(0.f, Turn, 0.f), Ground.ImpactPoint + FVector(0.f, 0.f, 5.f));
+			// all four corners on the ground: not with its nose over the quay
+			const bool bFlat = !Algo::AnyOf(TArray<FVector2D>{{B.Min.X, B.Min.Y}, {B.Min.X, B.Max.Y}, {B.Max.X, B.Min.Y}, {B.Max.X, B.Max.Y}}, [&](const FVector2D& C)
+			{
+				FHitResult H;
+				const FVector W = T.TransformPosition(FVector(C.X * 0.9, C.Y * 0.9, 0.));
+				return !World->LineTraceSingleByChannel(H, W + FVector(0.f, 0.f, 60.f), W - FVector(0.f, 0.f, 60.f), ECC_Visibility, Q);
+			});
+			if (bFlat && !InTheWay(World, B, T, Q, true))
+			{
+				return SpawnModel(World, N, T);
+			}
+		}
+	}
+	return nullptr;
+}
+
+// lab.car <name>: a drivable car 8 m ahead (the models: Specs above), e.g. lab.car sedan; without a name: the list
 static FAutoConsoleCommandWithWorldAndArgs GLabCar(
 	TEXT("lab.car"), TEXT("Spawn a drivable car ahead: lab.car <name>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 	{
 		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 		APawn* P = PC ? PC->GetPawn() : nullptr;
-		if (!P || Args.Num() < 1 || World->GetNetMode() == NM_Client)
+		if (Args.Num() < 1)
+		{
+			for (const FLabCarSpec& S : Specs)
+			{
+				UE_LOG(LogTemp, Display, TEXT("lab.car %s  = %s"), S.Name, *FLabSettings::L(S.En, S.Nl));
+			}
+			return;
+		}
+		if (!P || World->GetNetMode() == NM_Client)
 		{
 			return;
 		}

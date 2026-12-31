@@ -55,6 +55,10 @@ Eén regel per model. CC BY: naam van de maker vermelden in de credits van het s
 | lockpickset | https://sketchfab.com/3d-models/lockpick-set-5708718ee0834e458d07c605be20d137 | Leiona Chung | CC BY 4.0 | 4,796 |
 | sporttas | https://sketchfab.com/3d-models/sports-bag-4f3da061584a4c51be8cb4a54b7586a2 | Zeps3D | CC BY 4.0; bewerkt: zwart gemaakt, 1,25x zo groot | 19,400 |
 | bivakmuts | https://sketchfab.com/3d-models/knitted-ski-mask-ribbed-knit-balaclava-9515074483564afe9369c176da303040 | SKVORSOW | CC BY 4.0; bewerkt: zwart gemaakt, merkje weg, op het hoofd gepast | 53,473 |
+| pin_paal | https://sketchfab.com/3d-models/mounted-payment-pin-terminal-free-3d-model-5bd8e2a272b44c87a22294d9c0d82925 | Horrd | CC BY 4.0 | 26,384 |
+| kassa_scherm | https://sketchfab.com/3d-models/point-of-sale-terminal-free-3d-model-30680af86fe84adcbc144316f0f0f353 | Horrd | CC BY 4.0 | 30,568 |
+| kassa_scanner | https://sketchfab.com/3d-models/barcode-scanner-free-3d-model-760d851d988d415aafb1ca7d0b86408d | Horrd | CC BY 4.0 | 33,358 |
+| kassa_printer | https://sketchfab.com/3d-models/receipt-printer-free-3d-model-b853cb81a18040dd81ba5e49d89e550c | Horrd | CC BY 4.0 | 29,810 |
 | betonschaar | https://polyhaven.com/a/bolt_cutters_01 | Antanas Kep, Yann Kervran | CC0 | 6,719 |
 | S_MotorBenzine_Laag/Hoog (geluid) | https://freesound.org/people/microman502/sounds/865228/ | microman502 | CC0 | - |
 | S_MotorDiesel_Laag/Hoog (geluid) | https://freesound.org/people/Mihacappy/sounds/865222/ | Mihacappy | CC0 | - |

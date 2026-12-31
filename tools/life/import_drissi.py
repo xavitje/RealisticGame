@@ -2,6 +2,7 @@
 _glass (see-through, no Nanite), _wheel_l, _wheel_r, with their materials. Places nothing.
 
   python tools/unreal/run_ue.py drissi "Drissi Works" "import" --cmd tools/life/import_drissi.py      LAB_CARS=x1,rossa for some of them
+      "--args=-EnablePlugins=GeometryScripting"      (the collision boxes need it)      LAB_STAP=botsing: only those boxes, on the meshes that are there
 """
 import json
 import os
@@ -34,6 +35,7 @@ def run(src, dest, name, options=None):
 def texture(src, dest, name, kind):
     t = run(src, dest, name)
     t.set_editor_property("srgb", kind == "beeld")
+    t.set_editor_property("virtual_texture_streaming", False)      # the samplers of the masters are plain ones
     t.set_editor_property("compression_settings", {"beeld": unreal.TextureCompressionSettings.TC_DEFAULT, "masker": unreal.TextureCompressionSettings.TC_MASKS,
                                                    "normaal": unreal.TextureCompressionSettings.TC_NORMALMAP}[kind])
     eal.save_loaded_asset(t)
@@ -49,6 +51,19 @@ def mesh(src, dest, name, nanite):
     o.static_mesh_import_data.generate_lightmap_u_vs = False
     o.static_mesh_import_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
     return run(src, dest, name, o)
+
+
+def boxes(sm, info):
+    """Physics (ALabCar) needs a simple hull that stays clear of kerbs; the wheels are raycasts."""
+    d, opt = unreal.DynamicMesh(), unreal.GeometryScriptPrimitiveOptions()
+    for x0, x1, y0, y1, z0, z1 in ([100 * v for v in b] for b in info["botsing"]):
+        unreal.GeometryScript_Primitives.append_box(d, opt, unreal.Transform(unreal.Vector((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)), x1 - x0, y1 - y0, z1 - z0, 0, 0, 0,
+                                                    unreal.GeometryScriptPrimitiveOriginMode.CENTER)
+    o = unreal.GeometryScriptCollisionFromMeshOptions()
+    o.set_editor_property("method", unreal.GeometryScriptCollisionGenerationMethod.ALIGNED_BOXES)
+    unreal.GeometryScript_Collision.set_static_mesh_collision_from_mesh(d, sm, o)
+    n = len(sm.get_editor_property("body_setup").get_editor_property("agg_geom").get_editor_property("box_elems"))      # the count of the library is always -1 in a commandlet
+    assert n == 2, f"{sm.get_name()}: {n} collision boxes"
 
 
 class Graph:
@@ -162,10 +177,20 @@ def instance(dest, name, parent, tex=None, vec=None, **scalars):
     return mi
 
 
+def only_boxes():
+    for c in CARS:
+        sm = unreal.load_asset(f"/Game/Life/CarsLean/dw_{c}/SM_dw_{c}_body")
+        ses.remove_collisions(sm)
+        boxes(sm, json.loads((ROOT / "assets/life/cars" / f"dw_{c}" / "car.json").read_text()))
+        eal.save_loaded_asset(sm)
+        unreal.log_warning(f"[drissi] {c}: collision boxes, nanite {sm.get_editor_property('nanite_settings').enabled}")
+
+
+BOXES = os.environ.get("LAB_STAP") == "botsing"
 T = {}
-for f in sorted((ROOT / "tools" / "drissi" / "tex").glob("*.png")):
+for f in [] if BOXES else sorted((ROOT / "tools" / "drissi" / "tex").glob("*.png")):
     T[f.stem] = texture(f, TEX, f"T_dw_{f.stem}", "normaal" if f.stem.endswith("_n") else "masker")
-PLAIN, LAK, BEELD, GLAS = surface("M_DrissiVlak", False), surface("M_DrissiLak", True), picture("M_DrissiBeeld"), glass("M_DrissiGlas")
+PLAIN, LAK, BEELD, GLAS = [None] * 4 if BOXES else (surface("M_DrissiVlak", False), surface("M_DrissiLak", True), picture("M_DrissiBeeld"), glass("M_DrissiGlas"))
 FLAT = unreal.load_asset(f"{MAT}/M_CarFlat")      # ALabCar switches the lamps of this material on
 assert FLAT, "M_CarFlat missing (import_heist_cars.py makes it)"
 
@@ -191,7 +216,9 @@ def make(car, dest, src, slot, v):
     return instance(dest, name, PLAIN, tex=tex, vec=dict(Kleur=v["kleur"], Licht=v.get("licht", (0, 0, 0))), Gloed=.5 * v["gloed"], **k)
 
 
-for c in CARS:
+if BOXES:
+    only_boxes()
+for c in [] if BOXES else CARS:
     car, dest = f"dw_{c}", f"/Game/Life/CarsLean/dw_{c}"
     src = ROOT / "assets" / "life" / "cars" / car
     info = json.loads((src / "car.json").read_text())
@@ -206,9 +233,8 @@ for c in CARS:
         bs.set_editor_property("distance_field_resolution_scale", 0.0)      # as build_life.lean()
         ses.set_lod_build_settings(sm, 0, bs)
         ses.remove_collisions(sm)
-        if part == "body":                          # physics (ALabCar) needs a simple hull; the wheels are raycasts
-            ses.add_simple_collisions(sm, unreal.ScriptCollisionShapeType.NDOP26)
-            assert ses.get_simple_collision_count(sm) + ses.get_convex_collision_count(sm), f"{car}: body without simple collision"
+        if part == "body":
+            boxes(sm, info)
         eal.save_loaded_asset(sm)
         b = sm.get_bounding_box()
         size = [round(getattr(b.max, a) - getattr(b.min, a)) for a in "xyz"]
