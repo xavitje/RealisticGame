@@ -38,11 +38,11 @@ for n in NAMES:
         if eal.does_asset_exist(TMP):
             eal.delete_asset(TMP)
         sm, _ = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, TMP, unreal.GeometryScriptCreateNewStaticMeshAssetOptions())
-        a = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector())
-        a.skeletal_mesh_component.set_skinned_asset_and_update(sk)
-        if a.skeletal_mesh_component.does_socket_exist("spine_03"):
-            spine[n] = list(a.skeletal_mesh_component.get_socket_location("spine_03").to_tuple())  # for tasbanden.py
-        a.destroy_actor()
+        if name.endswith("_BodyMesh"):          # for tasbanden.py; the face mesh has the same bones for everybody
+            a = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector())
+            a.skeletal_mesh_component.set_skinned_asset_and_update(sk)
+            spine[n] = list(a.skeletal_mesh_component.get_socket_location("spine_03").to_tuple())
+            a.destroy_actor()
         mats = [m.material_interface for m in sk.materials]
         sm.set_editor_property("static_materials", [unreal.StaticMaterial(material_interface=m, material_slot_name=f"s{i}") for i, m in enumerate(mats)])
         ok = export(sm, unreal.StaticMeshExporterFBX(), OUT / n / f"{name}.fbx")
