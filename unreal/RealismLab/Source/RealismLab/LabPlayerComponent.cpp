@@ -93,6 +93,17 @@ namespace
 		{TEXT("Jayden"), 0.4f, -0.5f, 0.85f, 0.79f}, {TEXT("Mei"), -4.6f, 1.f, 0.95f, 0.72f}, {TEXT("Milan"), -0.9f, 0.f, 0.91f, 0.86f},
 		{TEXT("Naomi"), -4.4f, 1.4f, 0.99f, 0.91f}, {TEXT("Ravi"), 0.f, -1.4f, 1.18f, 1.11f}, {TEXT("Tarik"), 0.f, 0.f, 0.84f, 0.86f},
 		{TEXT("Yara"), -4.4f, 1.f, 0.98f, 0.85f}};
+	FTransform StrapFit(const UClass* BodyClass)
+	{
+		for (const auto& F : StrapFits)
+		{
+			if (BodyClass && BodyClass->GetName().StartsWith(FString::Printf(TEXT("BP_%s_"), F.Who)))
+			{
+				return FTransform(FQuat::Identity, FVector(F.Ahead, 0.f, F.Up), FVector(F.Across, F.Deep, 1.f));
+			}
+		}
+		return FTransform::Identity;
+	}
 	constexpr float BeltScale = 1.12f;          // made for the guard (Jan); Pieter is wider
 	// museum guards (coordinator 13-12, Rafi to confirm): a radio, no guns; true brings the rifle and pistol back on them
 	constexpr bool bGuardsArmed = false;
@@ -136,6 +147,35 @@ static FAutoConsoleCommandWithWorldAndArgs GLabStraps(TEXT("lab.straps"), TEXT("
 			}
 		}
 	}));
+
+#if !UE_BUILD_SHIPPING
+void ULabPlayerComponent::TestBody(const FString& Name, bool bGeared)
+{
+	BodyClass = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name));
+	OnRep_BodyClass();
+	FitStraps(StrapFit(BodyClass));
+	bMasked = bGeared;
+	OnRep_Masked();
+	if (bGeared && !Carried)
+	{
+		USkeletalMeshComponent* M = Owner()->GetMesh();
+		Carried = GetWorld()->SpawnActor<ALabBigBag>();
+		Carried->AttachToComponent(M, FAttachmentTransformRules::KeepWorldTransform, TEXT("spine_03"));
+		Carried->SetActorRelativeTransform(BagOnBack(M));
+	}
+	Straps->SetHiddenInGame(!bGeared);
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GLabBody(TEXT("lab.body"), TEXT("Test: be somebody else: lab.body <Mei_Heist> [1 = with bag and balaclava]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& A, UWorld* World)
+	{
+		const APlayerController* PC = World->GetFirstPlayerController();
+		if (ULabPlayerComponent* L = PC && PC->GetPawn() ? PC->GetPawn()->FindComponentByClass<ULabPlayerComponent>() : nullptr; L && A.Num())
+		{
+			L->TestBody(A[0], A.Num() > 1 && A[1] == TEXT("1"));
+		}
+	}));
+#endif
 
 // lab.walk x y [x y ...]: walk there on foot with collision, like a player holding W and steering (play tests without teleports)
 static TArray<FVector> GLabWalk;
@@ -551,15 +591,7 @@ void ULabPlayerComponent::BuildGear()
 	Straps->SetHiddenInGame(!Carried);
 	Straps->SetupAttachment(Visible, TEXT("spine_03"));
 	Straps->RegisterComponent();
-	FTransform Fit;
-	for (const auto& F : StrapFits)
-	{
-		if (BodyClass && BodyClass->GetName().StartsWith(FString::Printf(TEXT("BP_%s_"), F.Who)))
-		{
-			Fit = FTransform(FQuat::Identity, FVector(F.Ahead, 0.f, F.Up), FVector(F.Across, F.Deep, 1.f));
-		}
-	}
-	FitStraps(Fit);
+	FitStraps(StrapFit(BodyClass));
 	if (bCivilian)
 	{
 		Belt->SetStaticMesh(nullptr);

@@ -88,6 +88,7 @@ public:
 	USkeletalMeshComponent* GetVisible() const { return Visible; }
 	/** The bag straps on spine_03: Offset in "upright, X ahead" axes, its scale X across, Y front to back, Z up (lab.straps). */
 	void FitStraps(const FTransform& Offset);
+	void TestBody(const FString& Name, bool bGeared);      // lab.body
 	/** Server, enemies: raise the gun (aim pose, faces its focus). */
 	void SetAimingAI(bool bOn);
 	/** CharacterInputState.<Prefix>... of the Game Animation Sample (WantsToCrouch, WantsToAim, ...). */
