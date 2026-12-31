@@ -25,7 +25,7 @@ def export(obj, exporter, path):
 
 old = OUT / "people.json"
 old = json.loads(old.read_text()) if old.exists() else {}
-rep, done = old.get("people", {}), old.get("textures", {})
+rep, done, spine = old.get("people", {}), old.get("textures", {}), old.get("spine", {})
 for n in NAMES:
     rep.pop(n, None)
     (OUT / n / "textures").mkdir(parents=True, exist_ok=True)
@@ -38,6 +38,11 @@ for n in NAMES:
         if eal.does_asset_exist(TMP):
             eal.delete_asset(TMP)
         sm, _ = unreal.GeometryScript_NewAssetUtils.create_new_static_mesh_asset_from_mesh(dm, TMP, unreal.GeometryScriptCreateNewStaticMeshAssetOptions())
+        a = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector())
+        a.skeletal_mesh_component.set_skinned_asset_and_update(sk)
+        if a.skeletal_mesh_component.does_socket_exist("spine_03"):
+            spine[n] = list(a.skeletal_mesh_component.get_socket_location("spine_03").to_tuple())  # for tasbanden.py
+        a.destroy_actor()
         mats = [m.material_interface for m in sk.materials]
         sm.set_editor_property("static_materials", [unreal.StaticMaterial(material_interface=m, material_slot_name=f"s{i}") for i, m in enumerate(mats)])
         ok = export(sm, unreal.StaticMeshExporterFBX(), OUT / n / f"{name}.fbx")
@@ -61,5 +66,5 @@ for n in NAMES:
         rep.setdefault(n, {})[name] = slots
         unreal.log_warning(f"EXPPEOPLE {n} {name} {ok} {[s['mat'].split('.')[-1] if s['mat'] else None for s in slots]}")
 eal.delete_asset(TMP)
-(OUT / "people.json").write_text(json.dumps(dict(people=rep, textures=done), indent=1))
+(OUT / "people.json").write_text(json.dumps(dict(people=rep, textures=done, spine=spine), indent=1))
 unreal.log_warning(f"EXPPEOPLE klaar {len(done)} textures, failed {[k for k, v in done.items() if not v][:8]}")

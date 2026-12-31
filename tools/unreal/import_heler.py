@@ -23,7 +23,8 @@ import build_world_city as bwc  # noqa: E402
 ONLY = [n for n in os.environ.get("HELER_ONLY", "").split(",") if n]    # these models again, nothing placed (works as --cmd)
 SRC, BASE, TAG = ROOT / "unreal" / "export" / "heler", "/Game/Heist/Props", "lab_koop"
 MODELS = dict(sporttas="sporttas", tasbanden="sporttas", lockpickset="lockpickset", betonschaar="betonschaar", bivakmuts_tafel="bivakmuts",
-              Bivakmuts_Pieter_Heist="bivakmuts", Bivakmuts_Anne_Heist="bivakmuts")
+              **{f"Bivakmuts_{n}_Heist": "bivakmuts" for n in ("Pieter Anne Dennis Milan Jayden Tarik Bo Ravi Naomi Yara Femke Esra "
+                                                              "Mei Dewi").split()})
 eal, mel = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 tools = unreal.AssetToolsHelpers.get_asset_tools()
