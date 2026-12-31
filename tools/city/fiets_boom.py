@@ -12,7 +12,7 @@ import fiets_plan as F
 import wegvrij
 from fiets_plan2 import bicycles
 
-R = dict(linde_1=.27, kastanje_2=.55, rode_eik_3=.5, rode_eik_2=.33, rode_eik_1=.16, zwarte_populier_1=.4, straat_iep_1=.24, straat_iep_3=.21)      # trunk radius (m) at scale 1
+R = dict(linde_1=.27, kastanje_2=2.6, rode_eik_3=1.5, rode_eik_2=1.25, rode_eik_1=.85, zwarte_populier_1=2.0, straat_iep_1=.24, straat_iep_3=.21)      # what no bicycle may touch (m, scale 1): the trunk, with the wide park trees the roots (boomwortels.py)
 
 
 def main():
@@ -32,16 +32,17 @@ def main():
         if not any(t.intersects(core) for t in F.near(T, core)):
             continue
         n += 1
-        pave, street = unary_union(F.near(walk, Point(x, y), 4)).buffer(0.01), unary_union(F.near(road, Point(x, y), 4))
+        pave, street = unary_union(F.near(walk, Point(x, y), 6)).buffer(0.01), unary_union(F.near(road, Point(x, y), 6))
 
         lawn = not pave.contains(Point(x, y))          # on grass or a square: it stays there at its own height, off the street, the water and the houses
 
         def free(g):
             ground = not pave.intersects(g) and all(wegvrij.dry(*c, 0.1) for c in g.exterior.coords) if lawn else pave.contains(g)
-            return (ground and not any(t.buffer(0.05).intersects(g) for t in F.near(T, g, 0.1)) and g.distance(street) >= 0.1
+            return (ground and not any(t.buffer(0.05).intersects(g) for t in F.near(T, g, 0.1)) and (street.is_empty or g.distance(street) >= 0.1)      # the distance to nothing is nan
+                   
                     and not any(o.intersects(g) for o in F.near(B, g) if not o.centroid.within(me.buffer(0.1))) and not any(o is not others[i] and o.intersects(g) for o in F.near(O, g))
                     and not any(o.intersects(g) for o in added))
-        spots = sorted((math.hypot(u, v), x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)) for u in np.arange(-3, 3.01, .1) for v in np.arange(-1.2, 1.21, .1))
+        spots = sorted((math.hypot(u, v), x + u * math.cos(a) - v * math.sin(a), y + u * math.sin(a) + v * math.cos(a)) for u in np.arange(-5, 5.01, .1) for v in (np.arange(-5, 5.01, .1) if lawn else np.arange(-1.2, 1.21, .1)))
         new = next(((d, p, q, a) + ((1,) if lawn else ()) for d, p, q in spots if free(F.shape(p, q, a))), None)
         if not new and not street.is_empty:
             things = [t.buffer(0.05) for t in F.near(T, Point(x, y), 16)] + F.near(B, Point(x, y), 16) + F.near(O, Point(x, y), 16) + added

@@ -147,3 +147,17 @@ Gemiddelde helderheid (0 tot 255) met de schaduw aan en uit:
 
 ## Parkeergarage in en uit vanaf de straat
 - Vier ritten met `rij_route.py` (`straat_in_oost`, `straat_in_west`, `straat_uit_oost`, `straat_uit_west`): geen botsing, geen hobbel, 94 tot 103 fps.
+
+## Voetgangers en fietsen bij de bomen
+- Routes van alle 123 mensen 2,5 minuut opgenomen, 52 liepen. Niemand loopt door een stam. Bomen: 11.720 echte plekken uit de kaart (`bomen_plek.py`).
+- Van de 5.156 fietsen stonden er 319 in een stam: 68 van de 69 in de 98 hoektegels stonden daar al voor vandaag.
+- `fiets_boom.py` maakt het plan, `wereld_fiets_stoep.py` verplaatst: eerst 278 ernaast gezet (meestal minder dan 1 m).
+- Op de foto bleek dat de brede parkbomen (kastanje, eik, populier) ver uitlopende wortels hebben (`boomwortels.py`: 1 tot 2,7 m). Tweede ronde: 251 fietsen uit stam en wortels, mediaan 1,4 m, meeste 3,1 m.
+- Fout onderweg: het script keurde zonder weg in de buurt elke plek af (afstand tot een lege vorm is nan). Daardoor waren 23 fietsen weggehaald; die zijn uit de reservekopie teruggezet en gewoon verplaatst. Er is dus geen fiets verdwenen.
+- 18 staan er nog, omdat er geen losse fiets te pakken was (meestal staat er een andere tegenaan). Plekken in meters: (-4.8, -812.1), (-119.9, -481.3), (-195.1, -744.7), (-148.3, -823.2), (-498.6, -615.1), (-576.1, 764.7), (-898.9, 764.5), (133.8, -722.2), (291.2, -494.0), (252.7, 630.5), (424.0, -736.0), (566.2, 190.9), (668.0, 145.7), (723.9, 69.9), (789.1, 156.3), (783.3, 477.0), (767.3, 990.2), (801.1, 282.8).
+- Reservekopie: `D:\RG_backup\fietsen_3112` (tegels van voor de eerste verplaatsing).
+
+## Eindcontrole in een vers gestart spel
+- Kledingzaak, supermarkt 1 en tankstation snelweg: licht goed, geen zwarte vlekken (`fotos_3112/eindcontrole.jpg`).
+- Ritten: `bocht_zuid` 97 fps, `nieuwbouw` 75 fps, beide zonder botsing of hobbel. Er blijven korte haperingen bij het laden: een piek van 146 ms bij (399, -312) in bocht_zuid.
+
