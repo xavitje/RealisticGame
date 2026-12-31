@@ -118,12 +118,12 @@ namespace
 		return O;
 	}
 
-	TSharedRef<SWidget> KeyHint(const TCHAR* K, const FText& What)
+	TSharedRef<SWidget> KeyHint(const FString& K, const FText& What)
 	{
 		static const FSlateRoundedBoxBrush Edge(FLinearColor::Transparent, 4.f, Text, 2.f);
 		return SNew(SHorizontalBox)
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(34, 0, 12, 0)
-			[ SNew(SBorder).BorderImage(&Edge).Padding(FMargin(10.f, 4.f))[ Words(Str(K), Condensed, 19) ] ]
+			[ SNew(SBorder).BorderImage(&Edge).Padding(FMargin(10.f, 4.f))[ Words(FText::FromString(K), Condensed, 19) ] ]
 			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Words(What, Medium, 21) ];
 	}
 
@@ -402,10 +402,10 @@ void ULabStartWidget::Fill()
 	const TSharedRef<SWidget> Inside = Page == EPage::Main ? MainPage() : Page == EPage::Load ? LoadPage() : Page == EPage::Join ? JoinPage() : ChoosePage();
 	At = FMath::Clamp(At, 0, FMath::Max(0, Lines.Num() - 1));
 	TSharedRef<SHorizontalBox> Foot = SNew(SHorizontalBox);
-	auto Add = [&Foot](const TCHAR* K, const FText& What) { Foot->AddSlot().AutoWidth()[ KeyHint(K, What) ]; };
+	auto Add = [&Foot](const FString& K, const FText& What) { Foot->AddSlot().AutoWidth()[ KeyHint(K, What) ]; };
 	if (Page == EPage::Main)
 	{
-		Add(TEXT("↑↓"), Tr(TEXT("Choose"), TEXT("Kiezen")));
+		Add(FLabSettings::L(TEXT("ARROWS"), TEXT("PIJLTJES")), Tr(TEXT("Choose"), TEXT("Kiezen")));
 		Add(TEXT("ENTER"), Tr(TEXT("Select"), TEXT("Openen")));
 	}
 	else
