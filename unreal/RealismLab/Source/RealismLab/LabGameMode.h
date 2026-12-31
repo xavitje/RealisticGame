@@ -12,6 +12,7 @@ class REALISMLAB_API ALabGameMode : public AGameModeBase
 public:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void StartPlay() override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
 	/** Rafi 30-11: "hoe kan ik tegen de vijanden vechten": N armed men 25-40 m ahead of Where, facing it. */

@@ -167,6 +167,7 @@ public:
 	int32 GetBagValue() const { return BagValue; }
 	/** Step 4 payout: euros earned (the fence's share of sold loot), saved per player on his own machine. */
 	int32 GetSaldo() const { return Saldo; }
+	bool IsArriving() const { return bArriving; }
 	int32 WareInView() const;
 	/** Rafi 25-12: food (indices for ALabShop::Food): taken from a shelf but not paid yet, and his own. */
 	UPROPERTY(Replicated) TArray<uint8> Basket;
@@ -268,7 +269,7 @@ private:
 	UPROPERTY(Replicated) int32 BagPieces = 0;
 	/** His own big bag, once it is out this game (one at a time). */
 	UPROPERTY(Replicated) TObjectPtr<AActor> BigBag;
-	UFUNCTION(Server, Reliable) void ServerSetSaldo(int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit);
+	UFUNCTION(Server, Reliable) void ServerSetSaldo(const FString& Character, int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit);
 	void SetLook(int32 Cut, int32 Colour, int32 NewOutfit);      // server
 	UFUNCTION(Client, Reliable) void ClientSaveLook(uint8 Cut, uint8 Colour, uint8 NewOutfit);
 	void ShowHair(int32 Cut, int32 Colour);
@@ -286,6 +287,11 @@ private:
 	/** Replicated to the owner: the client sends his balance until the server has it (20-12: sent once from OnRestarted,
 	 *  before the server knew whose pawn it was, the RPC was dropped and a client player stayed at EUR 0). */
 	UPROPERTY(Replicated) bool bSaldoIn = false;
+	UPROPERTY(Replicated) FGuid WorldId;                  // whose world this is: his character and money here (ULabSaves)
+	UPROPERTY(Replicated) FString WorldTitle;
+	UPROPERTY(ReplicatedUsing = OnRep_Arriving) bool bArriving = false;      // not to be seen before the character he plays is known
+	UFUNCTION() void OnRep_Arriving();
+	void Arrive();                                        // server: tells him the world and waits for his character
 	double NextSaldoSend = 0.0;
 	void SendSaldo();
 	int32 Owed = 0;

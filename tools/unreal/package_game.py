@@ -2,7 +2,7 @@
 UnrealEditor.exe -game (which builds missing meshes/shaders at every start: the 111x "Waiting on static mesh ... being
 ready" of 1-12). Reads Content only; writes Saved/Cooked, the DDC and the build folder.
 
-  python tools/unreal/package_game.py --ignore-cook-errors [--maps /Game/Maps/Wijk] [--out D:/RG_build] [--timeout 10800]
+  python tools/unreal/package_game.py --ignore-cook-errors [--maps /Game/Maps/Wereld] [--out D:/RG_build] [--timeout 10800]
 Then:  python tools/unreal/measure_game.py --exe D:/RG_build/Windows/RealismLab.exe --out wereld_nul_cooked.json
 The first cook compiles every shader and takes long; later cooks are incremental.
 """
@@ -19,7 +19,7 @@ PROJ = ROOT / "unreal" / "RealismLab" / "RealismLab.uproject"
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--maps", default="/Game/Maps/Wijk", help="maps to cook, '+'-separated")
+    ap.add_argument("--maps", default="/Game/Maps/Wereld", help="maps to cook, '+'-separated")
     ap.add_argument("--out", default=r"D:\RG_build")
     ap.add_argument("--config", default="Development")
     ap.add_argument("--timeout", type=float, default=3 * 3600)
@@ -28,9 +28,10 @@ def main():
     a = ap.parse_args()
     # Git Bash turns /Game/... into C:/Program Files/Git/Game/... and the cook silently falls back to the default map
     assert all(m.startswith("/Game/") and ":" not in m for m in a.maps.split("+")), f"bad map path {a.maps}: use MSYS_NO_PATHCONV=1"
+    # the start screen lives in the engine's empty map (LabStart.h)
     logf = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs" / "lab_package.log"
     argv = [str(UAT), "BuildCookRun", f"-project={PROJ}", "-noP4", "-platform=Win64", f"-clientconfig={a.config}",
-            "-build", "-cook", f"-map={a.maps}", "-stage", "-pak", "-archive", f"-archivedirectory={a.out}",
+            "-build", "-cook", f"-map={a.maps}+/Engine/Maps/Entry", "-stage", "-pak", "-archive", f"-archivedirectory={a.out}",
             "-unattended", "-utf8output"] + (["-IgnoreCookErrors"] if a.ignore_cook_errors else [])
     t0 = time.time()
     with logf.open("w", encoding="utf-8") as f:

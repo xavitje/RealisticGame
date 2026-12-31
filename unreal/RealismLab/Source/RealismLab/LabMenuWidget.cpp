@@ -5,7 +5,6 @@
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
-#include "Components/EditableTextBox.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/TextBlock.h"
@@ -13,10 +12,10 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
-#include "Misc/ConfigCacheIni.h"
 #include "GameFramework/Pawn.h"
 #include "LabPlayerComponent.h"
 #include "LabCombatComponent.h"
+#include "LabOnline.h"
 #include "LabSettings.h"
 #include "LabSettingsWidget.h"
 
@@ -61,9 +60,9 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 	{
 		UOverlay* Root = WidgetTree->ConstructWidget<UOverlay>();
 		WidgetTree->RootWidget = Root;
-		// the Wijk stays visible behind the menu, dimmed
+		// the street stays visible behind the menu, dimmed
 		UBorder* Dim = WidgetTree->ConstructWidget<UBorder>();
-		Dim->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, Mode == ELabMenu::Start ? 0.55f : 0.6f));
+		Dim->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.6f));
 		UOverlaySlot* DS = Root->AddChildToOverlay(Dim);
 		DS->SetHorizontalAlignment(HAlign_Fill);
 		DS->SetVerticalAlignment(VAlign_Fill);
@@ -74,56 +73,30 @@ TSharedRef<SWidget> ULabMenuWidget::RebuildWidget()
 		CS->SetVerticalAlignment(VAlign_Center);
 		CS->SetPadding(FMargin(140.f, 0.f, 0.f, 0.f));
 		const FLinearColor White = LabStyle::Text, Grey = LabStyle::Dim;
-		if (Mode == ELabMenu::Start)
+		AddLabel(Col, TEXT("PAUSED"), TEXT("PAUZE"), 52, true, White, FMargin(0.f, 0.f, 0.f, 36.f));
+		AddButton(Col, TEXT("Continue"), TEXT("Verder"), TEXT("OnPlay"));
+		// Rafi 30-11: choose the rifle's sight and a suppressor
+		AddLabel(Col, TEXT("Loadout"), TEXT("Uitrusting"), 15, false, LabStyle::Accent, FMargin(4.f, 22.f, 0.f, 4.f));
+		SightLabel = AddButton(Col, TEXT(""), TEXT(""), TEXT("OnSight"));
+		SuppressorLabel = AddButton(Col, TEXT(""), TEXT(""), TEXT("OnSuppressor"));
+		RefreshLoadout();
+		Col->AddChildToVerticalBox(WidgetTree->ConstructWidget<UBorder>())->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
+		AddButton(Col, TEXT("Call enemies (4, down the street)"), TEXT("Vijanden oproepen (4, verderop in de straat)"), TEXT("OnEnemies"));
+		AddButton(Col, TEXT("Start over (back to the start)"), TEXT("Opnieuw beginnen (terug naar de start)"), TEXT("OnRespawn"));
+		AddButton(Col, TEXT("Settings"), TEXT("Instellingen"), TEXT("OnSettings"));
+		AddButton(Col, TEXT("To the start menu"), TEXT("Naar het startmenu"), TEXT("OnToStart"));
+		AddButton(Col, TEXT("Quit"), TEXT("Afsluiten"), TEXT("OnQuit"));
+		if (GetWorld() && GetWorld()->GetNetMode() != NM_Client)
 		{
-			AddLabel(Col, TEXT("THE LONG WAY OUT"), TEXT("THE LONG WAY OUT"), 64, true, White, FMargin(0));
-			AddLabel(Col, TEXT("Amsterdam  -  Grachtengordel-Oost"), TEXT("Amsterdam  -  Grachtengordel-Oost"), 18, false, Grey, FMargin(4.f, 0.f, 0.f, 48.f));
-			const ENetMode Net = GetWorld() ? GetWorld()->GetNetMode() : NM_Standalone;
-			if (Net == NM_ListenServer)
+			const ULabOnline* Online = ULabOnline::Get(this);
+			if (Online && Online->HasSteam())
 			{
-				AddButton(Col, TEXT("Play  (friends can join)"), TEXT("Spelen  (vrienden kunnen meedoen)"), TEXT("OnPlay"));
+				AddLabel(Col, TEXT("Your friends on Steam see this world under Join game"), TEXT("Je vrienden op Steam zien deze wereld onder Meedoen"), 15, false, Grey, FMargin(4.f, 26.f, 0.f, 0.f));
 			}
 			else
 			{
-				AddButton(Col, TEXT("Play"), TEXT("Spelen"), TEXT("OnPlay"));
-				if (Net == NM_Standalone)
-				{
-					AddButton(Col, TEXT("Host online"), TEXT("Online hosten"), TEXT("OnHost"));
-				}
+				AddLabel(Col, TEXT("Steam is not running: friends cannot join"), TEXT("Steam staat niet aan: vrienden kunnen niet meedoen"), 15, false, Grey, FMargin(4.f, 26.f, 0.f, 0.f));
 			}
-			AddButton(Col, TEXT("Join a friend"), TEXT("Meedoen met een vriend"), TEXT("OnJoin"));
-			// the address row, shown after "Meedoen"
-			JoinRow = WidgetTree->ConstructWidget<UVerticalBox>();
-			JoinRow->SetVisibility(ESlateVisibility::Collapsed);
-			Address = WidgetTree->ConstructWidget<UEditableTextBox>();
-			FString Last = TEXT("127.0.0.1");
-			GConfig->GetString(TEXT("LabMenu"), TEXT("LastAddress"), Last, GGameUserSettingsIni);
-			Address->SetText(FText::FromString(Last));
-			Address->SetHintText(FText::FromString(FLabSettings::L(TEXT("Host's IP address"), TEXT("IP-adres van de host"))));
-			UVerticalBoxSlot* AS = JoinRow->AddChildToVerticalBox(Address);
-			AS->SetPadding(FMargin(0.f, 4.f, 0.f, 4.f));
-			AddButton(JoinRow, TEXT("Connect"), TEXT("Verbinden"), TEXT("OnConnect"));
-			UVerticalBoxSlot* JS = Col->AddChildToVerticalBox(JoinRow);
-			JS->SetPadding(FMargin(24.f, 0.f, 0.f, 8.f));
-			AddButton(Col, TEXT("Settings"), TEXT("Instellingen"), TEXT("OnSettings"));
-			AddButton(Col, TEXT("Quit"), TEXT("Afsluiten"), TEXT("OnQuit"));
-			Note = AddLabel(Col, TEXT(""), TEXT(""), 15, false, Grey, FMargin(4.f, 24.f, 0.f, 0.f));
-		}
-		else
-		{
-			AddLabel(Col, TEXT("PAUSED"), TEXT("PAUZE"), 52, true, White, FMargin(0.f, 0.f, 0.f, 36.f));
-			AddButton(Col, TEXT("Continue"), TEXT("Verder"), TEXT("OnPlay"));
-			// Rafi 30-11: choose the rifle's sight and a suppressor
-			AddLabel(Col, TEXT("Loadout"), TEXT("Uitrusting"), 15, false, LabStyle::Accent, FMargin(4.f, 22.f, 0.f, 4.f));
-			SightLabel = AddButton(Col, TEXT(""), TEXT(""), TEXT("OnSight"));
-			SuppressorLabel = AddButton(Col, TEXT(""), TEXT(""), TEXT("OnSuppressor"));
-			RefreshLoadout();
-			Col->AddChildToVerticalBox(WidgetTree->ConstructWidget<UBorder>())->SetPadding(FMargin(0.f, 10.f, 0.f, 0.f));
-			AddButton(Col, TEXT("Call enemies (4, down the street)"), TEXT("Vijanden oproepen (4, verderop in de straat)"), TEXT("OnEnemies"));
-			AddButton(Col, TEXT("Start over (back to the start)"), TEXT("Opnieuw beginnen (terug naar de start)"), TEXT("OnRespawn"));
-			AddButton(Col, TEXT("Settings"), TEXT("Instellingen"), TEXT("OnSettings"));
-			AddButton(Col, TEXT("To the start menu"), TEXT("Naar het startmenu"), TEXT("OnToStart"));
-			AddButton(Col, TEXT("Quit"), TEXT("Afsluiten"), TEXT("OnQuit"));
 		}
 	}
 	return Super::RebuildWidget();
@@ -181,10 +154,9 @@ void ULabMenuWidget::Open()
 	M.SetWidgetToFocus(TakeWidget());
 	PC->SetInputMode(M);
 	PC->SetShowMouseCursor(true);
-	if (Mode == ELabMenu::Pause && GetWorld()->GetNetMode() == NM_Standalone)
+	if (GetWorld()->GetNetMode() != NM_Client && GetWorld()->GetNumPlayerControllers() == 1)
 	{
-		// alone: the world waits; online it goes on (the others keep playing). Not for the start menu: paused at
-		// launch the eye adaptation never ran and the street behind the menu stayed black (30-11)
+		// alone: the world waits (ALabGameMode::PostLogin wakes it when a friend comes in); together it goes on
 		PC->SetPause(true);
 	}
 }
@@ -203,7 +175,7 @@ void ULabMenuWidget::Close()
 
 FReply ULabMenuWidget::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape && Mode == ELabMenu::Pause)
+	if (InKeyEvent.GetKey() == EKeys::Escape)
 	{
 		Close();
 		return FReply::Handled();
@@ -216,52 +188,12 @@ void ULabMenuWidget::OnPlay()
 	Close();
 }
 
-void ULabMenuWidget::OnHost()
-{
-	// the same street again, now open for others (port 7777); no start menu the second time
-	if (APlayerController* PC = GetOwningPlayer())
-	{
-		Note->SetText(FText::FromString(FLabSettings::L(TEXT("Loading the street again as a server..."), TEXT("De wijk wordt opnieuw geladen als server..."))));
-		PC->ConsoleCommand(TEXT("open /Game/Maps/Wereld?listen?LabNoMenu"));
-	}
-}
-
-void ULabMenuWidget::OnJoin()
-{
-	JoinRow->SetVisibility(JoinRow->GetVisibility() == ESlateVisibility::Collapsed ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-}
-
-void ULabMenuWidget::OnConnect()
-{
-	// trust boundary: the address goes into a console command; only host-name characters pass
-	FString In = Address->GetText().ToString().TrimStartAndEnd(), Clean;
-	for (const TCHAR Ch : In)
-	{
-		if (FChar::IsAlnum(Ch) || Ch == TEXT('.') || Ch == TEXT(':') || Ch == TEXT('-'))
-		{
-			Clean.AppendChar(Ch);
-		}
-	}
-	if (Clean.IsEmpty() || Clean != In)
-	{
-		Note->SetText(FText::FromString(FLabSettings::L(TEXT("That is not a valid address (for example 192.168.1.20)"), TEXT("Dat is geen geldig adres (bijvoorbeeld 192.168.1.20)"))));
-		return;
-	}
-	GConfig->SetString(TEXT("LabMenu"), TEXT("LastAddress"), *Clean, GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
-	Note->SetText(FText::FromString(FLabSettings::L(TEXT("Connecting to %s..."), TEXT("Verbinden met %s...")).Replace(TEXT("%s"), *Clean)));
-	if (APlayerController* PC = GetOwningPlayer())
-	{
-		PC->ConsoleCommand(FString::Printf(TEXT("open %s"), *Clean));
-	}
-}
-
 void ULabMenuWidget::OnToStart()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		Close();
-		PC->ConsoleCommand(GetWorld()->GetNetMode() == NM_Client ? TEXT("disconnect") : TEXT("open /Game/Maps/Wereld"));
+		PC->ConsoleCommand(GetWorld()->GetNetMode() == NM_Client ? TEXT("disconnect") : TEXT("open /Engine/Maps/Entry"));
 	}
 }
 

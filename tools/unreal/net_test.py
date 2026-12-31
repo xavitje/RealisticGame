@@ -14,7 +14,7 @@ PROJ = str(ROOT / "unreal" / "RealismLab" / "RealismLab.uproject")
 LOGS = ROOT / "unreal" / "RealismLab" / "Saved" / "Logs"
 n = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 wait = float(sys.argv[2]) if len(sys.argv) > 2 else 240
-procs = [subprocess.Popen([UE, PROJ, "/Game/Maps/Wijk", "-server", "-log", "-nosplash", "-unattended", f"-abslog={LOGS / 'lab_net_server.log'}",
+procs = [subprocess.Popen([UE, PROJ, "/Game/Maps/Wijk", "-server", "-log", "-nosplash", "-nosteam", "-unattended", f"-abslog={LOGS / 'lab_net_server.log'}",
                           *os.environ.get("NET_SERVER_ARGS", "").split()])]
 # wait until the server has the map loaded (±3.5 min as a dedicated server): clients that come earlier time out
 t0 = time.time()
@@ -28,7 +28,7 @@ for i in range(n):
     shot = ROOT / "renders" / f"m1_net_client{i + 1}.png"
     shot.unlink(missing_ok=True)
     # small windows and low settings: two or more clients share one 8 GB card
-    procs.append(subprocess.Popen([UE, PROJ, "127.0.0.1", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-nosplash",
+    procs.append(subprocess.Popen([UE, PROJ, "127.0.0.1", "-game", "-windowed", "-ResX=1280", "-ResY=720", "-nosplash", "-nosteam",
                                    f"-abslog={LOGS / f'lab_net_client{i + 1}.log'}", f"-LabShot={os.environ.get('NET_SHOT', '60')}", f"-LabShotFile={shot.as_posix()}",
                                    *os.environ.get("NET_CLIENT_ARGS", "").split(),
                                    "-ExecCmds=sg.TextureQuality 0,sg.ShadowQuality 1,r.ScreenPercentage 50"]))

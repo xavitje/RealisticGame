@@ -4,6 +4,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "LabShop.h"
 #include "LabHUD.h"
+#include "LabSave.h"
 
 #include "Components/CapsuleComponent.h"
 #include "Components/LightComponent.h"
@@ -290,6 +291,10 @@ void ALabHeistState::BeginPlay()
 	if (HasAuthority() && FParse::Value(FCommandLine::Get(), TEXT("LabHour="), H))
 	{
 		Hour = FMath::Fmod(H, 24.f);
+	}
+	else if (ULabSaves* Saves = HasAuthority() ? ULabSaves::Get(this) : nullptr)
+	{
+		Hour = FMath::Fmod(FMath::Max(0.f, Saves->HostWorld()->Hour), 24.f);      // where this world was left
 	}
 	if (HasAuthority() && !FParse::Value(FCommandLine::Get(), TEXT("LabNote="), NoteSpot))      // tests: -LabNote=2
 	{

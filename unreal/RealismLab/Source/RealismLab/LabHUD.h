@@ -9,7 +9,7 @@ class ULabMenuWidget;
  * Game M2 (Rafi 29-11: "ik mis een punt in het scherm van waar je mikt"): a crosshair in the middle of the screen while
  * an item is in the hand: a small dot when aiming (right mouse), a wider ring of four ticks when not.
  * Shortcut: drawn with the canvas, no widget assets.
- * Also owns the start menu (at launch) and the pause menu (Esc), ULabMenuWidget.
+ * Also owns the pause menu (Esc), ULabMenuWidget, and the loading screen until the city has streamed in. The start screen: LabStart.h.
  * Rafi 1-12: a minimap top left (you and the other players with their names) and the whole map on M, with a legend.
  * The picture is /Game/Lab/Map/T_WijkMap, drawn from the district's vector data by tools/life/make_map.py.
  */
@@ -20,7 +20,7 @@ class REALISMLAB_API ALabHUD : public AHUD
 
 public:
 	virtual void DrawHUD() override;
-	/** Esc: the pause menu open/closed (not while the start menu is up). */
+	/** Esc: the pause menu open/closed. */
 	void TogglePause();
 	/** M: the whole map open/closed. */
 	/** What lies over the game with a mouse cursor: the map, the handbook, the alarm clock at a bed (LabPanels.cpp). */
@@ -45,12 +45,14 @@ public:
 	/** The start cover is gone on this machine (textures and World Partition streamed in round the player); on a machine
 	 *  without a local HUD (a server) World Partition alone. The guards see nobody before it (no alarm while loading). */
 	static bool WorldReady(const UWorld* World);
+	/** The first time in a friend's world: which character. Already on screen: nothing happens. */
+	void ChooseCharacter(class ULabSave* World);
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
-	UPROPERTY() TObjectPtr<ULabMenuWidget> StartMenu;
 	UPROPERTY() TObjectPtr<ULabMenuWidget> PauseMenu;
 	UPROPERTY() TObjectPtr<class ULabKeypadWidget> Keypad;
 	UPROPERTY() TObjectPtr<class ALabKeypadView> KeypadView;
@@ -130,6 +132,6 @@ private:
 	TArray<FBox2D> MapRows;                // the legend's lines on screen, one per building
 	bool bWorldReady = false;       // the start cover is gone once streaming has settled
 	double QuietSince = 0.0;
-	void DrawLoading(int32 Wanting, bool bStreamed, double Now);
-	UPROPERTY() TObjectPtr<class UTexture2D> LoadTex;
+	TSharedPtr<class SWidget> Loading;
+	UPROPERTY() TObjectPtr<class ULabStartWidget> Chooser;
 };

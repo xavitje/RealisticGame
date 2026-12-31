@@ -4,21 +4,12 @@
 #include "LabMenuWidget.generated.h"
 
 class UVerticalBox;
-class UEditableTextBox;
 class UTextBlock;
 
-UENUM()
-enum class ELabMenu : uint8
-{
-	Start,     // at launch, over the Wijk
-	Pause,     // Esc during play
-};
-
 /**
- * Game M2 (Rafi 29-11: "voor M2 wil ik ook een startmenu en pauzemenu"): both menus, built in code (no widget
- * blueprint): a dimmed view of the Wijk with a column of plain buttons.
- *   Start: Spelen | Online hosten (others can join) | Meedoen (IP address) | Instellingen | Afsluiten
- *   Pause: Verder | ... | Instellingen | Naar het startmenu | Afsluiten       (pauses the game only when playing alone)
+ * Game M2 (Rafi 29-11: "voor M2 wil ik ook een startmenu en pauzemenu"): the pause menu, built in code (no widget blueprint): a
+ * dimmed view of the street with a column of plain buttons. It stops the world only when nobody else is in it.
+ * The start screen is ULabStartWidget (LabStart.h).
  */
 UCLASS()
 class REALISMLAB_API ULabMenuWidget : public UUserWidget
@@ -26,12 +17,10 @@ class REALISMLAB_API ULabMenuWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	void Setup(ELabMenu InMode) { Mode = InMode; }
 	/** Show/hide with the right input mode, cursor and pause. */
 	void Open();
 	void Close();
 	bool IsOpen() const { return IsInViewport(); }
-	ELabMenu GetMode() const { return Mode; }
 	/** Test: -LabSettings opens the settings over the pause menu. */
 	void OpenSettings() { OnSettings(); }
 
@@ -52,9 +41,6 @@ private:
 	UFUNCTION() void OnSettings();
 	UPROPERTY() TObjectPtr<class ULabSettingsWidget> Settings;
 	UFUNCTION() void OnPlay();
-	UFUNCTION() void OnHost();
-	UFUNCTION() void OnJoin();
-	UFUNCTION() void OnConnect();
 	UFUNCTION() void OnToStart();
 	UFUNCTION() void OnQuit();
 	UFUNCTION() void OnSight();
@@ -65,9 +51,4 @@ private:
 	class ULabPlayerComponent* Player() const;
 	UPROPERTY() TObjectPtr<UTextBlock> SightLabel;
 	UPROPERTY() TObjectPtr<UTextBlock> SuppressorLabel;
-
-	ELabMenu Mode = ELabMenu::Start;
-	UPROPERTY() TObjectPtr<UVerticalBox> JoinRow;
-	UPROPERTY() TObjectPtr<UEditableTextBox> Address;
-	UPROPERTY() TObjectPtr<UTextBlock> Note;
 };

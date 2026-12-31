@@ -2,7 +2,9 @@
 
 #include "LabEnemyController.h"
 #include "LabHUD.h"
+#include "LabOnline.h"
 #include "LabPlayerComponent.h"
+#include "LabSave.h"
 
 #include "Animation/SkeletalMeshActor.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -10,6 +12,7 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerStart.h"
+#include "Engine/GameInstance.h"
 
 void ALabGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
@@ -32,9 +35,27 @@ APawn* ALabGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 	return SpawnDefaultPawnAtTransform(NewPlayer, T);
 }
 
+void ALabGameMode::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+	// alone the pause menu stops the world; a friend who comes in would stand still with it
+	APlayerController* Host = GetGameInstance()->GetFirstLocalPlayerController(GetWorld());
+	if (Host && Host != NewPlayer)
+	{
+		Host->SetPause(false);
+	}
+}
+
 void ALabGameMode::StartPlay()
 {
 	Super::StartPlay();
+	ULabSaves* Saves = ULabSaves::Get(this);
+	ULabOnline* Online = ULabOnline::Get(this);
+	if (Saves && Online && GetNetMode() == NM_ListenServer)
+	{
+		const ULabSave* World = Saves->HostWorld();
+		Online->Host(World->World, World->Title);
+	}
 	// M1 interaction test: a loot bag (museum heist props) 2 m in front of the start, to pick up with E; the server
 	// owns it and it replicates (position and attachment), so every player sees who carries it
 	TActorIterator<APlayerStart> Start(GetWorld());

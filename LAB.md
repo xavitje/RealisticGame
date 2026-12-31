@@ -1624,7 +1624,7 @@ raakte de herimport de looproutes/hoogtes?). Deuren in de collage nog niet goed 
 - **Richtpose**: `ULabBodyAnimInstance` op Pieters Body (anim graph in C++: CopyPoseFromMesh van de mannequin + vanaf
   spine_01 de UE5-mannequin ADS-pose; `tools/unreal/setup_hold.py` maakt de skeletten compatibel).
 - **Interactie** (E): buittas bij de start (ALabGameMode::StartPlay), oppakken op de rug / neerzetten, server beslist.
-- **Online**: `host_wijk.bat` (listen) / `join_wijk.bat <IP>`; eigen startplek per speler. Test op één pc:
+- **Online** (sinds 31-12 via Steam, zie hieronder bij Menu's); eigen startplek per speler. Test op één pc:
   `python tools/unreal/net_test.py 2` (server zonder beeld + 2 clients; 2 joins, zien elkaar). Vier spelers past niet
   op één pc (RAM/VRAM).
 - **GPU-crash bij de start** (DXGI_ERROR_DEVICE_HUNG, page fault in Nanite VSM-culling): `r.Nanite.Streaming.ReservedResources=0`
@@ -1680,8 +1680,16 @@ Wat erin zit (alles in C++ in `unreal/RealismLab/Source/RealismLab`):
   omver als ragdoll met de vaart van de auto, langzamer opzij geduwd.
 - **Dekking** (Q): tegen een muur of achter iets lagers (< 150 cm, auto) gehurkt; richten = opstaan; stopt aan het eind
   van de dekking; weglopen = los.
-- **Menu's** (`ULabMenuWidget`, UMG in C++): startmenu (Spelen / Online hosten (`open Wijk?listen?LabNoMenu`) / Meedoen
-  met IP (opgeslagen in GameUserSettings) / Afsluiten), pauzemenu op Esc met toetsenoverzicht (pauzeert alleen solo).
+- **Menu's**: pauzemenu op Esc (`ULabMenuWidget`; de wereld staat alleen stil zolang er niemand anders in speelt).
+- **Startscherm** (31-12, `LabStart.h`): het spel start in de lege map `/Engine/Maps/Entry` met `ALabStartMode`; de stad laadt pas bij
+  verder spelen, spel laden, nieuw spel of meedoen. Eén laadscherm (`SLabLoading`) voor de MoviePlayer en daarna over de wereld heen.
+  Plaatjes zijn losse bestanden in `Content/Splash`: `start_1..6.png`, `laden_<plek>.png`, `personages/<naam>.png` (900 x 1200).
+  Testen: -LabPage=load|join|choose, -LabContinue.
+- **Bewaren** (`LabSave.h`): per wereld één bestand `Saved/SaveGames/World_<id>.sav` op je eigen pc: personage, geld, spullen, uiterlijk,
+  tijd van de dag. Ook voor werelden van vrienden. De oude voortgang uit GameUserSettings.ini wordt één keer World 1.
+  Testruns (-LabNoMenu, -LabShot) schrijven niets weg; met -LabSave wel.
+- **Vrienden** (`LabOnline.h`): een wereld die je speelt is een Steam-lobby voor alleen je vrienden. App-id 480 is Valve's testnummer; voor een
+  uitgave is een eigen nummer nodig. Zonder Steam of met `-nosteam` het gewone netwerk: `net_test.py` verbindt zo via 127.0.0.1.
 
 Testargumenten erbij: -LabAim -LabFire=S [-LabPitch=-20] [-LabReload] -LabEnemies=N -LabReviveAfter=S -LabCarTest=S
 -LabCover=S -LabMenu -LabPauseMenu -LabNoMenu -LabBigHoles. Fps: `python tools/unreal/measure_game.py --args "-LabNoMenu

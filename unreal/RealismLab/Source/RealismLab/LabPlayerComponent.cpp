@@ -43,6 +43,7 @@
 #include "AnimationRuntime.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UnrealClient.h"
+#include "LabSave.h"
 #include "LabSettings.h"
 #include "LabShop.h"
 #include "GroomAsset.h"
@@ -201,6 +202,9 @@ void ULabPlayerComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(ULabPlayerComponent, BagValue);
 	DOREPLIFETIME(ULabPlayerComponent, Saldo);
 	DOREPLIFETIME_CONDITION(ULabPlayerComponent, bSaldoIn, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, WorldId, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(ULabPlayerComponent, WorldTitle, COND_OwnerOnly);
+	DOREPLIFETIME(ULabPlayerComponent, bArriving);
 	DOREPLIFETIME(ULabPlayerComponent, Owned);
 	DOREPLIFETIME(ULabPlayerComponent, WakeAt);
 	DOREPLIFETIME_CONDITION(ULabPlayerComponent, Basket, COND_OwnerOnly);
@@ -265,6 +269,7 @@ void ULabPlayerComponent::BeginPlay()
 		Outfit = (uint8)FMath::Max(0, Worn0);
 	}
 	SpawnBody();
+	OnRep_Arriving();
 	OnRep_Haircut();                  // it can arrive before the body stands
 	BuildGear();
 	ApplyLoadout();
@@ -277,6 +282,7 @@ void ULabPlayerComponent::BeginPlay()
 void ULabPlayerComponent::OnRestarted(APawn* Pawn)
 {
 	ACharacter* C = Owner();
+	Arrive();
 	if (!bLocalSetup && C && C->IsLocallyControlled() && Cast<APlayerController>(C->GetController()) && C->InputComponent)
 	{
 		bLocalSetup = true;
@@ -751,6 +757,7 @@ void ULabPlayerComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	if (GetOwnerRole() == ROLE_Authority)
 	{
 		TickHeist();
+		Arrive();                     // a friend's player: only his own machine hears of the restart
 	}
 	ACharacter* C = Owner();
 	if (C && Cast<APlayerController>(C->GetController()))
@@ -2014,6 +2021,7 @@ void ULabPlayerComponent::OnRep_BodyClass()
 	OwnGroom = nullptr;
 	Old->Destroy();
 	SpawnBody();
+	OnRep_Arriving();
 	if (FPArms)                       // the sleeves in first person are copies of the clothes
 	{
 		FPArms->DestroyComponent();
@@ -2035,6 +2043,32 @@ void ULabPlayerComponent::OnRep_BodyClass()
 	OnRep_Haircut();
 	OnRep_Masked();
 	UE_LOG(LogTemp, Warning, TEXT("[lab] %s changed into %s, %d parts moved over"), *GetOwner()->GetName(), *BodyClass->GetName(), Hung.Num());
+}
+
+void ULabPlayerComponent::Arrive()
+{
+	const APawn* P = Owner();
+	ULabSaves* Saves = GetOwnerRole() == ROLE_Authority && !WorldId.IsValid() && P && Cast<APlayerController>(P->GetController()) ? ULabSaves::Get(this) : nullptr;
+	if (Saves)
+	{
+		const ULabSave* World = Saves->HostWorld();
+		WorldId = World->World;
+		WorldTitle = World->Title;
+		bArriving = !bSaldoIn;
+		OnRep_Arriving();
+	}
+}
+
+void ULabPlayerComponent::OnRep_Arriving()
+{
+	if (Body)
+	{
+		Body->SetActorHiddenInGame(bArriving);
+	}
+	if (GetOwnerRole() == ROLE_Authority)
+	{
+		GetOwner()->SetActorHiddenInGame(bArriving);
+	}
 }
 
 void ULabPlayerComponent::OnRep_Haircut() { ShowHair(Haircut, HairColour); }
@@ -2151,10 +2185,13 @@ void ULabPlayerComponent::ServerBuyLook_Implementation(uint8 Cut, uint8 Colour, 
 
 void ULabPlayerComponent::ClientSaveLook_Implementation(uint8 Cut, uint8 Colour, uint8 NewOutfit)
 {
-	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kapsel"), Cut, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kleur"), Colour, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("LabUiterlijk"), TEXT("Kleding"), NewOutfit, GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
+	if (ULabSave* S = ULabSaves::Get(this)->GetCurrent())
+	{
+		S->Cut = Cut;
+		S->Colour = Colour;
+		S->Outfit = NewOutfit;
+		ULabSaves::Get(this)->Write();
+	}
 }
 
 static TAutoConsoleVariable<float> CVarMirrorLight(TEXT("lab.MirrorLight"), 700.f, TEXT("Light on yourself at the barber and in the clothes shop (lux)"));
@@ -3459,26 +3496,29 @@ void ULabPlayerComponent::TickHeist()
 
 void ULabPlayerComponent::SendSaldo()
 {
-	// what this player earned in earlier games (GameUserSettings.ini [LabSaldo]); shortcut: trusted from his machine (co-op with friends)
-	int32 SavedSaldo = 200, SavedOwned = 0;       // a new player can buy one or two things for his first heist (Rafi 19-12)
-	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Saldo"), SavedSaldo, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("LabSaldo"), TEXT("Spullen"), SavedOwned, GGameUserSettingsIni);
-	NextSaldoSend = GetWorld()->GetTimeSeconds() + 2.0;
-	int32 Look[3] = {0, 0, 0};       // haircut, colour, clothes: paid for, so kept as well
-	const TCHAR* Names[3] = {TEXT("Kapsel"), TEXT("Kleur"), TEXT("Kleding")};
-	for (int32 i = 0; i < 3; ++i)
+	// what this player has in this world (ULabSaves); shortcut: trusted from his machine (co-op with friends)
+	NextSaldoSend = GetWorld()->GetTimeSeconds() + 1.0;
+	ULabSaves* Saves = ULabSaves::Get(this);
+	if (!Saves || !WorldId.IsValid())      // not replicated yet
 	{
-		GConfig->GetInt(TEXT("LabUiterlijk"), Names[i], Look[i], GGameUserSettingsIni);
+		return;
+	}
+	ULabSave* S = GetOwner()->HasAuthority() ? Saves->HostWorld() : Saves->Enter(WorldId, WorldTitle);
+	if (S->Character.IsEmpty())
+	{
+		const APlayerController* PC = Cast<APlayerController>(Owner()->GetController());
+		if (ALabHUD* HUD = PC ? Cast<ALabHUD>(PC->GetHUD()) : nullptr)
+		{
+			HUD->ChooseCharacter(S);
+		}
+		return;
 	}
 	FString TestBody;
-	if (FParse::Value(FCommandLine::Get(), TEXT("LabBody="), TestBody))
-	{
-		Look[2] = Outfit;            // a test that names the body keeps it
-	}
-	ServerSetSaldo(SavedSaldo, SavedOwned, (uint8)Look[0], (uint8)Look[1], (uint8)Look[2]);
+	const bool bTestBody = FParse::Value(FCommandLine::Get(), TEXT("LabBody="), TestBody);      // a test that names the body keeps it
+	ServerSetSaldo(S->Character, S->Saldo, S->Owned, (uint8)S->Cut, (uint8)S->Colour, bTestBody ? Outfit : (uint8)S->Outfit);
 }
 
-void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit)
+void ULabPlayerComponent::ServerSetSaldo_Implementation(const FString& Character, int32 Saved, int32 SavedOwned, uint8 Cut, uint8 Colour, uint8 NewOutfit)
 {
 	if (bSaldoIn)       // a repeat that crossed the reply: the server's balance may already hold new earnings
 	{
@@ -3488,7 +3528,21 @@ void ULabPlayerComponent::ServerSetSaldo_Implementation(int32 Saved, int32 Saved
 	Saldo = FMath::Max(0, Saved);
 	bSaldoIn = true;
 	Owned = SavedOwned & ((1 << UE_ARRAY_COUNT(LabWares)) - 1);
+	// trust boundary: the name becomes a path; only somebody from our list
+	const FLabCharacter* Who = ULabSaves::Find(Character);
+	if (Who && !(BodyClass && BodyClass->GetName().StartsWith(FString::Printf(TEXT("BP_%s_"), Who->Key))))
+	{
+		const FString Name = FString(Who->Key) + TEXT("_Heist");
+		if (UClass* Of = LoadClass<AActor>(nullptr, *FString::Printf(TEXT("/Game/MetaHumans/%s/BP_%s.BP_%s_C"), *Name, *Name, *Name)))
+		{
+			BodyClass = Of;
+			Outfit = 0;
+		}
+	}
 	SetLook(Cut, Colour, NewOutfit);
+	OnRep_BodyClass();            // when he has no such clothes
+	bArriving = false;
+	OnRep_Arriving();
 	if (Owed > 0)
 	{
 		Earn(Owed);
@@ -3509,7 +3563,10 @@ void ULabPlayerComponent::Earn(int32 Amount)
 
 void ULabPlayerComponent::ClientSaveSaldo_Implementation(int32 NewSaldo, int32 NewOwned)
 {
-	GConfig->SetInt(TEXT("LabSaldo"), TEXT("Spullen"), NewOwned, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("LabSaldo"), TEXT("Saldo"), NewSaldo, GGameUserSettingsIni);
-	GConfig->Flush(false, GGameUserSettingsIni);
+	if (ULabSave* S = ULabSaves::Get(this)->GetCurrent())
+	{
+		S->Saldo = NewSaldo;
+		S->Owned = NewOwned;
+		ULabSaves::Get(this)->Write();
+	}
 }

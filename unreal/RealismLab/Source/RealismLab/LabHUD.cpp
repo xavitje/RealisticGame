@@ -3,6 +3,9 @@
 #include "Engine/Canvas.h"
 #include "Blueprint/UserWidget.h"
 #include "LabMenuWidget.h"
+#include "LabSave.h"
+#include "LabStart.h"
+#include "Engine/GameViewportClient.h"
 #include "LabSettings.h"
 #include "LabShop.h"
 #include "LabKeypadWidget.h"
@@ -197,16 +200,9 @@ void ALabHUD::BeginPlay()
 		return;
 	}
 	FLabSettings::ApplyLive();        // the saved settings (graphics, sound, colour, ...) from the start
-	StartMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
-	StartMenu->Setup(ELabMenu::Start);
+	Loading = SNew(SLabLoading);
+	GetWorld()->GetGameViewport()->AddViewportWidgetContent(Loading.ToSharedRef(), 20);
 	PauseMenu = CreateWidget<ULabMenuWidget>(PC, ULabMenuWidget::StaticClass());
-	PauseMenu->Setup(ELabMenu::Pause);
-	// the start menu at launch; not after "Online hosten" (?LabNoMenu), not for a joining player, not in test runs
-	const bool bTest = FParse::Param(FCommandLine::Get(), TEXT("LabNoMenu")) || FCommandLine::Get() && FCString::Strifind(FCommandLine::Get(), TEXT("-LabShot="));
-	if (GetWorld()->GetNetMode() != NM_Client && !GetWorld()->URL.HasOption(TEXT("LabNoMenu")) && (!bTest || FParse::Param(FCommandLine::Get(), TEXT("LabMenu"))))
-	{
-		StartMenu->Open();
-	}
 	if (FParse::Param(FCommandLine::Get(), TEXT("LabPauseMenu")))
 	{
 		PauseMenu->Open();        // test: screenshot of the pause menu
@@ -219,9 +215,33 @@ void ALabHUD::BeginPlay()
 	FParse::Value(FCommandLine::Get(), TEXT("LabMapZoom="), MapScale);  // test: 1-12
 }
 
+void ALabHUD::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Loading.IsValid() && GetWorld() && GetWorld()->GetGameViewport())
+	{
+		GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Loading.ToSharedRef());
+	}
+	Loading.Reset();
+	const APlayerController* PC = GetOwningPlayerController();
+	if (ULabSaves* Saves = PC && PC->IsLocalController() ? ULabSaves::Get(this) : nullptr)
+	{
+		Saves->Leave();      // every way out of a world comes past here
+	}
+	Super::EndPlay(Reason);
+}
+
+void ALabHUD::ChooseCharacter(ULabSave* World)
+{
+	if (!Chooser || !Chooser->IsInViewport())
+	{
+		Chooser = CreateWidget<ULabStartWidget>(GetOwningPlayerController());
+		Chooser->Choose(World);
+	}
+}
+
 void ALabHUD::TogglePause()
 {
-	if (!PauseMenu || (StartMenu && StartMenu->IsOpen()))
+	if (!PauseMenu || !bWorldReady)
 	{
 		return;
 	}
@@ -250,70 +270,6 @@ bool ALabHUD::WorldReady(const UWorld* World)
 	return !WP || WP->IsStreamingCompleted();
 }
 
-void ALabHUD::DrawLoading(int32 Wanting, bool bStreamed, double Now)
-{
-	// Rafi 14-12, after GTA V / RDR2: a picture from the game over the whole screen, the title, a thin progress bar and
-	// changing tips about the controls. Shortcut: the bar is an estimate (time, then what is still wanted), not a byte count
-	if (!LoadTex)
-	{
-		LoadTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/Lab/UI/T_Laadscherm.T_Laadscherm"));
-	}
-	const float SW = Canvas->ClipX, SH = Canvas->ClipY;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f), 0, 0, SW, SH);
-	if (LoadTex)
-	{
-		// cover the screen, keep the picture's aspect (crop what sticks out)
-		const float TA = float(LoadTex->GetSizeX()) / FMath::Max(1, LoadTex->GetSizeY()), SA = SW / FMath::Max(1.f, SH);
-		float U0 = 0.f, V0 = 0.f, UL = 1.f, VL = 1.f;
-		if (SA > TA) { VL = TA / SA; V0 = (1.f - VL) * 0.5f; } else { UL = SA / TA; U0 = (1.f - UL) * 0.5f; }
-		DrawTexture(LoadTex, 0, 0, SW, SH, U0, V0, UL, VL, FLinearColor(1.f, 1.f, 1.f, 1.f), BLEND_Opaque);
-	}
-	// a dark band at the bottom for the text (a few steps of rising alpha)
-	for (int32 i = 0; i < 32; ++i)
-	{
-		const float Y0 = SH * (0.58f + 0.0125f * i);
-		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.028f), 0, Y0, SW, SH - Y0);
-	}
-	const float S = SH / 1080.f;
-	const float X = 90.f * S;
-	// the menus' own fonts (LabStyle), sharp at any size, instead of the engine's scaled bitmap font
-	auto Text = [&](const FString& T, LabStyle::EWeight Wt, float Size, const FLinearColor& Col, float Y)
-	{
-		FCanvasTextItem Item(FVector2D(X, Y), FText::FromString(T), LabStyle::Font(Wt, Size * S), Col);
-		Item.Font = CanvasFont();
-		Item.EnableShadow(FLinearColor(0.f, 0.f, 0.f, 0.6f));
-		Canvas->DrawItem(Item);
-	};
-	Text(TEXT("THE LONG WAY OUT"), LabStyle::Condensed, 64.f, LabStyle::Text, SH - 265.f * S);
-	Text(FLabSettings::L(TEXT("Loading the district"), TEXT("De wijk laden")) + (bStreamed ? TEXT("") : TEXT(" ...")),
-	     LabStyle::Medium, 22.f, LabStyle::Dim, SH - 170.f * S);
-	static const TCHAR* const TipsEn[] = {
-		TEXT("V switches between first and third person."),
-		TEXT("M opens the map. Click a place and the route shows on the small map."),
-		TEXT("By day a drawn weapon gets you a warning first. Put it away within 8 seconds."),
-		TEXT("1 rifle, 2 pistol, 3 torch, X puts it away. Left mouse turns the torch on or off."),
-		TEXT("Right mouse aims. With the torch it points the beam ahead."),
-		TEXT("Guards notice you faster in the light. Stay in the shadows at night."),
-		TEXT("Come up behind a guard unseen to take him down."),
-		TEXT("F lifts a body. Hide them: a guard who finds a colleague raises the alarm."), TEXT("Q takes cover, G whistles to lure a guard.")};
-	static const TCHAR* const TipsNl[] = {
-		TEXT("V wisselt tussen first en third person."),
-		TEXT("M opent de kaart. Klik een plek aan en de route staat op de kleine kaart."),
-		TEXT("Overdag krijg je met een getrokken wapen eerst een waarschuwing. Stop het binnen 8 seconden weg."),
-		TEXT("1 geweer, 2 pistool, 3 zaklamp, X stopt het weg. Linkermuis zet de zaklamp aan of uit."),
-		TEXT("Rechtermuis richt. Met de zaklamp schijn je dan recht vooruit."),
-		TEXT("Bewakers zien je sneller in het licht. Blijf 's nachts in de schaduw."),
-		TEXT("Kom ongezien achter een bewaker om hem uit te schakelen."),
-		TEXT("F tilt een lichaam op. Verstop ze: een bewaker die een collega vindt, slaat alarm."), TEXT("Q zoekt dekking, G fluit om een bewaker te lokken.")};
-	const int32 Tip = int32(Now / 7.0) % UE_ARRAY_COUNT(TipsEn);
-	Text(FLabSettings::L(TipsEn[Tip], TipsNl[Tip]), LabStyle::Regular, 24.f, LabStyle::Text, SH - 125.f * S);
-	// the bar: half by time (a slow approach), the rest once streaming is quiet; never full before the world is
-	const float P = FMath::Min(0.9f, 0.85f * float(1.0 - FMath::Exp(-Now / 30.0)) + (bStreamed && Wanting == 0 ? 0.05f : 0.f));
-	const float BW = SW - 2.f * X, BY = SH - 70.f * S, BH = FMath::Max(2.f, 4.f * S);
-	DrawRect(FLinearColor(1.f, 1.f, 1.f, 0.18f), X, BY, BW, BH);
-	DrawRect(LabStyle::Accent, X, BY, BW * P, BH);
-}
-
 void ALabHUD::DrawHUD()
 {
 	Super::DrawHUD();
@@ -332,11 +288,22 @@ void ALabHUD::DrawHUD()
 			QuietSince = Now;
 		}
 		const double MinTime = FParse::Param(FCommandLine::Get(), TEXT("LabTeleport")) || FCString::Strifind(FCommandLine::Get(), TEXT("LabTeleport=")) ? 24.0 : 6.0;
-		bWorldReady = (Now - QuietSince > 2.0 && Now > MinTime) || Now > 120.0;
-		DrawLoading(Wanting, bStreamed, Now);
+		const APawn* Pawn = GetOwningPawn();
+		const ULabPlayerComponent* Me = Pawn ? Pawn->FindComponentByClass<ULabPlayerComponent>() : nullptr;
+		// and for the character he plays here (a friend's world asks for it the first time)
+		bWorldReady = ((Now - QuietSince > 2.0 && Now > MinTime) || Now > 120.0) && (Me ? !Me->IsArriving() : Now > 120.0) && !(Chooser && Chooser->IsInViewport());
+		if (bWorldReady && Loading.IsValid())
+		{
+			GetWorld()->GetGameViewport()->RemoveViewportWidgetContent(Loading.ToSharedRef());
+			Loading.Reset();
+			if (!Chooser)        // choosing took time of its own
+			{
+				LabLoading::Done();
+			}
+		}
 		return;
 	}
-	if ((StartMenu && StartMenu->IsOpen()) || (PauseMenu && PauseMenu->IsOpen()))
+	if (PauseMenu && PauseMenu->IsOpen())
 	{
 		return;       // no crosshair over a menu
 	}
