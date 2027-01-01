@@ -164,6 +164,7 @@ void ULabBodyAnimInstance::SetDriver(USkeletalMeshComponent* Driver)
 {
 	Proxy().Copy.SourceMeshComponent = Driver;
 	Proxy().Copy.bUseAttachedParent = false;
+	Proxy().Lengths.bDriven = Driver != nullptr;
 }
 
 void ULabBodyAnimInstance::SetHoldPoses(UAnimSequenceBase* LowPose, UAnimSequenceBase* AimPose)
@@ -262,7 +263,17 @@ void FAnimNode_LabRefLengths::Evaluate_AnyThread(FPoseContext& Output)
 		{
 			Output.Pose[I].SetTranslation(Bones.GetRefPoseTransform(I).GetTranslation());
 		}
-	}	// aim up/down (M2: the gun stayed level when looking up or down; first person looked over the sights): turn
+	}
+	// the pelvis height is made for Pieter's legs: short people floated, long ones sank into the street (1-1)
+	// (not the first-person arms: they have no driver and hang from the camera)
+	if (bDriven)
+	{
+		constexpr float PieterPelvis = 91.13f;
+		FVector Pelvis = Output.Pose[FCompactPoseBoneIndex(1)].GetTranslation();
+		Pelvis.Z *= Bones.GetRefPoseTransform(FCompactPoseBoneIndex(1)).GetTranslation().Z / PieterPelvis;
+		Output.Pose[FCompactPoseBoneIndex(1)].SetTranslation(Pelvis);
+	}
+	// aim up/down (M2: the gun stayed level when looking up or down; first person looked over the sights): turn
 	// spine_03 about the body's left-right axis (component X; MetaHuman faces +Y), arms, head and gun go along
 	// (PitchDeg/PitchW set by the proxy each frame)
 	auto BendBone = [&Output, &Bones](const TCHAR* Name, float Degrees)

@@ -21,6 +21,7 @@ struct FAnimNode_LabRefLengths : public FAnimNode_Base
 	FPoseLink Source;
 	float PitchDeg = 0.f, PitchW = 0.f;      // aim up/down: the upper body bends (before the IK, so the hands follow)
 	float ArmsDeg = 0.f, HeadDeg = 0.f, LiftDeg = 0.f;      // pistol in the hand: both arms and the head up/down on top of that
+	bool bDriven = false;                    // follows the mannequin: the pelvis goes up or down with the length of the legs
 	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override { Source.Initialize(Context); }
 	virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override { Source.CacheBones(Context); }
 	virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override { Source.Update(Context); }

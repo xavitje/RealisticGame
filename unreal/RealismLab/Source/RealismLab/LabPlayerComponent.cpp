@@ -686,6 +686,11 @@ static FVector2D ClothesRoom(const UClass* Body)
 
 void ULabPlayerComponent::PlaceGear()
 {
+	// the duty belt fits the heist clothes and the guards; through jeans and shirts only bits of it stuck out (1-1)
+	if (Belt && BodyClass)
+	{
+		Belt->SetHiddenInGame(!BodyClass->GetName().Contains(TEXT("_Heist")) && !BodyClass->GetName().Contains(TEXT("Bewaker")));
+	}
 	ACharacter* C = Owner();
 	if (!C)
 	{
