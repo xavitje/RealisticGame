@@ -97,10 +97,12 @@ def widen(mesh, body):
     pts = next(x for x in (pts if isinstance(pts, tuple) else (pts,)) if isinstance(x, G.GeometryScriptVectorList))
     v = list(G.GeometryScript_List.convert_vector_list_to_array(pts))
     step = lambda lo, hi, x: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (x - lo) / (hi - lo))))  # noqa: E731
+    top = lambda m: m.get_bounds().origin.z + m.get_bounds().box_extent.z  # noqa: E731
+    tall = top(body) / top(unreal.load_asset(f"{MH}/Pieter_Heist/Body/SKM_Pieter_Heist_BodyMesh"))       # WAIST was measured on Pieter
     moved = 0
     for q in v:
         d = math.hypot(q.x, q.y)
-        cm = CM * (1 - step(*WAIST, q.z)) * (1 - step(*TORSO, d))
+        cm = CM * (1 - step(*WAIST, q.z / tall)) * (1 - step(*TORSO, d))
         if cm > 0.01 and d > 1:
             q.x, q.y, moved = q.x * (1 + cm / d), q.y * (1 + cm / d), moved + 1
     assert moved, mesh.get_name()
@@ -112,7 +114,7 @@ def widen(mesh, body):
     mesh.set_editor_property("lod_settings", body.get_editor_property("lod_settings"))
     ok = sk.regenerate_lod(mesh, sk.get_lod_count(body), True, False)
     eal.set_metadata_tag(mesh, "Taille", str(CM))
-    unreal.log(f"[winkel] {mesh.get_name()}: {moved} of {len(v)} vertices wider, LODs {ok} {sk.get_lod_count(mesh)}")
+    unreal.log(f"[winkel] {mesh.get_name()}: {moved} of {len(v)} vertices wider (body {tall:.2f} of Pieter), LODs {ok} {sk.get_lod_count(mesh)}")
 
 
 def own_material(old, folder, key, part):
