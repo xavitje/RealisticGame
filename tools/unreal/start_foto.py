@@ -23,7 +23,7 @@ p = subprocess.Popen([r"C:\Program Files\Epic Games\UE_5.8\Engine\Binaries\Win64
 print("pid", p.pid, flush=True)
 
 
-def run(*lines, limit=1500):
+def run(*lines, limit=3000):
     t = cmd.with_suffix(".tmp")
     t.write_text("\n".join(lines))
     t.replace(cmd)
@@ -33,21 +33,15 @@ def run(*lines, limit=1500):
     assert not cmd.exists(), "the game does not answer"
 
 
-run("lab.god", "DisableAllScreenMessages", "showhud")
-time.sleep(40)
+# the player stays indoors where a game begins (in the water his swim camera would win); the city loads round the camera
+run("lab.god", "DisableAllScreenMessages", "showhud", "lab.Rain 0", "lab.Wet 0.7")
+time.sleep(60)
 was = (1e9, 1e9)
 for name, hour, *v in SHOTS:
     x, y, z, ax, ay, az = map(float, v)
-    d = math.hypot(ax - x, ay - y)
-    yaw, pitch = math.degrees(math.atan2(-(ay - y), ax - x)), math.degrees(math.atan2(az - z, d))
-    bx, by = x - (ax - x) / d * 5, y - (ay - y) / d * 5                    # the player stands behind the camera
-    go, far = f"lab.goto {bx * 100:.0f} {-by * 100:.0f} 150 {yaw:.1f}", math.dist(was, (x, y)) > 60
-    cam = f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {pitch:.1f} {yaw:.1f}"
-    run(go, f"heist.hour {hour}", cam)
-    time.sleep(22 if far else 6)
-    if far:                                                                 # the street was not there yet and he fell in the water, whose camera wins: once more
-        run(go, cam)
-        time.sleep(4)
+    yaw, pitch = math.degrees(math.atan2(-(ay - y), ax - x)), math.degrees(math.atan2(az - z, math.hypot(ax - x, ay - y)))
+    run(f"heist.hour {hour}", f"lab.cam {x * 100:.0f} {-y * 100:.0f} {z * 100:.0f} {pitch:.1f} {yaw:.1f}")
+    time.sleep(40 if math.dist(was, (x, y)) > 60 else 10)
     was, f = (x, y), OUT / f"{name}.png"
     f.unlink(missing_ok=True)
     run(f"HighResShot {W}x{H} filename=\"{f.as_posix()}\"")
