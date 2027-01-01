@@ -620,7 +620,7 @@ TSharedRef<SWidget> ULabStartWidget::JoinPage()
 
 TSharedRef<SWidget> ULabStartWidget::ChoosePage()
 {
-	TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(FMargin(6.f)).MinDesiredSlotWidth(200.f).MinDesiredSlotHeight(208.f);
+	TSharedRef<SUniformGridPanel> Grid = SNew(SUniformGridPanel).SlotPadding(FMargin(6.f));
 	const TArray<const FLabCharacter*> All = ULabSaves::Playable();
 	TSharedRef<SOverlay> Big = SNew(SOverlay);
 	for (int32 i = 0; i < All.Num(); ++i)
@@ -633,7 +633,8 @@ TSharedRef<SWidget> ULabStartWidget::ChoosePage()
 				SNew(SBorder).BorderImage(&Solid()).Padding(3.f)
 				.BorderBackgroundColor_Lambda([On]() { return FSlateColor(On() ? Accent : FLinearColor(0.014f, 0.015f, 0.012f)); })
 				[
-					SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("NoBorder")).Padding(0.f).Clipping(EWidgetClipping::ClipToBounds)
+					// a fixed size: the picture itself asks for 900 x 1200, and only five cards fitted on the screen
+					SNew(SBox).WidthOverride(184.f).HeightOverride(190.f).Clipping(EWidgetClipping::ClipToBounds)
 					[
 						SNew(SOverlay)
 						+ SOverlay::Slot()[ Portrait(All[i]->Key, 0.8f) ]
