@@ -33,9 +33,13 @@ def run(*lines, limit=1500):
     assert not cmd.exists(), "the game does not answer"
 
 
-def where():            # he stands where a new game begins; the floor there is loaded before the game takes commands
-    t = re.findall(r"\[lichaam\] \S+ at V\(([^)]*)\)", log.read_text(encoding="utf-8", errors="replace"))[-1]
-    return [float((re.search(k + r"=(-?[\d.]+)", t) or [0, 0])[1]) for k in "XYZ"]
+def where(body):        # he stands where a new game begins; loading a body can outlast the command file (cold disk)
+    for _ in range(240):
+        t = re.findall(r"\[lichaam\] " + body + r" at V\(([^)]*)\)", log.read_text(encoding="utf-8", errors="replace"))
+        if t:
+            return [float((re.search(k + r"=(-?[\d.]+)", t[-1]) or [0, 0])[1]) for k in "XYZ"]
+        time.sleep(0.5)
+    raise SystemExit(body + " did not load")
 
 
 run("lab.god", "DisableAllScreenMessages", "showhud", "heist.hour 12")
@@ -43,8 +47,8 @@ time.sleep(60)
 for n in NAMES:
     body, geared = n.split(":")
     run(f"lab.body {body} {geared}")
+    X, Y, Z = where(body)
     time.sleep(4)
-    X, Y, Z = where()
     for v, a in (("voor", 165),):          # he faces -X here; at the other side a brick wall is in the way
         c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
         run(f"lab.cam {X + 200 * c:.0f} {Y + 200 * s_:.0f} {Z + 60:.0f} -8 {a + 180}")
